@@ -34,8 +34,9 @@
    where a conclusion rests on a low-elevation place off the route.*
 10. **The S-76D below 45 kt.** Its hover spheres copy a 45 kt level pass, so the deceleration,
    flare and hover are modeled as 45 kt level flight; near a pad that regime dominates exposure.
-   The developer asked to investigate (proposed: regress the Coyle approaches' error against the
-   share of energy below 45 kt). (`evals/studies/hover-east-hampton.md`)
+   *Investigated: on the Coyle approaches below 10 deg elevation, the over-prediction grows with
+   the hover spheres' share (+7.9 dB per unit share, CI +5.5 to +10.4); how the agent should use
+   this is for the developer.* (`evals/studies/hover-east-hampton.md`)
 
 ## Defects or surprises found
 

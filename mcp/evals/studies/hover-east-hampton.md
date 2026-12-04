@@ -41,8 +41,23 @@ measured S-76D conditions are 45-46 kt level passes. Everything the S-76D does b
 - **Whether it matters depends on the background**: the peak here is 61 dBA, likely above a quiet
   summer background (an assumption, not measured).
 
-## Open
+## The Coyle check (run 2026-12-03)
 
-The developer asked to investigate further. Proposed: in the validation harness's measured Coyle
-data, regress the S-76D's per-microphone error against the share of predicted energy below 45 kt.
-Not yet run.
+At the developer's request, the S-76D's held-out Coyle approach errors (803 scored microphone-runs,
+30 approaches; the validation harness's `coyle2019/slow_share.py` and `slow_share.md`) were set
+against each microphone's share of predicted energy from the database's slow spheres. Fresh runs
+reproduced the harness's scored predictions to 0.02 dB median.
+
+- The share from all spheres at or below 45-46 kt is 70 % or more at 85 % of microphone-runs (the
+  flare is the loudest part of every approach), too uniform to test.
+- The share from the three synthesized hover spheres varies (0.03-0.36), and **below 10 deg of
+  elevation the over-prediction grows with it: +7.9 dB per unit share (95 % CI +5.5 to +10.4, runs
+  resampled); microphones taking 20 % or more from them are over-predicted by +3.25 dB, against
+  +1.66 dB below 10 %.** At 10-20 deg the trend is weaker and not significant (+1.6, CI -0.4 to
+  +3.3).
+
+So at low elevation the S-76D's level-flight stand-in for slow flight over-predicts, and the more a
+place depends on it, the more. Wainscott (hover-sphere share 0.64 at about 2 deg) lies beyond the
+range measured (shares to about 0.4), so the Coyle data cannot size its over-prediction, only its
+direction. The geometry that raises the share also changes the flare's own dynamics, which this
+check does not separate.
