@@ -91,6 +91,7 @@ Those actions reach the agent as notes at the start of the planner's next messag
 mcp/.venv/bin/pip install -e "mcp[ui]"
 mcp/.venv/bin/python -m niceops_ui.app                    # http://127.0.0.1:8765 (localhost only)
 mcp/.venv/bin/python -m niceops_ui.app --provider demo    # a scripted session, no model or key needed
+mcp/.venv/bin/python -m niceops_ui.app --provider claude-code   # the local Claude Code CLI's sign-in (a subscription), no API key
 ```
 
 - **The model.** The agent loop is ours and provider-neutral (`niceops_ui/providers.py`): a
@@ -98,7 +99,9 @@ mcp/.venv/bin/python -m niceops_ui.app --provider demo    # a scripted session, 
   Messages API through the official SDK: Claude Opus 5.5 at high effort, adaptive thinking with
   summaries shown in the chat, prompt caching, and server-side refusal fallbacks (`fallbacks:
   "default"`). Credentials come from `ANTHROPIC_API_KEY` or an `ant auth login` profile;
-  `NICEOPS_UI_MODEL` and `NICEOPS_UI_EFFORT` override the model and effort. Another vendor is a new
+  `NICEOPS_UI_MODEL` and `NICEOPS_UI_EFFORT` override the model and effort. With `--provider claude-code` each message is a `claude -p` call (resumed across the
+  conversation) with only this server attached, run from an empty directory; it uses the CLI's
+  sign-in and removes `ANTHROPIC_API_KEY` from its environment so that a subscription is charged. Another vendor is a new
   `Provider` subclass; the tools come from the MCP server either way.
 - **One tool layer.** The agent's calls and the UI's own actions both go through one MCP connection
   to `niceops_mcp`, so they share its validation, outputs and run records.

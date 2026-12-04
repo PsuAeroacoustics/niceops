@@ -1,6 +1,6 @@
 """The NICEOPS assistant UI: a local web server around the agent loop and the NICEOPS MCP server.
 
-    mcp/.venv/bin/python -m niceops_ui.app [--port 8765] [--provider anthropic|demo] [--knowledge expert]
+    mcp/.venv/bin/python -m niceops_ui.app [--port 8765] [--provider anthropic|claude-code|demo] [--knowledge expert]
 
 then open http://127.0.0.1:8765. It listens on localhost only. Sessions are logged to
 mcp/ui_sessions/<id>.jsonl.
@@ -26,6 +26,7 @@ from niceops_mcp import config, runs
 from . import geo
 from .agent import AgentSession
 from .bridge import NiceopsBridge
+from .claude_code import ClaudeCodeSession
 from .providers import ScriptedProvider, make_provider
 
 HERE = Path(__file__).resolve().parent
@@ -113,13 +114,16 @@ class NewSession(BaseModel):
 @app.post("/api/sessions")
 async def new_session(body: NewSession):
     kind = body.provider or SETTINGS["provider"]
-    try:
-        provider = DemoProvider(json.loads(json.dumps(DEMO_SCRIPT))) if kind == "demo" else make_provider(kind)
-    except Exception as e:  # e.g. no credentials
-        raise HTTPException(400, f"could not start provider {kind!r}: {e}")
-    s = AgentSession(provider, STATE["bridge"], LOG_DIR)
+    if kind == "claude-code":  # the local CLI and its sign-in (a subscription), not the API
+        s = ClaudeCodeSession(STATE["bridge"], LOG_DIR, SETTINGS["knowledge"])
+    else:
+        try:
+            provider = DemoProvider(json.loads(json.dumps(DEMO_SCRIPT))) if kind == "demo" else make_provider(kind)
+        except Exception as e:  # e.g. no credentials
+            raise HTTPException(400, f"could not start provider {kind!r}: {e}")
+        s = AgentSession(provider, STATE["bridge"], LOG_DIR)
     STATE["sessions"][s.id] = s
-    return {"session_id": s.id, "provider": provider.name, "model": getattr(provider, "model", None),
+    return {"session_id": s.id, "provider": s.provider.name, "model": getattr(s.provider, "model", None),
             "knowledge": SETTINGS["knowledge"]}
 
 
@@ -261,7 +265,7 @@ def main() -> None:
 
     ap = argparse.ArgumentParser(description="NICEOPS assistant UI (local)")
     ap.add_argument("--port", type=int, default=8765)
-    ap.add_argument("--provider", default=SETTINGS["provider"], help="anthropic (default) or demo (no model)")
+    ap.add_argument("--provider", default=SETTINGS["provider"], help="anthropic (API key, default), claude-code (the local CLI's sign-in) or demo (no model)")
     ap.add_argument("--knowledge", default=SETTINGS["knowledge"], choices=config.TIERS)
     args = ap.parse_args()
     SETTINGS.update(provider=args.provider, knowledge=args.knowledge)
