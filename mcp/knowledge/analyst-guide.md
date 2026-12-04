@@ -3,7 +3,7 @@
 > **Status: provisional, not reviewed.** Drafted by Claude from the NICEOPS documentation and
 > source for the MCP prototype. Tags: **[impl]** read from the code or observed in a run;
 > **[doc §]** stated in the named document and section; **[inference]** the draft's own reading;
-> **[SME?]** a question for a NICEOPS developer (collected in `open-questions`). Where this guide
+> **[SME?]** a question for a NICEOPS developer (collected for the developer, outside the served documents). Where this guide
 > and the documentation disagree, the documentation wins.
 
 ## What NICEOPS computes

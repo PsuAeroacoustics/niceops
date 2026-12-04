@@ -22,22 +22,15 @@ them as uncertain** **[expert]**. Read the share from the `provenance` output. F
 not record sphere origins (B407, Be206L3, EC130, RO-44, RO-66) the share is **unknown**, and the
 server says so **[fact]**.
 
-## The hover and the slow end of an approach
+## The hover
 
 **Hover noise matters only close to the landing zone or vertiport, where no one lives, so it is
 seldom relevant to community noise** **[expert]**. The East Hampton study bears this out for the hover
 dwell itself: 10 s of hover added 1.2 dB at a place 0.94 km from the pad and nothing beyond 3 km
 **[fact]** (`evals/studies/hover-east-hampton.md`).
 
-**The slow end of the approach is different and is under investigation** **[expert: "this could be a
-modeling issue we could investigate"]**. At that place 0.94 km from the pad, 73 % of the S-76D
-approach's SEL energy came from below 30 kt (the last deceleration and the hover), and **the S-76D
-database models everything below 45 kt with a copy of a measured 45 kt level pass** (no hover
-correction) **[fact]**. FIDELITY finds the S-76D over-predicts the Coyle flare and climb-out by about
-2 dB, about 3 dB below 10 deg of elevation **[fact]**. **[interpretation]** Until the investigation
-reports, flag results at places within about a kilometer of a pad that draw mostly on flight below
-45 kt as resting on that stand-in. The B407's hover was corrected with measured hovers at two rings
-(0.5-3 deg and 18-25 deg below the horizon) **[fact, MANUAL]**.
+The B407's hover was corrected with measured hovers at two rings (0.5-3 deg and 18-25 deg below the
+horizon) **[fact, MANUAL]**.
 
 ## Designing variants that can be flown
 

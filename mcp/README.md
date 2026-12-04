@@ -95,6 +95,7 @@ data directories and its run workspace; refusals come back as NICEOPS wrote them
 - `niceops_mcp/`: the server.
 - `knowledge/`: provisional analyst guidance drafted from the documentation (tier `guidance`);
   `knowledge/expert/`: guidance elicited from a NICEOPS developer (tier `expert`), with the
-  interview records in `knowledge/expert/interviews/`; `knowledge/open-questions.md`.
+  interview records in `knowledge/expert/interviews/`. The developer's open questions are in
+  `evals/open-questions.md`, outside the served documents.
 - `scenarios/`: planning scenarios at real sites from public data.
 - `evals/`: cases, runner, reference runs, studies, observations and results.

@@ -242,12 +242,15 @@ For the next stage of the prototype:
    asking good questions can be scored.
 4. **Repetitions and a second model** (e.g. Sonnet 5.5) to separate the model's capability from the
    knowledge's contribution.
-5. **Developer review** of the expert documents, the open questions (`knowledge/open-questions.md`)
+5. **Developer review** of the expert documents, the open questions (`evals/open-questions.md`, moved out of
+   the served knowledge after it leaked a rubric answer)
    and the grades, to turn provisional guidance into reviewed guidance.
 
 For NICEOPS (reported, not changed here):
 
-6. Fix the `Physics:` line under `--plate_table`; record `condition_origin` in the five 2017
+6. Model the S-76D's slow flight (below 45 kt) from measured data rather than a copy of a 45 kt level pass:
+   below 10 deg elevation the Coyle over-prediction grows with the share drawn from that copy (harness
+   `coyle2019/slow_share.md`). Fix the `Physics:` line under `--plate_table`; record `condition_origin` in the five 2017
    databases that lack it; add a header line to `arrays/coyle_approach.csv`; warn when the vehicle
    file's air is used; add a database envelope summary to the CLI.
 

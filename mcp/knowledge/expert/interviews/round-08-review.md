@@ -71,3 +71,11 @@ interprets it."
 **Q.** (b) May the agent propose cited climatology when the planner has none? **A.** "We should use the
 best data available. If nothing is available, which seems unlikely, we could fall back to a standard
 atmosphere."
+
+## After the Coyle check
+
+**Q.** On the held-out Coyle approaches below 10 deg of elevation, the over-prediction grows with the
+share of exposure from the S-76D's synthesized hover spheres (a copy of a 45 kt level pass). How
+should the agent use this? (Suggested: say the level is probably over-predicted there and treat
+differences as unresolved.)
+**A.** "Let's not mention it. We can try to address this later with a modeling improvement."
