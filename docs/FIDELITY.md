@@ -3136,6 +3136,27 @@ corrugation's own s(f), computed from its profile and not fitted, the error come
 `--facade_scattering_spectrum`. The source is not omnidirectional above about 500 Hz and is
 calibrated in other directions, which has not been measured here.
 
+### Operational checks
+
+`niceops_procedure --flight_check`'s power build-up ([THEORY §12](THEORY.md#12-operational-checks-of-a-procedure)),
+run with the Robinson flight manuals' rotor geometry and the type certificates' power ratings, against
+the manuals' autorotation figures (gross weight assumed at its maximum, since the manuals do not state
+it, so these bracket the model rather than pin it):
+
+| Point | Model / published |
+| --- | --- |
+| R44, minimum rate of descent, 55 kt | 0.92 |
+| R66, minimum rate of descent, 60 kt | 1.00 |
+| R44, best glide ratio, 90 kt (90 % rotor speed) | 1.48 |
+| R66, best glide ratio, 90 kt (90 % rotor speed) | 1.26 |
+
+At low speed it matches; at 90 kt the glide is too flat, by the power it leaves out there
+(nonuniform inflow, compressibility, the fuselage's real drag polar), which matching the glide
+would take as about twice the drag area fitted from pitch attitudes. The checks are for approaches
+and steep descents: above about 90 kt a torque margin reads optimistic and negative power is flagged
+early. Over the 2017 test runs the same build-up puts the climbs at 74–99 % of takeoff power and the
+approaches and descents under 70 %, and no run within 1.5 times the vortex-ring boundary.
+
 ## Sensitivity studies
 
 **Terrain slope.** A 1–3° slope along the path changes the grazing angle by the slope. Through

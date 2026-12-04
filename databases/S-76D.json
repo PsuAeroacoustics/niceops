@@ -2,12 +2,16 @@
     "Main Rotor": {
         "radius": "6.705",
         "tip speed": "220.0",
-        "blades": "4"
+        "blades": "4",
+        "solidity": "0.075",
+        "inertia": "2230",
+        "maximum rotor speed": "107.6"
     },
     "Tail Rotor": {
         "radius": "1.22",
         "tip speed": "193.55",
-        "blades": "4"
+        "blades": "4",
+        "solidity": "0.21"
     },
     "Atmosphere": {
         "density": "1.225",

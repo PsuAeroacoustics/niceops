@@ -543,9 +543,14 @@ def _last_position(track: Path) -> tuple[float, float]:
 
 def create_procedure(name: str, procedure: dict, check_database: str | None = None,
                      vehicle: str | None = None, units: str = "ft", check_options: dict | None = None,
-                     end_at: dict | None = None) -> dict:
+                     end_at: dict | None = None, flight_check: bool | None = None,
+                     check_tailwind: str | None = None, check_winds: list[str] | None = None) -> dict:
     """With end_at = {lat, lon}, the procedure is flown once, then its start is moved so that the
-    track ends there: a horizontal translation of the whole flight, nothing else changed."""
+    track ends there: a horizontal translation of the whole flight, nothing else changed.
+
+    flight_check (default: on whenever a vehicle is given) runs niceops_procedure --flight_check:
+    vortex ring state, engine power and rotor overspeed, in calm air and a tailwind on the final
+    course (check_tailwind, default 10kt) and each of check_winds ("SPEED,DIRECTION")."""
     import copy
     import math
     if end_at is not None:
@@ -568,12 +573,24 @@ def create_procedure(name: str, procedure: dict, check_database: str | None = No
     track = d / f"{slug}.csv"
     src.write_text(json.dumps(procedure, indent=2))
     argv = [str(config.niceops_binary("niceops_procedure")), str(src), "-o", str(track), "--units", units]
+    if flight_check is None:
+        flight_check = vehicle is not None
+    if flight_check and not vehicle:
+        raise RunRequestError("flight_check needs a vehicle file: the checks need the rotor, the mass and the air density")
+    if (check_tailwind or check_winds) and not flight_check:
+        raise RunRequestError("check_tailwind and check_winds shape the flight check, which is off")
     if check_database:
         argv += ["--check", str(resolve_input(check_database))]
-        if vehicle:
-            argv += ["--vehicle", str(resolve_input(vehicle))]
         for k, v in (check_options or {}).items():
             argv += _argv_for(_normalize_key(k), v)
+    if vehicle and (check_database or flight_check):
+        argv += ["--vehicle", str(resolve_input(vehicle))]
+    if flight_check:
+        argv += ["--flight_check"]
+        if check_tailwind is not None:
+            argv += ["--check_tailwind", str(check_tailwind)]
+        for w in check_winds or []:
+            argv += ["--check_wind", str(w)]
     proc = subprocess.run(argv, cwd=config.REPO, capture_output=True, text=True, timeout=120)
     text = proc.stdout + proc.stderr
     lines = [_TIMESTAMP.sub("", l) for l in text.splitlines() if l.strip()]
@@ -582,6 +599,10 @@ def create_procedure(name: str, procedure: dict, check_database: str | None = No
         "output": lines,
         "procedure_file": catalog.rel(src),
     }
+    if flight_check and proc.returncode != 0 and any("The procedure is refused" in l for l in lines):
+        result["refused"] = True
+        result["note"] = ("The flight check refused the procedure and no track was written. Change the segments "
+                          "it names (a shallower or faster descent, a gentler deceleration) and try again.")
     if proc.returncode == 0 and track.exists():
         result["track"] = catalog.rel(track)
         result["track_summary"] = summarize_wgs84_track(track, units)

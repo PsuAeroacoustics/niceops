@@ -292,6 +292,7 @@ add_library(niceops_core STATIC
   src/sphere_energy.cpp
   src/state_condition.cpp
   src/procedure.cpp
+  src/flight_checks.cpp
   src/operations.cpp
   ${NICEOPS_GPU_SOURCE}
   src/gpu/band_energy.cpp
@@ -365,6 +366,7 @@ add_executable(niceops_unit_tests
   tests/test_manifest.cpp
   tests/test_contour.cpp
   tests/test_procedure.cpp
+  tests/test_flight_checks.cpp
   tests/test_iota.cpp
   tests/test_sphere_database.cpp
   tests/test_near_field.cpp
@@ -808,6 +810,19 @@ add_test(NAME procedure_check_refuses_wrong_vehicle COMMAND niceops_procedure te
 set_tests_properties(procedure_check_refuses_wrong_vehicle PROPERTIES PASS_REGULAR_EXPRESSION "Vehicle main rotor tip speed disagrees: databases/S-76D.json gives 220 m/s.*so the run is refused")
 add_test(NAME procedure_check_needs_vehicle COMMAND niceops_procedure tests/data/procedure_envelope.json -o integrated/procedure_envelope_nov.csv --check databases/B407_fixed_load_factor.nod WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(procedure_check_needs_vehicle PROPERTIES PASS_REGULAR_EXPRESSION "No vehicle file was given.*records no vehicle at its root: give one")
+# niceops_procedure --flight_check: the shipped approach passes, checked in calm air and a 10 kt tailwind on
+# its final course (180 after its 30-degree turn); a 60-degree descent at 15 kt sinks at 0.6 v_h and is refused
+# for the vortex ring state, with no track written.
+add_test(NAME procedure_flight_check COMMAND niceops_procedure tests/data/procedure_approach.json -o integrated/procedure_flight_check.csv --flight_check --vehicle databases/B407.json WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(procedure_flight_check PROPERTIES PASS_REGULAR_EXPRESSION "Flight check in calm air:\n  vortex ring state: closest 1\\.85 of the boundary[^\n]*\n  engine power: lowest 0\\.05 of hover power.*at or below zero: none; highest 0\\.79 of takeoff power.*Flight check in a 10 kt tailwind on the final course \\(180 deg\\).*Wrote integrated/procedure_flight_check\\.csv")
+add_test(NAME procedure_flight_check_refuses_vortex_ring COMMAND niceops_procedure tests/data/procedure_vortex_ring.json -o integrated/procedure_vortex_ring.csv --flight_check --vehicle databases/B407.json WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(procedure_flight_check_refuses_vortex_ring PROPERTIES PASS_REGULAR_EXPRESSION "The procedure is refused: in calm air it enters the vortex ring state \\(t = [0-9.]+-[0-9.]+ s\\).*No track was written")
+add_test(NAME procedure_flight_check_needs_vehicle COMMAND niceops_procedure tests/data/procedure_approach.json -o integrated/procedure_flight_check_nov.csv --flight_check WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(procedure_flight_check_needs_vehicle PROPERTIES PASS_REGULAR_EXPRESSION "--flight_check needs --vehicle")
+# A 12-degree descent at 110 kt into a 3 kt/s deceleration needs negative engine power for 35 s: B407's rotor
+# (950 kg m^2) reaches its 107 % power-off limit 4.4 s in, and the procedure is refused.
+add_test(NAME procedure_flight_check_refuses_overspeed COMMAND niceops_procedure tests/data/procedure_overspeed.json -o integrated/procedure_overspeed.csv --flight_check --vehicle databases/B407.json WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(procedure_flight_check_refuses_overspeed PROPERTIES PASS_REGULAR_EXPRESSION "The procedure is refused: in calm air its negative engine power would overspeed the rotor past the 107 % power-off limit at t = 14\\.4 s, 4\\.4 s after the surplus began")
 # A database that records its whole vehicle at the root supplies it to a run given no -v
 # (choose_vehicle): the S-76D's own numbers give the -v run's footprint to the bit (at one
 # --temperature, since the database's air is its own), a lighter

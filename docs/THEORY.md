@@ -3251,6 +3251,72 @@ than for SEL.
   a shadow unless `--scattering` is given (§8.1).
 - **Coupling between wind and the source condition** beyond the speed reference (§2.1).
 
+## 12. Operational checks of a procedure
+
+`niceops_procedure --flight_check` (MANUAL, Companion tools) checks each flown state for the vortex
+ring state, the engine power it needs and the rotor speed that negative power would drive. Each
+check is made in calm air and in each wind asked for; the air velocity is the flown ground velocity
+less the wind, $\mathbf{v} = \mathbf{v}_g - \mathbf{w}$, uniform with height.
+
+**Thrust and disc.** The acceleration $\mathbf{a}$ is the central difference of the flown
+velocities. The rotor's thrust balances inertia, weight and the fuselage's drag:
+
+$$\mathbf{T} = m(\mathbf{a} - \mathbf{g}) + \tfrac12 \rho f |\mathbf{v}|\,\mathbf{v},$$
+
+with $f$ the effective flat-plate area (`Vehicle.drag`). The disc is normal to $\mathbf{T}$; the
+air's components through it and along it are $V_z = \mathbf{v}\cdot\hat{\mathbf{T}}$ (climb
+positive) and $V_x = \sqrt{|\mathbf{v}|^2 - V_z^2}$, made non-dimensional by the hover induced
+velocity at that thrust, $v_h = \sqrt{T/(2\rho A)}$: $X = V_x/v_h$, $Z = V_z/v_h$.
+
+**Vortex ring state.** The boundary is the ellipse through Johnson's corners [83]: $Z$ from $-0.45$ to $-1.5$, and $X$ up to $0.95$ at its middle,
+
+$$\eta = \sqrt{(X/0.95)^2 + \big((Z + 0.975)/0.525\big)^2}.$$
+
+$\eta \le 1$ is inside, and refuses the procedure; $\eta$ up to `--vortex_ring_margin` (default
+1.3) is reported.
+
+**Induced velocity.** $\lambda = v_i/v_h$ is Glauert's relation,
+$\lambda^2\big(X^2 + (Z + \lambda)^2\big) = 1$, taking its largest positive root (the normal working
+state), or below $Z = -2$ its smallest (the windmill-brake state). For $X < 1$ and $-2 < Z < 0$,
+where momentum theory has no valid solution, it is blended linearly in $X$ into Leishman's
+empirical curve [84] with its induced-power factor divided out:
+
+$$\lambda = (1 - X)\,\frac{1.15 - 1.125 Z - 1.372 Z^2 - 1.718 Z^3 - 0.655 Z^4}{1.15} + X\,\lambda_G.$$
+
+**Power.** The main rotor's power is
+
+$$P_{mr} = \kappa T \lambda v_h + \frac{\sigma C_{d0}}{8} \rho A V_t^3 (1 + 4.65\mu^2) + \tfrac12 \rho f |\mathbf{v}|^3 + W v_{up} + m\,\mathbf{a}\cdot\mathbf{v},$$
+
+with $\kappa = 1.15$, $C_{d0} = 0.008$, $\mu = V_x/V_t$ and $\sigma$ the solidity. The last two terms are
+the rates of change of potential and kinetic energy. The tail rotor reacts the main rotor's torque:
+its thrust is $|P_{mr}|/(\Omega \ell)$, $\ell$ the tail arm (`Tail Rotor.arm`, or $R + r + 0.3$ m), and
+its power the same induced (Glauert, in edgewise flow at the horizontal airspeed) and profile build-up,
+the induced part divided by $\sqrt2$ for a ducted fan. The fin's side force is not credited. The
+engine's power adds 4 % of the rotors' power for the gearboxes and shafting, and accessories at 1.5 %
+of the rotors' hover power:
+
+$$P_e = P_{rotors} + \Big(\frac{1}{0.96} - 1\Big)|P_{rotors}| + 0.015\,P_{rotors,hover}.$$
+
+The build-up neglects nonuniform inflow, compressibility, blade stall and the fuselage's real drag
+polar, all of which grow with speed: it reads low at high speed, and is meant for approaches and steep
+descents.
+
+**Rotor speed.** The engine drives the rotor through a freewheeling clutch, and the tail rotor,
+gearboxes and accessories are on the rotor's side of it, so when $P_e < 0$ the governor cannot absorb
+the surplus and the rotor speeds up. The surplus energy integrates as
+
+$$E_{n} = \max\big(0,\ E_{n-1} - P_{e,n}\,\Delta t\big), \qquad \frac{\Omega}{\Omega_0} = \sqrt{1 + \frac{2E}{I\Omega_0^2}},$$
+
+with $I$ the main rotor's polar moment of inertia (`Main Rotor.inertia`): once power is needed again,
+the surplus pays for it before the engine does. A rotor speed past the power-off (autorotation) limit
+(`Main Rotor.maximum rotor speed`) refuses the procedure: with the engine at idle the rotor is in the
+power-off regime, and the 206L, 407 and UH-1 govern at the top of their power-on range, so a power-on
+limit would refuse any negative power at all. A steady deficit $P$ reaches it in
+
+$$t = \frac{\tfrac12 I\Omega_0^2\big((\Omega_{max}/\Omega_0)^2 - 1\big)}{|P|},$$
+
+which is the time scale of "sustained" negative power: no fixed duration is assumed.
+
 ## References
 
 1. Greenwood, E., "Fundamental Rotorcraft Acoustic Modeling from Experiments (FRAME)," Ph.D. Dissertation, Dept. of Aerospace Engineering, University of Maryland, College Park, MD, 2011. http://hdl.handle.net/1903/11518
@@ -3335,3 +3401,5 @@ than for SEL.
 80. Atkinson, F. V., "On Sommerfeld's Radiation Condition," *Philosophical Magazine*, Series 7, Vol. 40, No. 305, 1949, pp. 645–651.
 81. Wilcox, C. H., "A Generalization of Theorems of Rellich and Atkinson," *Proceedings of the American Mathematical Society*, Vol. 7, No. 2, 1956, pp. 271–276.
 82. Shirey, J. S., Brentner, K. S., and Chen, H.-N., "A Validation Study of the PSU-WOPWOP Rotor Noise Prediction System," AIAA Paper 2007-1240, 45th AIAA Aerospace Sciences Meeting, Reno, NV, January 2007.
+83. Johnson, W., "Model for Vortex Ring State Influence on Rotorcraft Flight Dynamics," NASA/TP-2005-213477, December 2005.
+84. Leishman, J. G., *Principles of Helicopter Aerodynamics*, 2nd ed., Cambridge University Press, 2006.

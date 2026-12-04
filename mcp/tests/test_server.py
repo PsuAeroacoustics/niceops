@@ -144,3 +144,17 @@ def test_places_run_beside_the_grid_in_niceops_frame():
     with pytest.raises(runs.RunRequestError, match="not both"):
         runs.run_analysis("x", database="databases/B407_fixed_load_factor.nod", tracks=[proc["track"]],
                           vehicle="databases/B407.json", observers="arrays/coyle_approach.csv", places=places)
+
+
+def test_flight_check_refuses_the_vortex_ring_state():
+    import json
+    steep = json.loads((runs.config.REPO / "tests/data/procedure_vortex_ring.json").read_text())
+    r = runs.create_procedure("vrs", steep, vehicle="databases/B407.json")
+    assert r["exit_status"] != 0 and r.get("refused") and "track" not in r
+    assert any("vortex ring state" in line for line in r["output"])
+    ok = runs.create_procedure("level", _procedure(40.8), vehicle="databases/B407.json")
+    assert ok["exit_status"] == 0 and any(line.startswith("Flight check in calm air") for line in ok["output"])
+    off = runs.create_procedure("vrs-off", steep, vehicle="databases/B407.json", flight_check=False)
+    assert off["exit_status"] == 0 and "track" in off
+    with pytest.raises(runs.RunRequestError, match="needs a vehicle"):
+        runs.create_procedure("x", steep, flight_check=True)

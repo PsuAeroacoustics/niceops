@@ -122,10 +122,13 @@ def write_input_file(kind: Annotated[str, Field(description="operations | observ
 def create_procedure(name: Annotated[str, Field(description="a short name for the procedure and its track")],
                      procedure: Annotated[dict[str, Any], Field(description="the procedure: {start: {...}, segments: [...], limits?: {...}, step_s?}, as niceops_procedure reads it")],
                      check_database: Annotated[str | None, Field(description="a .nod database: report the states it would clamp or hold")] = None,
-                     vehicle: Annotated[str | None, Field(description="vehicle file for the check")] = None,
+                     vehicle: Annotated[str | None, Field(description="vehicle file for the checks; with one, the flight check runs unless flight_check is false")] = None,
                      units: Annotated[str, Field(description="ft or m: the unit of the written track")] = "ft",
                      check_options: Annotated[dict[str, Any] | None, Field(description="other niceops_procedure options, e.g. max_load_factor")] = None,
-                     end_at: Annotated[dict[str, float] | None, Field(description="{lat, lon}: move the start so that the flight ends here (a horizontal translation)")] = None) -> dict:
+                     end_at: Annotated[dict[str, float] | None, Field(description="{lat, lon}: move the start so that the flight ends here (a horizontal translation)")] = None,
+                     flight_check: Annotated[bool | None, Field(description="check the vortex ring state, engine power and rotor overspeed (default: on when a vehicle is given)")] = None,
+                     check_tailwind: Annotated[str | None, Field(description="tailwind on the final course for the flight check, e.g. '10kt' (the default) or '0kt'")] = None,
+                     check_winds: Annotated[list[str] | None, Field(description="other winds for the flight check, each 'SPEED,DIRECTION' (e.g. '15kt,270', the bearing it blows from)")] = None) -> dict:
     """Fly a procedure into a WGS84 track with niceops_procedure, and optionally check it against
     a database. Returns the tool's output verbatim, the track's path and a summary of it.
 
@@ -147,8 +150,15 @@ def create_procedure(name: Annotated[str, Field(description="a short name for th
     start.alt is on the track's datum (what niceops takes --ground_elevation off); ground_alt is
     the ground on that datum (default 0), below which a segment is refused. Speeds are ground
     speeds in calm air and course is a compass bearing.
+
+    With a vehicle, the flight check runs in calm air and in a 10 kt tailwind on the final course:
+    a procedure that enters the vortex ring state, or whose negative engine power would overspeed
+    the rotor, is refused ("refused": true, no track). Steep or slow descents and hard
+    decelerations are what it catches; report its warnings (near the vortex ring state, power
+    near zero or near takeoff power) with the result.
     """
-    return runs.create_procedure(name, procedure, check_database, vehicle, units, check_options, end_at)
+    return runs.create_procedure(name, procedure, check_database, vehicle, units, check_options, end_at,
+                                 flight_check, check_tailwind, check_winds)
 
 
 @mcp.tool()

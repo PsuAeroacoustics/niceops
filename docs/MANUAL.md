@@ -419,8 +419,8 @@ clock of its own, so `-D`, `--lden_file`, `--cnel_file` and the period levels re
 
 ### Vehicle file
 
-JSON; values may be numbers or numeric strings. Other keys (the tail rotor, blade counts) are
-ignored. For example:
+JSON; values may be numbers or numeric strings. A run ignores other keys (the tail rotor, blade
+counts); `niceops_procedure --flight_check` reads the performance keys below. For example:
 
 ```json
 { "Main Rotor": { "radius": "6.705", "tip speed": "220.0" },
@@ -438,6 +438,17 @@ ignored. For example:
 | `Atmosphere.pressure` | kPa. Optional; if absent, ρRT from the file's own density and temperature, not a standard day, since a file's density and temperature need not be an ISA pair. |
 | `Atmosphere.relative humidity` | Percent. Optional, but a spectral run needs a humidity from some source. |
 | `Vehicle.drag` | Effective flat-plate drag area, m². Optional; a run does not use it. It is what panam calls `drag`, fitted from a level speed sweep's pitch attitudes ([FIDELITY](FIDELITY.md#effective-flat-plate-drag-area)); the AW139, B205 and S-76D files' 1.2 is a placeholder, not a fit. |
+| `Main Rotor.solidity` | Blade area over disc area. Optional; for `--flight_check`'s power. |
+| `Main Rotor.inertia` | Polar moment of inertia of the main rotor, kg m². Optional; for `--flight_check`'s rotor speed. |
+| `Main Rotor.maximum rotor speed` | The power-off (autorotation) limit, percent of 100 % rotor speed (above 100). Optional; for `--flight_check`'s rotor speed. With the engine unable to absorb power the rotor is in the power-off regime, and many types govern at the top of their power-on range. |
+| `Tail Rotor.radius`, `.tip speed`, `.solidity` | m, m/s and blade area over disc area. Optional; without all three, `--flight_check` leaves the tail rotor out of the power. |
+| `Tail Rotor.arm` | m, main rotor shaft to tail rotor hub. Optional; R + r + 0.3 m if absent. |
+| `Tail Rotor.ducted` | `true` for a fan in a fin (Fenestron). Optional; default `false`. |
+| `Vehicle.takeoff power` | kW, the takeoff (5-minute) rating as the transmission or engine limits it. Optional; `--flight_check` reports power against it. |
+
+The performance keys in the shipped `B407.json` and `S-76D.json` are estimates: solidities from
+typical chords, rotor inertias scaled from published autorotative indices, and the type certificates'
+rotor-speed limits and (B407) takeoff power.
 
 C<sub>T</sub> always takes `density`. The temperature, pressure and humidity are the spectral
 path's air, which `--temperature`, `--pressure` and `--humidity` override.
@@ -1946,6 +1957,26 @@ refused:
   niceops refuses it, and `--accept_vehicle_mismatch` maps the states anyway. The procedure is calm, so the database's speed reference makes
   no difference. How much of the footprint those states carry is what `--provenance_file`
   reports.
+- **`--flight_check --vehicle VEHICLE`** checks the flown states before the track is written: how
+  close they come to the vortex ring state, the engine power they need and, where it goes negative,
+  the rotor speed it drives with the engine unable to absorb it ([THEORY §12](THEORY.md#12-operational-checks-of-a-procedure)).
+  Each check is made in calm air, in a tailwind on the final course (`--check_tailwind`, default
+  `10kt`; `0kt` leaves it out) and in each `--check_wind SPEED,DIRECTION` (the bearing it blows
+  from; repeatable). The report gives the closest approach to the vortex-ring boundary as a
+  multiple of it, the stretches within `--vortex_ring_margin` (default 1.3) of it, the lowest and
+  highest engine power as fractions of hover power and of `Vehicle.takeoff power`, the stretches at
+  or below zero power, and the highest rotor speed.
+  - **Refused**, with no track written (exit 2): a procedure that enters the vortex ring state, or
+    whose negative power would drive the rotor past `Main Rotor.maximum rotor speed`, in any of the
+    winds checked. How long negative power may last is not fixed: it is the rotor's kinetic energy
+    to the limit over the power to be absorbed: under a second to a few seconds, depending on the rotor and the deficit.
+  - **Skipped**, and said so: the power without `Main Rotor.solidity` and `Vehicle.drag`, the rotor
+    speed without `Main Rotor.inertia` and `Main Rotor.maximum rotor speed`, and the tail rotor
+    without its radius, tip speed and solidity.
+  - **Limits.** The power is a momentum and blade-element estimate for approaches and steep descents.
+    It reads low at high speed, so a torque margin there is optimistic and negative power is
+    flagged early ([FIDELITY](FIDELITY.md#operational-checks)). The wind is uniform with height,
+    and the checks are of the procedure as designed, not of a pilot's corrections to it.
 
 ### `niceops_propagation_table`
 

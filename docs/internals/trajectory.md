@@ -171,6 +171,21 @@ left of travel; converted at the `--units` seam). The equations are in
   as niceops does, after the same vehicle check (`check_vehicle`). A copy of either would drift;
   `procedure_check_agrees_with_niceops` pins its counts to niceops's own warnings on the same
   track, and `procedure_check_refuses_wrong_vehicle` the refusal.
+- **`--flight_check` is `src/flight_checks.{hpp,cpp}`**, the same equations as the validation
+  harness's `flight/as_flown.py`; `test_flight_checks.cpp` pins `induced_velocity_ratio` to the
+  harness's values at 1e-9. Things to keep:
+  - The induced velocity's roots are bracketed on a scan and bisected, not found by Newton: near
+    Z = -2 the two lower roots merge and Newton from a fixed start lands on either.
+  - The rotor-speed check integrates surplus energy, clipped at zero, instead of counting seconds
+    of negative power. A fixed duration (3 s was proposed) has no physical basis: the time to the
+    limit is the rotor's energy margin over the deficit, so a heavy rotor and a light one differ by
+    a factor of several, and a stretch of positive power between two negative ones pays back the
+    first.
+  - Transmission losses take |P|: a rotor driving the gearboxes backward loses to them as well, so
+    negative power is absorbed slightly faster, not slower.
+  - It checks the procedure as designed. A pilot holds rotor speed by raising collective, which
+    changes the path flown; that is why overspeed refuses rather than warns.
+  - The track is not written when a check refuses: a refused procedure must not reach a footprint.
 
 ## Trajectory class
 

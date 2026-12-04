@@ -13,17 +13,27 @@
 // (state_condition, Database::blend_at), reporting the states the database
 // clamps on each axis or holds at a load-factor limit, and when: a procedure
 // can be tuned to its database before any acoustics are run.
+//
+// --flight_check --vehicle VEHICLE checks the flown states in calm air and in
+// each --check_wind and --check_tailwind (src/flight_checks.hpp): how close they
+// come to the vortex ring state, the engine power they need, and whether negative
+// power would overspeed the rotor.  A procedure that enters the vortex ring state,
+// or would overspeed the rotor, is refused and no track is written.
 
 #include <CLI/CLI.hpp>
 
 #include <array>
+#include <cmath>
+#include <limits>
 #include <cstdio>
 #include <exception>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "atmosphere_profile.hpp"
 #include "condition_selection.hpp"
+#include "flight_checks.hpp"
 #include "procedure.hpp"
 #include "sphere_database.hpp"
 #include "state_condition.hpp"
@@ -107,6 +117,39 @@ void check_envelope(const std::string& track, LengthUnit unit, const std::string
 
 }
 
+// The winds the flight check is made in: calm air, each --check_wind, and a
+// tailwind on the final course (the course of the last moving state).
+std::vector<CheckWind> check_winds(const std::vector<ProcedureState>& states, const std::vector<std::string>& winds,
+        const std::string& tailwind)
+{
+    std::vector<CheckWind> result {CheckWind {"calm air", 0.0, 0.0}};
+    char label[128];
+    for (const auto& text : winds)
+    {
+        const auto w = parse_surface_wind(text, meters);
+        const double toward = (w.direction + 180.0) * deg_to_rad;
+        std::snprintf(label, sizeof label, "a %.0f kt wind from %.0f deg", w.speed / knot, w.direction);
+        result.push_back({label, w.speed * std::sin(toward), w.speed * std::cos(toward)});
+    }
+    const auto w = parse_surface_wind(tailwind + ",0", meters);
+    if (w.speed > 0.0)
+    {
+        double course = std::numeric_limits<double>::quiet_NaN();
+        for (auto s = states.rbegin(); s != states.rend(); ++s)
+            if (std::hypot(s->east, s->north) > 1.0)
+            {
+                course = std::atan2(s->east, s->north);
+                break;
+            }
+        if (!std::isfinite(course))
+            input_error("--check_tailwind: the procedure never moves, so it has no final course.");
+        std::snprintf(label, sizeof label, "a %.0f kt tailwind on the final course (%.0f deg)", w.speed / knot,
+                std::fmod(course / deg_to_rad + 360.0, 360.0));
+        result.push_back({label, w.speed * std::sin(course), w.speed * std::cos(course)});
+    }
+    return result;
+}
+
 } // namespace
 
 int main(int argc, char* argv[])
@@ -134,6 +177,24 @@ int main(int argc, char* argv[])
     app.add_flag("--accept_vehicle_mismatch", accept_vehicle_mismatch,
             "For --check: map the states through a vehicle file that disagrees with the database, "
             "as niceops's --accept_vehicle_mismatch.");
+    bool flight_check = false;
+    std::vector<std::string> check_wind;
+    std::string check_tailwind = "10kt";
+    FlightCheckOptions flight_options;
+    app.add_flag("--flight_check", flight_check,
+            "Check the flown states for the vortex ring state, engine power and rotor overspeed, in calm air "
+            "and in each --check_wind and --check_tailwind; a procedure that enters the vortex ring state or "
+            "would overspeed the rotor is refused. Needs --vehicle.");
+    app.add_option("--check_wind", check_wind,
+            "For --flight_check: a uniform wind, SPEED,DIRECTION (12kt or 6.2mps, and the bearing it blows "
+            "from). May be repeated.");
+    auto* tailwind_option = app.add_option("--check_tailwind", check_tailwind,
+            "For --flight_check: a tailwind on the final course, SPEED (default 10kt; 0kt checks calm air "
+            "and the --check_wind winds only).");
+    app.add_option("--vortex_ring_margin", flight_options.vortex_ring_margin,
+            "For --flight_check: report states within this multiple of Johnson's vortex-ring boundary "
+            "(default 1.3; 1 is the boundary).")
+            ->check(CLI::Range(1.0, 10.0));
     CLI11_PARSE(app, argc, argv);
     // The database and track readers narrate at info; the tool's own report
     // is on stdout.
@@ -143,6 +204,29 @@ int main(int argc, char* argv[])
         const auto procedure = read_procedure(input);
         const auto states = fly(procedure);
         const LengthUnit unit = unit_name == "m" ? meters : feet;
+        if (!flight_check && (!check_wind.empty() || tailwind_option->count() > 0))
+            input_error("--check_wind and --check_tailwind shape --flight_check, which is not given.");
+        if (flight_check)
+        {
+            if (vehicle.empty())
+                input_error("--flight_check needs --vehicle: the checks need the rotor, the mass and the air density.");
+            const auto performance = read_performance(vehicle);
+            std::vector<std::string> reasons;
+            for (const auto& wind : check_winds(states, check_wind, check_tailwind))
+            {
+                const auto result = check_flight(states, performance, wind);
+                std::printf("%s", describe(result, flight_options).c_str());
+                for (auto& r : refusals(result))
+                    reasons.push_back(std::move(r));
+            }
+            if (!reasons.empty())
+            {
+                std::string joined;
+                for (std::size_t k = 0; k < reasons.size(); k++)
+                    joined += (k ? "; " : "") + reasons[k];
+                input_error("The procedure is refused: ", joined, ". No track was written.");
+            }
+        }
         write_procedure_track(output, states, unit);
         std::printf("Wrote %s: %zu states over %.1f s.\n", output.c_str(), states.size(),
                 states.empty() ? 0.0 : states.back().t);
