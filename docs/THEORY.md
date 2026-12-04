@@ -3317,6 +3317,63 @@ $$t = \frac{\tfrac12 I\Omega_0^2\big((\Omega_{max}/\Omega_0)^2 - 1\big)}{|P|},$$
 
 which is the time scale of "sustained" negative power: no fixed duration is assumed.
 
+### 12.1 Vehicle performance estimates
+
+The shipped vehicle files' performance keys are estimates, made the same way for every type so that
+the checks are comparable across aircraft. Manufacturers publish neither rotor inertia nor solidity for
+these types, and the checks are meant to catch procedures well outside safe practice, not to certify
+margins. Each estimate's basis, and what an error in it does to the checks:
+
+- **Rotor, air and weight.** The main and tail rotor radius and tip speed, the air density and
+  temperature, and the weight are those of the panam `vehicle.cfg` each sphere database was built
+  from, so the flight check and the noise run see the same aircraft. The weight is a representative
+  test weight, not the maximum.
+- **Drag area $f$.** The level-flight fit from pitch attitudes ([FIDELITY](FIDELITY.md#effective-flat-plate-drag-area)),
+  where the 2017 test data cover the type. The AW139, B205 and S-76D keep a 1.2 m² placeholder. A low
+  $f$ makes the power read low at speed, which flags negative power early and leaves a torque margin
+  optimistic there.
+- **Main rotor solidity** $\sigma = N c / (\pi R)$, from the blade chord: the flight manuals' for the
+  Robinsons (the mean of their tapered chord), typical published chords for the others. Where no
+  chord is known (AW139), from the blade loading at maximum gross weight: across the types whose
+  chords are known, $C_T/\sigma$ at maximum gross weight in sea-level standard air is
+  $0.072 \pm 0.008$, so $\sigma = C_{T,\max}/0.072$. Profile power is linear in $\sigma$: a 10 %
+  error in it moves hover power by 2–3 %.
+- **Tail rotor solidity**, likewise from chords. The EC130 B4's Fenestron is taken as a ducted fan of
+  10 blades (the type certificate's count) and solidity 0.40; its radius is panam's, itself an
+  estimate.
+- **Rotor inertia $I$.** None is published for these types. It is read from the autorotative-energy
+  plot of Fradenburgh [85] and Leishman [84] as replotted by Scaramuzzino et al. [86],
+  $I\Omega^2/(2W)$ against disc loading, at each type's own point (206B, AS350, S-76), or scaled from a
+  neighbor at constant rotor-to-gross-mass ratio, $I \propto W R^2$ (R44 and R66 from the R22; 407
+  from the AS350's composite rotor; B205 from the UH-1B's published 1660 slug ft²; AW139 from the
+  S-76). Two checks hold: the plot gives the AH-1's published 2800 slug ft², and the R22's point
+  gives its maximum weight. The time to an overspeed is proportional to $I$, and the estimates are
+  uncertain by about ±25 % (plot points) to ±40 % (scaled).
+- **Power-off rotor-speed limit**, from the type certificates' [87] power-off maximum as a percentage of
+  their 100 % rotor speed; the B205's from the UH-1H operator's limits (339 of 324 rpm), and the AW139's
+  110 % from a secondary source. The time to the limit scales with $(\Omega_{max}/\Omega_0)^2 - 1$, so the
+  limit matters as much as $I$: 105 % gives half the margin of 110 %.
+- **Takeoff power**, the type certificate's takeoff rating, the transmission's where it is the lower
+  (206L-3, 407, B205). The twins' all-engine transmission limits were not established, so the AW139
+  and S-76D files give none and their torque margin is not reported.
+- **Tail arm** $\ell = R + r + 0.3$ m for every type. The tail rotor takes 3–11 % of hover power, so
+  a 10 % error in $\ell$ moves the total by under 1 %.
+
+| File | $\sigma$ | $\sigma_{tr}$ | $I$, kg m² (range) | Power-off limit | Takeoff power, kW | $f$, m² |
+| --- | --- | --- | --- | --- | --- | --- |
+| `RO-44.json` | 0.033 | 0.112 | 350 (250–480) | 108 % | 182.7 | 0.404 |
+| `RO-66.json` | 0.038 | 0.117 | 400 (280–550) | 106 % | 201.3 | 0.381 |
+| `Be206L3.json` | 0.037 | 0.10 | 1000 (850–1150) | 107 % | 324.4 | 0.694 |
+| `B407.json` | 0.065 | 0.12 | 950 (700–1300) | 107 % | 502.6 | 0.67 |
+| `AS350.json` (B3) | 0.063 | 0.13 | 950 (800–1150) | 111 % | 535 | 1.05 |
+| `EC130.json` (B4) | 0.063 | 0.40, ducted | 950 (800–1150) | 111 % | 536 | 0.747 |
+| `B205.json` | 0.046 | 0.105 | 2900 (2300–3700) | 105 % | 820.3 | 1.2 (placeholder) |
+| `S-76D.json` | 0.075 | 0.21 | 2230 (1800–3000) | 115 % | — | 1.2 (placeholder) |
+| `AW139.json` | 0.098 | 0.20 | 3300 (2500–4500) | 110 % | — | 1.2 (placeholder) |
+
+At a steady 100 kW deficit these give about 0.5 s to the limit for the Robinsons, 1–2 s for the
+light turbine singles and the B205, and 3.5–4 s for the AW139 and S-76D.
+
 ## References
 
 1. Greenwood, E., "Fundamental Rotorcraft Acoustic Modeling from Experiments (FRAME)," Ph.D. Dissertation, Dept. of Aerospace Engineering, University of Maryland, College Park, MD, 2011. http://hdl.handle.net/1903/11518
@@ -3403,3 +3460,6 @@ which is the time scale of "sustained" negative power: no fixed duration is assu
 82. Shirey, J. S., Brentner, K. S., and Chen, H.-N., "A Validation Study of the PSU-WOPWOP Rotor Noise Prediction System," AIAA Paper 2007-1240, 45th AIAA Aerospace Sciences Meeting, Reno, NV, January 2007.
 83. Johnson, W., "Model for Vortex Ring State Influence on Rotorcraft Flight Dynamics," NASA/TP-2005-213477, December 2005.
 84. Leishman, J. G., *Principles of Helicopter Aerodynamics*, 2nd ed., Cambridge University Press, 2006.
+85. Fradenburgh, E. A., "A Simple Autorotative Flare Index," *Journal of the American Helicopter Society*, Vol. 29, No. 3, 1984, pp. 73–74.
+86. Scaramuzzino, P. F., et al., "Effects of Autorotative Flare Index Variation on Helicopter Flight Dynamics in Autorotation," 45th European Rotorcraft Forum, Warsaw, 2019.
+87. European Union Aviation Safety Agency, Type-Certificate Data Sheets R.008 (AS350, EC130), IM.R.113 (S-76), IM.R.121 (R44), IM.R.507 (R66) and IM.R.512 (Bell 206L, 407).

@@ -437,7 +437,7 @@ counts); `niceops_procedure --flight_check` reads the performance keys below. Fo
 | `Atmosphere.temperature` | K. Optional; 293.15 K if absent. |
 | `Atmosphere.pressure` | kPa. Optional; if absent, ρRT from the file's own density and temperature, not a standard day, since a file's density and temperature need not be an ISA pair. |
 | `Atmosphere.relative humidity` | Percent. Optional, but a spectral run needs a humidity from some source. |
-| `Vehicle.drag` | Effective flat-plate drag area, m². Optional; a run does not use it. It is what panam calls `drag`, fitted from a level speed sweep's pitch attitudes ([FIDELITY](FIDELITY.md#effective-flat-plate-drag-area)); the AW139, B205 and S-76D files' 1.2 is a placeholder, not a fit. |
+| `Vehicle.drag` | Effective flat-plate drag area, m². Optional; a run does not use it, and `--flight_check` does. It is what panam calls `drag`, fitted from a level speed sweep's pitch attitudes ([FIDELITY](FIDELITY.md#effective-flat-plate-drag-area)); the AW139, B205 and S-76D files' 1.2 is a placeholder, not a fit. |
 | `Main Rotor.solidity` | Blade area over disc area. Optional; for `--flight_check`'s power. |
 | `Main Rotor.inertia` | Polar moment of inertia of the main rotor, kg m². Optional; for `--flight_check`'s rotor speed. |
 | `Main Rotor.maximum rotor speed` | The power-off (autorotation) limit, percent of 100 % rotor speed (above 100). Optional; for `--flight_check`'s rotor speed. With the engine unable to absorb power the rotor is in the power-off regime, and many types govern at the top of their power-on range. |
@@ -446,9 +446,8 @@ counts); `niceops_procedure --flight_check` reads the performance keys below. Fo
 | `Tail Rotor.ducted` | `true` for a fan in a fin (Fenestron). Optional; default `false`. |
 | `Vehicle.takeoff power` | kW, the takeoff (5-minute) rating as the transmission or engine limits it. Optional; `--flight_check` reports power against it. |
 
-The performance keys in the shipped `B407.json` and `S-76D.json` are estimates: solidities from
-typical chords, rotor inertias scaled from published autorotative indices, and the type certificates'
-rotor-speed limits and (B407) takeoff power.
+The performance keys in the shipped vehicle files are estimates, made the same way for every type
+([THEORY §12.1](THEORY.md#121-vehicle-performance-estimates)); the twins give no takeoff power.
 
 C<sub>T</sub> always takes `density`. The temperature, pressure and humidity are the spectral
 path's air, which `--temperature`, `--pressure` and `--humidity` override.
@@ -456,9 +455,9 @@ path's air, which `--temperature`, `--pressure` and `--humidity` override.
 **Checked against the database.** The tip speed, rotor radius and weight, and for a
 `fixed_load_factor` database the thrust coefficient at 1 g, index the database's conditions, so
 they are compared with what the database records. Within 1 percent is silent, 1–2 percent warns,
-and past 2 percent the run is refused unless `--accept_vehicle_mismatch` is given. Vehicle files
-ship for the AW139, B205, B407 and S-76D only; the AS350, Be206L3, EC130, RO-44 and RO-66
-databases need one you supply.
+and past 2 percent the run is refused unless `--accept_vehicle_mismatch` is given. A vehicle file
+ships for every shipped database (`AS350.json`, `Be206L3.json`, `EC130.json`, `RO-44.json`,
+`RO-66.json`, `B407.json`, `S-76D.json`) and for the AW139 and B205.
 
 ### Observers
 
@@ -509,7 +508,7 @@ use, such as a band count that is not the database's, is refused when the databa
 | `AS350_`, `B407_`, `Be206L3_`, `EC130_`, `RO-44_`, `RO-66_fixed_load_factor.nod` | **Spectral**, 10 Hz–10 kHz, built by panam from the 2017 Noise Abatement flight test. The current, validated databases. |
 | `S-76D_fixed_load_factor.nod` | **Spectral**, built by panam from the 2019 Noise Abatement flight test at Coyle Field: level flight at 45–155 kt, descents to −10.7° and climbs at +11° to +22°. Its approaches' flare and climb-out lie between these conditions, and a run there warns ([Choosing spheres](#choosing-spheres-blending-and---blend)). |
 | `S-76D_load_factors.nod` | Broadband, with discrete load factors, from the same spheres. The demo database, which the goldens use. |
-| `AW139.json`, `B205.json`, `B407.json`, `S-76D.json` | Vehicle files. |
+| `AS350.json`, `AW139.json`, `B205.json`, `B407.json`, `Be206L3.json`, `EC130.json`, `RO-44.json`, `RO-66.json`, `S-76D.json` | Vehicle files. |
 
 Of the 2017 databases, **B407 is the reference** and the most validated; its spheres are
 depropagated along curved rays through each run's own atmosphere. Its hover is synthesized from

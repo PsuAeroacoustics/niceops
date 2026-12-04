@@ -5,7 +5,7 @@
         "blades": "4",
         "solidity": "0.075",
         "inertia": "2230",
-        "maximum rotor speed": "107.6"
+        "maximum rotor speed": "115"
     },
     "Tail Rotor": {
         "radius": "1.22",

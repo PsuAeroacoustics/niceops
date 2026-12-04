@@ -819,6 +819,12 @@ add_test(NAME procedure_flight_check_refuses_vortex_ring COMMAND niceops_procedu
 set_tests_properties(procedure_flight_check_refuses_vortex_ring PROPERTIES PASS_REGULAR_EXPRESSION "The procedure is refused: in calm air it enters the vortex ring state \\(t = [0-9.]+-[0-9.]+ s\\).*No track was written")
 add_test(NAME procedure_flight_check_needs_vehicle COMMAND niceops_procedure tests/data/procedure_approach.json -o integrated/procedure_flight_check_nov.csv --flight_check WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(procedure_flight_check_needs_vehicle PROPERTIES PASS_REGULAR_EXPRESSION "--flight_check needs --vehicle")
+# Each shipped database's vehicle file agrees with it (no mismatch warning or refusal) and passes the flight
+# check on the shipped approach.
+foreach(aircraft AS350 Be206L3 EC130 RO-44 RO-66)
+  add_test(NAME vehicle_file_${aircraft} COMMAND niceops_procedure tests/data/procedure_approach.json -o integrated/vehicle_file_${aircraft}.csv --check databases/${aircraft}_fixed_load_factor.nod --vehicle databases/${aircraft}.json --flight_check WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+  set_tests_properties(vehicle_file_${aircraft} PROPERTIES PASS_REGULAR_EXPRESSION "engine power: lowest.*of takeoff power.*Envelope of databases/${aircraft}_fixed_load_factor\\.nod" FAIL_REGULAR_EXPRESSION "disagrees|refused")
+endforeach()
 # A 12-degree descent at 110 kt into a 3 kt/s deceleration needs negative engine power for 35 s: B407's rotor
 # (950 kg m^2) reaches its 107 % power-off limit 4.4 s in, and the procedure is refused.
 add_test(NAME procedure_flight_check_refuses_overspeed COMMAND niceops_procedure tests/data/procedure_overspeed.json -o integrated/procedure_overspeed.csv --flight_check --vehicle databases/B407.json WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
