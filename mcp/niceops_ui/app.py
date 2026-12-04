@@ -21,7 +21,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from sse_starlette.sse import EventSourceResponse
 
-from niceops_mcp import config, runs
+from niceops_mcp import config, runs, results
 
 from . import geo
 from .agent import AgentSession
@@ -159,7 +159,61 @@ async def list_runs():
 async def run_record(rid: str):
     r = _guard(runs.load_run, rid)
     return {k: r[k] for k in ("run_id", "name", "status", "physics", "warnings", "errors", "summary", "frame",
-                              "outputs", "wall_time_s", "source_envelope", "observers", "request") if k in r}
+                              "outputs", "wall_time_s", "source_envelope", "observers", "request", "places",
+                              "server_notes") if k in r}
+
+
+@app.get("/api/runs/{rid}/overview")
+async def run_overview(rid: str):
+    """What the results panel shows for one run: areas by level per metric, levels at the places,
+    the flight's conditions, and what to watch (source envelope, warnings)."""
+    r = _guard(runs.load_run, rid)
+    levels = {}
+    try:
+        lv = results.get_results(rid, ["levels"]).get("levels") or {}
+        for m, v in lv.items():
+            if isinstance(v, dict):
+                levels[m] = {"max_db": v.get("max_db"), "areas_km2": v.get("area_at_or_above_km2_by_cell_count"),
+                             "grid": "grid" in v, "edge_db": v.get("max_level_on_grid_edge_db")}
+    except Exception as e:  # a run with no level file still has a record
+        levels = {"error": str(e)}
+    tracks = r["request"].get("tracks") or []
+    flight = None
+    if len(tracks) == 1:
+        try:
+            t = runs.resolve_input(tracks[0])
+            if runs._first_position(t) is not None:
+                flight = runs.summarize_wgs84_track(t, "ft").get("flight_conditions")
+        except Exception:
+            flight = None
+    return {"run_id": rid, "name": r["name"], "status": r["status"], "levels": levels,
+            "places": (r.get("places") or {}).get("levels"), "flight": flight,
+            "source_envelope": r.get("source_envelope"), "warnings": r.get("warnings", [])[:8],
+            "server_notes": r.get("server_notes", []), "physics": r.get("physics"),
+            "database": r["request"].get("database"), "options": r["request"].get("options")}
+
+
+@app.get("/api/compare")
+async def compare_view(base: str, alt: str):
+    return _guard(results.compare_runs, base, alt)
+
+
+class View(BaseModel):
+    mode: str
+    runs: list[str]
+    metric: str = "sel"
+
+
+@app.post("/api/sessions/{sid}/view")
+async def view_changed(sid: str, body: View):
+    """The planner changed what the map shows: the agent hears it with the next message (the latest view only)."""
+    s = _session(sid)
+    what = (f"the map shows the {body.metric.upper()} footprint of {body.runs[0]}" if body.mode == "single" and body.runs
+            else f"the map shows the {body.metric.upper()} difference {body.runs[1]} minus {body.runs[0]}" if len(body.runs) == 2
+            else "the map shows no run")
+    s.pending_notes = [n for n in s.pending_notes if not n.startswith("the map shows")] + [what]
+    s._log({"type": "ui_view", "text": what})
+    return {"ok": True}
 
 
 @app.get("/api/runs/{rid}/footprint")

@@ -179,8 +179,10 @@ EXIT_MEANING = {0: "completed", 1: "completed, but at least one trajectory was s
 def run_analysis(name: str, database: str | list[str] | None, tracks: list[str] | None = None,
                  operations: str | None = None, vehicle: str | list[str] | None = None,
                  observers: str | None = None, options: dict | None = None,
-                 outputs: list[str] | None = None, threads: int | None = None) -> dict:
+                 outputs: list[str] | None = None, threads: int | None = None,
+                 places: str | list[dict] | None = None) -> dict:
     options = dict(options or {})
+    server_notes: list[str] = []
     outputs = list(dict.fromkeys([*ALWAYS, *(outputs or [])]))
     unknown = [o for o in outputs if o not in OUTPUTS]
     if unknown:
@@ -200,6 +202,15 @@ def run_analysis(name: str, database: str | list[str] | None, tracks: list[str] 
         if k in ("trajectoryfile", "operations", "database", "vehicle", "observer"):
             raise RunRequestError(f"Give {k} through its own argument, not in options.")
         args[k] = value
+    weighted = [o for o in outputs if o in ("lamax", "nax", "ta")]
+    if weighted and "step" not in args:
+        weighting = str(args.get("lamax_weighting", "fast"))
+        need = {"fast": 0.0625, "slow": 0.5, "leq0.5": 0.25}.get(weighting)
+        if need:
+            args["step"] = need
+            server_notes.append(f"{'/'.join(weighted)} with {weighting} time weighting needs a trajectory sampled at "
+                                f"{need} s or finer: the server set --step {need} (WGS84 tracks are resampled; "
+                                "an AC track coarser than that is still refused)")
     if database is None and not operations:
         raise RunRequestError("Give the database: without one niceops would run the demo case's S-76D database.")
     if vehicle is None and not operations:
@@ -212,6 +223,9 @@ def run_analysis(name: str, database: str | list[str] | None, tracks: list[str] 
     def files(v):
         return [str(resolve_input(x)) for x in ([v] if isinstance(v, str) else v)]
 
+    if places is not None and observers is not None:
+        raise RunRequestError("Give places or an observer file, not both: places are evaluated in a second pass beside the grid.")
+    place_list = _resolve_places(places) if places is not None else None
     if tracks:
         args["trajectoryfile"] = files(tracks)
     if operations:
@@ -302,6 +316,15 @@ def run_analysis(name: str, database: str | list[str] | None, tracks: list[str] 
                                              "Add a header line to evaluate it.")
             except ValueError:
                 pass
+    place_levels = None
+    if place_list:
+        if not has_frame:
+            place_levels = {"error": "places need a geographic frame: give --origin or a WGS84 track"}
+        elif code in (0, 1):
+            place_levels = _run_places(args, run_dir, place_list, units, outputs,
+                                       tuple(frame["origin"]), args.get("frame_bearing"))
+        else:
+            place_levels = {"error": "the grid run did not complete, so the places were not run"}
     record = {
         "run_id": run_id,
         "name": name,
@@ -309,6 +332,8 @@ def run_analysis(name: str, database: str | list[str] | None, tracks: list[str] 
         "status": EXIT_MEANING.get(code, f"timed out after {config.TIMEOUT_S} s" if code is None else f"exit {code}"),
         "source_envelope": attention or "no clamp or extrapolation warning",
         "observers": observers_info,
+        "places": place_levels,
+        "server_notes": server_notes,
         "wall_time_s": wall,
         "threads": n_threads,
         **parsed,
@@ -317,11 +342,97 @@ def run_analysis(name: str, database: str | list[str] | None, tracks: list[str] 
         "other_files": extra,
         "summary": _read_summary(out_paths["summary"], units),
         "request": {"database": database, "tracks": tracks, "operations": operations, "vehicle": vehicle,
-                    "observers": observers, "options": options, "outputs": outputs},
+                    "observers": observers, "places": places, "options": options, "outputs": outputs},
         "argv": [catalog.rel(Path(a)) if a.startswith(str(config.REPO)) else a for a in argv],
     }
     (run_dir / "run.json").write_text(json.dumps(record, indent=2))
     return record
+
+
+def _resolve_places(places) -> list[dict]:
+    """A scenario's places.json (by scenario name or path) or a list of {name, lat, lon[, height]}."""
+    if isinstance(places, str):
+        p = config.DATA_DIRS["scenarios"] / places / "places.json"
+        p = p if p.exists() else resolve_input(places)
+        data = json.loads(p.read_text())
+        items = list(data.get("places", []))
+        arp = data.get("airport_reference_point")
+        if arp:
+            items.insert(0, {"name": arp.get("name", "airport reference point"), "lat": arp["lat"], "lon": arp["lon"]})
+    else:
+        items = list(places)
+    out = []
+    for i, q in enumerate(items):
+        try:
+            out.append({"name": str(q.get("name") or f"place {i + 1}"), "lat": float(q["lat"]), "lon": float(q["lon"]),
+                        **({"height": float(q["height"])} if q.get("height") is not None else {})})
+        except (KeyError, TypeError, ValueError):
+            raise RunRequestError(f"place {i + 1} needs name, lat and lon (decimal degrees): {q}")
+    if not out:
+        raise RunRequestError("no places given")
+    return out
+
+
+# Outputs that make sense at scattered observers.
+_PLACE_DROP = {"contour_file", "raster_file", "figfile", "statefigfile", "state", "provenance_spheres", "band_frames",
+               "history", "band_history", "screen_database", "write_atmosphere", "coverage_file", "provenance_file"}
+
+
+def _run_places(args: dict, run_dir: Path, places: list[dict], units: str, outputs: list[str],
+                origin: tuple[float, float], bearing) -> dict:
+    """The run again at the named places (the same flight, air and options; observers instead of the
+    grid), so every grid run carries its levels at the places by name."""
+    from . import frame
+    d = run_dir / "places"
+    d.mkdir()
+    bearing = float(bearing) if bearing is not None else None
+    rows = ["id,x,y,z,height"] if any("height" in q for q in places) else ["id,x,y,z"]
+    for i, q in enumerate(places):
+        x, y = frame.to_local(q["lat"], q["lon"], origin, bearing, units)
+        q["x"], q["y"] = round(x, 2), round(y, 2)
+        row = f"{i + 1},{x:.3f},{y:.3f},0"
+        if len(rows[0].split(",")) == 5:  # a place without a height takes the default receiver's 1.2 m
+            row += f",{q.get('height', 3.937 if units == 'ft' else 1.2)}"
+        rows.append(row)
+    obs = d / "places_observers.csv"
+    obs.write_text("\n".join(rows) + "\n")
+    a = {k: v for k, v in args.items() if k not in _PLACE_DROP and k not in ("grid", "gridstep")}
+    a["observer"] = str(obs)
+    level_files = {}
+    for o in outputs:
+        if o in LEVEL_OUTPUTS:
+            opt, fname = OUTPUTS[o]
+            a[opt.lstrip("-")] = str(d / fname)
+            level_files[o] = d / fname
+    a["metricfile"] = str(d / "summary.csv")
+    a["logfile"] = str(d / "niceops.log")
+    a["manifest"] = str(d / "manifest.json")
+    argv = [str(config.niceops_binary())]
+    for k, v in a.items():
+        argv += _argv_for(k, v)
+    t0 = time.time()
+    try:
+        proc = subprocess.run(argv, cwd=config.REPO, capture_output=True, text=True, timeout=config.TIMEOUT_S)
+        code, out = proc.returncode, proc.stdout + proc.stderr
+    except subprocess.TimeoutExpired:
+        return {"error": f"the places pass timed out after {config.TIMEOUT_S} s"}
+    (d / "console.txt").write_text(out)
+    if code not in (0, 1):
+        return {"error": f"the places pass failed (exit {code})", "errors": _parse_log(out)["errors"][:5]}
+    table = [{"name": q["name"], "lat": q["lat"], "lon": q["lon"]} for q in places]
+    for o, f in level_files.items():
+        if not f.exists():
+            continue
+        vals = []
+        for line in f.read_text().splitlines()[1:]:
+            parts = line.split(",")
+            if len(parts) >= 3:
+                vals.append(round(float(parts[-1]), 1))
+        for q, v in zip(table, vals):
+            q[f"{o}_db"] = v
+    (d / "places.json").write_text(json.dumps(table, indent=1))
+    return {"levels": table, "wall_time_s": round(time.time() - t0, 2),
+            "note": "each place evaluated at its own position, on the ground, in a second pass of the same run"}
 
 
 def _read_summary(path: Path, units: str) -> list[dict] | None:
@@ -359,11 +470,16 @@ def list_runs() -> list[dict]:
     if not config.RUNS.exists():
         return []
     out = []
-    for p in sorted(config.RUNS.glob("*/run.json")):
+    for p in sorted(config.RUNS.glob("*/run.json"), key=lambda q: q.stat().st_mtime):
         r = json.loads(p.read_text())
         out.append({"run_id": r["run_id"], "name": r["name"], "status": r["status"],
+                    "exit_status": r.get("exit_status"),
                     "database": r["request"]["database"], "tracks": r["request"]["tracks"],
-                    "operations": r["request"]["operations"]})
+                    "operations": r["request"]["operations"],
+                    "has_grid": r["request"].get("observers") is None and "sel" in (r.get("outputs") or {}),
+                    "has_places": bool((r.get("places") or {}).get("levels")),
+                    "wind": (r["request"].get("options") or {}).get("wind"),
+                    "created": p.stat().st_mtime})
     return out
 
 
@@ -505,4 +621,33 @@ def summarize_wgs84_track(track: Path, units: str) -> dict:
         dx = np.diff(a[:, col["lon"]]) * np.cos(lat0) * 111320.0
         dy = np.diff(a[:, col["lat"]]) * 110540.0
         out["ground_distance_km"] = round(float(np.hypot(dx, dy).sum() / 1000), 3)
+        out["flight_conditions"] = _flight_conditions(t, vh, vz, a[:, col["heading"]] if "heading" in col else None)
+    return out
+
+
+def _flight_conditions(t, vh, vz, heading) -> dict:
+    """What a pilot would look at first, from the track itself (still air: ground speed is airspeed)."""
+    import numpy as np
+    g = 9.80665
+    kt = vh / catalog.KT
+    sink_fpm = -vz / 0.3048 * 60.0
+    dt = np.gradient(t)
+    accel = np.gradient(kt) / np.where(dt > 0, dt, np.nan)
+    out = {
+        "max_sink_rate_fpm": round(float(sink_fpm.max()), 0),
+        "max_climb_rate_fpm": round(float(-sink_fpm.min()), 0),
+        "max_deceleration_kt_per_s": round(float(max(0.0, -np.nanmin(accel))), 2),
+        "max_acceleration_kt_per_s": round(float(max(0.0, np.nanmax(accel))), 2),
+    }
+    slow = kt < 40
+    if slow.any():
+        out["max_sink_rate_below_40kt_fpm"] = round(float(sink_fpm[slow].max()), 0)
+    if heading is not None:
+        rate = np.gradient(np.unwrap(np.radians(heading))) / np.where(dt > 0, dt, np.nan)
+        bank = np.degrees(np.arctan(np.abs(vh * rate) / g))
+        out["max_bank_deg"] = round(float(np.nanmax(bank)), 1)
+        out["max_turn_rate_deg_per_s"] = round(float(np.degrees(np.nanmax(np.abs(rate)))), 2)
+    out["note"] = ("from the track in still air (speeds are ground speeds). Judge these against the flight-limits "
+                   "guidance: sink rate at low airspeed (vortex ring state), descents steeper than autorotation "
+                   "(rotor overspeed, worse with a tailwind), and decelerations and banks a pilot would fly.")
     return out

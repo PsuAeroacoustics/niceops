@@ -10,48 +10,61 @@
 <body>
   <header>
     <strong>NICEOPS assistant</strong>
-    <span id="session-info">starting...</span>
+    <label>Site <select id="scenario"></select></label>
     <span class="spacer"></span>
-    <label>Scenario <select id="scenario"></select></label>
+    <span id="session-info">starting...</span>
     <button id="new-session" title="Start a new conversation">New conversation</button>
   </header>
   <main>
-    <section id="chat">
-      <div id="messages" aria-live="polite"></div>
-      <form id="composer">
-        <textarea id="input" rows="3" placeholder="Describe what you want to analyze (Enter to send, Shift+Enter for a new line)"></textarea>
-        <button type="submit" id="send">Send</button>
-      </form>
-    </section>
-    <section id="results">
-      <nav id="tabs">
-        <button data-tab="map" class="active">Map</button>
-        <button data-tab="profile">Flight profile</button>
-        <button data-tab="runs">Runs</button>
-      </nav>
-      <div id="tab-map" class="tab active">
-        <div id="map"></div>
-        <div id="map-caption"></div>
-      </div>
-      <div id="tab-profile" class="tab"><div id="profile"></div><p class="hint">Runs checked in the Runs tab are overlaid.</p></div>
-      <div id="tab-runs" class="tab">
-        <p class="hint">Check one run to map it; check two to map their difference (second minus first) and compare them.</p>
-        <table id="run-table"><thead><tr><th></th><th>Run</th><th>Status</th><th>Database</th><th></th></tr></thead><tbody></tbody></table>
-        <div id="run-actions">
-          <button id="compare-btn" disabled>Compare the two checked runs</button>
+    <section id="workspace">
+      <div id="viewbar">
+        <div class="seg" role="group" aria-label="View">
+          <button id="mode-single" class="active">One run</button>
+          <button id="mode-compare">Compare two</button>
         </div>
-        <div id="compare-out"></div>
+        <label id="label-a">Run <select id="run-a"></select></label>
+        <label id="label-b" hidden>minus <select id="run-b"></select></label>
+        <label>Metric <select id="metric"><option value="sel">SEL</option></select></label>
+        <span class="spacer"></span>
+        <button id="open-runs">All runs &amp; procedures</button>
+      </div>
+      <div id="map-wrap">
+        <div id="map"></div>
+        <div id="map-empty" hidden></div>
+      </div>
+      <div id="bottom">
+        <section id="results-card" class="card">
+          <h2 id="results-title">Results</h2>
+          <div id="results-body"><p class="hint">Results appear here when the assistant runs an analysis.</p></div>
+        </section>
+        <section id="profile-card" class="card">
+          <h2>Flight profile <span class="hint" id="profile-hint"></span></h2>
+          <div id="profile"></div>
+        </section>
+      </div>
+      <aside id="drawer" hidden>
+        <div class="drawer-head"><h2>Runs</h2><button id="close-runs">Close</button></div>
+        <p class="hint">Runs with a map footprint are marked &#9638;; runs at places only are marked &#8226;. Edit a procedure to fly it again.</p>
+        <table id="run-table"><thead><tr><th></th><th>Run</th><th>Status</th><th>Aircraft</th><th></th></tr></thead><tbody></tbody></table>
         <div id="editor" hidden>
           <h3>Edit procedure and rerun <span id="editor-run"></span></h3>
-          <p class="hint">The edited procedure is flown to end at the same point as the original, and run with the same database, air, grid and outputs. The assistant is told about it.</p>
+          <p class="hint">Flown to end at the same point as the original, with the same database, air, grid, places and outputs. The assistant is told.</p>
           <textarea id="editor-json" rows="16" spellcheck="false"></textarea>
           <div><button id="rerun-btn">Fly and run</button> <button id="editor-close">Close</button> <span id="editor-status"></span></div>
         </div>
-      </div>
+      </aside>
+    </section>
+    <section id="chat">
+      <div id="messages" aria-live="polite"></div>
+      <div id="status"></div>
+      <form id="composer">
+        <textarea id="input" rows="3" placeholder="Ask about noise at your site (Enter to send, Shift+Enter for a new line)"></textarea>
+        <button type="submit" id="send">Send</button>
+      </form>
     </section>
   </main>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.35.2/plotly.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
   <script src="/static/app.js"></script>

@@ -346,6 +346,12 @@ def compare_runs(base_id: str, alt_id: str, levels_db: list[float] | None = None
     levels_db = levels_db or [55, 60, 65, 70, 75, 80, 85]
     out = {"base": base_id, "alternative": alt_id, "frame": a["frame"],
            "difference_convention": "alternative minus base, dB (negative = quieter)", "metrics": {}}
+    profiled = [bool({"wind", "atmosphere"} & set((r["request"].get("options") or {}))) for r in (a, b)]
+    if profiled[0] != profiled[1]:
+        out["warning"] = ("one run has an atmospheric profile (--wind or --atmosphere) and the other uniform air. "
+                          "--wind also lapses the temperature dry-adiabatically and carries the humidity up, which "
+                          "refracts sound upward even in calm air, so this difference mixes the wind with the profile. "
+                          "To isolate the wind, compare with the same profile at 0 kt.")
     for m in common:
         la, lb = read_levels(fa[m]), read_levels(fb[m])
         same = la.kind == lb.kind and la.x.shape == lb.x.shape and np.allclose(la.x, lb.x) and np.allclose(la.y, lb.y)
@@ -391,6 +397,20 @@ def compare_runs(base_id: str, alt_id: str, levels_db: list[float] | None = None
                             "change_db": _r(vb - va) if va is not None and vb is not None else None, "how": how})
             r["points"] = pts
         out["metrics"][m] = r
+    pa, pb = (a.get("places") or {}).get("levels"), (b.get("places") or {}).get("levels")
+    if pa and pb:
+        by_name = {q["name"]: q for q in pb}
+        rows = []
+        for q in pa:
+            o = by_name.get(q["name"])
+            if not o:
+                continue
+            row = {"name": q["name"]}
+            for k in q:
+                if k.endswith("_db") and o.get(k) is not None and q.get(k) is not None:
+                    row[k.replace("_db", "")] = {"base": q[k], "alternative": o[k], "change": _r(o[k] - q[k], 1)}
+            rows.append(row)
+        out["places"] = {"levels": rows, "note": "each place evaluated at its own position in both runs"}
     ca, cb = contours(a), contours(b)
     if ca and cb:
         bl = {(c["metric"], c["level_db"]): c["area_km2"] for c in ca}

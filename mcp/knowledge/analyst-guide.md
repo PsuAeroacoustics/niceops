@@ -44,7 +44,7 @@ neighbors or a clamp to the nearest edge **[doc MANUAL: Choosing spheres]**.
    `track_summary`. Is the deceleration where it was meant to be? Does it reach the ground where
    intended? A procedure that would go below the ground is refused **[impl]**.
 5. **Choose the physics** for the question (below), and the observers: a grid that contains the
-   places that matter and closes the contours of interest, or an observer file of named places.
+   places that matter and closes the contours of interest, with the named places given as `places`.
 6. **Run** (`run_analysis`). Read the `Physics:` line, which states the path, ground model and
    air actually used, and every warning. A warning is part of the answer.
 7. **Read and compare** (`get_results`, `compare_runs`, `plot`). Explain differences with the

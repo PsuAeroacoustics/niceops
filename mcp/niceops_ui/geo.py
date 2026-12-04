@@ -167,9 +167,12 @@ def profile(run_id: str) -> dict:
         step = max(1, len(s) // 800)
         s = s[::step]
         speed = np.sqrt(s["vx"] ** 2 + s["vy"] ** 2 + s["vz"] ** 2) / 0.514444
+        along = np.concatenate([[0.0], np.cumsum(np.hypot(np.diff(s["x"]), np.diff(s["y"])))]) / 1852.0  # state is metric
         r = lambda a, n=2: [round(float(v), n) for v in a]  # noqa: E731
-        out.append({"name": p.stem, "t": r(s["t"], 1), "height_ft": r(s["z"] / results.FT, 0), "speed_kt": r(speed, 1),
-                    "flight_path_angle_deg": r(s["fpa"]), "load_factor": r(s["LF"], 3)})
+        out.append({"name": p.stem, "t": r(s["t"], 1), "to_end_nm": r(along[-1] - along, 3),
+                    "height_ft": r(s["z"] / results.FT, 0), "speed_kt": r(speed, 1),
+                    "flight_path_angle_deg": r(s["fpa"]), "sink_rate_fpm": r(-s["vz"] / results.FT * 60, 0),
+                    "load_factor": r(s["LF"], 3)})
     return {"run_id": run_id, "series": out}
 
 

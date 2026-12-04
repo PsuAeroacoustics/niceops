@@ -29,8 +29,9 @@ What the studies found **[fact]** (`evals/studies/`):
 ## Run time against accuracy
 
 - **Refraction only if asked** **[expert]**, or for the wind check above.
-- **Grid size by application** **[expert]**: grids for areas and maps; **named places always from an
-  observer file** at their exact positions and heights **[expert]**, never interpolated from a grid.
+- **Grid size by application** **[expert]**: grids for areas and maps; **named places always evaluated** at
+  their exact positions and heights **[expert]**, never interpolated from a grid (`run_analysis`'s
+  `places`, a scenario name or a list, runs them beside the grid in the same call).
   **[interpretation]** The grid must contain the places and close the lowest contour of interest
   (check the highest level on its edge); a few hundred feet of spacing is enough to compare contour
   areas of several square kilometers.

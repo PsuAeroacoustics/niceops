@@ -27,8 +27,11 @@ These tools run the NICEOPS executables on files in this repository and a run wo
 back their outputs.
 
 - list_data: the databases, vehicle files, tracks, atmospheres and observer arrays available.
-- create_procedure flies a procedure (segments) into a track; run_analysis runs niceops;
-  get_results, compare_runs and plot read what runs wrote.
+- create_procedure flies a procedure (segments) into a track and reports its flight conditions;
+  run_analysis runs niceops, on a grid and, with places, at named places by latitude and longitude
+  in the same call; get_results, compare_runs and plot read what runs wrote.
+- In the assistant UI the planner sees a map: show_on_map puts a run's footprint, or the difference
+  of two runs, on it. Interface notes at the start of a message say what the planner is looking at.
 - Lengths in files and options are feet unless the run gives units = "m".
 - niceops refuses inputs it cannot serve and says why; those messages come back verbatim.
 """
@@ -158,12 +161,34 @@ def run_analysis(name: Annotated[str, Field(description="a short name for the ru
                  observers: Annotated[str | None, Field(description="an observer file (-b) instead of the grid")] = None,
                  options: Annotated[dict[str, Any] | None, Field(description="other niceops options by long name, e.g. {\"humidity\": 70, \"grid\": [-3000, 3000, -2000, 20000], \"gridstep\": 100, \"origin\": [40.8, -77.85], \"no-ground_effect\": true}. true gives a flag, false its --no- form, a list several values")] = None,
                  outputs: Annotated[list[str] | None, Field(description="extra outputs by name: " + ", ".join(sorted(runs.OUTPUTS)))] = None,
-                 threads: Annotated[int | None, Field(description="worker threads, capped by the server")] = None) -> dict:
+                 threads: Annotated[int | None, Field(description="worker threads, capped by the server")] = None,
+                 places: Annotated[str | list[dict[str, Any]] | None, Field(description="named places evaluated beside the grid in the same call: a scenario name (its places.json) or [{name, lat, lon, height?}]. Needs a geographic frame (--origin or a WGS84 track). Use this rather than a separate observer-file run")] = None) -> dict:
     """Run niceops. SEL per observer, the run summary and the state file are always written; ask
     for others by name in outputs (their options, such as contour levels or DNL's clock, go in
-    options). Returns the exit status, niceops's physics line, warnings and errors verbatim, the
-    summary, the frame, the files written and the wall time."""
-    return runs.run_analysis(name, database, tracks, operations, vehicle, observers, options, outputs, threads)
+    options). With places, the same run is also evaluated at each named place, projected exactly
+    as niceops projects, and the levels come back by name. Returns the exit status, niceops's
+    physics line, warnings and errors verbatim, the summary, the place levels, the frame, the files
+    written, server notes (settings the server made, such as the time step LAmax needs) and the
+    wall time."""
+    return runs.run_analysis(name, database, tracks, operations, vehicle, observers, options, outputs, threads, places)
+
+
+@mcp.tool()
+@_tool_errors
+def show_on_map(run_ids: Annotated[list[str], Field(description="one run for its footprint, or two (base, alternative) for their difference")],
+                metric: Annotated[str, Field(description="sel (default), lamax or another level the runs wrote")] = "sel") -> dict:
+    """Put runs on the planner's map in the assistant UI: one run shows its footprint, two show the
+    alternative minus the base. Use it when you refer the planner to a result. Runs evaluated only at
+    scattered observers have no footprint to draw; their place levels are listed instead."""
+    if not 1 <= len(run_ids) <= 2:
+        raise runs.RunRequestError("give one run (footprint) or two (base, alternative)")
+    info = []
+    for rid in run_ids:
+        r = runs.load_run(rid)
+        grid = r["request"].get("observers") is None
+        info.append({"run_id": rid, "has_footprint": grid, "has_places": bool((r.get("places") or {}).get("levels"))})
+    return {"shown": run_ids, "metric": metric, "runs": info,
+            "note": "the UI draws this when it receives the call; outside the UI nothing is drawn"}
 
 
 @mcp.tool()

@@ -118,3 +118,29 @@ def test_vehicle_is_required():
         runs.run_analysis("x", database="databases/EC130_fixed_load_factor.nod", tracks=["tracks/S-76D/197421AC.csv"])
     out = runs.write_input_file("vehicle", "test_vehicle", '{"Main Rotor": {"radius": "5.345"}}')
     assert out["path"].endswith(".json")
+
+
+# From the first planner session: places by name beside the grid, LAmax's time step, flight conditions.
+
+def test_places_run_beside_the_grid_in_niceops_frame():
+    from niceops_mcp import frame
+    proc = runs.create_procedure("places-proc", _procedure(40.8))
+    assert proc["track_summary"]["flight_conditions"]["max_sink_rate_fpm"] == 0
+    places = [{"name": "north", "lat": 40.81, "lon": -77.85}, {"name": "east", "lat": 40.805, "lon": -77.84}]
+    rec = runs.run_analysis("places", database="databases/B407_fixed_load_factor.nod", tracks=[proc["track"]],
+                            vehicle="databases/B407.json", options={"humidity": 70, "gridstep": 400, "origin": [40.8, -77.85]},
+                            outputs=["lamax"], places=places)
+    assert rec["exit_status"] == 0
+    assert any("--step 0.0625" in n for n in rec["server_notes"])
+    levels = rec["places"]["levels"]
+    assert [q["name"] for q in levels] == ["north", "east"] and all(q["sel_db"] and q["lamax_db"] for q in levels)
+    # the server's projection is niceops's: its --latlon companion inverts the places' x/y to their lat/lon
+    comp = (config.RUNS / rec["run_id"] / "places" / "sel_latlon.csv").read_text().splitlines()[1:]
+    for q, line in zip(places, comp):
+        lat, lon = (float(v) for v in line.split(",")[:2])
+        assert lat == pytest.approx(q["lat"], abs=1e-7) and lon == pytest.approx(q["lon"], abs=1e-7)
+    x, y = frame.to_local(40.81, -77.85, (40.8, -77.85))
+    assert x == pytest.approx(0, abs=1e-6) and y == pytest.approx(3640, rel=0.01)
+    with pytest.raises(runs.RunRequestError, match="not both"):
+        runs.run_analysis("x", database="databases/B407_fixed_load_factor.nod", tracks=[proc["track"]],
+                          vehicle="databases/B407.json", observers="arrays/coyle_approach.csv", places=places)

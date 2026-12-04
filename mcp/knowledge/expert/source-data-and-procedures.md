@@ -69,4 +69,4 @@ difference can be attributed.
 
 **[fact, from the hand-built comparison]** Variants must end in the same state: the same landing
 point (`create_procedure(end_at=...)`), the same final height and hover duration, one `--origin`, one
-grid, and named places evaluated from one observer file.
+grid, and the same named places (`run_analysis`'s `places`).
