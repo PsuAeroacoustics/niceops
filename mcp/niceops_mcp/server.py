@@ -104,11 +104,11 @@ def list_options(search: Annotated[str | None, Field(description="text to find i
 
 @mcp.tool()
 @_tool_errors
-def write_input_file(kind: Annotated[str, Field(description="operations | observers | atmosphere | track")],
+def write_input_file(kind: Annotated[str, Field(description="operations | observers | atmosphere | track | vehicle")],
                      name: Annotated[str, Field(description="a short name; the file is written in the run workspace")],
                      content: Annotated[str, Field(description="the file's text (CSV), as the NICEOPS manual describes it")]) -> dict:
     """Write an input file for runs: an operations file (--operations), an observer file (-b), an
-    atmosphere profile (--atmosphere) or a track. Returns its path, to pass to run_analysis.
+    atmosphere profile (--atmosphere), a track, or a vehicle file (-v, JSON as databases/*.json). Returns its path, to pass to run_analysis.
     File columns of an operations file (track, database, vehicle, atmosphere) may name files
     relative to the repository; they are resolved to absolute paths."""
     return runs.write_input_file(kind, name, content)
@@ -154,7 +154,7 @@ def run_analysis(name: Annotated[str, Field(description="a short name for the ru
                  database: Annotated[str | list[str] | None, Field(description="the .nod database, or one per track")],
                  tracks: Annotated[list[str] | None, Field(description="trajectory files (AC or WGS84 tracks, or static operations)")] = None,
                  operations: Annotated[str | None, Field(description="an operations file instead of tracks")] = None,
-                 vehicle: Annotated[str | list[str] | None, Field(description="vehicle file(s); optional when the database records its vehicle")] = None,
+                 vehicle: Annotated[str | list[str] | None, Field(description="vehicle file(s), required (without one niceops would use the demo S-76D.json)")] = None,
                  observers: Annotated[str | None, Field(description="an observer file (-b) instead of the grid")] = None,
                  options: Annotated[dict[str, Any] | None, Field(description="other niceops options by long name, e.g. {\"humidity\": 70, \"grid\": [-3000, 3000, -2000, 20000], \"gridstep\": 100, \"origin\": [40.8, -77.85], \"no-ground_effect\": true}. true gives a flag, false its --no- form, a list several values")] = None,
                  outputs: Annotated[list[str] | None, Field(description="extra outputs by name: " + ", ".join(sorted(runs.OUTPUTS)))] = None,

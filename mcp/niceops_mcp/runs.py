@@ -202,6 +202,12 @@ def run_analysis(name: str, database: str | list[str] | None, tracks: list[str] 
         args[k] = value
     if database is None and not operations:
         raise RunRequestError("Give the database: without one niceops would run the demo case's S-76D database.")
+    if vehicle is None and not operations:
+        raise RunRequestError(
+            "Give a vehicle file: without one niceops takes the demo case's databases/S-76D.json, not the vehicle "
+            "the database records. Shipped vehicle files: " + ", ".join(sorted(p.name for p in config.DATA_DIRS["databases"].glob("*.json")))
+            + ". For another aircraft write one with write_input_file(kind='vehicle') from describe_database's "
+            "vehicle_recorded values; niceops refuses one that disagrees with the database by more than 2 percent and says which value.")
 
     def files(v):
         return [str(resolve_input(x)) for x in ([v] if isinstance(v, str) else v)]
@@ -368,6 +374,7 @@ INPUT_KINDS = {
     "observers": ".csv",    # niceops -b
     "atmosphere": ".csv",   # niceops --atmosphere
     "track": ".csv",        # a WGS84 track or static operation written directly
+    "vehicle": ".json",     # niceops -v (JSON, as databases/*.json)
 }
 _OPS_PATH_COLUMNS = {"track", "database", "vehicle", "atmosphere"}
 

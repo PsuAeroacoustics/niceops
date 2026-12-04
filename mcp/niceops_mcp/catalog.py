@@ -138,7 +138,7 @@ def list_data() -> dict:
     out["scenarios"] = sorted(p.name for p in scen.iterdir() if p.is_dir()) if scen.exists() else []
     out["notes"] = [
         "A database is the aircraft's measured noise: an aircraft without one cannot be run.",
-        "Vehicle files are optional when the database records its own vehicle (vehicle_recorded).",
+        "Every run needs a vehicle file: without one niceops uses the demo S-76D.json. Databases without a shipped vehicle file need one written (write_input_file kind vehicle) from their vehicle_recorded values.",
         "Shipped AC-format tracks (tracks/) are flight-test records in feet with x/y along compass 210 deg.",
     ]
     return out

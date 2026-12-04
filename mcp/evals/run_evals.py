@@ -101,6 +101,7 @@ def run_one(case: Path, tier: str, model: str, batch_dir: Path, threads: int, ti
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--cases", nargs="*", help="case file stems or prefixes (default: all)")
+    ap.add_argument("--cases-dir", default="cases", help="directory of case files, relative to evals/ (e.g. cases_batch2)")
     ap.add_argument("--tiers", nargs="*", default=list(TIERS), choices=TIERS)
     ap.add_argument("--model", default="claude-opus-5-5")
     ap.add_argument("--jobs", type=int, default=2, help="sessions at once (each run uses --threads)")
@@ -110,7 +111,7 @@ def main() -> None:
     ap.add_argument("--resume", action="store_true", help="skip sessions that already finished in this batch")
     ap.add_argument("--freeze", action="store_true", help="serve a snapshot of the server code and knowledge, copied into the batch, so later edits do not reach running sessions")
     args = ap.parse_args()
-    cases = sorted((HERE / "cases").glob("*.md"))
+    cases = sorted(p for p in (HERE / args.cases_dir).glob("*.md") if p.name != "README.md")
     if args.cases:
         cases = [c for c in cases if any(c.stem == k or c.stem.startswith(k) for k in args.cases)]
     if not cases:

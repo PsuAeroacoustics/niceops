@@ -39,7 +39,8 @@ def test_demo_defaults_are_not_reachable():
 
 def test_inputs_are_confined():
     with pytest.raises(runs.RunRequestError, match="outside the directories"):
-        runs.run_analysis("x", database="/etc/hosts", tracks=["tracks/S-76D/197421AC.csv"])
+        runs.run_analysis("x", database="/etc/hosts", tracks=["tracks/S-76D/197421AC.csv"],
+                          vehicle="databases/S-76D.json")
     with pytest.raises(runs.RunRequestError, match="set by the server"):
         runs.run_analysis("x", **{**DEMO, "options": {"o": "/tmp/elsewhere.csv"}})
 
@@ -109,3 +110,11 @@ def test_unrecorded_origin_is_unknown_not_zero():
                             vehicle="databases/B407.json", options={"humidity": 70, "gridstep": 400}, outputs=["provenance"])
     shares = results.get_results(rec["run_id"], ["provenance"])["provenance"]["energy_weighted_shares"]
     assert str(shares["share_synthesized_hover"]).startswith("unknown")
+
+
+def test_vehicle_is_required():
+    # Without -v niceops would fly the demo's S-76D.json against any database (found by held-out case B2-11).
+    with pytest.raises(runs.RunRequestError, match="Give a vehicle file"):
+        runs.run_analysis("x", database="databases/EC130_fixed_load_factor.nod", tracks=["tracks/S-76D/197421AC.csv"])
+    out = runs.write_input_file("vehicle", "test_vehicle", '{"Main Rotor": {"radius": "5.345"}}')
+    assert out["path"].endswith(".json")
