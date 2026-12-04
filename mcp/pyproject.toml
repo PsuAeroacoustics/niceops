@@ -13,6 +13,7 @@ dependencies = [
 
 [project.optional-dependencies]
 test = ["pytest>=8"]
+ui = ["anthropic>=1", "fastapi>=0.115", "uvicorn>=0.30", "sse-starlette>=2"]
 
 [project.scripts]
 niceops-mcp = "niceops_mcp.server:main"
@@ -22,4 +23,4 @@ requires = ["setuptools>=69"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-packages = ["niceops_mcp"]
+packages = ["niceops_mcp", "niceops_ui"]

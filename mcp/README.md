@@ -78,6 +78,38 @@ server owns every output path, caps threads, and refuses input files outside the
 data directories and its run workspace; refusals come back as NICEOPS wrote them. It reads
 `.nod` headers and summary statistics, and never returns sphere data.
 
+## The assistant UI (`niceops_ui`)
+
+A local web page where a planner talks to the agent on the left and sees its runs on the right:
+footprints and difference maps on an OpenStreetMap basemap with the scenario's places, flight
+profiles (height, speed, path angle, load factor), and the list of runs. The planner can also act
+directly: check two runs to compare them and map their difference, or edit a run's procedure and
+fly it again (it is flown to end at the same point, with the same database, air, grid and outputs).
+Those actions reach the agent as notes at the start of the planner's next message.
+
+```sh
+mcp/.venv/bin/pip install -e "mcp[ui]"
+mcp/.venv/bin/python -m niceops_ui.app                    # http://127.0.0.1:8765 (localhost only)
+mcp/.venv/bin/python -m niceops_ui.app --provider demo    # a scripted session, no model or key needed
+```
+
+- **The model.** The agent loop is ours and provider-neutral (`niceops_ui/providers.py`): a
+  provider keeps its own conversation and returns neutral turns. The Anthropic provider uses the
+  Messages API through the official SDK: Claude Opus 5.5 at high effort, adaptive thinking with
+  summaries shown in the chat, prompt caching, and server-side refusal fallbacks (`fallbacks:
+  "default"`). Credentials come from `ANTHROPIC_API_KEY` or an `ant auth login` profile;
+  `NICEOPS_UI_MODEL` and `NICEOPS_UI_EFFORT` override the model and effort. Another vendor is a new
+  `Provider` subclass; the tools come from the MCP server either way.
+- **One tool layer.** The agent's calls and the UI's own actions both go through one MCP connection
+  to `niceops_mcp`, so they share its validation, outputs and run records.
+- **A research instrument.** Every message, model turn (with usage), tool call, tool result and UI
+  action is appended to `mcp/ui_sessions/<session>.jsonl` as it happens (`NICEOPS_UI_LOGS` moves it).
+- **What leaves the machine.** The model provider receives the conversation and the tools' results
+  (summaries, levels, figures; never sphere data). The browser fetches map tiles from OpenStreetMap
+  and the page's libraries from cdnjs.
+- **View only.** `/?view=1&runs=<run>[,<run>]` shows a footprint, or the difference of two runs,
+  without starting a conversation.
+
 ## Reproducing the demonstrations
 
 - **The demo case** (Demonstration A's anchor): `pytest mcp/tests -k golden`; or, by hand,

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NICEOPS Assistant</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header>
+    <strong>NICEOPS assistant</strong>
+    <span id="session-info">starting...</span>
+    <span class="spacer"></span>
+    <label>Scenario <select id="scenario"></select></label>
+    <button id="new-session" title="Start a new conversation">New conversation</button>
+  </header>
+  <main>
+    <section id="chat">
+      <div id="messages" aria-live="polite"></div>
+      <form id="composer">
+        <textarea id="input" rows="3" placeholder="Describe what you want to analyze (Enter to send, Shift+Enter for a new line)"></textarea>
+        <button type="submit" id="send">Send</button>
+      </form>
+    </section>
+    <section id="results">
+      <nav id="tabs">
+        <button data-tab="map" class="active">Map</button>
+        <button data-tab="profile">Flight profile</button>
+        <button data-tab="runs">Runs</button>
+      </nav>
+      <div id="tab-map" class="tab active">
+        <div id="map"></div>
+        <div id="map-caption"></div>
+      </div>
+      <div id="tab-profile" class="tab"><div id="profile"></div><p class="hint">Runs checked in the Runs tab are overlaid.</p></div>
+      <div id="tab-runs" class="tab">
+        <p class="hint">Check one run to map it; check two to map their difference (second minus first) and compare them.</p>
+        <table id="run-table"><thead><tr><th></th><th>Run</th><th>Status</th><th>Database</th><th></th></tr></thead><tbody></tbody></table>
+        <div id="run-actions">
+          <button id="compare-btn" disabled>Compare the two checked runs</button>
+        </div>
+        <div id="compare-out"></div>
+        <div id="editor" hidden>
+          <h3>Edit procedure and rerun <span id="editor-run"></span></h3>
+          <p class="hint">The edited procedure is flown to end at the same point as the original, and run with the same database, air, grid and outputs. The assistant is told about it.</p>
+          <textarea id="editor-json" rows="16" spellcheck="false"></textarea>
+          <div><button id="rerun-btn">Fly and run</button> <button id="editor-close">Close</button> <span id="editor-status"></span></div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.35.2/plotly.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>

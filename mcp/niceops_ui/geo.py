@@ -1,0 +1,204 @@
+"""Map layers and charts for the UI, read from a run's own output files (presentation only).
+
+Positions go from a run's local x/y to latitude/longitude through the affine map fitted to that
+run's --latlon companion (results._latlon_fit), so a rotated frame (--frame_bearing) lands right.
+"""
+
+from __future__ import annotations
+
+import math
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt  # noqa: E402
+import numpy as np  # noqa: E402
+
+from niceops_mcp import config, results, runs  # noqa: E402
+
+FOOTPRINT_STEP_DB = 5.0
+FOOTPRINT_FLOOR_DB = 55.0  # bands start here (or lower when the whole footprint is quiet)
+DIFFERENCE_EDGES = [-100, -6, -3, -1, 1, 3, 6, 100]
+
+
+class NoFrame(ValueError):
+    pass
+
+
+def _frame(lv: results.Levels):
+    fit = results._latlon_fit(lv)
+    if fit is None:
+        raise NoFrame("this run has no geographic frame (no --origin and no WGS84 track), so it cannot be mapped")
+    cx, cy, _ = fit
+    # (x, y) = M (lat, lon) + b  ->  (lat, lon) = M^-1 ((x, y) - b)
+    M = np.array([[cx[0], cx[1]], [cy[0], cy[1]]])
+    b = np.array([cx[2], cy[2]])
+    Minv = np.linalg.inv(M)
+
+    def to_lonlat(x, y):
+        ll = (np.column_stack([x, y]) - b) @ Minv.T
+        return ll[:, 1], ll[:, 0]
+    return to_lonlat
+
+
+def _metric(record: dict, metric: str) -> results.Levels:
+    files = results.level_files(record)
+    if metric not in files:
+        raise ValueError(f"run {record['run_id']} has no {metric!r} level file; it has {sorted(files)}")
+    return results.read_levels(files[metric])
+
+
+def _signed_area(ring: np.ndarray) -> float:
+    x, y = ring[:, 0], ring[:, 1]
+    return 0.5 * float(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1)))
+
+
+def _inside(pt, ring) -> bool:
+    x, y = pt
+    inside = False
+    n = len(ring)
+    for i in range(n):
+        x1, y1 = ring[i]
+        x2, y2 = ring[(i + 1) % n]
+        if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1 + 1e-300) + x1:
+            inside = not inside
+    return inside
+
+
+def _bands_geojson(x, y, z, edges, to_lonlat, props) -> dict:
+    """Filled contour bands of z on the (x, y) grid as GeoJSON MultiPolygons in WGS84."""
+    fig, ax = plt.subplots()
+    cs = ax.contourf(x, y, z, levels=edges)
+    features = []
+    for i, path in enumerate(cs.get_paths()):
+        rings = [r for r in path.to_polygons() if len(r) >= 4]
+        if not rings:
+            continue
+        outers = [r for r in rings if _signed_area(r) > 0]
+        holes = [r for r in rings if _signed_area(r) <= 0]
+        if not outers:  # orientation flipped: take the largest rings as outer
+            outers, holes = holes, []
+        polys = [[r] for r in outers]
+        for h in holes:
+            for p in polys:
+                if _inside(h[0], p[0]):
+                    p.append(h)
+                    break
+        coords = []
+        for p in polys:
+            poly = []
+            for ring in p:
+                lon, lat = to_lonlat(ring[:, 0], ring[:, 1])
+                poly.append([[round(float(a), 7), round(float(b), 7)] for a, b in zip(lon, lat)])
+            coords.append(poly)
+        features.append({"type": "Feature", "geometry": {"type": "MultiPolygon", "coordinates": coords},
+                         "properties": {"low": edges[i], "high": edges[i + 1], **props}})
+    plt.close(fig)
+    return {"type": "FeatureCollection", "features": features}
+
+
+def footprint(run_id: str, metric: str = "sel") -> dict:
+    record = runs.load_run(run_id)
+    lv = _metric(record, metric)
+    if lv.kind != "grid":
+        return scattered(run_id, metric)
+    to_lonlat = _frame(lv)
+    z = np.where(np.isfinite(lv.z), lv.z, np.nan)
+    hi = math.ceil(np.nanmax(z) / FOOTPRINT_STEP_DB) * FOOTPRINT_STEP_DB
+    lo = max(math.floor(np.nanmin(z) / FOOTPRINT_STEP_DB) * FOOTPRINT_STEP_DB,
+             min(FOOTPRINT_FLOOR_DB, hi - 2 * FOOTPRINT_STEP_DB))
+    edges = list(np.arange(lo, hi + FOOTPRINT_STEP_DB / 2, FOOTPRINT_STEP_DB))
+    gj = _bands_geojson(lv.x, lv.y, z, edges, to_lonlat, {"metric": metric, "run_id": run_id})
+    gj["meta"] = {"kind": "levels", "metric": metric, "edges": edges, "unit": "dB"}
+    return gj
+
+
+def scattered(run_id: str, metric: str = "sel") -> dict:
+    record = runs.load_run(run_id)
+    lv = _metric(record, metric)
+    to_lonlat = _frame(lv)
+    lon, lat = to_lonlat(lv.x, lv.y)
+    feats = [{"type": "Feature", "geometry": {"type": "Point", "coordinates": [float(a), float(b)]},
+              "properties": {"level_db": None if not math.isfinite(v) else round(float(v), 1), "metric": metric}}
+             for a, b, v in zip(lon, lat, lv.z)]
+    return {"type": "FeatureCollection", "features": feats, "meta": {"kind": "points", "metric": metric}}
+
+
+def difference(base_id: str, alt_id: str, metric: str = "sel", floor_db: float = 55.0) -> dict:
+    a, b = runs.load_run(base_id), runs.load_run(alt_id)
+    if a["frame"] != b["frame"]:
+        raise ValueError("the runs are in different frames; rerun with the same --origin and --frame_bearing")
+    la, lb = _metric(a, metric), _metric(b, metric)
+    if la.kind != "grid" or la.z.shape != lb.z.shape or not np.allclose(la.x, lb.x) or not np.allclose(la.y, lb.y):
+        raise ValueError("difference maps need both runs on the same grid")
+    d = lb.z - la.z
+    d = np.where(np.isfinite(d) & (np.maximum(la.z, lb.z) >= floor_db), d, np.nan)
+    gj = _bands_geojson(la.x, la.y, d, DIFFERENCE_EDGES, _frame(la), {"metric": metric, "base": base_id, "alternative": alt_id})
+    gj["meta"] = {"kind": "difference", "metric": metric, "edges": DIFFERENCE_EDGES, "floor_db": floor_db}
+    return gj
+
+
+def track(run_id: str) -> dict:
+    record = runs.load_run(run_id)
+    files = results.level_files(record)
+    lv = results.read_levels(next(iter(files.values())))
+    to_lonlat = _frame(lv)
+    run_dir = config.RUNS / run_id
+    paths = [run_dir / "state.csv"] if (run_dir / "state.csv").exists() else sorted(run_dir.glob("*_state.csv"))
+    feats = []
+    k = 1 / results.FT if lv.unit == "ft" else 1.0
+    for p in paths:
+        s = np.genfromtxt(p, delimiter=",", names=True)
+        step = max(1, len(s) // 600)
+        s = s[::step]
+        lon, lat = to_lonlat(s["x"] * k, s["y"] * k)
+        feats.append({"type": "Feature", "geometry": {"type": "LineString",
+                      "coordinates": [[round(float(a), 7), round(float(b), 7)] for a, b in zip(lon, lat)]},
+                      "properties": {"run_id": run_id, "track": p.name}})
+    return {"type": "FeatureCollection", "features": feats}
+
+
+def profile(run_id: str) -> dict:
+    run_dir = config.RUNS / run_id
+    paths = [run_dir / "state.csv"] if (run_dir / "state.csv").exists() else sorted(run_dir.glob("*_state.csv"))
+    out = []
+    for p in paths:
+        s = np.genfromtxt(p, delimiter=",", names=True)
+        step = max(1, len(s) // 800)
+        s = s[::step]
+        speed = np.sqrt(s["vx"] ** 2 + s["vy"] ** 2 + s["vz"] ** 2) / 0.514444
+        r = lambda a, n=2: [round(float(v), n) for v in a]  # noqa: E731
+        out.append({"name": p.stem, "t": r(s["t"], 1), "height_ft": r(s["z"] / results.FT, 0), "speed_kt": r(speed, 1),
+                    "flight_path_angle_deg": r(s["fpa"]), "load_factor": r(s["LF"], 3)})
+    return {"run_id": run_id, "series": out}
+
+
+def places(scenario: str) -> dict:
+    import json
+    p = config.DATA_DIRS["scenarios"] / scenario / "places.json"
+    if not p.exists():
+        return {"type": "FeatureCollection", "features": []}
+    data = json.loads(p.read_text())
+    feats = []
+    arp = data.get("airport_reference_point")
+    if arp:
+        feats.append({"type": "Feature", "geometry": {"type": "Point", "coordinates": [arp["lon"], arp["lat"]]},
+                      "properties": {"name": arp.get("name", "airport"), "kind": "airport"}})
+    for q in data.get("places", []):
+        feats.append({"type": "Feature", "geometry": {"type": "Point", "coordinates": [q["lon"], q["lat"]]},
+                      "properties": {"name": q["name"], "kind": "place"}})
+    return {"type": "FeatureCollection", "features": feats}
+
+
+def procedure_of(run_id: str) -> dict | None:
+    """The procedure a run's track was flown from, when it was one (for editing and rerunning)."""
+    import json
+    record = runs.load_run(run_id)
+    tracks = record["request"].get("tracks") or []
+    if len(tracks) != 1:
+        return None
+    t = runs.resolve_input(tracks[0])
+    src = t.with_suffix(".json")
+    if t.parent.name != "procedures" or not src.exists():
+        return None
+    return {"name": t.stem, "procedure": json.loads(src.read_text()), "request": record["request"]}

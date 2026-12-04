@@ -1,0 +1,272 @@
+"""The NICEOPS assistant UI: a local web server around the agent loop and the NICEOPS MCP server.
+
+    mcp/.venv/bin/python -m niceops_ui.app [--port 8765] [--provider anthropic|demo] [--knowledge expert]
+
+then open http://127.0.0.1:8765. It listens on localhost only. Sessions are logged to
+mcp/ui_sessions/<id>.jsonl.
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import os
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+from sse_starlette.sse import EventSourceResponse
+
+from niceops_mcp import config, runs
+
+from . import geo
+from .agent import AgentSession
+from .bridge import NiceopsBridge
+from .providers import ScriptedProvider, make_provider
+
+HERE = Path(__file__).resolve().parent
+LOG_DIR = Path(os.environ.get("NICEOPS_UI_LOGS", config.MCP_DIR / "ui_sessions"))
+SETTINGS = {"provider": os.environ.get("NICEOPS_UI_PROVIDER", "anthropic"),
+            "knowledge": os.environ.get("NICEOPS_MCP_KNOWLEDGE", "expert")}
+STATE: dict = {"bridge": None, "sessions": {}}
+
+DEMO_SCRIPT = [
+    {"call": "list_data"},
+    {"call": "create_procedure", "args": {
+        "name": "demo_approach",
+        "procedure": {"start": {"lat": 40.99, "lon": -72.33, "alt_ft": 1500, "speed_kt": 100, "course_deg": 111,
+                                "ground_alt_ft": 55},
+                      "segments": [{"type": "level", "duration_s": 20},
+                                   {"type": "descent", "angle_deg": 6, "until_alt_ft": 1350},
+                                   {"type": "speed", "to_speed_kt": 40, "rate_kt_per_s": 1.0, "angle_deg": -6},
+                                   {"type": "descent", "angle_deg": 6, "until_alt_ft": 400}]},
+        "check_database": "databases/B407_fixed_load_factor.nod", "vehicle": "databases/B407.json",
+        "end_at": {"lat": 40.959417, "lon": -72.251667}}},
+    {"call": "run_analysis", "args": {
+        "name": "demo_approach", "database": "databases/B407_fixed_load_factor.nod",
+        "vehicle": "databases/B407.json", "tracks": ["$track"],
+        "options": {"temperature": 295.85, "humidity": 73, "pressure": 101.325, "origin": [40.959417, -72.251667],
+                    "ground_elevation": 54.9, "grid": [-25000, 6000, -10000, 14000], "gridstep": 400,
+                    "cmin": 55, "cmax": 85, "cstep": 5},
+        "outputs": ["contours"]}},
+    {"say": "Demo mode (no language model): I flew a 6 deg B407 approach to East Hampton and ran it. "
+            "The footprint and the flight profile are on the right. Edit the procedure there and rerun it, "
+            "or select two runs to compare."},
+]
+
+
+class DemoProvider(ScriptedProvider):
+    """The scripted provider with the demo's track path filled in from create_procedure's result."""
+    name = "demo"
+
+    def add_tool_results(self, results):
+        super().add_tool_results(results)
+        for r in results:
+            try:
+                data = json.loads(r.text)
+            except (json.JSONDecodeError, TypeError):
+                continue
+            if isinstance(data, dict) and data.get("track"):
+                for entry in self.script:
+                    if entry.get("args", {}).get("tracks") == ["$track"]:
+                        entry["args"]["tracks"] = [data["track"]]
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    async with NiceopsBridge(knowledge=SETTINGS["knowledge"]) as bridge:
+        STATE["bridge"] = bridge
+        yield
+
+
+app = FastAPI(title="NICEOPS assistant", lifespan=lifespan)
+app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
+
+
+def _session(sid: str) -> AgentSession:
+    s = STATE["sessions"].get(sid)
+    if s is None:
+        raise HTTPException(404, f"no session {sid}")
+    return s
+
+
+def _guard(fn, *args, **kwargs):
+    try:
+        return fn(*args, **kwargs)
+    except (geo.NoFrame, ValueError, runs.RunRequestError, FileNotFoundError) as e:
+        raise HTTPException(422, str(e))
+
+
+@app.get("/")
+async def index():
+    return FileResponse(HERE / "static" / "index.html")
+
+
+class NewSession(BaseModel):
+    provider: str | None = None
+
+
+@app.post("/api/sessions")
+async def new_session(body: NewSession):
+    kind = body.provider or SETTINGS["provider"]
+    try:
+        provider = DemoProvider(json.loads(json.dumps(DEMO_SCRIPT))) if kind == "demo" else make_provider(kind)
+    except Exception as e:  # e.g. no credentials
+        raise HTTPException(400, f"could not start provider {kind!r}: {e}")
+    s = AgentSession(provider, STATE["bridge"], LOG_DIR)
+    STATE["sessions"][s.id] = s
+    return {"session_id": s.id, "provider": provider.name, "model": getattr(provider, "model", None),
+            "knowledge": SETTINGS["knowledge"]}
+
+
+class Message(BaseModel):
+    text: str
+
+
+@app.post("/api/sessions/{sid}/messages", status_code=202)
+async def post_message(sid: str, body: Message):
+    s = _session(sid)
+    asyncio.create_task(s.send(body.text))
+    return {"accepted": True}
+
+
+@app.get("/api/sessions/{sid}/events")
+async def events(sid: str):
+    s = _session(sid)
+
+    async def stream():
+        while True:
+            event = await s.queue.get()
+            yield {"data": json.dumps(event, default=str)}
+
+    return EventSourceResponse(stream())
+
+
+@app.get("/api/runs")
+async def list_runs():
+    return {"runs": runs.list_runs()}
+
+
+@app.get("/api/runs/{rid}")
+async def run_record(rid: str):
+    r = _guard(runs.load_run, rid)
+    return {k: r[k] for k in ("run_id", "name", "status", "physics", "warnings", "errors", "summary", "frame",
+                              "outputs", "wall_time_s", "source_envelope", "observers", "request") if k in r}
+
+
+@app.get("/api/runs/{rid}/footprint")
+async def run_footprint(rid: str, metric: str = "sel"):
+    return _guard(geo.footprint, rid, metric)
+
+
+@app.get("/api/runs/{rid}/track")
+async def run_track(rid: str):
+    return _guard(geo.track, rid)
+
+
+@app.get("/api/runs/{rid}/profile")
+async def run_profile(rid: str):
+    return _guard(geo.profile, rid)
+
+
+@app.get("/api/runs/{rid}/procedure")
+async def run_procedure(rid: str):
+    p = _guard(geo.procedure_of, rid)
+    if p is None:
+        raise HTTPException(404, "this run's track was not flown from a procedure")
+    return p
+
+
+@app.get("/api/difference")
+async def difference(base: str, alt: str, metric: str = "sel", floor: float = 55.0):
+    return _guard(geo.difference, base, alt, metric, floor)
+
+
+@app.get("/api/scenarios/{name}/places")
+async def scenario_places(name: str):
+    return geo.places(name)
+
+
+@app.get("/api/scenarios")
+async def scenarios():
+    d = config.DATA_DIRS["scenarios"]
+    return {"scenarios": sorted(p.name for p in d.iterdir() if p.is_dir()) if d.exists() else []}
+
+
+class Compare(BaseModel):
+    base: str
+    alternative: str
+
+
+@app.post("/api/sessions/{sid}/actions/compare")
+async def action_compare(sid: str, body: Compare):
+    s = _session(sid)
+    outcome = await STATE["bridge"].call("compare_runs", {"base_run_id": body.base, "alternative_run_id": body.alternative})
+    if outcome.is_error:
+        raise HTTPException(422, outcome.text)
+    data = outcome.data() or {}
+    sel = (data.get("metrics") or {}).get("sel") or {}
+    change = (sel.get("energy_mean_db") or {}).get("change")
+    s.note_ui_action(f"compared {body.base} (base) with {body.alternative}: energy-mean SEL change {change} dB "
+                     "over the region where either is at least 55 dB")
+    await s.emit({"type": "ui_action", "text": f"Compared {body.base} with {body.alternative}"})
+    return data
+
+
+class Rerun(BaseModel):
+    run_id: str
+    procedure: dict
+    name: str | None = None
+
+
+@app.post("/api/sessions/{sid}/actions/rerun")
+async def action_rerun(sid: str, body: Rerun):
+    s = _session(sid)
+    src = _guard(geo.procedure_of, body.run_id)
+    if src is None:
+        raise HTTPException(422, "this run's track was not flown from a procedure")
+    req = src["request"]
+    old_track = runs.resolve_input(req["tracks"][0])
+    end_lat, end_lon = runs._last_position(old_track)
+    name = body.name or f"{src['name']}_edit"
+    proc = await STATE["bridge"].call("create_procedure", {
+        "name": name, "procedure": body.procedure, "end_at": {"lat": end_lat, "lon": end_lon},
+        **({"check_database": req["database"]} if isinstance(req.get("database"), str) else {}),
+        **({"vehicle": req["vehicle"]} if isinstance(req.get("vehicle"), str) else {})})
+    pdata = proc.data() or {}
+    if proc.is_error or pdata.get("exit_status") != 0:
+        msg = proc.text if proc.is_error else "; ".join(pdata.get("output", [])[-3:])
+        s.note_ui_action(f"tried to rerun {body.run_id} with an edited procedure, which was refused: {msg}")
+        raise HTTPException(422, f"the edited procedure was refused: {msg}")
+    args = {"name": name, "database": req["database"], "tracks": [pdata["track"]], "vehicle": req.get("vehicle"),
+            "observers": req.get("observers"), "options": req.get("options") or {},
+            "outputs": [o for o in (req.get("outputs") or []) if o not in ("sel", "summary", "state")]}
+    run = await STATE["bridge"].call("run_analysis", {k: v for k, v in args.items() if v is not None})
+    rdata = run.data() or {}
+    if run.is_error:
+        raise HTTPException(422, run.text)
+    s.note_ui_action(f"edited the procedure of {body.run_id} and reran it as {rdata.get('run_id')} "
+                     f"({rdata.get('status')}); the procedure is in get_run_record({rdata.get('run_id')})")
+    s.runs.append(rdata.get("run_id"))
+    await s.emit({"type": "run", "run_id": rdata.get("run_id"), "status": rdata.get("status"), "by": "ui"})
+    return rdata
+
+
+def main() -> None:
+    import uvicorn
+
+    ap = argparse.ArgumentParser(description="NICEOPS assistant UI (local)")
+    ap.add_argument("--port", type=int, default=8765)
+    ap.add_argument("--provider", default=SETTINGS["provider"], help="anthropic (default) or demo (no model)")
+    ap.add_argument("--knowledge", default=SETTINGS["knowledge"], choices=config.TIERS)
+    args = ap.parse_args()
+    SETTINGS.update(provider=args.provider, knowledge=args.knowledge)
+    uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="info")
+
+
+if __name__ == "__main__":
+    main()
