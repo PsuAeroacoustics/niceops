@@ -10,12 +10,15 @@ import functools
 import logging
 from typing import Annotated, Any
 
+import anyio
+import anyio.from_thread
+import anyio.to_thread
 from mcp.server import MCPServer
-from mcp.server.mcpserver import Image
+from mcp.server.mcpserver import Context, Image
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
-from . import catalog, config, knowledge, options, plots, results, runs
+from . import catalog, config, knowledge, options, plots, population, results, runs, sensitivity as sens
 
 log = logging.getLogger("niceops_mcp")
 
@@ -30,6 +33,9 @@ back their outputs.
 - create_procedure flies a procedure (segments) into a track and reports its flight conditions;
   run_analysis runs niceops, on a grid and, with places, at named places by latitude and longitude
   in the same call; get_results, compare_runs and plot read what runs wrote.
+- population_exposure counts people at or above levels (Census blocks or points); sensitivity reruns
+  runs with varied options to test whether a change holds; run_analysis estimate_only gives a run's
+  time before it runs, and grid_fit sizes the grid until a contour closes.
 - In the assistant UI the planner sees a map: show_on_map puts a run's footprint, or the difference
   of two runs, on it. Interface notes at the start of a message say what the planner is looking at.
 - Lengths in files and options are feet unless the run gives units = "m".
@@ -59,6 +65,25 @@ def _tool_errors(fn):
     return wrapper
 
 
+def _async_tool_errors(fn):
+    @functools.wraps(fn)
+    async def wrapper(*args, **kwargs):
+        try:
+            return await fn(*args, **kwargs)
+        except (runs.RunRequestError, KeyError, FileNotFoundError, ValueError) as e:
+            raise ToolError(str(e).strip("'\"")) from e
+    return wrapper
+
+
+async def _in_thread_with_progress(ctx: Context | None, fn, *args, **kwargs):
+    """Run a blocking call in a worker thread, relaying its progress(fraction, message) calls to the
+    client as MCP progress notifications (clients that sent no progress token see nothing)."""
+    def progress(fraction: float, message: str) -> None:
+        if ctx is not None:
+            anyio.from_thread.run(ctx.report_progress, round(float(fraction), 3), 1.0, message)
+    return await anyio.to_thread.run_sync(functools.partial(fn, *args, progress=progress, **kwargs))
+
+
 @mcp.tool()
 @_tool_errors
 def list_data() -> dict:
@@ -71,7 +96,8 @@ def list_data() -> dict:
 @_tool_errors
 def get_scenario(name: Annotated[str, Field(description="a scenario folder, as list_data names it, e.g. east-hampton")]) -> dict:
     """A planning scenario's files: its site sheet, its named places (with coordinates) and its
-    briefs, as text."""
+    briefs, as text; and its data files (population, basemap) by path, size and source note,
+    without their contents."""
     d = config.DATA_DIRS["scenarios"] / name
     if not d.is_dir() or d.parent != config.DATA_DIRS["scenarios"]:
         raise ToolError(f"No scenario {name!r}; list_data names them")
@@ -82,6 +108,15 @@ def get_scenario(name: Annotated[str, Field(description="a scenario folder, as l
             out["files"][p.name] = p.read_text()
         elif p.suffix == ".json":
             out["files"][p.name] = json.loads(p.read_text())
+        elif p.suffix in (".geojson", ".csv"):
+            note = None
+            if p.suffix == ".geojson":
+                d = json.loads(p.read_text())
+                note = d.get("note")
+            out.setdefault("data_files", {})[catalog.rel(p)] = {"size_kb": round(p.stat().st_size / 1024), "note": note}
+    if "data_files" in out:
+        out["data_files_note"] = ("data files are listed, not returned: pass a population file's path to "
+                                  "population_exposure; basemap.geojson is drawn by plot")
     return out
 
 
@@ -107,11 +142,14 @@ def list_options(search: Annotated[str | None, Field(description="text to find i
 
 @mcp.tool()
 @_tool_errors
-def write_input_file(kind: Annotated[str, Field(description="operations | observers | atmosphere | track | vehicle")],
+def write_input_file(kind: Annotated[str, Field(description="operations | observers | atmosphere | track | vehicle | population")],
                      name: Annotated[str, Field(description="a short name; the file is written in the run workspace")],
-                     content: Annotated[str, Field(description="the file's text (CSV), as the NICEOPS manual describes it")]) -> dict:
+                     content: Annotated[str, Field(description="the file's text (CSV), as the NICEOPS manual describes it; for population, CSV or GeoJSON")]) -> dict:
     """Write an input file for runs: an operations file (--operations), an observer file (-b), an
     atmosphere profile (--atmosphere), a track, or a vehicle file (-v, JSON as databases/*.json). Returns its path, to pass to run_analysis.
+    A population file (for population_exposure) is CSV with a header naming name, lat, lon and
+    population (decimal degrees WGS84, people), or GeoJSON whose Polygon/MultiPolygon or Point
+    features carry a 'population' property; it is checked as it is written.
     File columns of an operations file (track, database, vehicle, atmosphere) may name files
     relative to the repository; they are resolved to absolute paths."""
     return runs.write_input_file(kind, name, content)
@@ -162,25 +200,42 @@ def create_procedure(name: Annotated[str, Field(description="a short name for th
 
 
 @mcp.tool()
-@_tool_errors
-def run_analysis(name: Annotated[str, Field(description="a short name for the run")],
-                 database: Annotated[str | list[str] | None, Field(description="the .nod database, or one per track")],
-                 tracks: Annotated[list[str] | None, Field(description="trajectory files (AC or WGS84 tracks, or static operations)")] = None,
-                 operations: Annotated[str | None, Field(description="an operations file instead of tracks")] = None,
-                 vehicle: Annotated[str | list[str] | None, Field(description="vehicle file(s), required (without one niceops would use the demo S-76D.json)")] = None,
-                 observers: Annotated[str | None, Field(description="an observer file (-b) instead of the grid")] = None,
-                 options: Annotated[dict[str, Any] | None, Field(description="other niceops options by long name, e.g. {\"humidity\": 70, \"grid\": [-3000, 3000, -2000, 20000], \"gridstep\": 100, \"origin\": [40.8, -77.85], \"no-ground_effect\": true}. true gives a flag, false its --no- form, a list several values")] = None,
-                 outputs: Annotated[list[str] | None, Field(description="extra outputs by name: " + ", ".join(sorted(runs.OUTPUTS)))] = None,
-                 threads: Annotated[int | None, Field(description="worker threads, capped by the server")] = None,
-                 places: Annotated[str | list[dict[str, Any]] | None, Field(description="named places evaluated beside the grid in the same call: a scenario name (its places.json) or [{name, lat, lon, height?}]. Needs a geographic frame (--origin or a WGS84 track). Use this rather than a separate observer-file run")] = None) -> dict:
+@_async_tool_errors
+async def run_analysis(name: Annotated[str, Field(description="a short name for the run")],
+                       database: Annotated[str | list[str] | None, Field(description="the .nod database, or one per track")],
+                       tracks: Annotated[list[str] | None, Field(description="trajectory files (AC or WGS84 tracks, or static operations)")] = None,
+                       operations: Annotated[str | None, Field(description="an operations file instead of tracks")] = None,
+                       vehicle: Annotated[str | list[str] | None, Field(description="vehicle file(s), required (without one niceops would use the demo S-76D.json)")] = None,
+                       observers: Annotated[str | None, Field(description="an observer file (-b) instead of the grid")] = None,
+                       options: Annotated[dict[str, Any] | None, Field(description="other niceops options by long name, e.g. {\"humidity\": 70, \"grid\": [-3000, 3000, -2000, 20000], \"gridstep\": 100, \"origin\": [40.8, -77.85], \"no-ground_effect\": true}. true gives a flag, false its --no- form, a list several values")] = None,
+                       outputs: Annotated[list[str] | None, Field(description="extra outputs by name: " + ", ".join(sorted(runs.OUTPUTS)))] = None,
+                       threads: Annotated[int | None, Field(description="worker threads, capped by the server")] = None,
+                       places: Annotated[str | list[dict[str, Any]] | None, Field(description="named places evaluated beside the grid in the same call: a scenario name (its places.json) or [{name, lat, lon, height?}]. Needs a geographic frame (--origin or a WGS84 track). Use this rather than a separate observer-file run")] = None,
+                       grid_fit: Annotated[dict[str, Any] | None, Field(description="size the grid instead of options.grid: {contour_db (required: the lowest level whose contour must close inside the grid, dB), metric? (level file to check, default sel), margin_ft? or margin_m? (around the track's ground extent, default 1 km), max_observers? (default 250000, at most 1000000), max_rounds? (default 4, at most 8)}. Keeps options.gridstep (default 25 m) unless the cap forces a coarser one")] = None,
+                       estimate_only: Annotated[bool, Field(description="return the run-time estimate (observers, states, seconds) without running")] = False,
+                       ctx: Context | None = None) -> dict:
     """Run niceops. SEL per observer, the run summary and the state file are always written; ask
     for others by name in outputs (their options, such as contour levels or DNL's clock, go in
     options). With places, the same run is also evaluated at each named place, projected exactly
     as niceops projects, and the levels come back by name. Returns the exit status, niceops's
     physics line, warnings and errors verbatim, the summary, the place levels, the frame, the files
-    written, server notes (settings the server made, such as the time step LAmax needs) and the
-    wall time."""
-    return runs.run_analysis(name, database, tracks, operations, vehicle, observers, options, outputs, threads, places)
+    written, server notes (settings the server made, such as the time step LAmax needs), the wall
+    time, the estimate made before it started, and its cost (observers, states, threads).
+
+    Run time: every run is estimated first (observers x trajectory states / threads, at a cost per
+    evaluation calibrated on this workspace's earlier runs of the same physics; a factor of 3 either
+    way). estimate_only = true returns that estimate without running: use it before a large grid,
+    a fine gridstep or refraction, and coarsen the run if it exceeds the server's timeout. While
+    niceops runs, progress goes to the client as MCP progress notifications and to
+    <run>/progress.json.
+
+    grid_fit sizes the grid to the track's ground extent plus a margin (found by a probe run on a
+    2 x 2 grid), then grows each side the contour_db level still touches by half the grid's width
+    (or the margin, if larger) and reruns, until it closes or max_rounds or max_observers stops it.
+    Superseded rounds are deleted; the result's grid_fit says whether it closed, each round's grid
+    and the sides that touched. Each round costs a full run."""
+    return await _in_thread_with_progress(ctx, runs.run_analysis, name, database, tracks, operations, vehicle, observers,
+                                          options, outputs, threads, places, grid_fit, estimate_only)
 
 
 @mcp.tool()
@@ -234,20 +289,79 @@ def plot(kind: Annotated[str, Field(description="footprint (one run), difference
          metric: Annotated[str, Field(description="level file to draw: sel, dnl, lamax, ...")] = "sel",
          levels_db: Annotated[list[float] | None, Field(description="contour lines, dB")] = None,
          points: Annotated[list[dict[str, Any]] | None, Field(description="named places to mark")] = None,
-         floor_db: Annotated[float, Field(description="difference: blank where both runs are below this level")] = 55) -> Image:
+         floor_db: Annotated[float, Field(description="difference: blank where both runs are below this level")] = 55,
+         basemap: Annotated[str, Field(description="auto (default: map tiles if available, else the scenario's coastline, roads and places), tiles, data (offline scenario data only) or none")] = "auto") -> Image:
     """Draw a run's footprint with its ground track, the difference between two runs, or the flight
-    profile (height, speed, flight path angle, load factor against time). Returns a PNG."""
+    profile (height, speed, flight path angle, load factor against time). Returns a PNG.
+
+    Runs with a geographic frame (--origin or a WGS84 track) are drawn on latitude/longitude axes
+    with a km scale bar over a basemap: map tiles when the optional contextily package is installed
+    and online, otherwise the coastline, main roads and named places stored with the scenarios
+    (East Hampton is covered), drawn offline; the attribution line in the corner says which. Runs
+    without a frame are drawn in local x/y in the run's units. Levels are colored with a cropped
+    inferno map (dark purple quiet, yellow loud), blanked below max - 40 dB so the basemap shows;
+    differences with a blue (quieter) to red (louder) map."""
     if kind == "footprint":
-        data = plots.footprint(run_ids[0], metric, levels_db, points)
+        data = plots.footprint(run_ids[0], metric, levels_db, points, basemap=basemap)
     elif kind == "difference":
         if len(run_ids) != 2:
             raise ToolError("difference needs two runs: [base, alternative]")
-        data = plots.difference(run_ids[0], run_ids[1], metric, floor_db, points)
+        data = plots.difference(run_ids[0], run_ids[1], metric, floor_db, points, basemap=basemap)
     elif kind == "profile":
         data = plots.profile(run_ids)
     else:
         raise ToolError("kind is footprint, difference or profile")
     return Image(data=data, format="png")
+
+
+@mcp.tool()
+@_tool_errors
+def population_exposure(run_id: Annotated[str, Field(description="a grid run with a geographic frame (--origin or a WGS84 track)")],
+                        population_file: Annotated[str, Field(description="a population file: e.g. mcp/scenarios/east-hampton/population_2020_blocks.geojson (2020 Census blocks), or one written with write_input_file(kind='population')")],
+                        levels_db: Annotated[list[float] | None, Field(description="levels, dB: people at or above each (default 55, 60, 65, 70, 75)")] = None,
+                        metric: Annotated[str, Field(description="the level file to read: sel (default), dnl, lamax, laeq, ... as the run wrote it")] = "sel",
+                        compare_run_id: Annotated[str | None, Field(description="a second run (the alternative): also count people quieter and louder by each threshold")] = None,
+                        change_thresholds_db: Annotated[list[float] | None, Field(description="with compare_run_id: thresholds, dB (default 1, 3, 5)")] = None,
+                        floor_db: Annotated[float | None, Field(description="with compare_run_id: count changes only where either run is at or above this level at the person's position (default the lowest of levels_db)")] = None,
+                        population_field: Annotated[str | None, Field(description="the property or column holding people, when it is not named population (also read: pop, POP100, P1_001N)")] = None) -> dict:
+    """Count the people exposed at or above each level in a run, from a population file of points
+    (CSV name, lat, lon, population; GeoJSON Points) or polygons (GeoJSON Census blocks).
+
+    Points are read at their own position. Polygons are area-weighted: each block's people are
+    spread uniformly over its area, sampled every half grid step (at most 2000 samples a block),
+    and blocks smaller than that are read at their internal point; the method line says how many.
+    Each sample's level is interpolated in energy from the run's grid at the person's latitude and
+    longitude, projected as niceops projects. Returns: population in the file, on the grid and
+    outside it (not counted at any level), people at or above each level, the five most exposed
+    blocks or points, and a warning when a level reaches the grid's edge (then its counts are lower
+    bounds: widen the grid). With compare_run_id: people at or above each level in the alternative,
+    and people quieter and louder by at least each threshold (alternative minus this run) where
+    either run is at or above floor_db. People are counted where they live, outdoors at the run's
+    receiver height; counts are rounded to whole people."""
+    return population.population_exposure(run_id, population_file, levels_db, metric, compare_run_id,
+                                          change_thresholds_db, floor_db, population_field)
+
+
+@mcp.tool()
+@_async_tool_errors
+async def sensitivity(run_ids: Annotated[list[str], Field(description="grid runs: [base, alternative, ...] to test whether the change between them holds, or one run to see how much it moves")],
+                      variations: Annotated[list[dict[str, Any]], Field(description="cases, each a set of niceops options by long name laid over every run's options; null removes an option. E.g. [{\"flow_resistance\": 650}, {\"flow_resistance\": 75}, {\"wind\": \"6kt,207\", \"refraction\": \"stratified\"}]")],
+                      points: Annotated[str | list[dict[str, Any]] | None, Field(description="named places: a scenario name (its places.json) or [{name, lat, lon}]")] = None,
+                      levels_db: Annotated[list[float] | None, Field(description="levels for areas at or above, dB (default 55, 60, 65, 70)")] = None,
+                      metric: Annotated[str, Field(description="level file to compare: sel (default), lamax, dnl, ... (the runs must have written it)")] = "sel",
+                      ctx: Context | None = None) -> dict:
+    """Rerun each run with each variation of its options (same flight, database, vehicle, grid and
+    outputs) and report, per named place (dB) and per area at or above each level (km2, counted
+    from grid cells), the change between the runs in every case, including the runs as they were.
+    With two or more runs the change is each alternative minus the first run; sign_holds is true
+    when the change has the same sign in every case (changes under 0.1 dB, or under 1.5 grid cells
+    of area, count as no change), and verdict says it in words. With one run, the change is each
+    case minus the run as it was. Costs runs x variations reruns (at most 24), each as long as the
+    original run (expected_wall_time_s_from_originals); a variation niceops refuses is reported
+    with its errors and leaves that case out of the verdict. Places are read from each run's grid,
+    interpolated in energy. Every rerun is a run of its own (run_ids per case), for maps and
+    get_results."""
+    return await _in_thread_with_progress(ctx, sens.sensitivity, run_ids, variations, points, levels_db, metric)
 
 
 @mcp.tool()

@@ -77,4 +77,23 @@ archive, station JPX); no published normals were found.
 
 ## Places
 
-`places.json` lists 11 places with coordinates, for `get_results(points=...)`.
+`places.json` lists 12 places with coordinates, for `get_results(points=...)` and
+`run_analysis(places=...)`. Sag Harbor Village is the village center as OpenStreetMap places it
+(place node 158843533, 40.9979 N, 72.2922 W; retrieved 2026-12-04).
+
+## Area of interest and data files
+
+The area of interest for population is lat 40.90-41.06 N, lon 72.42-72.15 W: the places above,
+the final approach from N3 and the Echo route to E2. The basemap covers lat 40.85-41.20 N,
+lon 72.50-72.05 W, out to N1 and E4.
+
+- `population_2020_blocks.geojson`: the 1,060 2020 Census blocks with population above zero
+  that intersect the area of interest, 43,575 people in all (vintage: 2020 Census, P.L. 94-171
+  redistricting data, table P1 total population, published as POP100; housing units HU100).
+  Block polygons from the Census Bureau's TIGERweb REST service (layer "2020 Census Blocks" of
+  `TIGERweb/Tracts_Blocks/MapServer`, the 2020 TIGER/Line block geometry), simplified to about
+  15 m, with each block's Census internal point. Retrieved 2026-12-04. Resident population
+  only: summer residents and visitors, who are many here, are not counted.
+- `basemap.geojson`: the coastline (`natural=coastline`) and motorway, trunk, primary and
+  secondary roads from OpenStreetMap via the Overpass API, simplified to 15 m. Data (c)
+  OpenStreetMap contributors, ODbL 1.0; OSM base of 2026-12-04.

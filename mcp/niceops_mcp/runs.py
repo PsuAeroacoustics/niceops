@@ -10,6 +10,7 @@ from __future__ import annotations
 import csv
 import io
 import json
+import math
 import re
 import subprocess
 import time
@@ -180,7 +181,12 @@ def run_analysis(name: str, database: str | list[str] | None, tracks: list[str] 
                  operations: str | None = None, vehicle: str | list[str] | None = None,
                  observers: str | None = None, options: dict | None = None,
                  outputs: list[str] | None = None, threads: int | None = None,
-                 places: str | list[dict] | None = None) -> dict:
+                 places: str | list[dict] | None = None, grid_fit: dict | None = None,
+                 estimate_only: bool = False, progress=None) -> dict:
+    """progress, when given, is called as progress(fraction, message) while niceops runs."""
+    if grid_fit is not None and not estimate_only:
+        return _run_with_grid_fit(name, database, tracks, operations, vehicle, observers, options, outputs, threads,
+                                  places, grid_fit, progress)
     options = dict(options or {})
     server_notes: list[str] = []
     outputs = list(dict.fromkeys([*ALWAYS, *(outputs or [])]))
@@ -241,6 +247,12 @@ def run_analysis(name: str, database: str | list[str] | None, tracks: list[str] 
             continue
         args[k] = files(args[k]) if isinstance(args[k], list) else files(args[k])[0]
 
+    n_threads = max(1, min(int(threads or config.MAX_THREADS), config.MAX_THREADS))
+    estimate = estimate_run_time(args, n_threads, len(place_list) if place_list else 0)
+    if estimate_only:
+        return {"estimate_only": True, "estimate": estimate, "server_notes": server_notes,
+                "note": "nothing was run; call run_analysis again without estimate_only to run it"}
+
     run_id, run_dir = _new_run_dir(name)
     out_paths = {}
     for o in outputs:
@@ -258,7 +270,6 @@ def run_analysis(name: str, database: str | list[str] | None, tracks: list[str] 
     has_frame = origin is not None or first is not None
     if has_frame:
         args["latlon"] = True
-    n_threads = max(1, min(int(threads or config.MAX_THREADS), config.MAX_THREADS))
     args["threads"] = n_threads
     args["logfile"] = str(run_dir / "niceops.log")
     args["manifest"] = str(run_dir / "manifest.json")
@@ -268,13 +279,7 @@ def run_analysis(name: str, database: str | list[str] | None, tracks: list[str] 
         argv += _argv_for(k, v)
 
     t0 = time.time()
-    try:
-        proc = subprocess.run(argv, cwd=config.REPO, capture_output=True, text=True, timeout=config.TIMEOUT_S)
-        code, out = proc.returncode, proc.stdout + proc.stderr
-    except subprocess.TimeoutExpired as e:
-        def _s(b):
-            return b.decode(errors="replace") if isinstance(b, bytes) else (b or "")
-        code, out = None, _s(e.stdout) + _s(e.stderr)
+    code, out = _execute(argv, run_dir, estimate, progress)
     wall = round(time.time() - t0, 2)
     (run_dir / "console.txt").write_text(out)
     parsed = _parse_log(out)
@@ -335,6 +340,8 @@ def run_analysis(name: str, database: str | list[str] | None, tracks: list[str] 
         "places": place_levels,
         "server_notes": server_notes,
         "wall_time_s": wall,
+        "estimate": estimate,
+        "cost": _cost_from_log(log_text, n_threads, args),
         "threads": n_threads,
         **parsed,
         "frame": frame,
@@ -346,6 +353,331 @@ def run_analysis(name: str, database: str | list[str] | None, tracks: list[str] 
         "argv": [catalog.rel(Path(a)) if a.startswith(str(config.REPO)) else a for a in argv],
     }
     (run_dir / "run.json").write_text(json.dumps(record, indent=2))
+    return record
+
+
+# --- run time: estimate, progress ----------------------------------------------------------------
+
+# Seconds per (observer x trajectory state) on one thread, and a fixed start-up, used until the
+# workspace has runs of the same kind to calibrate on. Measured on the demo-sized runs of the tests
+# (Apple M-series); the windowed peak search makes the true cost depend on the geometry.
+_DEFAULT_COST = {"broadband": 9e-8, "spectral": 2.5e-7}
+_DEFAULT_STARTUP_S = 0.5
+
+
+def _physics_kind(args: dict) -> str:
+    spectral = not (args.get("spectral") is False or args.get("no-spectral") is True)
+    if spectral:
+        try:
+            dbs = args.get("database") or []
+            spectral = any(catalog.database_summary(Path(d))["spectral"] for d in dbs) if dbs else True
+        except (OSError, KeyError):
+            pass
+    kind = "spectral" if spectral else "broadband"
+    extras = [k for k in ("refraction", "terrain", "buildings", "propagation_table", "urban_table") if args.get(k)]
+    if (args.get("ground_effect") is False or args.get("no-ground_effect") is True) and kind == "spectral":
+        extras.append("no_ground")
+    return "+".join([kind, *sorted(extras)])
+
+
+def _count_observers(args: dict) -> int | None:
+    if "observer" in args:
+        try:
+            return max(0, len([l for l in Path(args["observer"]).read_text().splitlines() if l.strip()]) - 1)
+        except OSError:
+            return None
+    units = str(args.get("units", "ft"))
+    k = 1 / 0.3048 if units == "ft" else 1.0
+    grid = args.get("grid") or [-1500 * k, 1500 * k, -1500 * k, 1500 * k]
+    step = float(args.get("gridstep") or 25 * k)
+    try:
+        nx = max(1, math.ceil((float(grid[1]) - float(grid[0])) / step))
+        ny = max(1, math.ceil((float(grid[3]) - float(grid[2])) / step))
+    except (TypeError, ValueError, IndexError):
+        return None
+    return nx * ny
+
+
+def _count_states(args: dict) -> int | None:
+    tracks = args.get("trajectoryfile")
+    if not tracks:
+        return None
+    total = 0
+    for t in tracks:
+        try:
+            with open(t) as f:
+                rows = [r for r in csv.reader(f) if r and r[0].strip()]
+        except OSError:
+            return None
+        n = len(rows) - 1
+        try:  # a WGS84 track coarser than --step is resampled to it
+            col = [re.sub(r"[^a-z]", "", h.lower()) for h in rows[0]].index("time")
+            dt = (float(rows[-1][col]) - float(rows[1][col])) / max(1, n - 1)
+            step = float(args.get("step", 0) or 0)
+            if step and dt > step and len(rows[0]) != 27:
+                n = int(n * dt / step)
+        except (ValueError, IndexError):
+            pass
+        total += max(0, n)
+    return total
+
+
+def estimate_run_time(args: dict, threads: int, n_places: int = 0) -> dict:
+    """Wall time from observers x states / threads, at a cost per evaluation calibrated on the
+    workspace's own finished runs of the same physics (the defaults until there are some)."""
+    obs, states = _count_observers(args), _count_states(args)
+    kind = _physics_kind(args)
+    out = {"observers": obs, "trajectory_states": states, "threads": threads, "physics_kind": kind}
+    if obs is None or states is None:
+        out["seconds"] = None
+        out["note"] = "no estimate: the observers or the trajectory states could not be counted (an operations file?)"
+        return out
+    samples = []
+    if config.RUNS.exists():
+        for p in sorted(config.RUNS.glob("*/run.json"), key=lambda q: q.stat().st_mtime)[-200:]:
+            try:
+                r = json.loads(p.read_text())
+            except (OSError, json.JSONDecodeError):
+                continue
+            c = r.get("cost") or {}
+            if r.get("exit_status") == 0 and c.get("physics_kind") == kind and c.get("evaluations_nominal") \
+                    and r.get("wall_time_s", 0) > 1.0:
+                samples.append((r["wall_time_s"] - _DEFAULT_STARTUP_S) * c["threads"] / c["evaluations_nominal"])
+    base = kind.split("+")[0]
+    if samples:
+        per = float(sorted(samples)[len(samples) // 2])
+        basis = f"calibrated on {len(samples)} earlier run(s) of the same physics in this workspace"
+    else:
+        per = _DEFAULT_COST[base] * (4.0 if "refraction" in kind or "buildings" in kind else 1.0)
+        basis = "default cost per evaluation (no earlier run of the same physics in this workspace)"
+    per = max(per, 1e-9)
+    seconds = _DEFAULT_STARTUP_S + per * obs * states / threads + (2.0 if n_places else 0.0)
+    out.update({"seconds": round(seconds, 1), "range_s": [round(seconds / 3, 1), round(seconds * 3, 1)],
+                "timeout_s": config.TIMEOUT_S, "basis": basis,
+                "note": "a rough guide (factor of 3 either way): the windowed peak search and the propagation options "
+                        "change the cost per evaluation"})
+    if seconds > config.TIMEOUT_S:
+        out["warning"] = (f"estimated {seconds:.0f} s exceeds the server's {config.TIMEOUT_S:.0f} s timeout: use a "
+                          "coarser gridstep, a smaller grid, or fewer states")
+    return out
+
+
+def _cost_from_log(log_text: str, threads: int, args: dict) -> dict:
+    obs = re.findall(r"Evaluating (\d+) observers", log_text)
+    states = [int(n) for n in re.findall(r"Parsed (\d+) trajectory states", log_text)]
+    out = {"threads": threads, "physics_kind": _physics_kind(args)}
+    if obs and states:
+        out["observers"] = int(obs[0])
+        out["trajectory_states"] = sum(states)
+        out["evaluations_nominal"] = int(obs[0]) * sum(states)
+    return out
+
+
+_PHASES = [("Database loaded", 0.05, "database loaded"),
+           ("trajectory states", 0.08, "trajectory read"),
+           ("Evaluating", 0.10, "evaluating observers"),
+           ("Acoustic calculations completed", 0.95, "writing outputs")]
+
+
+def _execute(argv: list[str], run_dir: Path, estimate: dict, progress=None) -> tuple[int | None, str]:
+    """Run niceops, writing run_dir/progress.json (and calling progress(fraction, message)) every
+    half second: the phase read from niceops's log, and between the start and the end of the
+    evaluation, elapsed time against the estimate (capped at 95 %)."""
+    log = run_dir / "niceops.log"
+    pfile = run_dir / "progress.json"
+    est = estimate.get("seconds") or None
+    t0 = time.time()
+    proc = subprocess.Popen(argv, cwd=config.REPO, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    last = None
+    eval_start = None
+    while True:
+        try:
+            so, se = proc.communicate(timeout=0.5)
+            code = proc.returncode
+            break
+        except subprocess.TimeoutExpired:
+            elapsed = time.time() - t0
+            if elapsed > config.TIMEOUT_S:
+                proc.kill()
+                so, se = proc.communicate()
+                code = None
+                break
+            text = log.read_text(errors="replace") if log.exists() else ""
+            frac, msg = 0.0, "starting"
+            for key, f, m in _PHASES:
+                if key in text:
+                    frac, msg = f, m
+            if msg == "evaluating observers":
+                eval_start = eval_start or elapsed
+                if est:
+                    frac = min(0.95, 0.10 + 0.85 * (elapsed - eval_start) / max(est - eval_start, 0.5))
+            message = f"{msg}; {elapsed:.0f} s elapsed" + (f" of about {est:.0f} s estimated" if est else "")
+            state = {"fraction": round(frac, 3), "message": message, "elapsed_s": round(elapsed, 1), "estimate_s": est}
+            if state != last:
+                pfile.write_text(json.dumps(state))
+                last = state
+                if progress is not None:
+                    try:
+                        progress(frac, message)
+                    except Exception:  # a client gone away must not stop the run
+                        progress = None
+    pfile.write_text(json.dumps({"fraction": 1.0, "message": "finished", "elapsed_s": round(time.time() - t0, 1),
+                                 "estimate_s": est, "exit_status": code}))
+    if progress is not None:
+        try:
+            progress(1.0, "finished")
+        except Exception:
+            pass
+    return code, (so or "") + (se or "")
+
+
+def run_progress(run_id: str) -> dict:
+    p = config.RUNS / run_id / "progress.json"
+    if not p.exists():
+        raise RunRequestError(f"No progress for {run_id!r}")
+    return json.loads(p.read_text())
+
+
+# --- grid sizing ---------------------------------------------------------------------------------
+
+def _track_extent(states_dir: Path, units: str) -> tuple[float, float, float, float]:
+    import numpy as np
+    files = [states_dir / "state.csv"] if (states_dir / "state.csv").exists() else sorted(states_dir.glob("*_state.csv"))
+    if not files:
+        raise RunRequestError("grid_fit: the probe run wrote no state file, so the track's extent is unknown")
+    k = 1 / 0.3048 if units == "ft" else 1.0
+    xs, ys = [], []
+    for p in files:
+        a = np.genfromtxt(p, delimiter=",", names=True)
+        xs.append(np.atleast_1d(a["x"]) * k)
+        ys.append(np.atleast_1d(a["y"]) * k)
+    x, y = np.concatenate(xs), np.concatenate(ys)
+    return float(x.min()), float(x.max()), float(y.min()), float(y.max())
+
+
+def _touching_sides(record: dict, metric: str, level: float) -> dict[str, float]:
+    """Sides of the grid where the metric reaches the level, with the highest level on each."""
+    import numpy as np
+    from . import results
+    files = results.level_files(record)
+    chosen = [p for k, p in files.items() if k == metric or k.startswith(metric + ":")]
+    if not chosen:
+        raise RunRequestError(f"grid_fit: the run wrote no {metric!r} level file (it has {sorted(files)}); "
+                              f"add {metric!r} to outputs")
+    sides: dict[str, float] = {}
+    for p in chosen:
+        lv = results.read_levels(p)
+        if lv.kind != "grid":
+            raise RunRequestError("grid_fit needs the grid, not an observer file")
+        for side, row in (("south", lv.z[0]), ("north", lv.z[-1]), ("west", lv.z[:, 0]), ("east", lv.z[:, -1])):
+            v = row[np.isfinite(row)]
+            if v.size and v.max() >= level:
+                sides[side] = round(max(sides.get(side, -1e9), float(v.max())), 1)
+    return sides
+
+
+def _snap(v: float, step: float, up: bool) -> float:
+    return (math.ceil(v / step) if up else math.floor(v / step)) * step
+
+
+def _run_with_grid_fit(name, database, tracks, operations, vehicle, observers, options, outputs, threads, places,
+                       grid_fit: dict, progress=None) -> dict:
+    import shutil
+    if observers is not None:
+        raise RunRequestError("grid_fit sizes the grid; it cannot be used with an observer file")
+    options = dict(options or {})
+    if "grid" in options:
+        raise RunRequestError("give grid_fit or options.grid, not both")
+    units = str(options.get("units", "ft"))
+    k = 1 / 0.3048 if units == "ft" else 1.0
+    unknown = set(grid_fit) - {"contour_db", "metric", "margin_ft", "margin_m", "max_observers", "max_rounds"}
+    if unknown:
+        raise RunRequestError(f"grid_fit keys are contour_db, metric, margin_ft or margin_m, max_observers, max_rounds; "
+                              f"not {sorted(unknown)}")
+    if "contour_db" not in grid_fit:
+        raise RunRequestError("grid_fit needs contour_db: the lowest level whose contour must close inside the grid")
+    level = float(grid_fit["contour_db"])
+    metric = str(grid_fit.get("metric", "sel"))
+    if "margin_ft" in grid_fit:
+        margin = float(grid_fit["margin_ft"]) * (1.0 if units == "ft" else 0.3048)
+    elif "margin_m" in grid_fit:
+        margin = float(grid_fit["margin_m"]) * k
+    else:
+        margin = 1000 * k  # 1 km
+    max_obs = int(grid_fit.get("max_observers", 250_000))
+    max_rounds = max(1, min(int(grid_fit.get("max_rounds", 4)), 8))
+    if max_obs > 1_000_000:
+        raise RunRequestError("grid_fit max_observers is capped at 1,000,000")
+    step = float(options.get("gridstep") or 25 * k)
+    notes = []
+
+    # 1. Probe: the same flight on a 2 x 2 grid, for the track's extent in the run's own frame.
+    probe = run_analysis(f"{name}-gridprobe", database, tracks, operations, vehicle, None,
+                         {**options, "grid": [-step, step, -step, step], "gridstep": step}, None, threads, None)
+    probe_dir = config.RUNS / probe["run_id"]
+    if probe["exit_status"] not in (0, 1):
+        probe["grid_fit"] = {"error": "the probe run (2 x 2 grid, to find the track's extent) did not complete; "
+                                      "see its errors"}
+        return probe
+    x0, x1, y0, y1 = _track_extent(probe_dir, units)
+    shutil.rmtree(probe_dir, ignore_errors=True)
+    grid = [_snap(x0 - margin, step, False), _snap(x1 + margin, step, True),
+            _snap(y0 - margin, step, False), _snap(y1 + margin, step, True)]
+
+    def n_obs(g, st):
+        return math.ceil((g[1] - g[0]) / st) * math.ceil((g[3] - g[2]) / st)
+
+    if n_obs(grid, step) > max_obs:
+        new = step * math.sqrt(n_obs(grid, step) / max_obs) * 1.01
+        notes.append(f"the track's extent plus margin needs more than {max_obs} observers at gridstep {step:g} {units}: "
+                     f"the step was coarsened to {new:.0f} {units}")
+        step = float(math.ceil(new))
+        grid = [_snap(grid[0], step, False), _snap(grid[1], step, True), _snap(grid[2], step, False), _snap(grid[3], step, True)]
+    want_outputs = list(dict.fromkeys([*(outputs or []), *([metric] if metric in OUTPUTS and metric != "sel" else [])]))
+    rounds, record = [], None
+    for i in range(max_rounds):
+        last_round = i == max_rounds - 1
+        record = run_analysis(name, database, tracks, operations, vehicle, None,
+                              {**options, "grid": grid, "gridstep": step}, want_outputs, threads, places,
+                              progress=progress)
+        entry = {"grid": list(grid), "gridstep": step, "observers": n_obs(grid, step), "run_id": record["run_id"],
+                 "wall_time_s": record["wall_time_s"]}
+        rounds.append(entry)
+        if record["exit_status"] not in (0, 1):
+            break
+        sides = _touching_sides(record, metric, level)
+        entry["touching_sides"] = sides
+        if not sides:
+            break
+        wx, wy = grid[1] - grid[0], grid[3] - grid[2]
+        g = list(grid)
+        if "west" in sides:
+            g[0] -= _snap(max(margin, 0.5 * wx), step, True)
+        if "east" in sides:
+            g[1] += _snap(max(margin, 0.5 * wx), step, True)
+        if "south" in sides:
+            g[2] -= _snap(max(margin, 0.5 * wy), step, True)
+        if "north" in sides:
+            g[3] += _snap(max(margin, 0.5 * wy), step, True)
+        if n_obs(g, step) > max_obs:
+            entry["stopped"] = (f"growing the grid to {g} would need {n_obs(g, step)} observers, over max_observers "
+                                f"{max_obs}")
+            break
+        if last_round:
+            break
+        shutil.rmtree(config.RUNS / record["run_id"], ignore_errors=True)
+        entry["run_id"] += " (removed: superseded by the next round)"
+        grid = g
+    closed = bool(rounds) and rounds[-1].get("touching_sides") == {}
+    record["grid_fit"] = {
+        "contour_db": level, "metric": metric, "closed": closed, "grid": rounds[-1]["grid"], "gridstep": step,
+        "units": units, "rounds": rounds, "notes": notes,
+        "track_extent": [round(x0, 1), round(x1, 1), round(y0, 1), round(y1, 1)],
+        "meaning": (f"the {metric} {level:g} dB contour closes inside the grid" if closed else
+                    f"the {metric} {level:g} dB contour still reaches the grid's edge on the sides listed in the last round; "
+                    "areas and populations at that level are lower bounds"),
+    }
+    (config.RUNS / record["run_id"] / "run.json").write_text(json.dumps(record, indent=2))
     return record
 
 
@@ -491,6 +823,7 @@ INPUT_KINDS = {
     "atmosphere": ".csv",   # niceops --atmosphere
     "track": ".csv",        # a WGS84 track or static operation written directly
     "vehicle": ".json",     # niceops -v (JSON, as databases/*.json)
+    "population": ".csv",   # population_exposure: CSV points, or GeoJSON (.geojson) blocks or points
 }
 _OPS_PATH_COLUMNS = {"track", "database", "vehicle", "atmosphere"}
 
@@ -500,11 +833,22 @@ def write_input_file(kind: str, name: str, content: str) -> dict:
         raise RunRequestError(f"kind must be one of {sorted(INPUT_KINDS)} (procedures go through create_procedure)")
     d = config.RUNS / "inputs"
     d.mkdir(parents=True, exist_ok=True)
-    path = d / f"{_slug(name)}{INPUT_KINDS[kind]}"
+    suffix = INPUT_KINDS[kind]
+    if kind == "population" and content.lstrip().startswith("{"):
+        suffix = ".geojson"
+    path = d / f"{_slug(name)}{suffix}"
     notes = []
     if kind == "operations":
         content, notes = _resolve_operations_paths(content)
     path.write_text(content if content.endswith("\n") else content + "\n")
+    if kind == "population":
+        from . import population
+        try:
+            pop = population.read_population(path)
+        except (ValueError, KeyError, TypeError) as e:
+            path.unlink()
+            raise RunRequestError(f"the population file was not written: {e}")
+        notes.append(f"{len(pop['items'])} {pop['kind']} holding {sum(q['population'] for q in pop['items']):.0f} people")
     return {"path": catalog.rel(path), "kind": kind, "notes": notes}
 
 

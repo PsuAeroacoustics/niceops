@@ -87,6 +87,10 @@ function handle(ev) {
         else render();
       });
       break;
+    case "progress": {
+      const pct = ev.total ? ` ${Math.round(100 * ev.progress / ev.total)}%` : "";
+      setStatus(`Working: ${ev.name}${pct}${ev.message ? " (" + ev.message + ")" : ""}`);
+      break; }
     case "ui_action": addMsg("note", esc(ev.text) + " (the assistant will be told)"); break;
     case "error": addMsg("error", esc(ev.text)); break;
     case "done": setStatus(""); $("#send").disabled = false; break;

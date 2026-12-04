@@ -87,7 +87,11 @@ class AgentSession:
                 results = []
                 for call in turn.tool_calls:
                     await self.emit({"type": "tool_call", "id": call.id, "name": call.name, "arguments": call.arguments})
-                    outcome = await self.bridge.call(call.name, call.arguments)
+                    async def on_progress(progress, total, message, _name=call.name):
+                        # shown live, not logged: the tool result carries the outcome and the wall time
+                        await self.queue.put({"type": "progress", "name": _name, "progress": progress,
+                                              "total": total, "message": message})
+                    outcome = await self.bridge.call(call.name, call.arguments, on_progress)
                     data = outcome.data()
                     summary = _summarize(call.name, data, outcome)
                     await self.emit({"type": "tool_result", "id": call.id, "name": call.name, "is_error": outcome.is_error,

@@ -61,8 +61,10 @@ class NiceopsBridge:
     async def __aexit__(self, *exc):
         await self._stack.aclose()
 
-    async def call(self, name: str, arguments: dict) -> ToolOutcome:
-        result = await self.session.call_tool(name, arguments)
+    async def call(self, name: str, arguments: dict, on_progress=None) -> ToolOutcome:
+        """on_progress, an async (progress, total, message) callable, receives the server's progress
+        notifications (run_analysis and sensitivity send them while niceops runs)."""
+        result = await self.session.call_tool(name, arguments, progress_callback=on_progress)
         texts, images = [], []
         for block in result.content:
             if block.type == "text":

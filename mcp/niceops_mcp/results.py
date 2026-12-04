@@ -119,6 +119,24 @@ def _latlon_fit(lv: Levels):
     return cx, cy, resid
 
 
+def local_to_lonlat(lv: Levels):
+    """A function (x, y) -> (lon, lat) in the run's frame, inverting the affine map fitted to its
+    --latlon companion; None when the run has no geographic frame."""
+    fit = _latlon_fit(lv)
+    if fit is None:
+        return None
+    cx, cy, _ = fit
+    M = np.array([[cx[0], cx[1]], [cy[0], cy[1]]])
+    b = np.array([cx[2], cy[2]])
+    Minv = np.linalg.inv(M)
+
+    def to_lonlat(x, y):
+        x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
+        ll = (np.column_stack([x.ravel(), y.ravel()]) - b) @ Minv.T
+        return ll[:, 1].reshape(x.shape), ll[:, 0].reshape(x.shape)
+    return to_lonlat
+
+
 def locate_points(lv: Levels, points: list[dict]) -> list[dict]:
     fit = None
     out = []

@@ -68,10 +68,23 @@ claude mcp add niceops --env NICEOPS_MCP_KNOWLEDGE=expert -- /path/to/NICEOPS/mc
 | `list_options` | The `niceops` options, from its own `--help`. |
 | `create_procedure` | Flies a procedure with `niceops_procedure` and checks it against a database; `end_at` moves it to end at a given point. |
 | `write_input_file` | Writes an operations file, observer file, atmosphere or track into the run workspace. |
-| `run_analysis` | Runs `niceops`; returns its exit status, physics line, warnings and refusals verbatim, the summary and the files written. |
+| `run_analysis` | Runs `niceops`; returns its exit status, physics line, warnings and refusals verbatim, the summary and the files written. `estimate_only` gives the run-time estimate without running; `grid_fit` sizes the grid to the track and grows it until a contour closes. |
 | `get_results`, `compare_runs`, `plot` | Levels and areas, contour areas, levels at named places, flight-state and provenance summaries; two runs compared on the same observers; footprint, difference and profile figures. |
+| `population_exposure` | People at or above each level in a grid run, from Census blocks (GeoJSON polygons, area-weighted) or points (CSV or GeoJSON); with a second run, people quieter or louder by 1, 3 and 5 dB. |
+| `sensitivity` | Reruns runs with each variation of their options (ground, wind, refraction, ...) and reports the change between them at places and in areas, case by case, and whether its sign holds in every case. |
 | `get_run_record` | A run's request, command line and NICEOPS manifest (build, every input and output with its SHA-256). |
 | `list_knowledge`, `read_knowledge`, `search_knowledge` | The documentation and guidance by section, and text search (not at the `tools` tier). |
+
+Footprint and difference figures of runs with a geographic frame are drawn on latitude and
+longitude over a basemap: map tiles when the optional `contextily` package is installed and online,
+otherwise the coastline, main roads and places stored with the scenario
+(`scenarios/<name>/basemap.geojson`), which need no network. Levels use a cropped inferno map
+(dark purple quiet, yellow loud).
+
+Every run is estimated before it starts (observers x trajectory states / threads, at a cost per
+evaluation calibrated on the workspace's earlier runs of the same physics), and while niceops runs
+the server sends MCP progress notifications and writes `<run>/progress.json`; the UI shows them in
+its status line.
 
 Design rules: options pass through to NICEOPS by their long names and NICEOPS validates them; the
 server owns every output path, caps threads, and refuses input files outside the repository's
@@ -118,7 +131,7 @@ mcp/.venv/bin/python -m niceops_ui.app --provider claude-code   # the local Clau
 - **The demo case** (Demonstration A's anchor): `pytest mcp/tests -k golden`; or, by hand,
   `mcp/evals/reference/demo_a.sh`, which runs the reference cases with the CLI alone.
 - **Planning scenarios**: `mcp/scenarios/east-hampton/` (site sheet with sources, named places,
-  three planner briefs). Ask a connected client, e.g. "The scenario east-hampton has our site
+  three planner briefs, 2020 Census block populations and an OpenStreetMap basemap). Ask a connected client, e.g. "The scenario east-hampton has our site
   sheet, places and brief-1-arrival.md. Please answer brief 1."
 - **The evaluation**: `mcp/evals/run_evals.py` runs the cases in `mcp/evals/cases/` headless with
   Claude Code, one session per case and knowledge tier, from an empty directory with only this

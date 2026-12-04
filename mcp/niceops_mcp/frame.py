@@ -47,3 +47,38 @@ def to_local(lat: float, lon: float, origin: tuple[float, float], bearing: float
         east, north = east * math.cos(r) + north * math.sin(r), -east * math.sin(r) + north * math.cos(r)
     k = FT if units == "ft" else 1.0
     return east / k, north / k
+
+
+def to_local_array(lat, lon, origin: tuple[float, float], bearing: float | None = None, units: str = "ft"):
+    """to_local over arrays of latitude and longitude (the same formulas, vectorized)."""
+    import numpy as np
+    phi = np.radians(np.asarray(lat, dtype=float))
+    dlon = np.remainder(np.radians(np.asarray(lon, dtype=float)) - math.radians(origin[1]) + math.pi, 2 * math.pi) - math.pi
+    m0 = _meridian_arc(math.radians(origin[0]))
+    s, c = np.sin(phi), np.cos(phi)
+    tiny = np.abs(phi) < 1e-10
+    s_safe = np.where(tiny, 1.0, s)
+    ms = (c / np.sqrt(1.0 - E * s * s)) / s_safe
+    sl = dlon * s
+    arc = R0 * phi - c * s * (R1 + s * s * (R2 + s * s * (R3 + s * s * R4)))
+    east = np.where(tiny, dlon, ms * np.sin(sl))
+    north = np.where(tiny, -m0, (arc - m0) + ms * (1.0 - np.cos(sl)))
+    east, north = A * east, A * north
+    if bearing is not None:
+        r = math.radians(90.0 - bearing)
+        east, north = east * math.cos(r) + north * math.sin(r), -east * math.sin(r) + north * math.cos(r)
+    k = FT if units == "ft" else 1.0
+    return east / k, north / k
+
+
+def run_frame(record: dict) -> tuple[tuple[float, float], float | None, str] | None:
+    """(origin, bearing or None, units) of a run's frame, or None when it has no geographic frame."""
+    f = record.get("frame") or {}
+    if not f.get("origin"):
+        return None
+    b = f.get("frame_bearing_deg")
+    try:
+        bearing = float(b)
+    except (TypeError, ValueError):
+        bearing = None
+    return (float(f["origin"][0]), float(f["origin"][1])), bearing, f.get("units", "ft")

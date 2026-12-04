@@ -26,18 +26,9 @@ class NoFrame(ValueError):
 
 
 def _frame(lv: results.Levels):
-    fit = results._latlon_fit(lv)
-    if fit is None:
+    to_lonlat = results.local_to_lonlat(lv)
+    if to_lonlat is None:
         raise NoFrame("this run has no geographic frame (no --origin and no WGS84 track), so it cannot be mapped")
-    cx, cy, _ = fit
-    # (x, y) = M (lat, lon) + b  ->  (lat, lon) = M^-1 ((x, y) - b)
-    M = np.array([[cx[0], cx[1]], [cy[0], cy[1]]])
-    b = np.array([cx[2], cy[2]])
-    Minv = np.linalg.inv(M)
-
-    def to_lonlat(x, y):
-        ll = (np.column_stack([x, y]) - b) @ Minv.T
-        return ll[:, 1], ll[:, 0]
     return to_lonlat
 
 
