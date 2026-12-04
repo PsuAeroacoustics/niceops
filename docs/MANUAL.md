@@ -419,8 +419,8 @@ clock of its own, so `-D`, `--lden_file`, `--cnel_file` and the period levels re
 
 ### Vehicle file
 
-JSON; values may be numbers or numeric strings. Other keys (the tail rotor, blade counts, drag)
-are ignored. For example:
+JSON; values may be numbers or numeric strings. Other keys (the tail rotor, blade counts) are
+ignored. For example:
 
 ```json
 { "Main Rotor": { "radius": "6.705", "tip speed": "220.0" },
@@ -437,6 +437,7 @@ are ignored. For example:
 | `Atmosphere.temperature` | K. Optional; 293.15 K if absent. |
 | `Atmosphere.pressure` | kPa. Optional; if absent, ρRT from the file's own density and temperature, not a standard day, since a file's density and temperature need not be an ISA pair. |
 | `Atmosphere.relative humidity` | Percent. Optional, but a spectral run needs a humidity from some source. |
+| `Vehicle.drag` | Effective flat-plate drag area, m². Optional; a run does not use it. It is what panam calls `drag`, fitted from a level speed sweep's pitch attitudes ([FIDELITY](FIDELITY.md#effective-flat-plate-drag-area)); the AW139 and B205 files' 1.2 is a placeholder, not a fit. |
 
 C<sub>T</sub> always takes `density`. The temperature, pressure and humidity are the spectral
 path's air, which `--temperature`, `--pressure` and `--humidity` override.

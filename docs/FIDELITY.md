@@ -2761,6 +2761,30 @@ field at the plates (predicted less measured, mean / rms dB, over segments and p
     and +0.38 / 1.31;
   - its 10 mph samples from −1.07 / 3.06 and −4.24 / 7.78 to −0.53 / 2.09 and −1.76 / 3.95.
 
+### Effective flat-plate drag area
+
+The vehicle files' `drag` is fitted from each aircraft's level runs: the mean fuselage pitch
+attitude over the array against μ²/2C<sub>W</sub>, θ = θ<sub>s</sub> − (f/A) μ²/2C<sub>W</sub>
+(Greenwood, Sim and Boyd, AHS Forum 72, 2016; panam's `fit_flat_plate_drag`), with μ on true
+airspeed (the LIDAR wind at the aircraft's height, or the ground stations' where the LIDAR was
+dead) and C<sub>W</sub> at each run's recorded weight and air.
+
+| Aircraft | f, m² (95 %) | Level runs | Pitch residual |
+| --- | --- | --- | --- |
+| RO-44 | 0.35 (0.28–0.41) | 17 | 0.45° |
+| RO-66 | 0.36 (0.33–0.39) | 31 | 0.34° |
+| Be206L3 | 0.69 (0.62–0.76) | 29 | 0.43° |
+| B407 | 0.66 (0.60–0.71) | 28 | 0.38° |
+| EC130 | 0.68 (0.55–0.82) | 31 | 0.79° |
+| AS350 B3, with an external cargo basket | 1.09 (0.92–1.26) | 25 | 0.71° |
+| S-76D, gear up | 2.34 (1.85–2.82) | 25 | 1.2° |
+| S-76D, gear down | 2.85 (1.96–3.73) | 11 | 1.45° |
+
+The S-76D's is the weakest fit: its 40–60 kt runs lie above the line, and without them gear up
+gives 1.88 m². The AS350 B3's basket makes it a different airframe from the AS350 SD1 of the
+altitude-variation test, whose fit was 0.67 m². Descents do not follow the level-flight relation
+(their pitch scatters 1.7–4° about it), so they are not fitted.
+
 ### Speed reference
 
 On the 2017 approaches, taking the velocity through the air (`--speed_reference air`) instead of
