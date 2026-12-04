@@ -2,7 +2,7 @@
 
 > Collected while drafting the guidance (`analyst-guide`, `source-databases`, `metrics-and-evidence`)
 > and building the MCP prototype. Each is either a question of judgment the documentation does not
-> settle, or a defect found on the way. None has been answered yet.
+> settle, or a defect found on the way. Answers from the interview rounds are marked in italics.
 
 ## Judgment
 
