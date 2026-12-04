@@ -1972,6 +1972,8 @@ refused:
   - **Skipped**, and said so: the power without `Main Rotor.solidity` and `Vehicle.drag`, the rotor
     speed without `Main Rotor.inertia` and `Main Rotor.maximum rotor speed`, and the tail rotor
     without its radius, tip speed and solidity.
+  - **`--track TRACK`** checks a track in the format the tool writes (time, lat, lon, `alt_ft` or
+    `alt_m`, vE, vN, vUp), such as a measured flight's, in place of a procedure; nothing is written.
   - **Limits.** The power is a momentum and blade-element estimate for approaches and steep descents.
     It reads low at high speed, so a torque margin there is optimistic and negative power is
     flagged early ([FIDELITY](FIDELITY.md#operational-checks)). The wind is uniform with height,

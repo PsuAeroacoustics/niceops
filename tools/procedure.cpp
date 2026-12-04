@@ -157,8 +157,13 @@ int main(int argc, char* argv[])
     CLI::App app {"Fly a procedure into a WGS84 track for niceops."};
     std::string input, output;
     std::string unit_name = "ft";
-    app.add_option("procedure", input, "Procedure file (JSON).")->required();
-    app.add_option("-o,--output", output, "Track to write (CSV).")->required();
+    std::string track_input;
+    auto* procedure_option = app.add_option("procedure", input, "Procedure file (JSON).");
+    auto* output_option = app.add_option("-o,--output", output, "Track to write (CSV).");
+    auto* track_option = app.add_option("--track", track_input,
+            "Instead of a procedure, check this track (as niceops_procedure writes them: time, lat, lon, alt_ft or "
+            "alt_m, vE, vN, vUp) with --flight_check. Nothing is written.");
+    track_option->excludes(procedure_option)->excludes(output_option);
     app.add_option("--units", unit_name, "Length unit of the track: ft (default) or m.")
             ->check(CLI::IsMember({"ft", "m"}));
     std::string check_database, vehicle;
@@ -201,8 +206,11 @@ int main(int argc, char* argv[])
     Logger::instance().set_level(LogLevel::warn);
     try
     {
-        const auto procedure = read_procedure(input);
-        const auto states = fly(procedure);
+        if (track_input.empty() && (input.empty() || output.empty()))
+            input_error("Give a procedure and -o OUTPUT, or --track TRACK with --flight_check.");
+        if (!track_input.empty() && (!flight_check || !check_database.empty()))
+            input_error("--track is checked with --flight_check only (not --check, which reads a written track).");
+        const auto states = track_input.empty() ? fly(read_procedure(input)) : read_procedure_track(track_input);
         const LengthUnit unit = unit_name == "m" ? meters : feet;
         if (!flight_check && (!check_wind.empty() || tailwind_option->count() > 0))
             input_error("--check_wind and --check_tailwind shape --flight_check, which is not given.");
@@ -224,9 +232,12 @@ int main(int argc, char* argv[])
                 std::string joined;
                 for (std::size_t k = 0; k < reasons.size(); k++)
                     joined += (k ? "; " : "") + reasons[k];
-                input_error("The procedure is refused: ", joined, ". No track was written.");
+                input_error(track_input.empty() ? "The procedure is refused: " : "The track fails the flight check: ",
+                        joined, track_input.empty() ? ". No track was written." : ".");
             }
         }
+        if (!track_input.empty())
+            return 0;
         write_procedure_track(output, states, unit);
         std::printf("Wrote %s: %zu states over %.1f s.\n", output.c_str(), states.size(),
                 states.empty() ? 0.0 : states.back().t);

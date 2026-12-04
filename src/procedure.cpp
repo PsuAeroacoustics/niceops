@@ -10,6 +10,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include "util/csv.hpp"
 #include "util/logger.hpp"
 #include "util/paths.hpp"
 
@@ -400,4 +401,51 @@ void niceops::write_procedure_track(const std::string& path, const std::vector<P
     }
     if (!out.flush())
         input_error("Could not finish writing ", path, ".");
+}
+
+std::vector<ProcedureState> niceops::read_procedure_track(const std::string& path)
+{
+    LabeledCsv csv;
+    try
+    {
+        csv = read_labeled_csv(path);
+    }
+    catch (const std::exception& problem)
+    {
+        input_error("Track ", path, ": ", problem.what());
+    }
+    const auto need = [&](const char* name) {
+        const auto k = csv.column({name});
+        if (k == LabeledCsv::npos)
+            input_error("Track ", path, " has no ", name, " column: give time, lat, lon, alt_ft or alt_m, vE, vN and vUp, "
+                    "as niceops_procedure writes them.");
+        return k;
+    };
+    const auto feet_column = csv.column({"alt_ft"}), meters_column = csv.column({"alt_m"});
+    if ((feet_column == LabeledCsv::npos) == (meters_column == LabeledCsv::npos))
+        input_error("Track ", path, " needs exactly one of alt_ft and alt_m: its velocities are in that unit per second.");
+    const double scale = feet_column != LabeledCsv::npos ? ft2m : 1.0;
+    const std::size_t t = need("time"), lat = need("lat"), lon = need("lon"), e = need("vE"), n = need("vN"), u = need("vUp");
+    const std::size_t alt = feet_column != LabeledCsv::npos ? feet_column : meters_column;
+    if (csv.rows.size() < 3)
+        input_error("Track ", path, " has ", csv.rows.size(), " states; the checks need at least 3.");
+    std::vector<ProcedureState> states;
+    for (std::size_t i = 0; i < csv.rows.size(); i++)
+    {
+        const auto& r = csv.rows[i];
+        for (const std::size_t k : {t, lat, lon, alt, e, n, u})
+            if (k >= r.size() || !std::isfinite(r[k]))
+                input_error("Track ", path, ", state ", i + 1, ": a value is missing or not finite.");
+        if (!states.empty() && !(r[t] > states.back().t))
+            input_error("Track ", path, ", state ", i + 1, ": time ", r[t], " does not increase.");
+        ProcedureState s;
+        s.t = r[t];
+        s.position = Geodetic {r[lat], r[lon], 0.0};
+        s.altitude = r[alt] * scale;
+        s.east = r[e] * scale;
+        s.north = r[n] * scale;
+        s.up = r[u] * scale;
+        states.push_back(s);
+    }
+    return states;
 }

@@ -814,11 +814,14 @@ set_tests_properties(procedure_check_needs_vehicle PROPERTIES PASS_REGULAR_EXPRE
 # its final course (180 after its 30-degree turn); a 60-degree descent at 15 kt sinks at 0.6 v_h and is refused
 # for the vortex ring state, with no track written.
 add_test(NAME procedure_flight_check COMMAND niceops_procedure tests/data/procedure_approach.json -o integrated/procedure_flight_check.csv --flight_check --vehicle databases/B407.json WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
-set_tests_properties(procedure_flight_check PROPERTIES PASS_REGULAR_EXPRESSION "Flight check in calm air:\n  vortex ring state: closest 1\\.85 of the boundary[^\n]*\n  engine power: lowest 0\\.05 of hover power.*at or below zero: none; highest 0\\.79 of takeoff power.*Flight check in a 10 kt tailwind on the final course \\(180 deg\\).*Wrote integrated/procedure_flight_check\\.csv")
+set_tests_properties(procedure_flight_check PROPERTIES FIXTURES_SETUP procedure_flight_check_track_fixture PASS_REGULAR_EXPRESSION "Flight check in calm air:\n  vortex ring state: closest 1\\.85 of the boundary[^\n]*\n  engine power: lowest 0\\.05 of hover power.*at or below zero: none; highest 0\\.79 of takeoff power.*Flight check in a 10 kt tailwind on the final course \\(180 deg\\).*Wrote integrated/procedure_flight_check\\.csv")
 add_test(NAME procedure_flight_check_refuses_vortex_ring COMMAND niceops_procedure tests/data/procedure_vortex_ring.json -o integrated/procedure_vortex_ring.csv --flight_check --vehicle databases/B407.json WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(procedure_flight_check_refuses_vortex_ring PROPERTIES PASS_REGULAR_EXPRESSION "The procedure is refused: in calm air it enters the vortex ring state \\(t = [0-9.]+-[0-9.]+ s\\).*No track was written")
 add_test(NAME procedure_flight_check_needs_vehicle COMMAND niceops_procedure tests/data/procedure_approach.json -o integrated/procedure_flight_check_nov.csv --flight_check WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(procedure_flight_check_needs_vehicle PROPERTIES PASS_REGULAR_EXPRESSION "--flight_check needs --vehicle")
+# --track reads a written track back and checks it as the procedure was checked.
+add_test(NAME procedure_flight_check_track COMMAND niceops_procedure --track integrated/procedure_flight_check.csv --flight_check --vehicle databases/B407.json WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(procedure_flight_check_track PROPERTIES FIXTURES_REQUIRED procedure_flight_check_track_fixture PASS_REGULAR_EXPRESSION "Flight check in calm air:\n  vortex ring state: closest 1\\.85 of the boundary[^\n]*\n  engine power: lowest 0\\.05 of hover power" FAIL_REGULAR_EXPRESSION "Wrote")
 # Each shipped database's vehicle file agrees with it (no mismatch warning or refusal) and passes the flight
 # check on the shipped approach.
 foreach(aircraft AS350 Be206L3 EC130 RO-44 RO-66)

@@ -86,4 +86,8 @@ std::vector<ProcedureState> fly(const Procedure& procedure);
 // heading, lengths in `unit`.
 void write_procedure_track(const std::string& path, const std::vector<ProcedureState>& states, LengthUnit unit);
 
+// Reads such a track back (time, lat, lon, alt_ft or alt_m, vE, vN, vUp, velocities in the altitude's
+// unit per second), for checking a measured flight as a flown one.  Throws input_error naming the problem.
+std::vector<ProcedureState> read_procedure_track(const std::string& path);
+
 } // namespace niceops
