@@ -6,7 +6,8 @@
 
 ## Judgment
 
-1. **Surrogate aircraft.** May a planner's AW139, S-76B/C or AW109 be run with another aircraft's
+1. **Surrogate aircraft.** *Answered (rounds 2, 8): similar class, relative comparisons only; S-76D for
+   S-76B/C is acceptable.* May a planner's AW139, S-76B/C or AW109 be run with another aircraft's
    database (S-76D for an S-76B/C; B407 for a single-engine light helicopter)? If so, which pairs,
    and how should the result be qualified?
 2. **Blending across regime changes.** Is barycentric blending across a decelerating descent's
@@ -20,16 +21,21 @@
    mixed suburban ground at a planning site?
 6. **Relative trust.** Does a comparison between two procedures share the database's error when
    one leans more on extended or synthesized spheres?
-7. **Climatology.** When the planner has no site climatology, may the agent propose cited values
-   for the planner to confirm?
+7. **Climatology.** *Answered (round 8): use the best data available; if none, a standard atmosphere.*
 
 8. **Terrain at a gentle site.** At East Hampton (moraine, 0-86 m), `--terrain` raised SEL at
    every place by 0.5-2.8 dB with nothing screened, while warning that most observers had paths
    with a receiver below the mean ground plane, "taken onto it". Is the raise physical, or the
-   mean-plane approximation? Should terrain be used at such sites? (`evals/studies/terrain-east-hampton.md`)
+   mean-plane approximation? *Partly answered (round 8): use terrain only with real relief; whether
+   the raise is physical is still open.* (`evals/studies/terrain-east-hampton.md`)
 9. **Winds.** The summer wind study (`evals/studies/winds-east-hampton.md`) finds still air
    conservative by 0-4.5 dB in the climatological mean, with 10-22 dB shadows at low-elevation
-   upwind places. Is the shadow model trustworthy enough to report those ranges to a planner?
+   upwind places. *Answered in part (round 8): do not call still air conservative; wind checks only
+   where a conclusion rests on a low-elevation place off the route.*
+10. **The S-76D below 45 kt.** Its hover spheres copy a 45 kt level pass, so the deceleration,
+   flare and hover are modeled as 45 kt level flight; near a pad that regime dominates exposure.
+   The developer asked to investigate (proposed: regress the Coyle approaches' error against the
+   share of energy below 45 kt). (`evals/studies/hover-east-hampton.md`)
 
 ## Defects or surprises found
 
