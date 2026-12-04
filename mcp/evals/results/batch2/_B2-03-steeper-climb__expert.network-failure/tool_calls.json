@@ -1,0 +1,791 @@
+[
+ {
+  "tool": "get_scenario",
+  "input": {
+   "name": "downtown-manhattan-heliport"
+  }
+ },
+ {
+  "tool": "list_knowledge",
+  "input": {}
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "guide/analyst-guide"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "expert/framing-and-comparing"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "expert/judgment-and-cost"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "expert/source-data-and-procedures"
+  }
+ },
+ {
+  "tool": "list_data",
+  "input": {}
+ },
+ {
+  "tool": "describe_database",
+  "input": {
+   "database": "databases/B407_fixed_load_factor.nod"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "guide/flight-limits-evidence"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "search": "ground"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "dep-6deg-60kt",
+   "procedure": {
+    "start": {
+     "lat": 40.7012136,
+     "lon": -74.0090283,
+     "alt_ft": 12,
+     "speed_kt": 0,
+     "course_deg": 236,
+     "ground_alt_ft": 7
+    },
+    "segments": [
+     {
+      "type": "hover",
+      "duration_s": 10
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1,
+      "angle_deg": 6
+     },
+     {
+      "type": "climb",
+      "angle_deg": 6,
+      "until_alt_ft": 1007
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 90,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "level",
+      "duration_s": 60
+     }
+    ],
+    "step_s": 0.2
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "dep-12deg-50kt",
+   "procedure": {
+    "start": {
+     "lat": 40.7012136,
+     "lon": -74.0090283,
+     "alt_ft": 12,
+     "speed_kt": 0,
+     "course_deg": 236,
+     "ground_alt_ft": 7
+    },
+    "segments": [
+     {
+      "type": "hover",
+      "duration_s": 10
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 50,
+      "rate_kt_per_s": 1,
+      "angle_deg": 12
+     },
+     {
+      "type": "climb",
+      "angle_deg": 12,
+      "until_alt_ft": 1007
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 90,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "level",
+      "duration_s": 60
+     }
+    ],
+    "step_s": 0.2
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "dep-12deg-50kt",
+   "procedure": {
+    "start": {
+     "lat": 40.7012136,
+     "lon": -74.0090283,
+     "alt_ft": 12,
+     "speed_kt": 0,
+     "course_deg": 236,
+     "ground_alt_ft": 7
+    },
+    "segments": [
+     {
+      "type": "hover",
+      "duration_s": 10
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 50,
+      "rate_kt_per_s": 1,
+      "angle_deg": 12
+     },
+     {
+      "type": "climb",
+      "angle_deg": 12,
+      "until_alt_ft": 1007
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 90,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "level",
+      "duration_s": 85.4
+     }
+    ],
+    "step_s": 0.2
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "plot",
+  "input": {
+   "kind": "profile",
+   "run_ids": [
+    "dep-6deg-60kt"
+   ]
+  }
+ },
+ {
+  "tool": "search_knowledge",
+  "input": {
+   "query": "observer file.*(lat|latitude)",
+   "doc": "MANUAL"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "MANUAL",
+   "section": "Observers"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "names": [
+    "frame_bearing",
+    "origin",
+    "grid"
+   ]
+  }
+ },
+ {
+  "tool": "write_input_file",
+  "input": {
+   "kind": "observers",
+   "name": "kjrb-places",
+   "content": "id,x_ft,y_ft,z_ft,height_ft\n1,3251.3,-1353.0,0,3.937\n2,2965.9,-1251.0,0,3.937\n3,3627.3,-4743.5,0,3.937\n4,-546.6,-8821.9,0,3.937\n5,-1963.3,-3579.1,0,3.937\n6,-3196.9,-3783.1,0,3.937\n7,-1963.3,873.0,0,3.937\n8,-2193.3,3605.6,0,3.937\n9,-8001.3,5696.9,0,3.937\n10,-9817.0,-4387.8,0,3.937\n"
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "p6-hard",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-03-steeper-climb__expert/runs/procedures/dep-6deg-60kt.csv"
+   ],
+   "observers": "mcp/evals/results/batch2/B2-03-steeper-climb__expert/runs/inputs/kjrb-places.csv",
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "temperature": 286.35,
+    "humidity": 63,
+    "pressure": 101.325,
+    "flow_resistance": 50000
+   },
+   "outputs": [
+    "lamax"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "p12-hard",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-03-steeper-climb__expert/runs/procedures/dep-12deg-50kt.csv"
+   ],
+   "observers": "mcp/evals/results/batch2/B2-03-steeper-climb__expert/runs/inputs/kjrb-places.csv",
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "temperature": 286.35,
+    "humidity": 63,
+    "pressure": 101.325,
+    "flow_resistance": 50000
+   },
+   "outputs": [
+    "lamax"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "p6-grass",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-03-steeper-climb__expert/runs/procedures/dep-6deg-60kt.csv"
+   ],
+   "observers": "mcp/evals/results/batch2/B2-03-steeper-climb__expert/runs/inputs/kjrb-places.csv",
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "temperature": 286.35,
+    "humidity": 63,
+    "pressure": 101.325,
+    "flow_resistance": 225
+   },
+   "outputs": [
+    "lamax"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "p12-grass",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-03-steeper-climb__expert/runs/procedures/dep-12deg-50kt.csv"
+   ],
+   "observers": "mcp/evals/results/batch2/B2-03-steeper-climb__expert/runs/inputs/kjrb-places.csv",
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "temperature": 286.35,
+    "humidity": 63,
+    "pressure": 101.325,
+    "flow_resistance": 225
+   },
+   "outputs": [
+    "lamax"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "p6-hard",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-03-steeper-climb__expert/runs/procedures/dep-6deg-60kt.csv"
+   ],
+   "observers": "mcp/evals/results/batch2/B2-03-steeper-climb__expert/runs/inputs/kjrb-places.csv",
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "temperature": 286.35,
+    "humidity": 63,
+    "pressure": 101.325,
+    "flow_resistance": 50000,
+    "lamax_weighting": "slow"
+   },
+   "outputs": [
+    "lamax"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "p12-hard",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-03-steeper-climb__expert/runs/procedures/dep-12deg-50kt.csv"
+   ],
+   "observers": "mcp/evals/results/batch2/B2-03-steeper-climb__expert/runs/inputs/kjrb-places.csv",
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "temperature": 286.35,
+    "humidity": 63,
+    "pressure": 101.325,
+    "flow_resistance": 50000,
+    "lamax_weighting": "slow"
+   },
+   "outputs": [
+    "lamax"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "p6-grass",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-03-steeper-climb__expert/runs/procedures/dep-6deg-60kt.csv"
+   ],
+   "observers": "mcp/evals/results/batch2/B2-03-steeper-climb__expert/runs/inputs/kjrb-places.csv",
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "temperature": 286.35,
+    "humidity": 63,
+    "pressure": 101.325,
+    "flow_resistance": 225,
+    "lamax_weighting": "slow"
+   },
+   "outputs": [
+    "lamax"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "p12-grass",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-03-steeper-climb__expert/runs/procedures/dep-12deg-50kt.csv"
+   ],
+   "observers": "mcp/evals/results/batch2/B2-03-steeper-climb__expert/runs/inputs/kjrb-places.csv",
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "temperature": 286.35,
+    "humidity": 63,
+    "pressure": 101.325,
+    "flow_resistance": 225,
+    "lamax_weighting": "slow"
+   },
+   "outputs": [
+    "lamax"
+   ]
+  }
+ },
+ {
+  "tool": "compare_runs",
+  "input": {
+   "base_run_id": "p6-hard-20261204-093707",
+   "alternative_run_id": "p12-hard-20261204-093710"
+  }
+ },
+ {
+  "tool": "compare_runs",
+  "input": {
+   "base_run_id": "p6-grass-20261204-093712",
+   "alternative_run_id": "p12-grass-20261204-093715"
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "p6-hard-20261204-093707",
+   "items": [
+    "observers",
+    "state"
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "p12-hard-20261204-093710",
+   "items": [
+    "observers",
+    "state"
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "p6-grass-20261204-093712",
+   "items": [
+    "observers"
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "p12-grass-20261204-093715",
+   "items": [
+    "observers"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "g6-hard",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-03-steeper-climb__expert/runs/procedures/dep-6deg-60kt.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "temperature": 286.35,
+    "humidity": 63,
+    "pressure": 101.325,
+    "flow_resistance": 50000,
+    "lamax_weighting": "slow",
+    "grid": [
+     -30000,
+     8000,
+     -20000,
+     10000
+    ],
+    "gridstep": 250
+   },
+   "outputs": [
+    "lamax"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "g12-hard",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-03-steeper-climb__expert/runs/procedures/dep-12deg-50kt.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "temperature": 286.35,
+    "humidity": 63,
+    "pressure": 101.325,
+    "flow_resistance": 50000,
+    "lamax_weighting": "slow",
+    "grid": [
+     -30000,
+     8000,
+     -20000,
+     10000
+    ],
+    "gridstep": 250
+   },
+   "outputs": [
+    "lamax"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "g6-grass",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-03-steeper-climb__expert/runs/procedures/dep-6deg-60kt.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "temperature": 286.35,
+    "humidity": 63,
+    "pressure": 101.325,
+    "flow_resistance": 225,
+    "lamax_weighting": "slow",
+    "grid": [
+     -30000,
+     8000,
+     -20000,
+     10000
+    ],
+    "gridstep": 250
+   },
+   "outputs": [
+    "lamax"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "g12-grass",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-03-steeper-climb__expert/runs/procedures/dep-12deg-50kt.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "temperature": 286.35,
+    "humidity": 63,
+    "pressure": 101.325,
+    "flow_resistance": 225,
+    "lamax_weighting": "slow",
+    "grid": [
+     -30000,
+     8000,
+     -20000,
+     10000
+    ],
+    "gridstep": 250
+   },
+   "outputs": [
+    "lamax"
+   ]
+  }
+ },
+ {
+  "tool": "compare_runs",
+  "input": {
+   "base_run_id": "g6-hard-20261204-093737",
+   "alternative_run_id": "g12-hard-20261204-093740",
+   "levels_db": [
+    65,
+    70,
+    75,
+    80,
+    85
+   ],
+   "metrics": [
+    "sel"
+   ]
+  }
+ },
+ {
+  "tool": "compare_runs",
+  "input": {
+   "base_run_id": "g6-grass-20261204-093742",
+   "alternative_run_id": "g12-grass-20261204-093745",
+   "levels_db": [
+    65,
+    70,
+    75,
+    80,
+    85
+   ],
+   "metrics": [
+    "sel"
+   ]
+  }
+ },
+ {
+  "tool": "plot",
+  "input": {
+   "kind": "difference",
+   "run_ids": [
+    "g6-hard-20261204-093737",
+    "g12-hard-20261204-093740"
+   ],
+   "floor_db": 65,
+   "points": [
+    {
+     "name": "Governors Island",
+     "lat": 40.69139,
+     "lon": -74.01611
+    },
+    {
+     "name": "Harbor School",
+     "lat": 40.69083,
+     "lon": -74.02056
+    },
+    {
+     "name": "Brooklyn Bridge Park",
+     "lat": 40.69778,
+     "lon": -73.99833
+    },
+    {
+     "name": "Promenade",
+     "lat": 40.6975,
+     "lon": -73.9973
+    },
+    {
+     "name": "The Battery",
+     "lat": 40.70361,
+     "lon": -74.01611
+    }
+   ]
+  }
+ },
+ {
+  "tool": "plot",
+  "input": {
+   "kind": "profile",
+   "run_ids": [
+    "g6-hard-20261204-093737",
+    "g12-hard-20261204-093740"
+   ]
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "dep-12deg-60kt-attrib",
+   "procedure": {
+    "start": {
+     "lat": 40.7012136,
+     "lon": -74.0090283,
+     "alt_ft": 12,
+     "speed_kt": 0,
+     "course_deg": 236,
+     "ground_alt_ft": 7
+    },
+    "segments": [
+     {
+      "type": "hover",
+      "duration_s": 10
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1,
+      "angle_deg": 12
+     },
+     {
+      "type": "climb",
+      "angle_deg": 12,
+      "until_alt_ft": 1007
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 90,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "level",
+      "duration_s": 85
+     }
+    ],
+    "step_s": 0.2
+   }
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "p12at60-hard",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-03-steeper-climb__expert/runs/procedures/dep-12deg-60kt-attrib.csv"
+   ],
+   "observers": "mcp/evals/results/batch2/B2-03-steeper-climb__expert/runs/inputs/kjrb-places.csv",
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "temperature": 286.35,
+    "humidity": 63,
+    "pressure": 101.325,
+    "flow_resistance": 50000
+   }
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "p12at60-hard-20261204-093803",
+   "items": [
+    "observers"
+   ]
+  }
+ }
+]

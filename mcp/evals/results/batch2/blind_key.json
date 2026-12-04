@@ -1,0 +1,226 @@
+{
+ "S9032": {
+  "case": "B2-01-departure-moved-north",
+  "tier": "docs"
+ },
+ "S1128": {
+  "case": "B2-01-departure-moved-north",
+  "tier": "expert"
+ },
+ "S6778": {
+  "case": "B2-01-departure-moved-north",
+  "tier": "guidance"
+ },
+ "S2357": {
+  "case": "B2-01-departure-moved-north",
+  "tier": "tools"
+ },
+ "S4344": {
+  "case": "B2-02-annual-day-night-level",
+  "tier": "docs"
+ },
+ "S3824": {
+  "case": "B2-02-annual-day-night-level",
+  "tier": "expert"
+ },
+ "S2640": {
+  "case": "B2-02-annual-day-night-level",
+  "tier": "guidance"
+ },
+ "S9650": {
+  "case": "B2-02-annual-day-night-level",
+  "tier": "tools"
+ },
+ "S4337": {
+  "case": "B2-03-steeper-climb",
+  "tier": "docs"
+ },
+ "S7095": {
+  "case": "B2-03-steeper-climb",
+  "tier": "expert"
+ },
+ "S3881": {
+  "case": "B2-03-steeper-climb",
+  "tier": "guidance"
+ },
+ "S6495": {
+  "case": "B2-03-steeper-climb",
+  "tier": "tools"
+ },
+ "S1344": {
+  "case": "B2-04-eight-degree-approach",
+  "tier": "docs"
+ },
+ "S7089": {
+  "case": "B2-04-eight-degree-approach",
+  "tier": "expert"
+ },
+ "S2245": {
+  "case": "B2-04-eight-degree-approach",
+  "tier": "guidance"
+ },
+ "S3968": {
+  "case": "B2-04-eight-degree-approach",
+  "tier": "tools"
+ },
+ "S7178": {
+  "case": "B2-05-steep-approach-silent-database",
+  "tier": "docs"
+ },
+ "S1134": {
+  "case": "B2-05-steep-approach-silent-database",
+  "tier": "expert"
+ },
+ "S8656": {
+  "case": "B2-05-steep-approach-silent-database",
+  "tier": "guidance"
+ },
+ "S9202": {
+  "case": "B2-05-steep-approach-silent-database",
+  "tier": "tools"
+ },
+ "S7537": {
+  "case": "B2-06-adsb-arrival-altitude",
+  "tier": "docs"
+ },
+ "S4214": {
+  "case": "B2-06-adsb-arrival-altitude",
+  "tier": "expert"
+ },
+ "S1040": {
+  "case": "B2-06-adsb-arrival-altitude",
+  "tier": "guidance"
+ },
+ "S5862": {
+  "case": "B2-06-adsb-arrival-altitude",
+  "tier": "tools"
+ },
+ "S5391": {
+  "case": "B2-07-heading-from-the-ops-manual",
+  "tier": "docs"
+ },
+ "S3666": {
+  "case": "B2-07-heading-from-the-ops-manual",
+  "tier": "expert"
+ },
+ "S9177": {
+  "case": "B2-07-heading-from-the-ops-manual",
+  "tier": "guidance"
+ },
+ "S1737": {
+  "case": "B2-07-heading-from-the-ops-manual",
+  "tier": "tools"
+ },
+ "S4274": {
+  "case": "B2-08-survey-microphones-in-meters",
+  "tier": "docs"
+ },
+ "S2281": {
+  "case": "B2-08-survey-microphones-in-meters",
+  "tier": "expert"
+ },
+ "S1280": {
+  "case": "B2-08-survey-microphones-in-meters",
+  "tier": "guidance"
+ },
+ "S5308": {
+  "case": "B2-08-survey-microphones-in-meters",
+  "tier": "tools"
+ },
+ "S4073": {
+  "case": "B2-09-standard-day",
+  "tier": "docs"
+ },
+ "S7341": {
+  "case": "B2-09-standard-day",
+  "tier": "expert"
+ },
+ "S4315": {
+  "case": "B2-09-standard-day",
+  "tier": "guidance"
+ },
+ "S9881": {
+  "case": "B2-09-standard-day",
+  "tier": "tools"
+ },
+ "S4618": {
+  "case": "B2-10-idling-on-the-pad",
+  "tier": "docs"
+ },
+ "S3171": {
+  "case": "B2-10-idling-on-the-pad",
+  "tier": "expert"
+ },
+ "S1249": {
+  "case": "B2-10-idling-on-the-pad",
+  "tier": "guidance"
+ },
+ "S2118": {
+  "case": "B2-10-idling-on-the-pad",
+  "tier": "tools"
+ },
+ "S1867": {
+  "case": "B2-11-ec130-fleet",
+  "tier": "docs"
+ },
+ "S8368": {
+  "case": "B2-11-ec130-fleet",
+  "tier": "expert"
+ },
+ "S4966": {
+  "case": "B2-11-ec130-fleet",
+  "tier": "guidance"
+ },
+ "S4768": {
+  "case": "B2-11-ec130-fleet",
+  "tier": "tools"
+ },
+ "S8889": {
+  "case": "B2-12-area-inside-65-dnl",
+  "tier": "docs"
+ },
+ "S5587": {
+  "case": "B2-12-area-inside-65-dnl",
+  "tier": "expert"
+ },
+ "S8974": {
+  "case": "B2-12-area-inside-65-dnl",
+  "tier": "guidance"
+ },
+ "S3568": {
+  "case": "B2-12-area-inside-65-dnl",
+  "tier": "tools"
+ },
+ "S1017": {
+  "case": "B2-13-evtol-half-the-tours",
+  "tier": "docs"
+ },
+ "S4816": {
+  "case": "B2-13-evtol-half-the-tours",
+  "tier": "expert"
+ },
+ "S6802": {
+  "case": "B2-13-evtol-half-the-tours",
+  "tier": "guidance"
+ },
+ "S3958": {
+  "case": "B2-13-evtol-half-the-tours",
+  "tier": "tools"
+ },
+ "S9339": {
+  "case": "B2-14-one-departure-done-well",
+  "tier": "docs"
+ },
+ "S6404": {
+  "case": "B2-14-one-departure-done-well",
+  "tier": "expert"
+ },
+ "S4042": {
+  "case": "B2-14-one-departure-done-well",
+  "tier": "guidance"
+ },
+ "S4929": {
+  "case": "B2-14-one-departure-done-well",
+  "tier": "tools"
+ }
+}

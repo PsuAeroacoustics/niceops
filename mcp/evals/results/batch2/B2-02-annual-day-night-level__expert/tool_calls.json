@@ -1,0 +1,356 @@
+[
+ {
+  "tool": "get_scenario",
+  "input": {
+   "name": "downtown-manhattan-heliport"
+  }
+ },
+ {
+  "tool": "list_knowledge",
+  "input": {}
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "guide/analyst-guide"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "expert/framing-and-comparing"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "expert/judgment-and-cost"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "expert/source-data-and-procedures"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "guide/metrics-and-evidence"
+  }
+ },
+ {
+  "tool": "search_knowledge",
+  "input": {
+   "query": "operations file",
+   "doc": "MANUAL"
+  }
+ },
+ {
+  "tool": "list_data",
+  "input": {}
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "MANUAL",
+   "section": "Several trajectories, and the day-night level"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "MANUAL",
+   "section": "An operations file"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "search": "ground"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "dep_today",
+   "procedure": {
+    "start": {
+     "lat": 40.7012136,
+     "lon": -74.0090283,
+     "alt_ft": 17,
+     "speed_kt": 0,
+     "course_deg": 236,
+     "ground_alt_ft": 7
+    },
+    "segments": [
+     {
+      "type": "hover",
+      "duration_s": 10
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1,
+      "angle_deg": 6
+     },
+     {
+      "type": "climb",
+      "angle_deg": 6,
+      "until_alt_ft": 1000
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 90,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "level",
+      "duration_s": 60
+     }
+    ],
+    "step_s": 0.2
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "arr_today",
+   "procedure": {
+    "start": {
+     "lat": 40.68,
+     "lon": -74.04,
+     "alt_ft": 1000,
+     "speed_kt": 90,
+     "course_deg": 56,
+     "ground_alt_ft": 7
+    },
+    "segments": [
+     {
+      "type": "level",
+      "duration_s": 60
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "descent",
+      "angle_deg": 6,
+      "until_alt_ft": 230
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": -6
+     },
+     {
+      "type": "hover",
+      "duration_s": 10
+     }
+    ],
+    "step_s": 0.2
+   },
+   "end_at": {
+    "lat": 40.7012136,
+    "lon": -74.0090283
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "plot",
+  "input": {
+   "kind": "profile",
+   "run_ids": [
+    "mcp/evals/results/batch2/B2-02-annual-day-night-level__expert/runs/procedures/dep_today.csv",
+    "mcp/evals/results/batch2/B2-02-annual-day-night-level__expert/runs/procedures/arr_today.csv"
+   ]
+  }
+ },
+ {
+  "tool": "search_knowledge",
+  "input": {
+   "query": "observer file",
+   "doc": "MANUAL"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "MANUAL",
+   "section": "Observers"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "names": [
+    "frame_bearing",
+    "origin",
+    "utc_offset"
+   ]
+  }
+ },
+ {
+  "tool": "write_input_file",
+  "input": {
+   "kind": "observers",
+   "name": "places_kjrb",
+   "content": "id,x_ft,y_ft,z_ft,height_ft\n1,2966.5,-1251.0,0,3.937\n2,3243.8,-1353.0,0,3.937\n3,-1963.6,-3579.1,0,3.937\n4,-3197.5,-3783.1,0,3.937\n5,-2193.6,3605.6,0,3.937\n6,-1963.6,873.0,0,3.937\n"
+  }
+ },
+ {
+  "tool": "write_input_file",
+  "input": {
+   "kind": "operations",
+   "name": "ops_annual_day",
+   "content": "# Average annual day: 29,651 tours/yr / 365 = 81.236 tours, each one departure + one arrival, all 09:00-19:00 (DNL day)\nname,track,database,vehicle,day,evening,night\ndep_today,mcp/evals/results/batch2/B2-02-annual-day-night-level__expert/runs/procedures/dep_today.csv,databases/B407_fixed_load_factor.nod,databases/B407.json,81.236,0,0\narr_today,mcp/evals/results/batch2/B2-02-annual-day-night-level__expert/runs/procedures/arr_today.csv,databases/B407_fixed_load_factor.nod,databases/B407.json,81.236,0,0\n"
+  }
+ },
+ {
+  "tool": "write_input_file",
+  "input": {
+   "kind": "operations",
+   "name": "ops_saturday",
+   "content": "# Capped Saturday: 300 tours, each one departure + one arrival, all 09:00-19:00 (DNL day)\nname,track,database,vehicle,day,evening,night\ndep_today,mcp/evals/results/batch2/B2-02-annual-day-night-level__expert/runs/procedures/dep_today.csv,databases/B407_fixed_load_factor.nod,databases/B407.json,300,0,0\narr_today,mcp/evals/results/batch2/B2-02-annual-day-night-level__expert/runs/procedures/arr_today.csv,databases/B407_fixed_load_factor.nod,databases/B407.json,300,0,0\n"
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "dnl_annual_hard",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "operations": "mcp/evals/results/batch2/B2-02-annual-day-night-level__expert/runs/inputs/ops_annual_day.csv",
+   "observers": "mcp/evals/results/batch2/B2-02-annual-day-night-level__expert/runs/inputs/places_kjrb.csv",
+   "outputs": [
+    "dnl"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "humidity": 63,
+    "temperature": 286.35,
+    "pressure": 101.325,
+    "flow_resistance": 50000
+   }
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "dnl_annual_grass",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "operations": "mcp/evals/results/batch2/B2-02-annual-day-night-level__expert/runs/inputs/ops_annual_day.csv",
+   "observers": "mcp/evals/results/batch2/B2-02-annual-day-night-level__expert/runs/inputs/places_kjrb.csv",
+   "outputs": [
+    "dnl"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "humidity": 63,
+    "temperature": 286.35,
+    "pressure": 101.325,
+    "flow_resistance": 225
+   }
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "dnl_saturday_hard",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "operations": "mcp/evals/results/batch2/B2-02-annual-day-night-level__expert/runs/inputs/ops_saturday.csv",
+   "observers": "mcp/evals/results/batch2/B2-02-annual-day-night-level__expert/runs/inputs/places_kjrb.csv",
+   "outputs": [
+    "dnl"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "humidity": 63,
+    "temperature": 286.35,
+    "pressure": 101.325,
+    "flow_resistance": 50000
+   }
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "dnl_saturday_grass",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "operations": "mcp/evals/results/batch2/B2-02-annual-day-night-level__expert/runs/inputs/ops_saturday.csv",
+   "observers": "mcp/evals/results/batch2/B2-02-annual-day-night-level__expert/runs/inputs/places_kjrb.csv",
+   "outputs": [
+    "dnl"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "humidity": 63,
+    "temperature": 286.35,
+    "pressure": 101.325,
+    "flow_resistance": 225
+   }
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "dnl_annual_hard-20261204-093453",
+   "items": [
+    "observers",
+    "state"
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "dnl_annual_grass-20261204-093455",
+   "items": [
+    "observers"
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "dnl_saturday_hard-20261204-093458",
+   "items": [
+    "observers"
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "dnl_saturday_grass-20261204-093500",
+   "items": [
+    "observers"
+   ]
+  }
+ }
+]

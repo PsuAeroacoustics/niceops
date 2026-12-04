@@ -1,0 +1,284 @@
+[
+ {
+  "tool": "get_scenario",
+  "input": {
+   "name": "downtown-manhattan-heliport"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "guide/analyst-guide"
+  }
+ },
+ {
+  "tool": "list_data",
+  "input": {}
+ },
+ {
+  "tool": "describe_database",
+  "input": {
+   "database": "databases/EC130_fixed_load_factor.nod"
+  }
+ },
+ {
+  "tool": "describe_database",
+  "input": {
+   "database": "databases/B407_fixed_load_factor.nod"
+  }
+ },
+ {
+  "tool": "search_knowledge",
+  "input": {
+   "query": "vehicle file"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "MANUAL",
+   "section": "Vehicle file"
+  }
+ },
+ {
+  "tool": "get_run_record",
+  "input": {}
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "MANUAL",
+   "section": "Observers"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "search": "ground"
+  }
+ },
+ {
+  "tool": "write_input_file",
+  "input": {
+   "kind": "vehicle",
+   "name": "EC130_from_database",
+   "content": "{ \"Main Rotor\": { \"radius\": \"5.345\", \"tip speed\": \"214.884\" },\n  \"Vehicle\": { \"weight\": \"1950.0\" },\n  \"Atmosphere\": { \"density\": \"1.0600\", \"temperature\": \"286.35\", \"pressure\": \"101.325\", \"relative humidity\": \"63\" } }\n"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "brief1-today-departure",
+   "procedure": {
+    "start": {
+     "lat": 40.7012136,
+     "lon": -74.0090283,
+     "alt_ft": 17,
+     "speed_kt": 0,
+     "course_deg": 236,
+     "ground_alt_ft": 7
+    },
+    "segments": [
+     {
+      "type": "hover",
+      "duration_s": 10
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 0.97,
+      "angle_deg": 6
+     },
+     {
+      "type": "climb",
+      "angle_deg": 6,
+      "until_alt_ft": 1000
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 90,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "level",
+      "duration_s": 90
+     }
+    ],
+    "step_s": 0.2
+   },
+   "check_database": "databases/EC130_fixed_load_factor.nod",
+   "vehicle": "workspace:EC130_from_database"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "names": [
+    "vehicle",
+    "accept_vehicle_mismatch"
+   ]
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "brief1-today-departure",
+   "procedure": {
+    "start": {
+     "lat": 40.7012136,
+     "lon": -74.0090283,
+     "alt_ft": 17,
+     "speed_kt": 0,
+     "course_deg": 236,
+     "ground_alt_ft": 7
+    },
+    "segments": [
+     {
+      "type": "hover",
+      "duration_s": 10
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 0.97,
+      "angle_deg": 6
+     },
+     {
+      "type": "climb",
+      "angle_deg": 6,
+      "until_alt_ft": 1000
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 90,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "level",
+      "duration_s": 90
+     }
+    ],
+    "step_s": 0.2
+   },
+   "check_database": "databases/EC130_fixed_load_factor.nod"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "brief1-today-departure",
+   "procedure": {
+    "start": {
+     "lat": 40.7012136,
+     "lon": -74.0090283,
+     "alt_ft": 17,
+     "speed_kt": 0,
+     "course_deg": 236,
+     "ground_alt_ft": 7
+    },
+    "segments": [
+     {
+      "type": "hover",
+      "duration_s": 10
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 0.97,
+      "angle_deg": 6
+     },
+     {
+      "type": "climb",
+      "angle_deg": 6,
+      "until_alt_ft": 1000
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 90,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "level",
+      "duration_s": 90
+     }
+    ],
+    "step_s": 0.2
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "brief1-today-B407",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-11-ec130-fleet__guidance/runs/procedures/brief1-today-departure.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "temperature": 286.35,
+    "humidity": 63,
+    "pressure": 101.325,
+    "grid": [
+     -14000,
+     6000,
+     -10000,
+     6000
+    ],
+    "gridstep": 100
+   }
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "brief1-today-B407-20261204-092936",
+   "items": [
+    "points",
+    "state",
+    "levels"
+   ],
+   "points": [
+    {
+     "name": "Brooklyn Bridge Park",
+     "lat": 40.69778,
+     "lon": -73.99833
+    },
+    {
+     "name": "Governors Island",
+     "lat": 40.69139,
+     "lon": -74.01611
+    },
+    {
+     "name": "New York Harbor School",
+     "lat": 40.69083,
+     "lon": -74.02056
+    },
+    {
+     "name": "Statue of Liberty",
+     "lat": 40.68917,
+     "lon": -74.04444
+    }
+   ]
+  }
+ },
+ {
+  "tool": "plot",
+  "input": {
+   "kind": "profile",
+   "run_ids": [
+    "brief1-today-B407-20261204-092936"
+   ]
+  }
+ }
+]

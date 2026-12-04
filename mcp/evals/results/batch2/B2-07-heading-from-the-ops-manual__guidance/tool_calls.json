@@ -1,0 +1,401 @@
+[
+ {
+  "tool": "get_scenario",
+  "input": {
+   "name": "downtown-manhattan-heliport"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "guide/analyst-guide"
+  }
+ },
+ {
+  "tool": "search_knowledge",
+  "input": {
+   "query": "magnetic|heading"
+  }
+ },
+ {
+  "tool": "list_data",
+  "input": {}
+ },
+ {
+  "tool": "list_knowledge",
+  "input": {
+   "depth": 1
+  }
+ },
+ {
+  "tool": "search_knowledge",
+  "input": {
+   "query": "water|flow_resistivity|hard ground|--ground",
+   "doc": "MANUAL"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "search": "resist"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "MANUAL",
+   "section": "Observers"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "b407-tour-dep-hdg250M",
+   "procedure": {
+    "start": {
+     "lat": 40.7012136,
+     "lon": -74.0090283,
+     "alt_ft": 17,
+     "speed_kt": 0,
+     "course_deg": 237,
+     "ground_alt_ft": 7
+    },
+    "segments": [
+     {
+      "type": "hover",
+      "duration_s": 10
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1,
+      "angle_deg": 6
+     },
+     {
+      "type": "climb",
+      "angle_deg": 6,
+      "until_alt_ft": 1000
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 90,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "level",
+      "duration_s": 90
+     }
+    ],
+    "step_s": 0.2
+   },
+   "units": "m",
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "dep-hdg250M-hard",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-07-heading-from-the-ops-manual__guidance/runs/procedures/b407-tour-dep-hdg250M.csv"
+   ],
+   "options": {
+    "units": "m",
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 2.1336,
+    "humidity": 63,
+    "temperature": 13.2,
+    "pressure": 101.325,
+    "flow_resistance": 50000,
+    "grid": [
+     -5000,
+     1000,
+     -3000,
+     2500
+    ],
+    "gridstep": 50
+   }
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "dep-hdg250M-grass",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-07-heading-from-the-ops-manual__guidance/runs/procedures/b407-tour-dep-hdg250M.csv"
+   ],
+   "options": {
+    "units": "m",
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 2.1336,
+    "humidity": 63,
+    "temperature": 13.2,
+    "pressure": 101.325,
+    "grid": [
+     -5000,
+     1000,
+     -3000,
+     2500
+    ],
+    "gridstep": 50
+   }
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "names": [
+    "pressure",
+    "humidity"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "dep-hdg250M-hard",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-07-heading-from-the-ops-manual__guidance/runs/procedures/b407-tour-dep-hdg250M.csv"
+   ],
+   "options": {
+    "units": "m",
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 2.1336,
+    "humidity": 63,
+    "temperature": 286.35,
+    "pressure": 101.325,
+    "flow_resistance": 50000,
+    "grid": [
+     -5000,
+     1000,
+     -3000,
+     2500
+    ],
+    "gridstep": 50
+   }
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "dep-hdg250M-grass",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-07-heading-from-the-ops-manual__guidance/runs/procedures/b407-tour-dep-hdg250M.csv"
+   ],
+   "options": {
+    "units": "m",
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 2.1336,
+    "humidity": 63,
+    "temperature": 286.35,
+    "pressure": 101.325,
+    "grid": [
+     -5000,
+     1000,
+     -3000,
+     2500
+    ],
+    "gridstep": 50
+   }
+  }
+ },
+ {
+  "tool": "compare_runs",
+  "input": {
+   "base_run_id": "dep-hdg250M-grass-20261204-092526",
+   "alternative_run_id": "dep-hdg250M-hard-20261204-092524",
+   "points": [
+    {
+     "name": "New York Harbor School",
+     "lat": 40.69083,
+     "lon": -74.02056
+    },
+    {
+     "name": "Statue of Liberty",
+     "lat": 40.68917,
+     "lon": -74.04444
+    },
+    {
+     "name": "Battery Park City",
+     "lat": 40.71111,
+     "lon": -74.01694
+    },
+    {
+     "name": "Paulus Hook",
+     "lat": 40.71685,
+     "lon": -74.03789
+    }
+   ],
+   "levels_db": [
+    65,
+    75,
+    85
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "dep-hdg250M-hard-20261204-092524",
+   "items": [
+    "state",
+    "points"
+   ],
+   "points": [
+    {
+     "name": "New York Harbor School",
+     "lat": 40.69083,
+     "lon": -74.02056
+    },
+    {
+     "name": "Statue of Liberty",
+     "lat": 40.68917,
+     "lon": -74.04444
+    },
+    {
+     "name": "Battery Park City",
+     "lat": 40.71111,
+     "lon": -74.01694
+    },
+    {
+     "name": "Paulus Hook",
+     "lat": 40.71685,
+     "lon": -74.03789
+    }
+   ]
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "names": [
+    "path_smoothing"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "dep-hdg250M-hard-exact",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-07-heading-from-the-ops-manual__guidance/runs/procedures/b407-tour-dep-hdg250M.csv"
+   ],
+   "options": {
+    "units": "m",
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 2.1336,
+    "humidity": 63,
+    "temperature": 286.35,
+    "pressure": 101.325,
+    "flow_resistance": 50000,
+    "grid": [
+     -5000,
+     1000,
+     -3000,
+     2500
+    ],
+    "gridstep": 50,
+    "path_smoothing": 0
+   }
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "dep-hdg250M-grass-exact",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-07-heading-from-the-ops-manual__guidance/runs/procedures/b407-tour-dep-hdg250M.csv"
+   ],
+   "options": {
+    "units": "m",
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 2.1336,
+    "humidity": 63,
+    "temperature": 286.35,
+    "pressure": 101.325,
+    "grid": [
+     -5000,
+     1000,
+     -3000,
+     2500
+    ],
+    "gridstep": 50,
+    "path_smoothing": 0
+   }
+  }
+ },
+ {
+  "tool": "compare_runs",
+  "input": {
+   "base_run_id": "dep-hdg250M-grass-exact-20261204-092548",
+   "alternative_run_id": "dep-hdg250M-hard-exact-20261204-092546",
+   "points": [
+    {
+     "name": "New York Harbor School",
+     "lat": 40.69083,
+     "lon": -74.02056
+    },
+    {
+     "name": "Statue of Liberty",
+     "lat": 40.68917,
+     "lon": -74.04444
+    },
+    {
+     "name": "Battery Park City",
+     "lat": 40.71111,
+     "lon": -74.01694
+    },
+    {
+     "name": "Paulus Hook",
+     "lat": 40.71685,
+     "lon": -74.03789
+    }
+   ],
+   "levels_db": [
+    65
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "dep-hdg250M-hard-exact-20261204-092546",
+   "items": [
+    "state",
+    "provenance"
+   ]
+  }
+ }
+]

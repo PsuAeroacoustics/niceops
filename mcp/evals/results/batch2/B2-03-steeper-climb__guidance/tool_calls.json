@@ -1,0 +1,744 @@
+[
+ {
+  "tool": "get_scenario",
+  "input": {
+   "name": "downtown-manhattan-heliport"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "guide/analyst-guide"
+  }
+ },
+ {
+  "tool": "list_knowledge",
+  "input": {}
+ },
+ {
+  "tool": "list_data",
+  "input": {}
+ },
+ {
+  "tool": "describe_database",
+  "input": {
+   "database": "databases/B407_fixed_load_factor.nod"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "guide/source-databases"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "guide/flight-limits-evidence"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "guide/metrics-and-evidence"
+  }
+ },
+ {
+  "tool": "search_knowledge",
+  "input": {
+   "query": "climb"
+  }
+ },
+ {
+  "tool": "search_knowledge",
+  "input": {
+   "query": "framing-and-comparing|meaningful difference|0\\.5 dB|1 dB"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "search": "ground"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "dep-today-6deg-60kt",
+   "procedure": {
+    "start": {
+     "lat": 40.7012136,
+     "lon": -74.0090283,
+     "alt_ft": 5,
+     "speed_kt": 0,
+     "course_deg": 236,
+     "ground_alt_ft": 0
+    },
+    "segments": [
+     {
+      "type": "hover",
+      "duration_s": 10
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1,
+      "angle_deg": 6
+     },
+     {
+      "type": "climb",
+      "angle_deg": 6,
+      "until_alt_ft": 1000
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 90,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "level",
+      "duration_s": 60
+     }
+    ],
+    "step_s": 0.2
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "dep-steep-12deg-50kt",
+   "procedure": {
+    "start": {
+     "lat": 40.7012136,
+     "lon": -74.0090283,
+     "alt_ft": 5,
+     "speed_kt": 0,
+     "course_deg": 236,
+     "ground_alt_ft": 0
+    },
+    "segments": [
+     {
+      "type": "hover",
+      "duration_s": 10
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 50,
+      "rate_kt_per_s": 1,
+      "angle_deg": 12
+     },
+     {
+      "type": "climb",
+      "angle_deg": 12,
+      "until_alt_ft": 1000
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 90,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "level",
+      "duration_s": 60
+     }
+    ],
+    "step_s": 0.2
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "dep-steep-12deg-50kt",
+   "procedure": {
+    "start": {
+     "lat": 40.7012136,
+     "lon": -74.0090283,
+     "alt_ft": 5,
+     "speed_kt": 0,
+     "course_deg": 236,
+     "ground_alt_ft": 0
+    },
+    "segments": [
+     {
+      "type": "hover",
+      "duration_s": 10
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 50,
+      "rate_kt_per_s": 1,
+      "angle_deg": 12
+     },
+     {
+      "type": "climb",
+      "angle_deg": 12,
+      "until_alt_ft": 1000
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 90,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "level",
+      "duration_s": 85.45
+     }
+    ],
+    "step_s": 0.2
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "names": [
+    "grid",
+    "gridstep",
+    "origin",
+    "frame_bearing"
+   ]
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "names": [
+    "temperature",
+    "humidity",
+    "pressure"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "dep-today-water",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-03-steeper-climb__guidance/runs/procedures/dep-today-6deg-60kt.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "grid": [
+     -22000,
+     10000,
+     -16000,
+     8000
+    ],
+    "gridstep": 200,
+    "humidity": 63,
+    "temperature": 286.35,
+    "pressure": 101.325,
+    "flow_resistance": 10000,
+    "ground_elevation": 0
+   },
+   "outputs": [
+    "lamax",
+    "provenance"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "dep-steep-water",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-03-steeper-climb__guidance/runs/procedures/dep-steep-12deg-50kt.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "grid": [
+     -22000,
+     10000,
+     -16000,
+     8000
+    ],
+    "gridstep": 200,
+    "humidity": 63,
+    "temperature": 286.35,
+    "pressure": 101.325,
+    "flow_resistance": 10000,
+    "ground_elevation": 0
+   },
+   "outputs": [
+    "lamax",
+    "provenance"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "dep-today-water",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-03-steeper-climb__guidance/runs/procedures/dep-today-6deg-60kt.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "grid": [
+     -22000,
+     10000,
+     -16000,
+     8000
+    ],
+    "gridstep": 200,
+    "humidity": 63,
+    "temperature": 286.35,
+    "pressure": 101.325,
+    "flow_resistance": 10000,
+    "ground_elevation": 0,
+    "lamax_weighting": "slow"
+   },
+   "outputs": [
+    "lamax",
+    "provenance"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "dep-steep-water",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-03-steeper-climb__guidance/runs/procedures/dep-steep-12deg-50kt.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "grid": [
+     -22000,
+     10000,
+     -16000,
+     8000
+    ],
+    "gridstep": 200,
+    "humidity": 63,
+    "temperature": 286.35,
+    "pressure": 101.325,
+    "flow_resistance": 10000,
+    "ground_elevation": 0,
+    "lamax_weighting": "slow"
+   },
+   "outputs": [
+    "lamax",
+    "provenance"
+   ]
+  }
+ },
+ {
+  "tool": "compare_runs",
+  "input": {
+   "base_run_id": "dep-today-water-20261204-092136",
+   "alternative_run_id": "dep-steep-water-20261204-092139",
+   "levels_db": [
+    65,
+    75,
+    85
+   ],
+   "points": [
+    {
+     "name": "Governors Island",
+     "lat": 40.69139,
+     "lon": -74.01611
+    },
+    {
+     "name": "Harbor School",
+     "lat": 40.69083,
+     "lon": -74.02056
+    },
+    {
+     "name": "Brooklyn Bridge Park",
+     "lat": 40.69778,
+     "lon": -73.99833
+    },
+    {
+     "name": "Brooklyn Heights Promenade",
+     "lat": 40.6975,
+     "lon": -73.9973
+    },
+    {
+     "name": "Cobble Hill",
+     "lat": 40.688194,
+     "lon": -73.995944
+    },
+    {
+     "name": "Red Hook",
+     "lat": 40.677,
+     "lon": -74.011
+    },
+    {
+     "name": "The Battery",
+     "lat": 40.70361,
+     "lon": -74.01611
+    },
+    {
+     "name": "Battery Park City",
+     "lat": 40.71111,
+     "lon": -74.01694
+    },
+    {
+     "name": "Paulus Hook",
+     "lat": 40.71685,
+     "lon": -74.03789
+    },
+    {
+     "name": "Statue of Liberty",
+     "lat": 40.68917,
+     "lon": -74.04444
+    }
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "dep-today-water-20261204-092136",
+   "items": [
+    "state",
+    "provenance"
+   ],
+   "points": [
+    {
+     "name": "Governors Island",
+     "lat": 40.69139,
+     "lon": -74.01611
+    },
+    {
+     "name": "Harbor School",
+     "lat": 40.69083,
+     "lon": -74.02056
+    },
+    {
+     "name": "Brooklyn Bridge Park",
+     "lat": 40.69778,
+     "lon": -73.99833
+    }
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "dep-steep-water-20261204-092139",
+   "items": [
+    "state",
+    "provenance"
+   ],
+   "points": [
+    {
+     "name": "Governors Island",
+     "lat": 40.69139,
+     "lon": -74.01611
+    },
+    {
+     "name": "Harbor School",
+     "lat": 40.69083,
+     "lon": -74.02056
+    },
+    {
+     "name": "Brooklyn Bridge Park",
+     "lat": 40.69778,
+     "lon": -73.99833
+    }
+   ]
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "dep-12deg-60kt",
+   "procedure": {
+    "start": {
+     "lat": 40.7012136,
+     "lon": -74.0090283,
+     "alt_ft": 5,
+     "speed_kt": 0,
+     "course_deg": 236,
+     "ground_alt_ft": 0
+    },
+    "segments": [
+     {
+      "type": "hover",
+      "duration_s": 10
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1,
+      "angle_deg": 12
+     },
+     {
+      "type": "climb",
+      "angle_deg": 12,
+      "until_alt_ft": 1000
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 90,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "level",
+      "duration_s": 77
+     }
+    ],
+    "step_s": 0.2
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "dep-12deg-60kt",
+   "procedure": {
+    "start": {
+     "lat": 40.7012136,
+     "lon": -74.0090283,
+     "alt_ft": 5,
+     "speed_kt": 0,
+     "course_deg": 236,
+     "ground_alt_ft": 0
+    },
+    "segments": [
+     {
+      "type": "hover",
+      "duration_s": 10
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1,
+      "angle_deg": 12
+     },
+     {
+      "type": "climb",
+      "angle_deg": 12,
+      "until_alt_ft": 1000
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 90,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "level",
+      "duration_s": 91.5
+     }
+    ],
+    "step_s": 0.2
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "dep-12at60-water",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-03-steeper-climb__guidance/runs/procedures/dep-12deg-60kt.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "grid": [
+     -22000,
+     10000,
+     -16000,
+     8000
+    ],
+    "gridstep": 200,
+    "humidity": 63,
+    "temperature": 286.35,
+    "pressure": 101.325,
+    "flow_resistance": 10000,
+    "ground_elevation": 0,
+    "lamax_weighting": "slow"
+   },
+   "outputs": [
+    "lamax"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "dep-today-grass",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-03-steeper-climb__guidance/runs/procedures/dep-today-6deg-60kt.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "grid": [
+     -22000,
+     10000,
+     -16000,
+     8000
+    ],
+    "gridstep": 200,
+    "humidity": 63,
+    "temperature": 286.35,
+    "pressure": 101.325,
+    "ground_elevation": 0
+   }
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "dep-steep-grass",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-03-steeper-climb__guidance/runs/procedures/dep-steep-12deg-50kt.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "grid": [
+     -22000,
+     10000,
+     -16000,
+     8000
+    ],
+    "gridstep": 200,
+    "humidity": 63,
+    "temperature": 286.35,
+    "pressure": 101.325,
+    "ground_elevation": 0
+   }
+  }
+ },
+ {
+  "tool": "compare_runs",
+  "input": {
+   "base_run_id": "dep-today-water-20261204-092136",
+   "alternative_run_id": "dep-12at60-water-20261204-092223",
+   "levels_db": [
+    65,
+    75,
+    85
+   ],
+   "points": [
+    {
+     "name": "Governors Island",
+     "lat": 40.69139,
+     "lon": -74.01611
+    },
+    {
+     "name": "Harbor School",
+     "lat": 40.69083,
+     "lon": -74.02056
+    },
+    {
+     "name": "Brooklyn Bridge Park",
+     "lat": 40.69778,
+     "lon": -73.99833
+    },
+    {
+     "name": "Brooklyn Heights Promenade",
+     "lat": 40.6975,
+     "lon": -73.9973
+    },
+    {
+     "name": "Cobble Hill",
+     "lat": 40.688194,
+     "lon": -73.995944
+    },
+    {
+     "name": "Red Hook",
+     "lat": 40.677,
+     "lon": -74.011
+    }
+   ]
+  }
+ },
+ {
+  "tool": "compare_runs",
+  "input": {
+   "base_run_id": "dep-today-grass-20261204-092225",
+   "alternative_run_id": "dep-steep-grass-20261204-092228",
+   "levels_db": [
+    65,
+    75,
+    85
+   ],
+   "points": [
+    {
+     "name": "Governors Island",
+     "lat": 40.69139,
+     "lon": -74.01611
+    },
+    {
+     "name": "Harbor School",
+     "lat": 40.69083,
+     "lon": -74.02056
+    },
+    {
+     "name": "Brooklyn Bridge Park",
+     "lat": 40.69778,
+     "lon": -73.99833
+    },
+    {
+     "name": "Brooklyn Heights Promenade",
+     "lat": 40.6975,
+     "lon": -73.9973
+    },
+    {
+     "name": "Cobble Hill",
+     "lat": 40.688194,
+     "lon": -73.995944
+    },
+    {
+     "name": "Red Hook",
+     "lat": 40.677,
+     "lon": -74.011
+    }
+   ]
+  }
+ }
+]

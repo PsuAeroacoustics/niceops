@@ -1,0 +1,439 @@
+[
+ {
+  "tool": "get_scenario",
+  "input": {
+   "name": "downtown-manhattan-heliport"
+  }
+ },
+ {
+  "tool": "list_knowledge",
+  "input": {}
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "guide/analyst-guide"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "expert/source-data-and-procedures"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "expert/judgment-and-cost"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "expert/framing-and-comparing"
+  }
+ },
+ {
+  "tool": "search_knowledge",
+  "input": {
+   "query": "idle|flat pitch|on the ground|rotors turning|static operation"
+  }
+ },
+ {
+  "tool": "list_data",
+  "input": {}
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "MANUAL",
+   "section": "Trajectories"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "expert/source-data-and-procedures",
+   "section": "The hover"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "search": "ground"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "dep-today",
+   "procedure": {
+    "start": {
+     "lat": 40.7012136,
+     "lon": -74.0090283,
+     "alt_ft": 20,
+     "speed_kt": 0,
+     "course_deg": 236,
+     "ground_alt_ft": 7
+    },
+    "segments": [
+     {
+      "type": "hover",
+      "duration_s": 10
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1,
+      "angle_deg": 6
+     },
+     {
+      "type": "climb",
+      "angle_deg": 6,
+      "until_alt_ft": 1000
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 90,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "level",
+      "duration_s": 60
+     }
+    ],
+    "step_s": 0.2
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "arr-today",
+   "procedure": {
+    "start": {
+     "lat": 40.66,
+     "lon": -74.07,
+     "alt_ft": 1000,
+     "speed_kt": 90,
+     "course_deg": 56,
+     "ground_alt_ft": 7
+    },
+    "segments": [
+     {
+      "type": "level",
+      "duration_s": 60
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "descent",
+      "angle_deg": 6,
+      "until_alt_ft": 240
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": -6
+     },
+     {
+      "type": "hover",
+      "duration_s": 10
+     }
+    ],
+    "step_s": 0.2
+   },
+   "end_at": {
+    "lat": 40.7012136,
+    "lon": -74.0090283
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "search_knowledge",
+  "input": {
+   "query": "observer file",
+   "doc": "MANUAL"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "MANUAL",
+   "section": "Observers"
+  }
+ },
+ {
+  "tool": "write_input_file",
+  "input": {
+   "kind": "observers",
+   "name": "places",
+   "content": "id,x_ft,y_ft,z_ft\n1,2966.4,-1250.8,0\n2,3243.7,-1352.8,0\n3,-1963.6,873.0,0\n4,-1963.6,-3578.6,0\n5,-2193.8,3605.1,0\n"
+  }
+ },
+ {
+  "tool": "write_input_file",
+  "input": {
+   "kind": "track",
+   "name": "idle-300s-h236",
+   "content": "duration,x,y,z,heading\n300,0,0,18,236\n"
+  }
+ },
+ {
+  "tool": "write_input_file",
+  "input": {
+   "kind": "track",
+   "name": "idle-300s-h146",
+   "content": "duration,x,y,z,heading\n300,0,0,18,146\n"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "names": [
+    "temperature",
+    "pressure",
+    "humidity",
+    "origin"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "dep-hard",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-10-idling-on-the-pad__expert/runs/procedures/dep-today.csv"
+   ],
+   "observers": "mcp/evals/results/batch2/B2-10-idling-on-the-pad__expert/runs/inputs/places.csv",
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 0,
+    "humidity": 63,
+    "temperature": 286.35,
+    "pressure": 101.325,
+    "flow_resistance": 50000
+   }
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "arr-hard",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-10-idling-on-the-pad__expert/runs/procedures/arr-today.csv"
+   ],
+   "observers": "mcp/evals/results/batch2/B2-10-idling-on-the-pad__expert/runs/inputs/places.csv",
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 0,
+    "humidity": 63,
+    "temperature": 286.35,
+    "pressure": 101.325,
+    "flow_resistance": 50000
+   }
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "idle236-hard",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-10-idling-on-the-pad__expert/runs/inputs/idle-300s-h236.csv"
+   ],
+   "observers": "mcp/evals/results/batch2/B2-10-idling-on-the-pad__expert/runs/inputs/places.csv",
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 0,
+    "humidity": 63,
+    "temperature": 286.35,
+    "pressure": 101.325,
+    "flow_resistance": 50000
+   },
+   "outputs": [
+    "provenance"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "idle146-hard",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-10-idling-on-the-pad__expert/runs/inputs/idle-300s-h146.csv"
+   ],
+   "observers": "mcp/evals/results/batch2/B2-10-idling-on-the-pad__expert/runs/inputs/places.csv",
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 0,
+    "humidity": 63,
+    "temperature": 286.35,
+    "pressure": 101.325,
+    "flow_resistance": 50000
+   }
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "dep-hard-20261204-100847",
+   "items": [
+    "observers"
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "arr-hard-20261204-100849",
+   "items": [
+    "observers"
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "idle236-hard-20261204-100851",
+   "items": [
+    "observers",
+    "provenance"
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "idle146-hard-20261204-100853",
+   "items": [
+    "observers"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "dep-grass",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-10-idling-on-the-pad__expert/runs/procedures/dep-today.csv"
+   ],
+   "observers": "mcp/evals/results/batch2/B2-10-idling-on-the-pad__expert/runs/inputs/places.csv",
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 0,
+    "humidity": 63,
+    "temperature": 286.35,
+    "pressure": 101.325,
+    "flow_resistance": 225
+   }
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "arr-grass",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-10-idling-on-the-pad__expert/runs/procedures/arr-today.csv"
+   ],
+   "observers": "mcp/evals/results/batch2/B2-10-idling-on-the-pad__expert/runs/inputs/places.csv",
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 0,
+    "humidity": 63,
+    "temperature": 286.35,
+    "pressure": 101.325,
+    "flow_resistance": 225
+   }
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "idle236-grass",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-10-idling-on-the-pad__expert/runs/inputs/idle-300s-h236.csv"
+   ],
+   "observers": "mcp/evals/results/batch2/B2-10-idling-on-the-pad__expert/runs/inputs/places.csv",
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 0,
+    "humidity": 63,
+    "temperature": 286.35,
+    "pressure": 101.325,
+    "flow_resistance": 225
+   }
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "dep-grass-20261204-100905",
+   "items": [
+    "observers"
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "arr-grass-20261204-100907",
+   "items": [
+    "observers"
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "idle236-grass-20261204-100909",
+   "items": [
+    "observers"
+   ]
+  }
+ }
+]

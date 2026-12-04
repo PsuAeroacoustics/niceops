@@ -1,0 +1,380 @@
+[
+ {
+  "tool": "get_scenario",
+  "input": {
+   "name": "downtown-manhattan-heliport"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "guide/analyst-guide"
+  }
+ },
+ {
+  "tool": "search_knowledge",
+  "input": {
+   "query": "standard (day|atmosphere)|ISA"
+  }
+ },
+ {
+  "tool": "list_data",
+  "input": {}
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "MANUAL",
+   "section": "Stratified atmosphere"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "MANUAL",
+   "section": "niceops_procedure"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "MANUAL",
+   "section": "Observers"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "dep_today",
+   "procedure": {
+    "start": {
+     "lat": 40.7012136,
+     "lon": -74.0090283,
+     "alt_ft": 17,
+     "speed_kt": 0,
+     "course_deg": 236,
+     "ground_alt_ft": 7
+    },
+    "segments": [
+     {
+      "type": "hover",
+      "duration_s": 10
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1,
+      "angle_deg": 6
+     },
+     {
+      "type": "climb",
+      "angle_deg": 6,
+      "until_alt_ft": 1000
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 90,
+      "rate_kt_per_s": 1
+     },
+     {
+      "type": "level",
+      "duration_s": 60
+     }
+    ]
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "arr_today",
+   "procedure": {
+    "start": {
+     "lat": 40.68,
+     "lon": -74.04,
+     "alt_ft": 1000,
+     "speed_kt": 90,
+     "course_deg": 56,
+     "ground_alt_ft": 7
+    },
+    "segments": [
+     {
+      "type": "level",
+      "duration_s": 30
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1
+     },
+     {
+      "type": "descent",
+      "angle_deg": 6,
+      "until_alt_ft": 230
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": -6
+     },
+     {
+      "type": "hover",
+      "duration_s": 10
+     }
+    ]
+   },
+   "end_at": {
+    "lat": 40.7012136,
+    "lon": -74.0090283
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "dep_today_isa",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-09-standard-day__guidance/runs/procedures/dep_today.csv"
+   ],
+   "options": {
+    "atmosphere": "atmospheres/isa.csv",
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "grid": [
+     -12000,
+     12000,
+     -12000,
+     12000
+    ],
+    "gridstep": 100
+   }
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "arr_today_isa",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-09-standard-day__guidance/runs/procedures/arr_today.csv"
+   ],
+   "options": {
+    "atmosphere": "atmospheres/isa.csv",
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "grid": [
+     -12000,
+     12000,
+     -12000,
+     12000
+    ],
+    "gridstep": 100
+   }
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "dep_today_isa-20261204-092717",
+   "items": [
+    "points",
+    "state"
+   ],
+   "points": [
+    {
+     "name": "Brooklyn Bridge Park",
+     "lat": 40.69778,
+     "lon": -73.99833
+    },
+    {
+     "name": "Governors Island",
+     "lat": 40.69139,
+     "lon": -74.01611
+    },
+    {
+     "name": "Battery Park City",
+     "lat": 40.71111,
+     "lon": -74.01694
+    }
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "arr_today_isa-20261204-092723",
+   "items": [
+    "points",
+    "state"
+   ],
+   "points": [
+    {
+     "name": "Brooklyn Bridge Park",
+     "lat": 40.69778,
+     "lon": -73.99833
+    },
+    {
+     "name": "Governors Island",
+     "lat": 40.69139,
+     "lon": -74.01611
+    },
+    {
+     "name": "Battery Park City",
+     "lat": 40.71111,
+     "lon": -74.01694
+    }
+   ]
+  }
+ },
+ {
+  "tool": "get_run_record",
+  "input": {
+   "run_id": "dep_today_isa-20261204-092717"
+  }
+ },
+ {
+  "tool": "plot",
+  "input": {
+   "kind": "profile",
+   "run_ids": [
+    "dep_today_isa-20261204-092717",
+    "arr_today_isa-20261204-092723"
+   ]
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "names": [
+    "temperature",
+    "humidity",
+    "pressure",
+    "ground_elevation"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "dep_today_15C70",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-09-standard-day__guidance/runs/procedures/dep_today.csv"
+   ],
+   "options": {
+    "temperature": 288.15,
+    "humidity": 70,
+    "pressure": 101.325,
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "grid": [
+     -12000,
+     12000,
+     -12000,
+     12000
+    ],
+    "gridstep": 100
+   }
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "arr_today_15C70",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-09-standard-day__guidance/runs/procedures/arr_today.csv"
+   ],
+   "options": {
+    "temperature": 288.15,
+    "humidity": 70,
+    "pressure": 101.325,
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "grid": [
+     -12000,
+     12000,
+     -12000,
+     12000
+    ],
+    "gridstep": 100
+   }
+  }
+ },
+ {
+  "tool": "compare_runs",
+  "input": {
+   "base_run_id": "dep_today_isa-20261204-092717",
+   "alternative_run_id": "dep_today_15C70-20261204-092758",
+   "levels_db": [
+    55
+   ],
+   "points": [
+    {
+     "name": "Brooklyn Bridge Park",
+     "lat": 40.69778,
+     "lon": -73.99833
+    },
+    {
+     "name": "Governors Island",
+     "lat": 40.69139,
+     "lon": -74.01611
+    },
+    {
+     "name": "Battery Park City",
+     "lat": 40.71111,
+     "lon": -74.01694
+    }
+   ]
+  }
+ },
+ {
+  "tool": "compare_runs",
+  "input": {
+   "base_run_id": "arr_today_isa-20261204-092723",
+   "alternative_run_id": "arr_today_15C70-20261204-092805",
+   "levels_db": [
+    55
+   ],
+   "points": [
+    {
+     "name": "Brooklyn Bridge Park",
+     "lat": 40.69778,
+     "lon": -73.99833
+    },
+    {
+     "name": "Governors Island",
+     "lat": 40.69139,
+     "lon": -74.01611
+    },
+    {
+     "name": "Battery Park City",
+     "lat": 40.71111,
+     "lon": -74.01694
+    }
+   ]
+  }
+ }
+]

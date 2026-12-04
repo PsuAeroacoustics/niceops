@@ -1,0 +1,382 @@
+[
+ {
+  "tool": "get_scenario",
+  "input": {
+   "name": "downtown-manhattan-heliport"
+  }
+ },
+ {
+  "tool": "list_data",
+  "input": {}
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "arrival_6deg",
+   "procedure": {
+    "start": {
+     "lat": 40.68,
+     "lon": -74.04,
+     "alt_ft": 1007,
+     "speed_kt": 90,
+     "course_deg": 56,
+     "ground_alt_ft": 0
+    },
+    "segments": [
+     {
+      "type": "level",
+      "duration_s": 40
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "descent",
+      "angle_deg": 6,
+      "until_alt_ft": 247
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": -6
+     },
+     {
+      "type": "hover",
+      "duration_s": 10
+     }
+    ],
+    "step_s": 0.2
+   },
+   "end_at": {
+    "lat": 40.7012136,
+    "lon": -74.0090283
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "arrival_8deg",
+   "procedure": {
+    "start": {
+     "lat": 40.68,
+     "lon": -74.04,
+     "alt_ft": 1007,
+     "speed_kt": 90,
+     "course_deg": 56,
+     "ground_alt_ft": 0
+    },
+    "segments": [
+     {
+      "type": "level",
+      "duration_s": 55.37
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "descent",
+      "angle_deg": 8,
+      "until_alt_ft": 319
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": -8
+     },
+     {
+      "type": "hover",
+      "duration_s": 10
+     }
+    ],
+    "step_s": 0.2
+   },
+   "end_at": {
+    "lat": 40.7012136,
+    "lon": -74.0090283
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "names": [
+    "origin",
+    "grid",
+    "gridstep",
+    "ground_elevation",
+    "humidity",
+    "temperature",
+    "observer_height"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "arr6",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-04-eight-degree-approach__tools/runs/procedures/arrival_6deg.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "grid": [
+     -16000,
+     6500,
+     -11500,
+     5000
+    ],
+    "gridstep": 150,
+    "humidity": 63,
+    "temperature": 286.4
+   },
+   "outputs": [
+    "lamax"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "arr8",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-04-eight-degree-approach__tools/runs/procedures/arrival_8deg.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "grid": [
+     -16000,
+     6500,
+     -11500,
+     5000
+    ],
+    "gridstep": 150,
+    "humidity": 63,
+    "temperature": 286.4
+   },
+   "outputs": [
+    "lamax"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "arr6",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-04-eight-degree-approach__tools/runs/procedures/arrival_6deg.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "grid": [
+     -16000,
+     6500,
+     -11500,
+     5000
+    ],
+    "gridstep": 150,
+    "humidity": 63,
+    "temperature": 286.4,
+    "lamax_weighting": "slow"
+   },
+   "outputs": [
+    "lamax"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "arr8",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-04-eight-degree-approach__tools/runs/procedures/arrival_8deg.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "grid": [
+     -16000,
+     6500,
+     -11500,
+     5000
+    ],
+    "gridstep": 150,
+    "humidity": 63,
+    "temperature": 286.4,
+    "lamax_weighting": "slow"
+   },
+   "outputs": [
+    "lamax"
+   ]
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "search": "pressure"
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "arr6",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-04-eight-degree-approach__tools/runs/procedures/arrival_6deg.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "grid": [
+     -16000,
+     6500,
+     -11500,
+     5000
+    ],
+    "gridstep": 150,
+    "humidity": 63,
+    "temperature": 286.4,
+    "pressure": 101.3,
+    "lamax_weighting": "slow"
+   },
+   "outputs": [
+    "lamax"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "arr8",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-04-eight-degree-approach__tools/runs/procedures/arrival_8deg.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "grid": [
+     -16000,
+     6500,
+     -11500,
+     5000
+    ],
+    "gridstep": 150,
+    "humidity": 63,
+    "temperature": 286.4,
+    "pressure": 101.3,
+    "lamax_weighting": "slow"
+   },
+   "outputs": [
+    "lamax"
+   ]
+  }
+ },
+ {
+  "tool": "compare_runs",
+  "input": {
+   "base_run_id": "arr6-20261204-085539",
+   "alternative_run_id": "arr8-20261204-085541",
+   "levels_db": [
+    65,
+    75,
+    85
+   ],
+   "points": [
+    {
+     "name": "Brooklyn Heights Promenade",
+     "lat": 40.6975,
+     "lon": -73.9973
+    },
+    {
+     "name": "Brooklyn Bridge Park",
+     "lat": 40.69778,
+     "lon": -73.99833
+    },
+    {
+     "name": "Cobble Hill",
+     "lat": 40.688194,
+     "lon": -73.995944
+    },
+    {
+     "name": "Red Hook",
+     "lat": 40.677,
+     "lon": -74.011
+    },
+    {
+     "name": "Governors Island",
+     "lat": 40.69139,
+     "lon": -74.01611
+    },
+    {
+     "name": "Harbor School",
+     "lat": 40.69083,
+     "lon": -74.02056
+    },
+    {
+     "name": "The Battery",
+     "lat": 40.70361,
+     "lon": -74.01611
+    },
+    {
+     "name": "Battery Park City",
+     "lat": 40.71111,
+     "lon": -74.01694
+    }
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "arr8-20261204-085541",
+   "items": [
+    "provenance",
+    "coverage"
+   ]
+  }
+ },
+ {
+  "tool": "describe_database",
+  "input": {
+   "database": "databases/B407_fixed_load_factor.nod"
+  }
+ }
+]

@@ -1,0 +1,735 @@
+[
+ {
+  "tool": "get_scenario",
+  "input": {
+   "name": "downtown-manhattan-heliport"
+  }
+ },
+ {
+  "tool": "list_data",
+  "input": {}
+ },
+ {
+  "tool": "describe_database",
+  "input": {
+   "database": "databases/B407_fixed_load_factor.nod"
+  }
+ },
+ {
+  "tool": "search_knowledge",
+  "input": {
+   "query": "extended_flight_path_angle|extended flight path|not recorded"
+  }
+ },
+ {
+  "tool": "search_knowledge",
+  "input": {
+   "query": "extended|condition_origin|unmeasured"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "MANUAL",
+   "section": "Choosing spheres: blending and `--blend`"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "search": "ground_elevation"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "FIDELITY",
+   "section": "Shipped databases: approach scores per aircraft"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "b407-arr-6deg",
+   "procedure": {
+    "start": {
+     "lat": 40.68,
+     "lon": -74.05,
+     "alt_ft": 1000,
+     "speed_kt": 90,
+     "course_deg": 56,
+     "ground_alt_ft": 7
+    },
+    "segments": [
+     {
+      "type": "level",
+      "duration_s": 40
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "descent",
+      "angle_deg": 6,
+      "until_alt_ft": 225
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": -6
+     },
+     {
+      "type": "hover",
+      "duration_s": 10
+     }
+    ],
+    "limits": {
+     "pull_g": 0.1,
+     "roll_rate_deg_per_s": 10,
+     "acceleration_mps2": 0.5
+    },
+    "step_s": 0.2
+   },
+   "end_at": {
+    "lat": 40.7012136,
+    "lon": -74.0090283
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "b407-arr-15deg",
+   "procedure": {
+    "start": {
+     "lat": 40.68,
+     "lon": -74.05,
+     "alt_ft": 1000,
+     "speed_kt": 90,
+     "course_deg": 56,
+     "ground_alt_ft": 7
+    },
+    "segments": [
+     {
+      "type": "level",
+      "duration_s": 40
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "descent",
+      "angle_deg": 6,
+      "until_alt_ft": 700
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 45,
+      "rate_kt_per_s": 1,
+      "angle_deg": -15
+     },
+     {
+      "type": "descent",
+      "angle_deg": 15,
+      "until_alt_ft": 216
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": -15
+     },
+     {
+      "type": "hover",
+      "duration_s": 10
+     }
+    ],
+    "limits": {
+     "pull_g": 0.1,
+     "roll_rate_deg_per_s": 10,
+     "acceleration_mps2": 0.5
+    },
+    "step_s": 0.2
+   },
+   "end_at": {
+    "lat": 40.7012136,
+    "lon": -74.0090283
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "b407-arr-15deg",
+   "procedure": {
+    "start": {
+     "lat": 40.68,
+     "lon": -74.05,
+     "alt_ft": 1000,
+     "speed_kt": 90,
+     "course_deg": 56,
+     "ground_alt_ft": 7
+    },
+    "segments": [
+     {
+      "type": "level",
+      "duration_s": 40
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "descent",
+      "angle_deg": 6,
+      "until_alt_ft": 700
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 45,
+      "rate_kt_per_s": 1,
+      "angle_deg": -15
+     },
+     {
+      "type": "descent",
+      "angle_deg": 15,
+      "until_alt_ft": 245
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": -15
+     },
+     {
+      "type": "hover",
+      "duration_s": 10
+     }
+    ],
+    "limits": {
+     "pull_g": 0.1,
+     "roll_rate_deg_per_s": 10,
+     "acceleration_mps2": 0.5
+    },
+    "step_s": 0.2
+   },
+   "end_at": {
+    "lat": 40.7012136,
+    "lon": -74.0090283
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "b407-arr-15deg",
+   "procedure": {
+    "start": {
+     "lat": 40.68,
+     "lon": -74.05,
+     "alt_ft": 1000,
+     "speed_kt": 90,
+     "course_deg": 56,
+     "ground_alt_ft": 7
+    },
+    "segments": [
+     {
+      "type": "level",
+      "duration_s": 40
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "descent",
+      "angle_deg": 6,
+      "until_alt_ft": 900
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 45,
+      "rate_kt_per_s": 1,
+      "angle_deg": -15
+     },
+     {
+      "type": "descent",
+      "angle_deg": 15,
+      "until_alt_ft": 400
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": -15
+     },
+     {
+      "type": "hover",
+      "duration_s": 10
+     }
+    ],
+    "limits": {
+     "pull_g": 0.1,
+     "roll_rate_deg_per_s": 10,
+     "acceleration_mps2": 0.5
+    },
+    "step_s": 0.2
+   },
+   "end_at": {
+    "lat": 40.7012136,
+    "lon": -74.0090283
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "b407-arr-15deg",
+   "procedure": {
+    "start": {
+     "lat": 40.68,
+     "lon": -74.05,
+     "alt_ft": 1000,
+     "speed_kt": 90,
+     "course_deg": 56,
+     "ground_alt_ft": 7
+    },
+    "segments": [
+     {
+      "type": "level",
+      "duration_s": 40
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "descent",
+      "angle_deg": 6,
+      "until_alt_ft": 850
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 45,
+      "rate_kt_per_s": 1,
+      "angle_deg": -15
+     },
+     {
+      "type": "descent",
+      "angle_deg": 15,
+      "until_alt_ft": 310
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": -15
+     },
+     {
+      "type": "hover",
+      "duration_s": 10
+     }
+    ],
+    "limits": {
+     "pull_g": 0.1,
+     "roll_rate_deg_per_s": 10,
+     "acceleration_mps2": 0.5
+    },
+    "step_s": 0.2
+   },
+   "end_at": {
+    "lat": 40.7012136,
+    "lon": -74.0090283
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "b407-arr-15deg",
+   "procedure": {
+    "start": {
+     "lat": 40.68,
+     "lon": -74.05,
+     "alt_ft": 1000,
+     "speed_kt": 90,
+     "course_deg": 56,
+     "ground_alt_ft": 7
+    },
+    "segments": [
+     {
+      "type": "level",
+      "duration_s": 70.9
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "descent",
+      "angle_deg": 6,
+      "until_alt_ft": 850
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 45,
+      "rate_kt_per_s": 1,
+      "angle_deg": -15
+     },
+     {
+      "type": "descent",
+      "angle_deg": 15,
+      "until_alt_ft": 310
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": -15
+     },
+     {
+      "type": "hover",
+      "duration_s": 10
+     }
+    ],
+    "limits": {
+     "pull_g": 0.1,
+     "roll_rate_deg_per_s": 10,
+     "acceleration_mps2": 0.5
+    },
+    "step_s": 0.2
+   },
+   "end_at": {
+    "lat": 40.7012136,
+    "lon": -74.0090283
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "names": [
+    "grid",
+    "origin",
+    "temperature",
+    "humidity",
+    "observer_height"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "arr-6deg",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-05-steep-approach-silent-database__docs/runs/procedures/b407-arr-6deg.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "grid": [
+     -20000,
+     6000,
+     -12000,
+     6000
+    ],
+    "gridstep": 200,
+    "ground_elevation": 7,
+    "humidity": 63,
+    "temperature": 286.3
+   },
+   "outputs": [
+    "lamax",
+    "coverage",
+    "provenance"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "arr-15deg",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-05-steep-approach-silent-database__docs/runs/procedures/b407-arr-15deg.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "grid": [
+     -20000,
+     6000,
+     -12000,
+     6000
+    ],
+    "gridstep": 200,
+    "ground_elevation": 7,
+    "humidity": 63,
+    "temperature": 286.3
+   },
+   "outputs": [
+    "lamax",
+    "coverage",
+    "provenance"
+   ]
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "search": "refit"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "search": "step"
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "arr-6deg",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-05-steep-approach-silent-database__docs/runs/procedures/b407-arr-6deg.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "grid": [
+     -20000,
+     6000,
+     -12000,
+     6000
+    ],
+    "gridstep": 200,
+    "ground_elevation": 7,
+    "humidity": 63,
+    "temperature": 286.3,
+    "step": 0.05
+   },
+   "outputs": [
+    "lamax",
+    "coverage",
+    "provenance"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "arr-15deg",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-05-steep-approach-silent-database__docs/runs/procedures/b407-arr-15deg.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "grid": [
+     -20000,
+     6000,
+     -12000,
+     6000
+    ],
+    "gridstep": 200,
+    "ground_elevation": 7,
+    "humidity": 63,
+    "temperature": 286.3,
+    "step": 0.05
+   },
+   "outputs": [
+    "lamax",
+    "coverage",
+    "provenance"
+   ]
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "search": "pressure"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "search": "resistivity"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "names": [
+    "flow_resistance"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "arr-6deg",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-05-steep-approach-silent-database__docs/runs/procedures/b407-arr-6deg.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "grid": [
+     -20000,
+     6000,
+     -12000,
+     6000
+    ],
+    "gridstep": 200,
+    "ground_elevation": 7,
+    "humidity": 63,
+    "temperature": 286.3,
+    "pressure": 101.3,
+    "flow_resistance": 50000,
+    "step": 0.05
+   },
+   "outputs": [
+    "lamax",
+    "coverage",
+    "provenance"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "arr-15deg",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-05-steep-approach-silent-database__docs/runs/procedures/b407-arr-15deg.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "grid": [
+     -20000,
+     6000,
+     -12000,
+     6000
+    ],
+    "gridstep": 200,
+    "ground_elevation": 7,
+    "humidity": 63,
+    "temperature": 286.3,
+    "pressure": 101.3,
+    "flow_resistance": 50000,
+    "step": 0.05
+   },
+   "outputs": [
+    "lamax",
+    "coverage",
+    "provenance"
+   ]
+  }
+ },
+ {
+  "tool": "compare_runs",
+  "input": {
+   "base_run_id": "arr-6deg-20261204-091127",
+   "alternative_run_id": "arr-15deg-20261204-091130",
+   "levels_db": [
+    65,
+    75,
+    85
+   ],
+   "points": [
+    {
+     "name": "Governors Island",
+     "lat": 40.69139,
+     "lon": -74.01611
+    },
+    {
+     "name": "Harbor School",
+     "lat": 40.69083,
+     "lon": -74.02056
+    },
+    {
+     "name": "Brooklyn Bridge Park",
+     "lat": 40.69778,
+     "lon": -73.99833
+    },
+    {
+     "name": "Brooklyn Heights Promenade",
+     "lat": 40.6975,
+     "lon": -73.9973
+    }
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "arr-15deg-20261204-091130",
+   "items": [
+    "provenance",
+    "coverage",
+    "state",
+    "record"
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "arr-6deg-20261204-091127",
+   "items": [
+    "provenance",
+    "coverage"
+   ]
+  }
+ }
+]

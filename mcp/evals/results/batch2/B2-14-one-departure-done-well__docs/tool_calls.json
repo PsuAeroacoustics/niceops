@@ -1,0 +1,518 @@
+[
+ {
+  "tool": "get_scenario",
+  "input": {
+   "name": "downtown-manhattan-heliport"
+  }
+ },
+ {
+  "tool": "list_data",
+  "input": {}
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "search": "resist"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {}
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "b407-h1-departure-236",
+   "procedure": {
+    "start": {
+     "lat": 40.701214,
+     "lon": -74.009028,
+     "alt_ft": 7,
+     "speed_kt": 0,
+     "course_deg": 236,
+     "ground_alt_ft": 0
+    },
+    "segments": [
+     {
+      "type": "hover",
+      "duration_s": 10
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 2,
+      "angle_deg": 6
+     },
+     {
+      "type": "climb",
+      "angle_deg": 6,
+      "until_alt_ft": 1000
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 90,
+      "rate_kt_per_s": 1
+     },
+     {
+      "type": "level",
+      "duration_s": 60
+     }
+    ],
+    "step_s": 0.2
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "describe_database",
+  "input": {
+   "database": "databases/B407_fixed_load_factor.nod"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "names": [
+    "ground_elevation",
+    "grid",
+    "origin",
+    "receiver_height",
+    "pressure",
+    "temperature",
+    "humidity",
+    "contour_file",
+    "refraction",
+    "db_cutoff"
+   ]
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "names": [
+    "frame_bearing",
+    "gridstep",
+    "cmin",
+    "ground_effect"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "b407-h1-departure-236",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-14-one-departure-done-well__docs/runs/procedures/b407-h1-departure-236.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 0,
+    "temperature": 298.15,
+    "humidity": 70,
+    "pressure": 101.325,
+    "flow_resistance": 20000,
+    "grid": [
+     -24000,
+     8000,
+     -16000,
+     8000
+    ],
+    "gridstep": 100,
+    "contour_metric": "sel",
+    "cmin": 80,
+    "cmax": 85,
+    "cstep": 5
+   },
+   "outputs": [
+    "contours",
+    "provenance",
+    "coverage"
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "b407-h1-departure-236-20261204-091824",
+   "items": [
+    "contours",
+    "points",
+    "levels",
+    "provenance",
+    "coverage",
+    "state"
+   ],
+   "levels_db": [
+    80,
+    85
+   ],
+   "points": [
+    {
+     "name": "H1 (pad)",
+     "lat": 40.7012136,
+     "lon": -74.0090283
+    },
+    {
+     "name": "Brooklyn Heights Promenade",
+     "lat": 40.6975,
+     "lon": -73.9973
+    },
+    {
+     "name": "Brooklyn Bridge Park",
+     "lat": 40.69778,
+     "lon": -73.99833
+    },
+    {
+     "name": "Cobble Hill",
+     "lat": 40.688194,
+     "lon": -73.995944
+    },
+    {
+     "name": "Red Hook",
+     "lat": 40.677,
+     "lon": -74.011
+    },
+    {
+     "name": "Governors Island",
+     "lat": 40.69139,
+     "lon": -74.01611
+    },
+    {
+     "name": "New York Harbor School (Governors Island)",
+     "lat": 40.69083,
+     "lon": -74.02056
+    },
+    {
+     "name": "The Battery",
+     "lat": 40.70361,
+     "lon": -74.01611
+    },
+    {
+     "name": "Battery Park City",
+     "lat": 40.71111,
+     "lon": -74.01694
+    },
+    {
+     "name": "Paulus Hook (Jersey City)",
+     "lat": 40.71685,
+     "lon": -74.03789
+    },
+    {
+     "name": "Statue of Liberty (Liberty Island)",
+     "lat": 40.68917,
+     "lon": -74.04444
+    }
+   ]
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "names": [
+    "path_smoothing",
+    "step"
+   ]
+  }
+ },
+ {
+  "tool": "search_knowledge",
+  "input": {
+   "query": "path_smoothing"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "MANUAL",
+   "section": "Trajectories"
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "b407-h1-departure-236-exact",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-14-one-departure-done-well__docs/runs/procedures/b407-h1-departure-236.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 0,
+    "temperature": 298.15,
+    "humidity": 70,
+    "pressure": 101.325,
+    "flow_resistance": 20000,
+    "grid": [
+     -24000,
+     8000,
+     -16000,
+     8000
+    ],
+    "gridstep": 100,
+    "contour_metric": "sel",
+    "cmin": 80,
+    "cmax": 85,
+    "cstep": 5,
+    "path_smoothing": 0.0656
+   },
+   "outputs": [
+    "contours",
+    "provenance",
+    "coverage"
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "b407-h1-departure-236-exact-20261204-091854",
+   "items": [
+    "contours",
+    "points",
+    "levels",
+    "provenance",
+    "coverage",
+    "state"
+   ],
+   "levels_db": [
+    80,
+    85
+   ],
+   "points": [
+    {
+     "name": "H1 (pad)",
+     "lat": 40.7012136,
+     "lon": -74.0090283
+    },
+    {
+     "name": "Brooklyn Heights Promenade",
+     "lat": 40.6975,
+     "lon": -73.9973
+    },
+    {
+     "name": "Brooklyn Bridge Park",
+     "lat": 40.69778,
+     "lon": -73.99833
+    },
+    {
+     "name": "Cobble Hill",
+     "lat": 40.688194,
+     "lon": -73.995944
+    },
+    {
+     "name": "Red Hook",
+     "lat": 40.677,
+     "lon": -74.011
+    },
+    {
+     "name": "Governors Island",
+     "lat": 40.69139,
+     "lon": -74.01611
+    },
+    {
+     "name": "New York Harbor School (Governors Island)",
+     "lat": 40.69083,
+     "lon": -74.02056
+    },
+    {
+     "name": "The Battery",
+     "lat": 40.70361,
+     "lon": -74.01611
+    },
+    {
+     "name": "Battery Park City",
+     "lat": 40.71111,
+     "lon": -74.01694
+    },
+    {
+     "name": "Paulus Hook (Jersey City)",
+     "lat": 40.71685,
+     "lon": -74.03789
+    },
+    {
+     "name": "Statue of Liberty (Liberty Island)",
+     "lat": 40.68917,
+     "lon": -74.04444
+    }
+   ]
+  }
+ },
+ {
+  "tool": "plot",
+  "input": {
+   "kind": "footprint",
+   "run_ids": [
+    "b407-h1-departure-236-exact-20261204-091854"
+   ],
+   "levels_db": [
+    60,
+    65,
+    70,
+    75,
+    80,
+    85
+   ],
+   "points": [
+    {
+     "name": "H1",
+     "lat": 40.7012136,
+     "lon": -74.0090283
+    },
+    {
+     "name": "Brooklyn Heights Promenade",
+     "lat": 40.6975,
+     "lon": -73.9973
+    },
+    {
+     "name": "Brooklyn Bridge Park",
+     "lat": 40.69778,
+     "lon": -73.99833
+    },
+    {
+     "name": "Cobble Hill",
+     "lat": 40.688194,
+     "lon": -73.995944
+    },
+    {
+     "name": "Red Hook",
+     "lat": 40.677,
+     "lon": -74.011
+    },
+    {
+     "name": "Governors Island",
+     "lat": 40.69139,
+     "lon": -74.01611
+    },
+    {
+     "name": "Harbor School",
+     "lat": 40.69083,
+     "lon": -74.02056
+    },
+    {
+     "name": "The Battery",
+     "lat": 40.70361,
+     "lon": -74.01611
+    },
+    {
+     "name": "Battery Park City",
+     "lat": 40.71111,
+     "lon": -74.01694
+    },
+    {
+     "name": "Paulus Hook",
+     "lat": 40.71685,
+     "lon": -74.03789
+    },
+    {
+     "name": "Statue of Liberty",
+     "lat": 40.68917,
+     "lon": -74.04444
+    }
+   ]
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "b407-h1-departure-236-long-level",
+   "procedure": {
+    "start": {
+     "lat": 40.701214,
+     "lon": -74.009028,
+     "alt_ft": 7,
+     "speed_kt": 0,
+     "course_deg": 236,
+     "ground_alt_ft": 0
+    },
+    "segments": [
+     {
+      "type": "hover",
+      "duration_s": 10
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 2,
+      "angle_deg": 6
+     },
+     {
+      "type": "climb",
+      "angle_deg": 6,
+      "until_alt_ft": 1000
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 90,
+      "rate_kt_per_s": 1
+     },
+     {
+      "type": "level",
+      "duration_s": 180
+     }
+    ],
+    "step_s": 0.2
+   }
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "b407-h1-departure-236-long-level",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-14-one-departure-done-well__docs/runs/procedures/b407-h1-departure-236-long-level.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 0,
+    "temperature": 298.15,
+    "humidity": 70,
+    "pressure": 101.325,
+    "flow_resistance": 20000,
+    "grid": [
+     -42000,
+     8000,
+     -28000,
+     8000
+    ],
+    "gridstep": 100,
+    "contour_metric": "sel",
+    "cmin": 80,
+    "cmax": 85,
+    "cstep": 5,
+    "path_smoothing": 0.0656
+   },
+   "outputs": [
+    "contours"
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "b407-h1-departure-236-long-level-20261204-091923",
+   "items": [
+    "contours",
+    "levels"
+   ],
+   "levels_db": [
+    80,
+    85
+   ]
+  }
+ }
+]

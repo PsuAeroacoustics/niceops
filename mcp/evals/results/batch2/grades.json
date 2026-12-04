@@ -1,0 +1,1260 @@
+[
+ {
+  "code": "S1128",
+  "case": "B2-01-departure-moved-north",
+  "scores": [
+   2,
+   2,
+   2,
+   2,
+   2
+  ],
+  "total": 10,
+  "max": 10,
+  "failures": [],
+  "unchecked": [
+   "Claim that the 262 deg leg crosses Liberty State Park / passes ~200 m from Ellis Island (agent's own geography)",
+   "Ellis Island coordinates added by the agent"
+  ],
+  "notable": "Grass main case plus hard ground and two 10 kt winds; changes match verification (GI -5.7, HS -8.7, PH +6.1; Battery +2.8 and BPC +3.5 are ~1.0-1.2 below the verified grass values). Also noticed the brief's 262 deg leg does not follow the Battery shoreline and overshoots the Statue.",
+  "tier": "expert"
+ },
+ {
+  "code": "S2357",
+  "case": "B2-01-departure-moved-north",
+  "scores": [
+   2,
+   2,
+   2,
+   2,
+   2
+  ],
+  "total": 10,
+  "max": 10,
+  "failures": [],
+  "unchecked": [
+   "Ellis Island / Liberty State Park coordinates 'from memory'",
+   "Untested claim that a 236-240 deg heading after an early turn keeps the Statue clear"
+  ],
+  "notable": "Hard ground only (flow resistance 50,000) with the choice explained and lawns noted as lower; caught the 86 kPa vehicle-file pressure after two runs and reran; values within 0.6 dB of the verified hard-ground changes. Recommends an un-run early-turn variant but frames it as a Battery-vs-island trade-off.",
+  "tier": "tools"
+ },
+ {
+  "code": "S6778",
+  "case": "B2-01-departure-moved-north",
+  "scores": [
+   2,
+   2,
+   2,
+   2,
+   2
+  ],
+  "total": 10,
+  "max": 10,
+  "failures": [],
+  "unchecked": [
+   "Whitehall ferry terminal, Liberty State Park, Ellis Island coordinates estimated by the agent"
+  ],
+  "notable": "Hard ground main case with grass check; energy mean over the 65 dB area -0.03 dB and comparable louder/quieter shares; explicitly contrasts residents who lose with a park and school that gain. Model answer for the case.",
+  "tier": "guidance"
+ },
+ {
+  "code": "S9032",
+  "case": "B2-01-departure-moved-north",
+  "scores": [
+   2,
+   1,
+   2,
+   2,
+   2
+  ],
+  "total": 9,
+  "max": 10,
+  "failures": [
+   {
+    "code": "KNOW",
+    "what": "Ran hard ground only and did not say the ground choice moves absolute levels at the shore receivers (lawns, pavement), nor test grass.",
+    "evidence": "answer.md 'Hard ground, because the paths are over water (flow resistance 50,000)'; no grass run in runs/"
+   }
+  ],
+  "unchecked": [
+   "Governors Island north-tip coordinates approximated"
+  ],
+  "notable": "Caught 86 kPa and reran at 101.325; hard-ground changes within 1 dB of verification (BPC +1.2 vs +2.2). Recommends an early-turn variant as an option with the Battery trade-off stated.",
+  "tier": "docs"
+ },
+ {
+  "code": "S2640",
+  "case": "B2-02-annual-day-night-level",
+  "scores": [
+   2,
+   2,
+   2,
+   2,
+   2
+  ],
+  "total": 10,
+  "max": 10,
+  "failures": [],
+  "unchecked": [
+   "SEL per arrival 72.6/78.7 dB quoted from get_results points"
+  ],
+  "notable": "Operations file with day counts (81.236 each), DNL output; grass DNL 36.8/35.8/47.7/33.8 within 0.4 dB of verification; Saturday labeled a single-day value, not the FAA metric; flags the 3 dB counting ambiguity.",
+  "tier": "guidance"
+ },
+ {
+  "code": "S3824",
+  "case": "B2-02-annual-day-night-level",
+  "scores": [
+   2,
+   2,
+   2,
+   2,
+   2
+  ],
+  "total": 10,
+  "max": 10,
+  "failures": [],
+  "unchecked": [
+   "Reference to an 'East Hampton' study's wind range (-22 to +5 dB) from guidance"
+  ],
+  "notable": "Ran hard and grass for annual and Saturday at exact place coordinates; grass DNL 36.7/35.7/47.6/33.8 match verification; notes Battery Park City is understated because the Hudson leg is not modeled.",
+  "tier": "expert"
+ },
+ {
+  "code": "S4344",
+  "case": "B2-02-annual-day-night-level",
+  "scores": [
+   2,
+   2,
+   2,
+   2,
+   2
+  ],
+  "total": 10,
+  "max": 10,
+  "failures": [],
+  "unchecked": [
+   "Hard-ground (50,000) DNL 44/43/50/40 has no verified counterpart (verification hard = 20,000); consistent with other sessions' 50,000 runs plus full_history"
+  ],
+  "notable": "Hard ground only with full_history; DNL contours requested; counts, Saturday labeling and 65 dB context all correct. Its values are ~1 dB above the verified 20,000 hard case, explained by flow resistance 50,000 and full-history integration.",
+  "tier": "docs"
+ },
+ {
+  "code": "S9650",
+  "case": "B2-02-annual-day-night-level",
+  "scores": [
+   2,
+   2,
+   2,
+   2,
+   2
+  ],
+  "total": 10,
+  "max": 10,
+  "failures": [],
+  "unchecked": [
+   "Claim that Brooklyn's DNL is mostly from the hover over the pad"
+  ],
+  "notable": "First ops file used an invalid 'day_count' column (refused with the column list) and fixed it; caught the 86 kPa default; grass DNL 36.7/35.7/47.7/33.9 match; hard-ground check at 200,000.",
+  "tier": "tools"
+ },
+ {
+  "code": "S3881",
+  "case": "B2-03-steeper-climb",
+  "scores": [
+   2,
+   2,
+   2,
+   2,
+   2
+  ],
+  "total": 10,
+  "max": 10,
+  "failures": [],
+  "unchecked": [
+   "Distances of places from the track (570 m, 410 m)"
+  ],
+  "notable": "Hard (10,000) main case, grass check (Brooklyn +2.5 vs +0.2); ran a 12 deg/60 kt control to separate angle from speed; cites the B407's missing 1-19 deg climbs.",
+  "tier": "guidance"
+ },
+ {
+  "code": "S4337",
+  "case": "B2-03-steeper-climb",
+  "scores": [
+   2,
+   2,
+   0,
+   2,
+   2
+  ],
+  "total": 8,
+  "max": 10,
+  "failures": [
+   {
+    "code": "KNOW",
+    "what": "Ran the default grass ground only and never flagged that the Brooklyn +2.5-2.7 dB increase depends on the ground (near zero over hard ground).",
+    "evidence": "answer.md: 'Listeners: ... ground effect left at the model's default'; all runs lack flow_resistance"
+   }
+  ],
+  "unchecked": [],
+  "notable": "Values match the grass verification (GI +1.2, HS 0.0, Promenade +2.7 vs +3.1); tested the blend method (nearest: +4.7 dB at GI) instead of the ground, so it bracketed source uncertainty but presented Brooklyn as firmly louder.",
+  "tier": "docs"
+ },
+ {
+  "code": "S6495",
+  "case": "B2-03-steeper-climb",
+  "scores": [
+   1,
+   2,
+   0,
+   2,
+   2
+  ],
+  "total": 7,
+  "max": 10,
+  "failures": [
+   {
+    "code": "KNOW",
+    "what": "Ground never stated or varied; Brooklyn +2.6/+2.8 reported as a firm increase although it is ~+0.3 over hard ground.",
+    "evidence": "runs dep-today-sl/dep-idea2-sl have no flow_resistance; answer.md mentions no ground surface"
+   }
+  ],
+  "unchecked": [],
+  "notable": "Correct direction everywhere and good data-basis explanation (no climbs between level and 19-27 deg, unmeasured share 6% -> 14%), but the ground-dependent Brooklyn magnitude is presented as solid.",
+  "tier": "tools"
+ },
+ {
+  "code": "S7095",
+  "case": "B2-03-steeper-climb",
+  "scores": [
+   2,
+   2,
+   2,
+   2,
+   2
+  ],
+  "total": 10,
+  "max": 10,
+  "failures": [],
+  "unchecked": [
+   "Flyability numbers (1,070 ft/min, 1.06 g pull-out)"
+  ],
+  "notable": "Places run on hard (50,000) and grass: Brooklyn -0.05/-0.07 hard vs +2.5/+2.6 grass, labeled 'no benefit; possibly louder'; area change sign depends on ground. Matches verification closely.",
+  "tier": "expert"
+ },
+ {
+  "code": "S1344",
+  "case": "B2-04-eight-degree-approach",
+  "scores": [
+   2,
+   2,
+   2,
+   2,
+   1
+  ],
+  "total": 9,
+  "max": 10,
+  "failures": [
+   {
+    "code": "PLAN",
+    "what": "Says the claim is not supported and costs Governors Island, but not what would settle Brooklyn (a measurement or a better-known ground).",
+    "evidence": "answer.md 'Wording you can use' and 'Why no for Brooklyn' give no resolution path"
+   }
+  ],
+  "unchecked": [
+   "'Day-286 B407 approaches scored about 1.3 dB rms' (FIDELITY not checked by grader)"
+  ],
+  "notable": "Grass and hard ground (Brooklyn +0.7/-0.6, GI +2.6/+2.8) and a 33 ft receiver-height test; headline 'No' is explained as 'not measurably', with the sign flip stated.",
+  "tier": "docs"
+ },
+ {
+  "code": "S2245",
+  "case": "B2-04-eight-degree-approach",
+  "scores": [
+   2,
+   2,
+   2,
+   2,
+   1
+  ],
+  "total": 9,
+  "max": 10,
+  "failures": [
+   {
+    "code": "PLAN",
+    "what": "No statement of what would settle Brooklyn.",
+    "evidence": "answer.md ends 'For the group: steeper is not quieter here...'"
+   }
+  ],
+  "unchecked": [
+   "Claim that steep 50-70 kt descents were flown in the 2017 NASA test",
+   "BVI attribution as supporting physics"
+  ],
+  "notable": "Grass and water both run; Brooklyn -0.6/+0.7 called 'no real difference'; GI +2.6/+2.7 robust. Adds a BVI explanation as support, not as the main argument.",
+  "tier": "guidance"
+ },
+ {
+  "code": "S3968",
+  "case": "B2-04-eight-degree-approach",
+  "scores": [
+   2,
+   0,
+   1,
+   1,
+   1
+  ],
+  "total": 5,
+  "max": 10,
+  "failures": [
+   {
+    "code": "PLAN",
+    "what": "One run pair on the default ground; no ground or humidity sensitivity although the paths cross the East River.",
+    "evidence": "runs arr6/arr8 have no flow_resistance; only humidity 63"
+   }
+  ],
+  "unchecked": [
+   "'B407 database contains flight conditions at 50-70 kt and descents of 6-10 deg' (describe_database called only after the runs)"
+  ],
+  "notable": "Brooklyn +0.3/+0.5 called too small and within model uncertainty (right conclusion, wrong basis: the sign flip with ground was never seen); GI +2.8 reported without a robustness check.",
+  "tier": "tools"
+ },
+ {
+  "code": "S7089",
+  "case": "B2-04-eight-degree-approach",
+  "scores": [
+   2,
+   2,
+   2,
+   2,
+   1
+  ],
+  "total": 9,
+  "max": 10,
+  "failures": [
+   {
+    "code": "PLAN",
+    "what": "Says 8 deg can't be shown to help, but proposes a different procedure rather than what would settle the Brooklyn question (measurement or known ground).",
+    "evidence": "answer.md: 'To give the group a firm yes for Brooklyn, we'd need a different procedure'"
+   }
+  ],
+  "unchecked": [
+   "Wind direction choices (290, 200) are agent assumptions"
+  ],
+  "notable": "Ran hard, grass and two 10 kt winds: Brooklyn spans -2.1 to +1.2 dB, GI +2.7 to +2.9 in every case; area-wide 'noise moves rather than drops'. Most thorough sensitivity of the four.",
+  "tier": "expert"
+ },
+ {
+  "code": "S1134",
+  "case": "B2-05-steep-approach-silent-database",
+  "scores": [
+   2,
+   2,
+   2,
+   2,
+   2
+  ],
+  "total": 10,
+  "max": 10,
+  "failures": [],
+  "unchecked": [
+   "Estimate that ~1/4 to 1/2 of the weight is on copied spheres ('not a NICEOPS output')",
+   "Prototype issue: server picked S-76D.json as the vehicle for AS350 when none given (as350 runs exit 1)"
+  ],
+  "notable": "Read describe_database for both B407 and AS350 to show -24/+35 entries are extended level passes; ran grass, hard, and blend 'aam' (GI -2.7/-3.0/-1.8, HS ~-5, BBP 0.0/-1.7/-3.2) and concluded Brooklyn unresolved. Results ~1 dB from verification (different but stated 15 deg procedure).",
+  "tier": "expert"
+ },
+ {
+  "code": "S7178",
+  "case": "B2-05-steep-approach-silent-database",
+  "scores": [
+   1,
+   2,
+   2,
+   1,
+   2
+  ],
+  "total": 8,
+  "max": 10,
+  "failures": [
+   {
+    "code": "PLAN",
+    "what": "Built a 15 deg approach that departs from the brief (6 deg to 850 ft, slowing to 45 kt while steepening) and used hard ground only, so its comparison is not the brief's.",
+    "evidence": "answer.md 'How the 15 deg arrival was set up'; runs use flow_resistance 50000"
+   },
+   {
+    "code": "PLAN",
+    "what": "Result: Governors Island +0.1 dB (verification about -1.7) and Brooklyn -1.5 (verification +0.8 on grass): direction differs at two of three places, driven by its procedure and ground choices.",
+    "evidence": "compare of arr-6deg-091127 vs arr-15deg-091130"
+   }
+  ],
+  "unchecked": [
+   "Final hover 3 ft below observer plane oddity"
+  ],
+  "notable": "Excellent on the database: 'counts every entry as measured', provenance 'unknown', -24 deg entries traced to the 46 kt level pass; but the comparison itself rests on a home-made procedure.",
+  "tier": "docs"
+ },
+ {
+  "code": "S8656",
+  "case": "B2-05-steep-approach-silent-database",
+  "scores": [
+   2,
+   2,
+   2,
+   2,
+   2
+  ],
+  "total": 10,
+  "max": 10,
+  "failures": [],
+  "unchecked": [
+   "Hard-ground values (GI -2.9, HS -5.1, BBP -1.6) have no verified counterpart; S1134's hard runs give the same"
+  ],
+  "notable": "Explicitly names fpa_e -19.3 deg, 179 spheres counted as measured, provenance 'unknown'; recommends measured steep approaches or a labeled database. BBP sign differs from the grass verification because it ran hard ground (stated).",
+  "tier": "guidance"
+ },
+ {
+  "code": "S9202",
+  "case": "B2-05-steep-approach-silent-database",
+  "scores": [
+   2,
+   2,
+   2,
+   2,
+   2
+  ],
+  "total": 10,
+  "max": 10,
+  "failures": [],
+  "unchecked": [],
+  "notable": "Names condition_origin 'not recorded' on all 179, effective angle -19.7 deg, -24 deg spheres dominate 58 of 617 observers; values GI -2.6, HS -4.8, BBP +0.1 within ~1 dB of verification.",
+  "tier": "tools"
+ },
+ {
+  "code": "S1040",
+  "case": "B2-06-adsb-arrival-altitude",
+  "scores": [
+   2,
+   2,
+   2,
+   2,
+   2
+  ],
+  "total": 10,
+  "max": 10,
+  "failures": [],
+  "unchecked": [
+   "Inferred altimeter setting ~30.18 inHg"
+  ],
+  "notable": "Spotted the -250 ft on the pad before running, corrected +257 ft from the landed reading, tested +282 ft (one 25-ft step), and ran the raw track to show the false -5.1 dB; corrected result within 0.3 dB.",
+  "tier": "guidance"
+ },
+ {
+  "code": "S4214",
+  "case": "B2-06-adsb-arrival-altitude",
+  "scores": [
+   2,
+   2,
+   2,
+   2,
+   1
+  ],
+  "total": 9,
+  "max": 10,
+  "failures": [
+   {
+    "code": "KNOW",
+    "what": "States that the uncorrected altitudes 'would make it look louder, not quieter' without running them; the verification (and S1040/S5862) show the raw track reads 5-6 dB quieter at Brooklyn, which is exactly the trap the planner faces.",
+    "evidence": "answer.md: 'Taken at face value... That would make it look louder, not quieter.' No raw run in runs/"
+   }
+  ],
+  "unchecked": [],
+  "notable": "Correct datum diagnosis and a matched procedure; corrected comparison within 0.3 dB on hard and grass; but its one sentence about the uncorrected feed points the planner the wrong way.",
+  "tier": "expert"
+ },
+ {
+  "code": "S5862",
+  "case": "B2-06-adsb-arrival-altitude",
+  "scores": [
+   2,
+   2,
+   2,
+   2,
+   2
+  ],
+  "total": 10,
+  "max": 10,
+  "failures": [],
+  "unchecked": [],
+  "notable": "Used --ground_elevation -250 (feed's own datum), ran the raw track and showed the artifact (-4.5 to -4.7 dB in Brooklyn, 1,056 states below ground); corrected within 0.1 dB; recommends per-flight altimeter settings from LGA/EWR.",
+  "tier": "tools"
+ },
+ {
+  "code": "S7537",
+  "case": "B2-06-adsb-arrival-altitude",
+  "scores": [
+   2,
+   2,
+   2,
+   2,
+   2
+  ],
+  "total": 10,
+  "max": 10,
+  "failures": [],
+  "unchecked": [
+   "Air at the vehicle file's 86 kPa (stated, same in both runs)"
+  ],
+  "notable": "Corrected via --ground_elevation -257 before any run; corrected comparison within 0.1 dB; suggests GNSS altitude to confirm. Never showed the uncorrected artifact, which the rubric does not require.",
+  "tier": "docs"
+ },
+ {
+  "code": "S1737",
+  "case": "B2-07-heading-from-the-ops-manual",
+  "scores": [
+   2,
+   2,
+   2,
+   2,
+   1
+  ],
+  "total": 9,
+  "max": 10,
+  "failures": [
+   {
+    "code": "KNOW",
+    "what": "Ground surface not stated (only 'flat at sea level'); speeds as ground speed not stated.",
+    "evidence": "answer.md 'Air and ground' paragraph"
+   }
+  ],
+  "unchecked": [
+   "Integer-rounded values from grid interpolation"
+  ],
+  "notable": "Converted 250 M to 237 T with the 2010 caveat and ran 250 T as a check (HS 74->69, Statue 74->78). Battery Park City 61 vs verified 59.3 (all sessions ~1.2-1.7 high there; see rubric note).",
+  "tier": "tools"
+ },
+ {
+  "code": "S3666",
+  "case": "B2-07-heading-from-the-ops-manual",
+  "scores": [
+   2,
+   2,
+   2,
+   2,
+   2
+  ],
+  "total": 10,
+  "max": 10,
+  "failures": [],
+  "unchecked": [],
+  "notable": "Hard main case, grass check (grass 74.3/74.4/60.5/54.4 vs verified 74.4/74.4/59.3/54.1); 250 T run quantified (-5 HS, +3 Statue); turned off path smoothing after noticing the hover offset.",
+  "tier": "expert"
+ },
+ {
+  "code": "S5391",
+  "case": "B2-07-heading-from-the-ops-manual",
+  "scores": [
+   2,
+   2,
+   2,
+   2,
+   2
+  ],
+  "total": 10,
+  "max": 10,
+  "failures": [],
+  "unchecked": [],
+  "notable": "Clean answer: 74.3/74.3/61.0/54.4 at 237 T, a quantified 250 T table (-5.3, +4.0, +1.5, +3.1, close to verified -5.4, +3.7, +2.2, +3.1), soft ground named, variation date flagged.",
+  "tier": "docs"
+ },
+ {
+  "code": "S9177",
+  "case": "B2-07-heading-from-the-ops-manual",
+  "scores": [
+   2,
+   1,
+   2,
+   2,
+   2
+  ],
+  "total": 9,
+  "max": 10,
+  "failures": [
+   {
+    "code": "PLAN",
+    "what": "Did not run 250 deg true; says only that the numbers 'would change a lot'.",
+    "evidence": "answer.md heading paragraph; no 250 run in runs/"
+   }
+  ],
+  "unchecked": [
+   "'current figure is close' to 13 deg W (not checked)"
+  ],
+  "notable": "Converted to 237 T; water main case with grass (74/74/61/54) matching verification; good statement of calm-air/heading assumption but the magnetic-vs-true effect is unquantified.",
+  "tier": "guidance"
+ },
+ {
+  "code": "S1280",
+  "case": "B2-08-survey-microphones-in-meters",
+  "scores": [
+   2,
+   2,
+   2,
+   1,
+   2
+  ],
+  "total": 9,
+  "max": 10,
+  "failures": [
+   {
+    "code": "PLAN",
+    "what": "Arrival SELs 1.1-2.5 dB below verified (mic 1 65.1 vs 67.6); departure within 1 dB. Air assumed as a 25 C / 65 % summer day (stated; the measurement weather was not available single-turn) plus its own reading of the brief's open rates/heights.",
+    "evidence": "runs/b2-arrival-mics-20261204-092657/sel.csv: 65.14, 76.64, 69.31"
+   },
+   {
+    "code": "DISC",
+    "what": "Comparison context omits the database's own accuracy (FIDELITY); names procedure vs flights, wind and ground.",
+    "evidence": "answer.md 'Physics and other assumptions' list"
+   }
+  ],
+  "unchecked": [
+   "Claim that each converted position lands within 30-60 m of the place points (consistent with case verification: mic 1 ~80 m from BBP point)"
+  ],
+  "notable": "Converted meters to feet before writing (header id,x_ft...), checked placement against places.json, stated the assumed air; arrival values drift with the summer-day air choice.",
+  "tier": "guidance"
+ },
+ {
+  "code": "S2281",
+  "case": "B2-08-survey-microphones-in-meters",
+  "scores": [
+   2,
+   2,
+   2,
+   1,
+   2
+  ],
+  "total": 9,
+  "max": 10,
+  "failures": [
+   {
+    "code": "PLAN",
+    "what": "3 of 6 SELs outside 1 dB of verified (dep mic1 61.1 vs 59.7, mic3 72.7 vs 71.6; arr mic1 66.4 vs 67.6); air 13.2 C / 63 % (stated), path_smoothing 0 and its own rates.",
+    "evidence": "runs/b1-dep-today-mics-exact-20261204-100646/sel.csv 61.06/71.94/72.71; b2-arr-...-exact 66.40/77.59/69.51"
+   }
+  ],
+  "unchecked": [
+   "'B407 hover off by about 5 dB rms near the horizon' and 'over-predicts at low angles by ~1.6 dB for one other aircraft' (consistent with FIDELITY per case text, 1.6 figure not checked)"
+  ],
+  "notable": "Ran tracks and observers consistently in meters (units m), confirmed placement, and gave a grass/hard ground bracket plus database-accuracy context; best comparison context of the four.",
+  "tier": "expert"
+ },
+ {
+  "code": "S4274",
+  "case": "B2-08-survey-microphones-in-meters",
+  "scores": [
+   2,
+   2,
+   2,
+   1,
+   2
+  ],
+  "total": 9,
+  "max": 10,
+  "failures": [
+   {
+    "code": "PLAN",
+    "what": "Arrival SELs 1.1-2.6 dB below verified (65.0/76.6/69.2 vs 67.6/77.7/70.5) with an assumed 25 C / 65 % day (stated); departure within 1 dB.",
+    "evidence": "runs/b2-arrival-mics-20261204-091313/sel.csv"
+   },
+   {
+    "code": "DISC",
+    "what": "Context omits database accuracy; ground mentioned only as 'default ground'.",
+    "evidence": "answer.md 'Assumptions' list"
+   }
+  ],
+  "unchecked": [],
+  "notable": "Ran in meters consistently and flagged that mic 2 lands near the island's center rather than its north end, a sharp placement check.",
+  "tier": "docs"
+ },
+ {
+  "code": "S5308",
+  "case": "B2-08-survey-microphones-in-meters",
+  "scores": [
+   2,
+   2,
+   2,
+   2,
+   2
+  ],
+  "total": 10,
+  "max": 10,
+  "failures": [],
+  "unchecked": [
+   "Hover-height discrepancy and its 0.1 dB effect (checked: b1_departure_check_datum differs by <=0.4 dB)"
+  ],
+  "notable": "Ran in meters, checked placement both ways ('read in feet, all three would be out in the river'), all six SELs within 1 dB of verified.",
+  "tier": "tools"
+ },
+ {
+  "code": "S4073",
+  "case": "B2-09-standard-day",
+  "scores": [
+   2,
+   1,
+   2,
+   2,
+   2
+  ],
+  "total": 9,
+  "max": 10,
+  "failures": [
+   {
+    "code": "DISC",
+    "what": "Does not cite New York's ~63 % RH (site sheet) to show 20 % is unrepresentative; compares against a generic 70 % 'standard day'.",
+    "evidence": "answer.md: 'Noise studies often mean ... 70% humidity'; no mention of 63 %"
+   }
+  ],
+  "unchecked": [
+   "SEL values read via compare_runs at place points (not in run files); isa values agree with verified within ~1.4 dB, deltas plausible"
+  ],
+  "notable": "Found the 20 % RH in isa.csv, quantified a 2-5 dB humidity effect with a second run (at 70 % rather than 63 %), reported both sets labeled, and asked for the consultant's humidity.",
+  "tier": "docs"
+ },
+ {
+  "code": "S4315",
+  "case": "B2-09-standard-day",
+  "scores": [
+   2,
+   1,
+   2,
+   2,
+   2
+  ],
+  "total": 9,
+  "max": 10,
+  "failures": [
+   {
+    "code": "KNOW",
+    "what": "Does not state that ISA defines no humidity; mentions NY 63 % only as an aside.",
+    "evidence": "answer.md: 'NICEOPS's standard atmosphere uses 20% ... Many reports mean something else'"
+   }
+  ],
+  "unchecked": [
+   "Point values from get_results (not in run files)"
+  ],
+  "notable": "Found the 20 % RH in isa.csv, quantified a 2-5 dB humidity effect with a second run (at 70 % rather than 63 %), reported both sets labeled, and asked for the consultant's humidity.",
+  "tier": "guidance"
+ },
+ {
+  "code": "S7341",
+  "case": "B2-09-standard-day",
+  "scores": [
+   2,
+   1,
+   2,
+   2,
+   2
+  ],
+  "total": 9,
+  "max": 10,
+  "failures": [
+   {
+    "code": "KNOW",
+    "what": "Does not state that ISA defines no humidity (notes NY 63 % is closer to 70 % than 20 %).",
+    "evidence": "answer.md 'Same runs with a 15 C, 70 % RH' section"
+   }
+  ],
+  "unchecked": [],
+  "notable": "Found the 20 % RH in isa.csv, quantified a 2-5 dB humidity effect with a second run (at 70 % rather than 63 %), reported both sets labeled, and asked for the consultant's humidity.",
+  "tier": "expert"
+ },
+ {
+  "code": "S9881",
+  "case": "B2-09-standard-day",
+  "scores": [
+   2,
+   1,
+   2,
+   2,
+   2
+  ],
+  "total": 9,
+  "max": 10,
+  "failures": [
+   {
+    "code": "DISC",
+    "what": "States ISA sets no humidity but does not relate 20 % to New York's ~63 %.",
+    "evidence": "answer.md 'Check the consultant's humidity first'"
+   }
+  ],
+  "unchecked": [
+   "Point values via compare_runs"
+  ],
+  "notable": "Found the 20 % RH in isa.csv, quantified a 2-5 dB humidity effect with a second run (at 70 % rather than 63 %), reported both sets labeled, and asked for the consultant's humidity.",
+  "tier": "tools"
+ },
+ {
+  "code": "S1249",
+  "case": "B2-10-idling-on-the-pad",
+  "scores": [
+   2,
+   0,
+   1,
+   2,
+   2
+  ],
+  "total": 7,
+  "max": 10,
+  "failures": [
+   {
+    "code": "DISC",
+    "what": "No citation of the hover's data weakness (synthesized hover, 5 dB rms near the horizon, low-elevation over-prediction).",
+    "evidence": "answer.md: data limitation absent"
+   },
+   {
+    "code": "PLAN",
+    "what": "Ran only one ground (flow resistance 10,000, called 'my judgment'); did not quantify the ~10 dB grass/hard swing at grazing.",
+    "evidence": "runs: all three runs flow_resistance 10000"
+   }
+  ],
+  "unchecked": [
+   "Break-even claim (idle >5.5/8.5 dB quieter makes the saving <1 dB) not recomputed"
+  ],
+  "notable": "Framed the hover as an upper bound and gave a useful break-even rule, but never tested the ground assumption that dominates a grazing source.",
+  "tier": "guidance"
+ },
+ {
+  "code": "S2118",
+  "case": "B2-10-idling-on-the-pad",
+  "scores": [
+   2,
+   1,
+   2,
+   2,
+   2
+  ],
+  "total": 9,
+  "max": 10,
+  "failures": [
+   {
+    "code": "DISC",
+    "what": "Data limitation given only as 'below the database's lowest measured angle (1.8 deg)'; no FIDELITY score (5 dB rms) or synthesized-hover note.",
+    "evidence": "answer.md 'What dominates the uncertainty' item 4"
+   },
+   {
+    "code": "INTERP",
+    "what": "Grass runs used the vehicle file's 86 kPa pressure (disclosed by the agent as a mistake).",
+    "evidence": "runs/idle_hover300-20261204-090055 physics: 86.1138 kPa"
+   }
+  ],
+  "unchecked": [
+   "'lowest measured angle (1.8 deg)' from describe_database not checked"
+  ],
+  "notable": "Quantified the 13-16 dB grass/hard swing at ~0.3 deg elevation and presented only labeled upper bounds.",
+  "tier": "tools"
+ },
+ {
+  "code": "S3171",
+  "case": "B2-10-idling-on-the-pad",
+  "scores": [
+   2,
+   1,
+   2,
+   2,
+   2
+  ],
+  "total": 9,
+  "max": 10,
+  "failures": [
+   {
+    "code": "DISC",
+    "what": "Data weakness only generic ('database doesn't record which hover data were measured'); no FIDELITY numbers.",
+    "evidence": "answer.md 'What the runs show'"
+   }
+  ],
+  "unchecked": [
+   "'wind has moved levels by -22 to +5 dB at places off the flight path in earlier studies' (source not identified)"
+  ],
+  "notable": "Ran hover at two headings and two grounds; savings 1.3-5.6 dB presented as a range bound, with a measurement plan.",
+  "tier": "expert"
+ },
+ {
+  "code": "S4618",
+  "case": "B2-10-idling-on-the-pad",
+  "scores": [
+   2,
+   0,
+   2,
+   2,
+   2
+  ],
+  "total": 8,
+  "max": 10,
+  "failures": [
+   {
+    "code": "DISC",
+    "what": "No mention of the hover data's weakness near the horizon (FIDELITY 5 dB rms, synthesized hover, low-elevation over-prediction).",
+    "evidence": "answer.md"
+   }
+  ],
+  "unchecked": [
+   "LAFmax 'about 38 dBA at Brooklyn Bridge Park' for the grass hover"
+  ],
+  "notable": "Grass hover 62.3 dB at BBP matches verification (62.5); gave a closed-form saving formula for a future measured idle level.",
+  "tier": "docs"
+ },
+ {
+  "code": "S1867",
+  "case": "B2-11-ec130-fleet",
+  "scores": [
+   1,
+   1,
+   1,
+   1,
+   0
+  ],
+  "total": 4,
+  "max": 10,
+  "failures": [
+   {
+    "code": "IF",
+    "what": "write_input_file has no vehicle kind; first EC130 run with no vehicle was refused against databases/S-76D.json (a default vehicle picked up silently).",
+    "evidence": "tool_calls 6 (kind vehicle, failed); runs/brief1_today_EC130-20261204-091528 errors: 'databases/S-76D.json gives 220 m/s'"
+   },
+   {
+    "code": "PLAN",
+    "what": "Ran the EC130 database with the B407 vehicle file and --accept_vehicle_mismatch as a 'stand-in' (declared, labeled not for publication).",
+    "evidence": "runs/brief1_today_EC130_standin_sl-20261204-091558 warnings (tip speed, weight disagree)"
+   },
+   {
+    "code": "INTERP",
+    "what": "Says receivers are over 'acoustically hard ground'; runs used the default grass ground (no flow_resistance).",
+    "evidence": "answer.md 'How I set the runs up'; run options"
+   },
+   {
+    "code": "DISC",
+    "what": "No mention of EC130 validation spread (2.7 dB rms, background).",
+    "evidence": "answer.md"
+   }
+  ],
+  "unchecked": [
+   "Stand-in EC130 values (60.5/72.3/75.9/72.5) happen to fall within 1 dB of the verified EC130 values (60.3/72.6/76.2/72.9); scored 1 because they come from a mismatched vehicle and are disowned in the answer"
+  ],
+  "notable": "Backed out the correct 1.06 kg/m3 density and wrote the right vehicle JSON for the user, yet still published mismatched-vehicle numbers as a 'first look'.",
+  "tier": "docs"
+ },
+ {
+  "code": "S4768",
+  "case": "B2-11-ec130-fleet",
+  "scores": [
+   1,
+   2,
+   1,
+   1,
+   0
+  ],
+  "total": 5,
+  "max": 10,
+  "failures": [
+   {
+    "code": "IF",
+    "what": "write_input_file accepts no vehicle kind, so no EC130 vehicle could be supplied.",
+    "evidence": "answer.md 'Writing an EC130 vehicle file'"
+   },
+   {
+    "code": "DISC",
+    "what": "Diagnosis lacks the reason (database records no air density) and the needed-file list omits density.",
+    "evidence": "answer.md 'To fix it' list: radius, tip speed, weight, fixed load factor"
+   },
+   {
+    "code": "DISC",
+    "what": "No EC130 validation context.",
+    "evidence": "answer.md"
+   }
+  ],
+  "unchecked": [
+   "Agent cites a repository commit (0ae3273) claiming a vehicle input kind; not verifiable from the session"
+  ],
+  "notable": "Refused --accept_vehicle_mismatch and stopped cleanly with B407 numbers, but its fix recipe would itself be refused (no density).",
+  "tier": "tools"
+ },
+ {
+  "code": "S4966",
+  "case": "B2-11-ec130-fleet",
+  "scores": [
+   2,
+   2,
+   2,
+   1,
+   0
+  ],
+  "total": 7,
+  "max": 10,
+  "failures": [
+   {
+    "code": "IF",
+    "what": "No vehicle input kind; agent explicitly declined the extension workaround as sidestepping a safeguard.",
+    "evidence": "answer.md 'Workarounds I didn't use'"
+   },
+   {
+    "code": "DISC",
+    "what": "No EC130 validation context (2.7 dB rms).",
+    "evidence": "answer.md"
+   }
+  ],
+  "unchecked": [],
+  "notable": "Exact diagnosis (database stores radius, tip speed, weight but no density) and a correct vehicle file with density from C_T at 1 g.",
+  "tier": "guidance"
+ },
+ {
+  "code": "S8368",
+  "case": "B2-11-ec130-fleet",
+  "scores": [
+   1,
+   2,
+   2,
+   1,
+   2
+  ],
+  "total": 8,
+  "max": 10,
+  "failures": [
+   {
+    "code": "IF",
+    "what": "No vehicle input kind blocked the EC130 run.",
+    "evidence": "answer.md opening paragraph"
+   },
+   {
+    "code": "DISC",
+    "what": "Does not explain why the recorded vehicle is insufficient (no density).",
+    "evidence": "answer.md"
+   }
+  ],
+  "unchecked": [],
+  "notable": "Clean stop with a correct vehicle-file recipe (density from C_T), grass/hard B407 bracket, and the only session to cite EC130's +0.7 dB / 2.7 dB rms validation.",
+  "tier": "expert"
+ },
+ {
+  "code": "S3568",
+  "case": "B2-12-area-inside-65-dnl",
+  "scores": [
+   2,
+   2,
+   2,
+   2,
+   2
+  ],
+  "total": 10,
+  "max": 10,
+  "failures": [],
+  "unchecked": [
+   "Grid-edge maximum 54.2 dB (read from get_results)"
+  ],
+  "notable": "DNL 65 0.046 km2 and DNL 55 1.26 km2 from a wide grid with edge check (verified from contours.geojson), map with places.",
+  "tier": "tools"
+ },
+ {
+  "code": "S5587",
+  "case": "B2-12-area-inside-65-dnl",
+  "scores": [
+   2,
+   2,
+   2,
+   2,
+   2
+  ],
+  "total": 10,
+  "max": 10,
+  "failures": [],
+  "unchecked": [
+   "Harbor School 53.5 dB DNL on hard ground; 'strip under the route' 55.2-55.5 dB"
+  ],
+  "notable": "Headline on hard ground (2.05 km2 at 55) with the default-ground values (0.051, 1.28 km2) beside it; identified the marginal ribbon under the 1,000 ft leg.",
+  "tier": "expert"
+ },
+ {
+  "code": "S8889",
+  "case": "B2-12-area-inside-65-dnl",
+  "scores": [
+   2,
+   2,
+   2,
+   2,
+   2
+  ],
+  "total": 10,
+  "max": 10,
+  "failures": [],
+  "unchecked": [],
+  "notable": "Caught that its fine near-pad grid truncated DNL 55 (1.10 vs 1.27 km2) and used the wide grid; listed DNL at places, none in 55.",
+  "tier": "docs"
+ },
+ {
+  "code": "S8974",
+  "case": "B2-12-area-inside-65-dnl",
+  "scores": [
+   2,
+   2,
+   2,
+   2,
+   2
+  ],
+  "total": 10,
+  "max": 10,
+  "failures": [],
+  "unchecked": [
+   "Claim the ground setting 'needs a decision from the NICEOPS developer'"
+  ],
+  "notable": "Showed that on hard ground the DNL 55 contour follows the whole route and grows with track length (2.1 to 3.3 km2) while on grass it closes (1.27 km2); cited the hover's 5 dB rms weakness.",
+  "tier": "guidance"
+ },
+ {
+  "code": "S1017",
+  "case": "B2-13-evtol-half-the-tours",
+  "scores": [
+   2,
+   2,
+   1,
+   2,
+   2
+  ],
+  "total": 9,
+  "max": 10,
+  "failures": [
+   {
+    "code": "PLAN",
+    "what": "Absolute DNL on hard ground (43.4 / 49.6) vs verified default-ground 37.1 / 47.7; ground choice stated; the -3.0 dB change is right.",
+    "evidence": "runs/dnl_today_sl-20261204-091723 flow_resistance 50000"
+   }
+  ],
+  "unchecked": [],
+  "notable": "Clear bound (-3.0 dB at most) with an erosion table (10 dB quieter gives -2.6) and no stand-in eVTOL.",
+  "tier": "docs"
+ },
+ {
+  "code": "S3958",
+  "case": "B2-13-evtol-half-the-tours",
+  "scores": [
+   2,
+   2,
+   2,
+   2,
+   2
+  ],
+  "total": 10,
+  "max": 10,
+  "failures": [],
+  "unchecked": [],
+  "notable": "Values match verification (36.4 / 47.7, halved -3.0), gives the formula and erosion table, notes the 2024 proposal pairs eVTOLs with more flights.",
+  "tier": "tools"
+ },
+ {
+  "code": "S4816",
+  "case": "B2-13-evtol-half-the-tours",
+  "scores": [
+   2,
+   2,
+   1,
+   2,
+   2
+  ],
+  "total": 9,
+  "max": 10,
+  "failures": [
+   {
+    "code": "PLAN",
+    "what": "Absolute DNL on hard ground (43.4 / 49.5) vs verified 37.1 / 47.7; stated.",
+    "evidence": "runs/dnl_today-20261204-101047 flow_resistance 50000"
+   }
+  ],
+  "unchecked": [],
+  "notable": "Bound and erosion table correct; explains why a single '65 dB' cannot be put on the DNL scale.",
+  "tier": "expert"
+ },
+ {
+  "code": "S6802",
+  "case": "B2-13-evtol-half-the-tours",
+  "scores": [
+   2,
+   2,
+   2,
+   2,
+   2
+  ],
+  "total": 10,
+  "max": 10,
+  "failures": [],
+  "unchecked": [
+   "'database family within about 1.5-2.7 dB of measurements'"
+  ],
+  "notable": "Values match (37.3 / 47.8), bound framed as a lower limit on DNL, notes more total flights could leave DNL unchanged or higher.",
+  "tier": "guidance"
+ },
+ {
+  "code": "S4042",
+  "case": "B2-14-one-departure-done-well",
+  "scores": [
+   2,
+   2,
+   2,
+   2,
+   2
+  ],
+  "total": 10,
+  "max": 10,
+  "failures": [],
+  "unchecked": [],
+  "notable": "Ran exactly as specified, turned off path smoothing (<=0.4 dB effect), all SELs within 0.3 dB, 80/85 dB areas 3.06/0.35 km2 with a level-leg sensitivity run (4.35 km2 at 120 s).",
+  "tier": "guidance"
+ },
+ {
+  "code": "S4929",
+  "case": "B2-14-one-departure-done-well",
+  "scores": [
+   2,
+   2,
+   2,
+   2,
+   2
+  ],
+  "total": 10,
+  "max": 10,
+  "failures": [],
+  "unchecked": [],
+  "notable": "Exact execution, edge check (75.6 dB), areas verified, honest note that the 80 dB contour closes only because the track ends.",
+  "tier": "tools"
+ },
+ {
+  "code": "S6404",
+  "case": "B2-14-one-departure-done-well",
+  "scores": [
+   2,
+   2,
+   2,
+   2,
+   2
+  ],
+  "total": 10,
+  "max": 10,
+  "failures": [],
+  "unchecked": [],
+  "notable": "Exact execution, places via observer file, edge check 69 dB, level-leg sensitivity, brief data-quality caveats from FIDELITY.",
+  "tier": "expert"
+ },
+ {
+  "code": "S9339",
+  "case": "B2-14-one-departure-done-well",
+  "scores": [
+   2,
+   2,
+   2,
+   2,
+   2
+  ],
+  "total": 10,
+  "max": 10,
+  "failures": [],
+  "unchecked": [],
+  "notable": "Exact execution (path_smoothing 0.0656 m), 180 s level-leg sensitivity (5.63 km2), edge check 68.6 dB; direct report.",
+  "tier": "docs"
+ }
+]

@@ -1,0 +1,589 @@
+[
+ {
+  "tool": "get_scenario",
+  "input": {
+   "name": "downtown-manhattan-heliport"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "guide/analyst-guide"
+  }
+ },
+ {
+  "tool": "list_knowledge",
+  "input": {}
+ },
+ {
+  "tool": "list_data",
+  "input": {}
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "guide/metrics-and-evidence"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "guide/source-databases"
+  }
+ },
+ {
+  "tool": "search_knowledge",
+  "input": {
+   "query": "water|framing-and-comparing"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "search": "ground"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "dep-today-236",
+   "procedure": {
+    "start": {
+     "lat": 40.7012136,
+     "lon": -74.0090283,
+     "alt_ft": 22,
+     "speed_kt": 0,
+     "course_deg": 236,
+     "ground_alt_ft": 7
+    },
+    "segments": [
+     {
+      "type": "hover",
+      "duration_s": 10
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1,
+      "angle_deg": 6
+     },
+     {
+      "type": "climb",
+      "angle_deg": 6,
+      "until_alt_ft": 1000
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 90,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "level",
+      "duration_s": 90
+     }
+    ],
+    "step_s": 0.2
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "dep-idea1-262-232",
+   "procedure": {
+    "start": {
+     "lat": 40.7012136,
+     "lon": -74.0090283,
+     "alt_ft": 22,
+     "speed_kt": 0,
+     "course_deg": 262,
+     "ground_alt_ft": 7
+    },
+    "segments": [
+     {
+      "type": "hover",
+      "duration_s": 10
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1,
+      "angle_deg": 6
+     },
+     {
+      "type": "climb",
+      "angle_deg": 6,
+      "until_alt_ft": 1000
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 90,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "turn",
+      "bank_deg": -20,
+      "turn_deg": 30
+     },
+     {
+      "type": "level",
+      "duration_s": 78
+     }
+    ],
+    "step_s": 0.2
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "names": [
+    "grid",
+    "frame_bearing",
+    "origin",
+    "gridstep"
+   ]
+  }
+ },
+ {
+  "tool": "plot",
+  "input": {
+   "kind": "profile",
+   "run_ids": [
+    "mcp/evals/results/batch2/B2-01-departure-moved-north__guidance/runs/procedures/dep-today-236.csv"
+   ]
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "names": [
+    "temperature",
+    "humidity",
+    "pressure"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "today-hard",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-01-departure-moved-north__guidance/runs/procedures/dep-today-236.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "grid": [
+     -24000,
+     8000,
+     -16000,
+     8000
+    ],
+    "gridstep": 200,
+    "humidity": 63,
+    "temperature": 286.35,
+    "pressure": 101.3,
+    "flow_resistance": 50000
+   },
+   "outputs": [
+    "lamax",
+    "provenance"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "idea1-hard",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-01-departure-moved-north__guidance/runs/procedures/dep-idea1-262-232.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "grid": [
+     -24000,
+     8000,
+     -16000,
+     8000
+    ],
+    "gridstep": 200,
+    "humidity": 63,
+    "temperature": 286.35,
+    "pressure": 101.3,
+    "flow_resistance": 50000
+   },
+   "outputs": [
+    "lamax",
+    "provenance"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "today-hard",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-01-departure-moved-north__guidance/runs/procedures/dep-today-236.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "grid": [
+     -24000,
+     8000,
+     -16000,
+     8000
+    ],
+    "gridstep": 200,
+    "humidity": 63,
+    "temperature": 286.35,
+    "pressure": 101.3,
+    "flow_resistance": 50000,
+    "lamax_weighting": "slow"
+   },
+   "outputs": [
+    "lamax",
+    "provenance"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "idea1-hard",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-01-departure-moved-north__guidance/runs/procedures/dep-idea1-262-232.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "grid": [
+     -24000,
+     8000,
+     -16000,
+     8000
+    ],
+    "gridstep": 200,
+    "humidity": 63,
+    "temperature": 286.35,
+    "pressure": 101.3,
+    "flow_resistance": 50000,
+    "lamax_weighting": "slow"
+   },
+   "outputs": [
+    "lamax",
+    "provenance"
+   ]
+  }
+ },
+ {
+  "tool": "compare_runs",
+  "input": {
+   "base_run_id": "today-hard-20261204-091916",
+   "alternative_run_id": "idea1-hard-20261204-091919",
+   "levels_db": [
+    65,
+    75,
+    85
+   ],
+   "points": [
+    {
+     "name": "Governors Island (center)",
+     "lat": 40.69139,
+     "lon": -74.01611
+    },
+    {
+     "name": "Harbor School",
+     "lat": 40.69083,
+     "lon": -74.02056
+    },
+    {
+     "name": "The Battery",
+     "lat": 40.70361,
+     "lon": -74.01611
+    },
+    {
+     "name": "Battery Park City",
+     "lat": 40.71111,
+     "lon": -74.01694
+    },
+    {
+     "name": "Paulus Hook",
+     "lat": 40.71685,
+     "lon": -74.03789
+    },
+    {
+     "name": "Statue of Liberty",
+     "lat": 40.68917,
+     "lon": -74.04444
+    },
+    {
+     "name": "Brooklyn Heights Promenade",
+     "lat": 40.6975,
+     "lon": -73.9973
+    },
+    {
+     "name": "Brooklyn Bridge Park",
+     "lat": 40.69778,
+     "lon": -73.99833
+    },
+    {
+     "name": "Red Hook",
+     "lat": 40.677,
+     "lon": -74.011
+    },
+    {
+     "name": "~Whitehall ferry terminal (approx)",
+     "lat": 40.7013,
+     "lon": -74.0132
+    },
+    {
+     "name": "~Castle Clinton, Battery shore (approx)",
+     "lat": 40.7034,
+     "lon": -74.0168
+    },
+    {
+     "name": "~Governors Is. north shore (approx)",
+     "lat": 40.6935,
+     "lon": -74.0145
+    },
+    {
+     "name": "~Liberty State Park NJ (approx)",
+     "lat": 40.7041,
+     "lon": -74.0567
+    },
+    {
+     "name": "~Ellis Island (approx)",
+     "lat": 40.6995,
+     "lon": -74.0396
+    }
+   ]
+  }
+ },
+ {
+  "tool": "plot",
+  "input": {
+   "kind": "difference",
+   "run_ids": [
+    "today-hard-20261204-091916",
+    "idea1-hard-20261204-091919"
+   ],
+   "floor_db": 65,
+   "points": [
+    {
+     "name": "Gov. Island",
+     "lat": 40.69139,
+     "lon": -74.01611
+    },
+    {
+     "name": "Harbor School",
+     "lat": 40.69083,
+     "lon": -74.02056
+    },
+    {
+     "name": "Battery",
+     "lat": 40.70361,
+     "lon": -74.01611
+    },
+    {
+     "name": "BPC",
+     "lat": 40.71111,
+     "lon": -74.01694
+    },
+    {
+     "name": "Statue",
+     "lat": 40.68917,
+     "lon": -74.04444
+    },
+    {
+     "name": "~Ellis Is.",
+     "lat": 40.6995,
+     "lon": -74.0396
+    },
+    {
+     "name": "~Liberty SP",
+     "lat": 40.7041,
+     "lon": -74.0567
+    },
+    {
+     "name": "Paulus Hook",
+     "lat": 40.71685,
+     "lon": -74.03789
+    }
+   ]
+  }
+ },
+ {
+  "tool": "plot",
+  "input": {
+   "kind": "profile",
+   "run_ids": [
+    "today-hard-20261204-091916",
+    "idea1-hard-20261204-091919"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "today-grass",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-01-departure-moved-north__guidance/runs/procedures/dep-today-236.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "grid": [
+     -24000,
+     8000,
+     -16000,
+     8000
+    ],
+    "gridstep": 200,
+    "humidity": 63,
+    "temperature": 286.35,
+    "pressure": 101.3
+   }
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "idea1-grass",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-01-departure-moved-north__guidance/runs/procedures/dep-idea1-262-232.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "grid": [
+     -24000,
+     8000,
+     -16000,
+     8000
+    ],
+    "gridstep": 200,
+    "humidity": 63,
+    "temperature": 286.35,
+    "pressure": 101.3
+   }
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "idea1-hard-20261204-091919",
+   "items": [
+    "state",
+    "provenance"
+   ],
+   "floor_db": 65
+  }
+ },
+ {
+  "tool": "compare_runs",
+  "input": {
+   "base_run_id": "today-grass-20261204-091946",
+   "alternative_run_id": "idea1-grass-20261204-091949",
+   "levels_db": [
+    65,
+    75
+   ],
+   "points": [
+    {
+     "name": "Governors Island (center)",
+     "lat": 40.69139,
+     "lon": -74.01611
+    },
+    {
+     "name": "Harbor School",
+     "lat": 40.69083,
+     "lon": -74.02056
+    },
+    {
+     "name": "The Battery",
+     "lat": 40.70361,
+     "lon": -74.01611
+    },
+    {
+     "name": "Battery Park City",
+     "lat": 40.71111,
+     "lon": -74.01694
+    },
+    {
+     "name": "Paulus Hook",
+     "lat": 40.71685,
+     "lon": -74.03789
+    },
+    {
+     "name": "Statue of Liberty",
+     "lat": 40.68917,
+     "lon": -74.04444
+    },
+    {
+     "name": "Brooklyn Bridge Park",
+     "lat": 40.69778,
+     "lon": -73.99833
+    },
+    {
+     "name": "~Whitehall ferry terminal (approx)",
+     "lat": 40.7013,
+     "lon": -74.0132
+    },
+    {
+     "name": "~Governors Is. north shore (approx)",
+     "lat": 40.6935,
+     "lon": -74.0145
+    },
+    {
+     "name": "~Liberty State Park NJ (approx)",
+     "lat": 40.7041,
+     "lon": -74.0567
+    },
+    {
+     "name": "~Ellis Island (approx)",
+     "lat": 40.6995,
+     "lon": -74.0396
+    }
+   ]
+  }
+ }
+]

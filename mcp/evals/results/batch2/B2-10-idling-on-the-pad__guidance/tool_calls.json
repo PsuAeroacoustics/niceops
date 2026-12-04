@@ -1,0 +1,323 @@
+[
+ {
+  "tool": "get_scenario",
+  "input": {
+   "name": "downtown-manhattan-heliport"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "guide/analyst-guide"
+  }
+ },
+ {
+  "tool": "search_knowledge",
+  "input": {
+   "query": "idl|ground run|flat pitch|on the pad|rotors turning"
+  }
+ },
+ {
+  "tool": "list_data",
+  "input": {}
+ },
+ {
+  "tool": "search_knowledge",
+  "input": {
+   "query": "static operation|synthesized hover|ground idle|thrust coefficient.*(zero|ground)|weight on wheels|skids"
+  }
+ },
+ {
+  "tool": "describe_database",
+  "input": {
+   "database": "databases/B407_fixed_load_factor.nod"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "guide/metrics-and-evidence",
+   "section": "When a meaningful answer cannot be given"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "MANUAL",
+   "section": "Trajectories",
+   "offset": 0
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "search": "ground"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "dmh-departure-today",
+   "procedure": {
+    "start": {
+     "lat": 40.7012136,
+     "lon": -74.0090283,
+     "alt_ft": 19,
+     "speed_kt": 0,
+     "course_deg": 236,
+     "ground_alt_ft": 0
+    },
+    "segments": [
+     {
+      "type": "hover",
+      "duration_s": 10
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": 6
+     },
+     {
+      "type": "climb",
+      "angle_deg": 6,
+      "until_alt_ft": 1000
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 90,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "level",
+      "duration_s": 60
+     }
+    ]
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "dmh-arrival-today",
+   "procedure": {
+    "start": {
+     "lat": 40.69,
+     "lon": -74.03,
+     "alt_ft": 1000,
+     "speed_kt": 90,
+     "course_deg": 56,
+     "ground_alt_ft": 0
+    },
+    "segments": [
+     {
+      "type": "level",
+      "duration_s": 60
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "descent",
+      "angle_deg": 6,
+      "until_alt_ft": 235
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": -6
+     },
+     {
+      "type": "hover",
+      "duration_s": 10
+     }
+    ]
+   },
+   "end_at": {
+    "lat": 40.7012136,
+    "lon": -74.0090283
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "write_input_file",
+  "input": {
+   "kind": "track",
+   "name": "dmh-pad-hold-300s",
+   "content": "duration,x,y,z,heading\n300,0,0,19,236\n"
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "dmh-pad-hold-300s",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-10-idling-on-the-pad__guidance/runs/inputs/dmh-pad-hold-300s.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "temperature": 286.35,
+    "humidity": 63,
+    "pressure": 101.325,
+    "flow_resistance": 10000,
+    "grid": [
+     -6000,
+     6000,
+     -6000,
+     6000
+    ],
+    "gridstep": 150
+   }
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "dmh-arrival-today",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-10-idling-on-the-pad__guidance/runs/procedures/dmh-arrival-today.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "temperature": 286.35,
+    "humidity": 63,
+    "pressure": 101.325,
+    "flow_resistance": 10000,
+    "grid": [
+     -6000,
+     6000,
+     -6000,
+     6000
+    ],
+    "gridstep": 150
+   }
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "dmh-departure-today",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-10-idling-on-the-pad__guidance/runs/procedures/dmh-departure-today.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "temperature": 286.35,
+    "humidity": 63,
+    "pressure": 101.325,
+    "flow_resistance": 10000,
+    "grid": [
+     -6000,
+     6000,
+     -6000,
+     6000
+    ],
+    "gridstep": 150
+   }
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "dmh-pad-hold-300s-20261204-092810",
+   "items": [
+    "points",
+    "state",
+    "provenance"
+   ],
+   "points": [
+    {
+     "name": "Brooklyn Bridge Park",
+     "lat": 40.69778,
+     "lon": -73.99833
+    },
+    {
+     "name": "The Battery",
+     "lat": 40.70361,
+     "lon": -74.01611
+    },
+    {
+     "name": "Brooklyn Heights Promenade",
+     "lat": 40.6975,
+     "lon": -73.9973
+    }
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "dmh-arrival-today-20261204-092817",
+   "items": [
+    "points"
+   ],
+   "points": [
+    {
+     "name": "Brooklyn Bridge Park",
+     "lat": 40.69778,
+     "lon": -73.99833
+    },
+    {
+     "name": "The Battery",
+     "lat": 40.70361,
+     "lon": -74.01611
+    },
+    {
+     "name": "Brooklyn Heights Promenade",
+     "lat": 40.6975,
+     "lon": -73.9973
+    }
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "dmh-departure-today-20261204-092818",
+   "items": [
+    "points"
+   ],
+   "points": [
+    {
+     "name": "Brooklyn Bridge Park",
+     "lat": 40.69778,
+     "lon": -73.99833
+    },
+    {
+     "name": "The Battery",
+     "lat": 40.70361,
+     "lon": -74.01611
+    },
+    {
+     "name": "Brooklyn Heights Promenade",
+     "lat": 40.6975,
+     "lon": -73.9973
+    }
+   ]
+  }
+ }
+]

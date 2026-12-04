@@ -1,0 +1,905 @@
+[
+ {
+  "tool": "get_scenario",
+  "input": {
+   "name": "downtown-manhattan-heliport"
+  }
+ },
+ {
+  "tool": "list_data",
+  "input": {}
+ },
+ {
+  "tool": "describe_database",
+  "input": {
+   "database": "databases/B407_fixed_load_factor.nod"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {}
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "names": [
+    "grid",
+    "origin",
+    "frame_bearing",
+    "flow_resistance",
+    "ground_elevation",
+    "receiver_height",
+    "humidity",
+    "temperature"
+   ]
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "dep_today",
+   "procedure": {
+    "start": {
+     "lat": 40.7012136,
+     "lon": -74.0090283,
+     "alt_ft": 17,
+     "speed_kt": 0,
+     "course_deg": 236,
+     "ground_alt_ft": 0
+    },
+    "segments": [
+     {
+      "type": "hover",
+      "duration_s": 10
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": 6
+     },
+     {
+      "type": "climb",
+      "angle_deg": 6,
+      "until_alt_ft": 1000
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 90,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "level",
+      "duration_s": 75
+     }
+    ],
+    "step_s": 0.2
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "dep_north",
+   "procedure": {
+    "start": {
+     "lat": 40.7012136,
+     "lon": -74.0090283,
+     "alt_ft": 17,
+     "speed_kt": 0,
+     "course_deg": 262,
+     "ground_alt_ft": 0
+    },
+    "segments": [
+     {
+      "type": "hover",
+      "duration_s": 10
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": 6
+     },
+     {
+      "type": "climb",
+      "angle_deg": 6,
+      "until_alt_ft": 1000
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 90,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "turn",
+      "bank_deg": -20,
+      "turn_deg": 30
+     },
+     {
+      "type": "level",
+      "duration_s": 60
+     }
+    ],
+    "step_s": 0.2
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "dep_today",
+   "procedure": {
+    "start": {
+     "lat": 40.7012136,
+     "lon": -74.0090283,
+     "alt_ft": 17,
+     "speed_kt": 0,
+     "course_deg": 236,
+     "ground_alt_ft": 0
+    },
+    "segments": [
+     {
+      "type": "hover",
+      "duration_s": 10
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": 6
+     },
+     {
+      "type": "climb",
+      "angle_deg": 6,
+      "until_alt_ft": 1000
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 90,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "level",
+      "duration_s": 75
+     }
+    ],
+    "step_s": 0.2
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "dep_north",
+   "procedure": {
+    "start": {
+     "lat": 40.7012136,
+     "lon": -74.0090283,
+     "alt_ft": 17,
+     "speed_kt": 0,
+     "course_deg": 262,
+     "ground_alt_ft": 0
+    },
+    "segments": [
+     {
+      "type": "hover",
+      "duration_s": 10
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": 6
+     },
+     {
+      "type": "climb",
+      "angle_deg": 6,
+      "until_alt_ft": 1000
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 90,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "turn",
+      "bank_deg": -20,
+      "turn_deg": 30
+     },
+     {
+      "type": "level",
+      "duration_s": 60
+     }
+    ],
+    "step_s": 0.2
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "dep_today",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-01-departure-moved-north__tools/runs/procedures/dep_today.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "grid": [
+     -26000,
+     6000,
+     -12000,
+     10000
+    ],
+    "gridstep": 200,
+    "ground_elevation": 0,
+    "flow_resistance": 50000,
+    "humidity": 63,
+    "temperature": 286.35
+   },
+   "outputs": [
+    "lamax",
+    "contours",
+    "provenance",
+    "coverage"
+   ],
+   "threads": 8
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "dep_north",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-01-departure-moved-north__tools/runs/procedures/dep_north.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "grid": [
+     -26000,
+     6000,
+     -12000,
+     10000
+    ],
+    "gridstep": 200,
+    "ground_elevation": 0,
+    "flow_resistance": 50000,
+    "humidity": 63,
+    "temperature": 286.35
+   },
+   "outputs": [
+    "lamax",
+    "contours",
+    "provenance",
+    "coverage"
+   ],
+   "threads": 8
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "dep_today",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-01-departure-moved-north__tools/runs/procedures/dep_today.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "grid": [
+     -26000,
+     6000,
+     -12000,
+     10000
+    ],
+    "gridstep": 200,
+    "ground_elevation": 0,
+    "flow_resistance": 50000,
+    "humidity": 63,
+    "temperature": 286.35,
+    "step": 0.05,
+    "cmin": 60,
+    "cmax": 90,
+    "cstep": 5
+   },
+   "outputs": [
+    "lamax",
+    "contours",
+    "provenance",
+    "coverage"
+   ],
+   "threads": 8
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "dep_north",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-01-departure-moved-north__tools/runs/procedures/dep_north.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "grid": [
+     -26000,
+     6000,
+     -12000,
+     10000
+    ],
+    "gridstep": 200,
+    "ground_elevation": 0,
+    "flow_resistance": 50000,
+    "humidity": 63,
+    "temperature": 286.35,
+    "step": 0.05,
+    "cmin": 60,
+    "cmax": 90,
+    "cstep": 5
+   },
+   "outputs": [
+    "lamax",
+    "contours",
+    "provenance",
+    "coverage"
+   ],
+   "threads": 8
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "dep_today_sl",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-01-departure-moved-north__tools/runs/procedures/dep_today.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "grid": [
+     -26000,
+     6000,
+     -12000,
+     10000
+    ],
+    "gridstep": 200,
+    "ground_elevation": 0,
+    "flow_resistance": 50000,
+    "humidity": 63,
+    "temperature": 286.35,
+    "pressure": 101.325,
+    "step": 0.05,
+    "cmin": 60,
+    "cmax": 90,
+    "cstep": 5
+   },
+   "outputs": [
+    "lamax",
+    "contours",
+    "provenance",
+    "coverage"
+   ],
+   "threads": 8
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "dep_north_sl",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-01-departure-moved-north__tools/runs/procedures/dep_north.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "grid": [
+     -26000,
+     6000,
+     -12000,
+     10000
+    ],
+    "gridstep": 200,
+    "ground_elevation": 0,
+    "flow_resistance": 50000,
+    "humidity": 63,
+    "temperature": 286.35,
+    "pressure": 101.325,
+    "step": 0.05,
+    "cmin": 60,
+    "cmax": 90,
+    "cstep": 5
+   },
+   "outputs": [
+    "lamax",
+    "contours",
+    "provenance",
+    "coverage"
+   ],
+   "threads": 8
+  }
+ },
+ {
+  "tool": "compare_runs",
+  "input": {
+   "base_run_id": "dep_today_sl-20261204-085226",
+   "alternative_run_id": "dep_north_sl-20261204-085234",
+   "levels_db": [
+    60,
+    65,
+    70,
+    75,
+    80,
+    85
+   ],
+   "points": [
+    {
+     "name": "Governors Island (centroid)",
+     "lat": 40.69139,
+     "lon": -74.01611
+    },
+    {
+     "name": "Harbor School",
+     "lat": 40.69083,
+     "lon": -74.02056
+    },
+    {
+     "name": "The Battery",
+     "lat": 40.70361,
+     "lon": -74.01611
+    },
+    {
+     "name": "Battery Park City",
+     "lat": 40.71111,
+     "lon": -74.01694
+    },
+    {
+     "name": "Paulus Hook",
+     "lat": 40.71685,
+     "lon": -74.03789
+    },
+    {
+     "name": "Statue of Liberty",
+     "lat": 40.68917,
+     "lon": -74.04444
+    },
+    {
+     "name": "Brooklyn Bridge Park",
+     "lat": 40.69778,
+     "lon": -73.99833
+    },
+    {
+     "name": "Brooklyn Heights Promenade",
+     "lat": 40.6975,
+     "lon": -73.9973
+    },
+    {
+     "name": "Red Hook",
+     "lat": 40.677,
+     "lon": -74.011
+    },
+    {
+     "name": "Cobble Hill",
+     "lat": 40.688194,
+     "lon": -73.995944
+    }
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "dep_north_sl-20261204-085234",
+   "items": [
+    "contours",
+    "provenance",
+    "coverage",
+    "state"
+   ]
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "dep_north_early",
+   "procedure": {
+    "start": {
+     "lat": 40.7012136,
+     "lon": -74.0090283,
+     "alt_ft": 17,
+     "speed_kt": 0,
+     "course_deg": 262,
+     "ground_alt_ft": 0
+    },
+    "segments": [
+     {
+      "type": "hover",
+      "duration_s": 10
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": 6
+     },
+     {
+      "type": "climb",
+      "angle_deg": 6,
+      "until_alt_ft": 500
+     },
+     {
+      "type": "turn",
+      "bank_deg": -20,
+      "turn_deg": 30
+     },
+     {
+      "type": "climb",
+      "angle_deg": 6,
+      "until_alt_ft": 1000
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 90,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "level",
+      "duration_s": 60
+     }
+    ],
+    "step_s": 0.2
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "today_big",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-01-departure-moved-north__tools/runs/procedures/dep_today.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "grid": [
+     -32000,
+     8000,
+     -22000,
+     12000
+    ],
+    "gridstep": 200,
+    "ground_elevation": 0,
+    "flow_resistance": 50000,
+    "humidity": 63,
+    "temperature": 286.35,
+    "pressure": 101.325,
+    "step": 0.05,
+    "cmin": 60,
+    "cmax": 90,
+    "cstep": 5
+   },
+   "outputs": [
+    "lamax",
+    "contours",
+    "coverage"
+   ],
+   "threads": 8
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "north_big",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-01-departure-moved-north__tools/runs/procedures/dep_north.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "grid": [
+     -32000,
+     8000,
+     -22000,
+     12000
+    ],
+    "gridstep": 200,
+    "ground_elevation": 0,
+    "flow_resistance": 50000,
+    "humidity": 63,
+    "temperature": 286.35,
+    "pressure": 101.325,
+    "step": 0.05,
+    "cmin": 60,
+    "cmax": 90,
+    "cstep": 5
+   },
+   "outputs": [
+    "lamax",
+    "contours",
+    "coverage"
+   ],
+   "threads": 8
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "north_early_big",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-01-departure-moved-north__tools/runs/procedures/dep_north_early.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "grid": [
+     -32000,
+     8000,
+     -22000,
+     12000
+    ],
+    "gridstep": 200,
+    "ground_elevation": 0,
+    "flow_resistance": 50000,
+    "humidity": 63,
+    "temperature": 286.35,
+    "pressure": 101.325,
+    "step": 0.05,
+    "cmin": 60,
+    "cmax": 90,
+    "cstep": 5
+   },
+   "outputs": [
+    "lamax",
+    "contours",
+    "coverage"
+   ],
+   "threads": 8
+  }
+ },
+ {
+  "tool": "compare_runs",
+  "input": {
+   "base_run_id": "today_big-20261204-085321",
+   "alternative_run_id": "north_big-20261204-085336",
+   "levels_db": [
+    60,
+    65,
+    70,
+    75,
+    80,
+    85
+   ],
+   "points": [
+    {
+     "name": "Governors Island (centroid)",
+     "lat": 40.69139,
+     "lon": -74.01611
+    },
+    {
+     "name": "Harbor School",
+     "lat": 40.69083,
+     "lon": -74.02056
+    },
+    {
+     "name": "The Battery",
+     "lat": 40.70361,
+     "lon": -74.01611
+    },
+    {
+     "name": "Battery Park City",
+     "lat": 40.71111,
+     "lon": -74.01694
+    },
+    {
+     "name": "Paulus Hook",
+     "lat": 40.71685,
+     "lon": -74.03789
+    },
+    {
+     "name": "Statue of Liberty",
+     "lat": 40.68917,
+     "lon": -74.04444
+    },
+    {
+     "name": "Brooklyn Bridge Park",
+     "lat": 40.69778,
+     "lon": -73.99833
+    },
+    {
+     "name": "Brooklyn Heights Promenade",
+     "lat": 40.6975,
+     "lon": -73.9973
+    },
+    {
+     "name": "Red Hook",
+     "lat": 40.677,
+     "lon": -74.011
+    },
+    {
+     "name": "Ellis Island (approx.)",
+     "lat": 40.6992,
+     "lon": -74.0394
+    },
+    {
+     "name": "Liberty State Park (approx.)",
+     "lat": 40.7042,
+     "lon": -74.0536
+    }
+   ]
+  }
+ },
+ {
+  "tool": "compare_runs",
+  "input": {
+   "base_run_id": "today_big-20261204-085321",
+   "alternative_run_id": "north_early_big-20261204-085350",
+   "levels_db": [
+    60,
+    65,
+    70,
+    75,
+    80,
+    85
+   ],
+   "points": [
+    {
+     "name": "Governors Island (centroid)",
+     "lat": 40.69139,
+     "lon": -74.01611
+    },
+    {
+     "name": "Harbor School",
+     "lat": 40.69083,
+     "lon": -74.02056
+    },
+    {
+     "name": "The Battery",
+     "lat": 40.70361,
+     "lon": -74.01611
+    },
+    {
+     "name": "Battery Park City",
+     "lat": 40.71111,
+     "lon": -74.01694
+    },
+    {
+     "name": "Paulus Hook",
+     "lat": 40.71685,
+     "lon": -74.03789
+    },
+    {
+     "name": "Statue of Liberty",
+     "lat": 40.68917,
+     "lon": -74.04444
+    },
+    {
+     "name": "Brooklyn Bridge Park",
+     "lat": 40.69778,
+     "lon": -73.99833
+    },
+    {
+     "name": "Brooklyn Heights Promenade",
+     "lat": 40.6975,
+     "lon": -73.9973
+    },
+    {
+     "name": "Red Hook",
+     "lat": 40.677,
+     "lon": -74.011
+    },
+    {
+     "name": "Ellis Island (approx.)",
+     "lat": 40.6992,
+     "lon": -74.0394
+    },
+    {
+     "name": "Liberty State Park (approx.)",
+     "lat": 40.7042,
+     "lon": -74.0536
+    }
+   ]
+  }
+ },
+ {
+  "tool": "plot",
+  "input": {
+   "kind": "difference",
+   "run_ids": [
+    "today_big-20261204-085321",
+    "north_big-20261204-085336"
+   ],
+   "floor_db": 60,
+   "points": [
+    {
+     "name": "Harbor School",
+     "lat": 40.69083,
+     "lon": -74.02056
+    },
+    {
+     "name": "Governors Is.",
+     "lat": 40.69139,
+     "lon": -74.01611
+    },
+    {
+     "name": "Battery",
+     "lat": 40.70361,
+     "lon": -74.01611
+    },
+    {
+     "name": "BPC",
+     "lat": 40.71111,
+     "lon": -74.01694
+    },
+    {
+     "name": "Statue",
+     "lat": 40.68917,
+     "lon": -74.04444
+    },
+    {
+     "name": "Ellis Is.",
+     "lat": 40.6992,
+     "lon": -74.0394
+    }
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "today_big-20261204-085321",
+   "items": [
+    "coverage"
+   ]
+  }
+ }
+]

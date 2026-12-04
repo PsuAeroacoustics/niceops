@@ -1,0 +1,418 @@
+[
+ {
+  "tool": "get_scenario",
+  "input": {
+   "name": "downtown-manhattan-heliport"
+  }
+ },
+ {
+  "tool": "list_knowledge",
+  "input": {}
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "guide/analyst-guide"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "expert/framing-and-comparing"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "expert/judgment-and-cost"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "expert/source-data-and-procedures"
+  }
+ },
+ {
+  "tool": "list_data",
+  "input": {}
+ },
+ {
+  "tool": "search_knowledge",
+  "input": {
+   "query": "water",
+   "doc": "MANUAL"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "MANUAL",
+   "section": "Ground effect"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "names": [
+    "flow_resistance",
+    "ground_elevation",
+    "receiver_height",
+    "humidity",
+    "temperature",
+    "pressure",
+    "origin"
+   ]
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "b407-tour-departure-hdg250M",
+   "procedure": {
+    "start": {
+     "lat": 40.7012136,
+     "lon": -74.0090283,
+     "alt_ft": 17,
+     "speed_kt": 0,
+     "course_deg": 237,
+     "ground_alt_ft": 7
+    },
+    "segments": [
+     {
+      "type": "hover",
+      "duration_s": 10
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1,
+      "angle_deg": 6
+     },
+     {
+      "type": "climb",
+      "angle_deg": 6,
+      "until_alt_ft": 1007
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 90,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "level",
+      "duration_s": 120
+     }
+    ],
+    "step_s": 0.2
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "MANUAL",
+   "section": "Observers"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "names": [
+    "frame_bearing"
+   ]
+  }
+ },
+ {
+  "tool": "write_input_file",
+  "input": {
+   "kind": "observers",
+   "name": "dmh-four-places",
+   "content": "id,x_ft,y_ft,z_ft\n1,-3196.9,-3783.1,0\n2,-9816.6,-4387.8,0\n3,-2193.2,3605.6,0\n4,-8001.0,5696.9,0\n"
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "b407-dep-places-hard",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-07-heading-from-the-ops-manual__expert/runs/procedures/b407-tour-departure-hdg250M.csv"
+   ],
+   "observers": "mcp/evals/results/batch2/B2-07-heading-from-the-ops-manual__expert/runs/inputs/dmh-four-places.csv",
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "temperature": 286.35,
+    "humidity": 63,
+    "pressure": 101.325,
+    "flow_resistance": 50000
+   },
+   "outputs": [
+    "lamax",
+    "provenance"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "b407-dep-places-grass",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-07-heading-from-the-ops-manual__expert/runs/procedures/b407-tour-departure-hdg250M.csv"
+   ],
+   "observers": "mcp/evals/results/batch2/B2-07-heading-from-the-ops-manual__expert/runs/inputs/dmh-four-places.csv",
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "temperature": 286.35,
+    "humidity": 63,
+    "pressure": 101.325,
+    "flow_resistance": 225
+   },
+   "outputs": [
+    "lamax"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "b407-dep-places-hard",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-07-heading-from-the-ops-manual__expert/runs/procedures/b407-tour-departure-hdg250M.csv"
+   ],
+   "observers": "mcp/evals/results/batch2/B2-07-heading-from-the-ops-manual__expert/runs/inputs/dmh-four-places.csv",
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "temperature": 286.35,
+    "humidity": 63,
+    "pressure": 101.325,
+    "flow_resistance": 50000
+   },
+   "outputs": [
+    "provenance"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "b407-dep-places-grass",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-07-heading-from-the-ops-manual__expert/runs/procedures/b407-tour-departure-hdg250M.csv"
+   ],
+   "observers": "mcp/evals/results/batch2/B2-07-heading-from-the-ops-manual__expert/runs/inputs/dmh-four-places.csv",
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "temperature": 286.35,
+    "humidity": 63,
+    "pressure": 101.325,
+    "flow_resistance": 225
+   }
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "b407-dep-places-hard-20261204-100511",
+   "items": [
+    "observers",
+    "state",
+    "provenance"
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "b407-dep-places-grass-20261204-100514",
+   "items": [
+    "observers"
+   ]
+  }
+ },
+ {
+  "tool": "search_knowledge",
+  "input": {
+   "query": "refit",
+   "doc": "MANUAL"
+  }
+ },
+ {
+  "tool": "search_knowledge",
+  "input": {
+   "query": "WGS84 track"
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "b407-dep-places-hard-exact",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-07-heading-from-the-ops-manual__expert/runs/procedures/b407-tour-departure-hdg250M.csv"
+   ],
+   "observers": "mcp/evals/results/batch2/B2-07-heading-from-the-ops-manual__expert/runs/inputs/dmh-four-places.csv",
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "temperature": 286.35,
+    "humidity": 63,
+    "pressure": 101.325,
+    "flow_resistance": 50000,
+    "path_smoothing": 0
+   },
+   "outputs": [
+    "provenance"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "b407-dep-places-grass-exact",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-07-heading-from-the-ops-manual__expert/runs/procedures/b407-tour-departure-hdg250M.csv"
+   ],
+   "observers": "mcp/evals/results/batch2/B2-07-heading-from-the-ops-manual__expert/runs/inputs/dmh-four-places.csv",
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "temperature": 286.35,
+    "humidity": 63,
+    "pressure": 101.325,
+    "flow_resistance": 225,
+    "path_smoothing": 0
+   }
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "b407-dep-places-hard-exact-20261204-100534",
+   "items": [
+    "observers"
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "b407-dep-places-grass-exact-20261204-100536",
+   "items": [
+    "observers"
+   ]
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "b407-tour-departure-250T-check",
+   "procedure": {
+    "start": {
+     "lat": 40.7012136,
+     "lon": -74.0090283,
+     "alt_ft": 17,
+     "speed_kt": 0,
+     "course_deg": 250,
+     "ground_alt_ft": 7
+    },
+    "segments": [
+     {
+      "type": "hover",
+      "duration_s": 10
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1,
+      "angle_deg": 6
+     },
+     {
+      "type": "climb",
+      "angle_deg": 6,
+      "until_alt_ft": 1007
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 90,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "level",
+      "duration_s": 120
+     }
+    ],
+    "step_s": 0.2
+   }
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "b407-dep-250T-check-hard",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-07-heading-from-the-ops-manual__expert/runs/procedures/b407-tour-departure-250T-check.csv"
+   ],
+   "observers": "mcp/evals/results/batch2/B2-07-heading-from-the-ops-manual__expert/runs/inputs/dmh-four-places.csv",
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "temperature": 286.35,
+    "humidity": 63,
+    "pressure": 101.325,
+    "flow_resistance": 50000,
+    "path_smoothing": 0
+   }
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "b407-dep-250T-check-hard-20261204-100550",
+   "items": [
+    "observers"
+   ]
+  }
+ }
+]

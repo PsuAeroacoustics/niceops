@@ -1,0 +1,694 @@
+[
+ {
+  "tool": "get_scenario",
+  "input": {
+   "name": "downtown-manhattan-heliport"
+  }
+ },
+ {
+  "tool": "list_knowledge",
+  "input": {}
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "guide/analyst-guide"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "expert/framing-and-comparing"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "expert/judgment-and-cost"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "expert/source-data-and-procedures"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "guide/metrics-and-evidence"
+  }
+ },
+ {
+  "tool": "list_data",
+  "input": {}
+ },
+ {
+  "tool": "search_knowledge",
+  "input": {
+   "query": "water"
+  }
+ },
+ {
+  "tool": "describe_database",
+  "input": {
+   "database": "databases/B407_fixed_load_factor.nod"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "search": "ground"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "dep_today_236",
+   "procedure": {
+    "start": {
+     "lat": 40.7012136,
+     "lon": -74.0090283,
+     "alt_ft": 17,
+     "speed_kt": 0,
+     "course_deg": 236,
+     "ground_alt_ft": 7
+    },
+    "segments": [
+     {
+      "type": "hover",
+      "duration_s": 10
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1,
+      "angle_deg": 6
+     },
+     {
+      "type": "climb",
+      "angle_deg": 6,
+      "until_alt_ft": 1000
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 90,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "level",
+      "duration_s": 60
+     }
+    ],
+    "limits": {
+     "acceleration_mps2": 0.6
+    },
+    "step_s": 0.2
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "dep_idea1_north_262",
+   "procedure": {
+    "start": {
+     "lat": 40.7012136,
+     "lon": -74.0090283,
+     "alt_ft": 17,
+     "speed_kt": 0,
+     "course_deg": 262,
+     "ground_alt_ft": 7
+    },
+    "segments": [
+     {
+      "type": "hover",
+      "duration_s": 10
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1,
+      "angle_deg": 6
+     },
+     {
+      "type": "climb",
+      "angle_deg": 6,
+      "until_alt_ft": 1000
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 90,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "turn",
+      "bank_deg": -20,
+      "turn_deg": 30
+     },
+     {
+      "type": "level",
+      "duration_s": 55
+     }
+    ],
+    "limits": {
+     "acceleration_mps2": 0.6
+    },
+    "step_s": 0.2
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "MANUAL",
+   "section": "Observers"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "names": [
+    "origin",
+    "frame_bearing",
+    "grid",
+    "gridstep"
+   ]
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "names": [
+    "temperature",
+    "humidity",
+    "pressure",
+    "ground_elevation",
+    "wind",
+    "refraction"
+   ]
+  }
+ },
+ {
+  "tool": "write_input_file",
+  "input": {
+   "kind": "observers",
+   "name": "kjrb_places",
+   "content": "id,x_ft,y_ft,z_ft,height_ft\n1,3252,-1353,0,3.937\n2,2966,-1251,0,3.937\n3,3628,-4743,0,3.937\n4,-547,-8822,0,3.937\n5,-1964,-3579,0,3.937\n6,-3197,-3783,0,3.937\n7,-1964,873,0,3.937\n8,-2194,3606,0,3.937\n9,-8003,5697,0,3.937\n10,-9819,-4388,0,3.937\n11,-8505,-551,0,3.937\n"
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "grid_today_grass",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-01-departure-moved-north__expert/runs/procedures/dep_today_236.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "temperature": 286.35,
+    "humidity": 63,
+    "pressure": 101.325,
+    "grid": [
+     -26000,
+     8000,
+     -16000,
+     10000
+    ],
+    "gridstep": 200
+   },
+   "outputs": [
+    "contours"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "grid_idea1_grass",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-01-departure-moved-north__expert/runs/procedures/dep_idea1_north_262.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "temperature": 286.35,
+    "humidity": 63,
+    "pressure": 101.325,
+    "grid": [
+     -26000,
+     8000,
+     -16000,
+     10000
+    ],
+    "gridstep": 200
+   },
+   "outputs": [
+    "contours"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "pts_today_grass",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-01-departure-moved-north__expert/runs/procedures/dep_today_236.csv"
+   ],
+   "observers": "mcp/evals/results/batch2/B2-01-departure-moved-north__expert/runs/inputs/kjrb_places.csv",
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "temperature": 286.35,
+    "humidity": 63,
+    "pressure": 101.325
+   },
+   "outputs": [
+    "lamax"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "pts_idea1_grass",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-01-departure-moved-north__expert/runs/procedures/dep_idea1_north_262.csv"
+   ],
+   "observers": "mcp/evals/results/batch2/B2-01-departure-moved-north__expert/runs/inputs/kjrb_places.csv",
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "temperature": 286.35,
+    "humidity": 63,
+    "pressure": 101.325
+   },
+   "outputs": [
+    "lamax"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "pts_today_grass",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-01-departure-moved-north__expert/runs/procedures/dep_today_236.csv"
+   ],
+   "observers": "mcp/evals/results/batch2/B2-01-departure-moved-north__expert/runs/inputs/kjrb_places.csv",
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "temperature": 286.35,
+    "humidity": 63,
+    "pressure": 101.325,
+    "lamax_weighting": "slow"
+   },
+   "outputs": [
+    "lamax"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "pts_idea1_grass",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-01-departure-moved-north__expert/runs/procedures/dep_idea1_north_262.csv"
+   ],
+   "observers": "mcp/evals/results/batch2/B2-01-departure-moved-north__expert/runs/inputs/kjrb_places.csv",
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "temperature": 286.35,
+    "humidity": 63,
+    "pressure": 101.325,
+    "lamax_weighting": "slow"
+   },
+   "outputs": [
+    "lamax"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "pts_today_hard",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-01-departure-moved-north__expert/runs/procedures/dep_today_236.csv"
+   ],
+   "observers": "mcp/evals/results/batch2/B2-01-departure-moved-north__expert/runs/inputs/kjrb_places.csv",
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "temperature": 286.35,
+    "humidity": 63,
+    "pressure": 101.325,
+    "lamax_weighting": "slow",
+    "flow_resistance": 50000
+   },
+   "outputs": [
+    "lamax"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "pts_idea1_hard",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-01-departure-moved-north__expert/runs/procedures/dep_idea1_north_262.csv"
+   ],
+   "observers": "mcp/evals/results/batch2/B2-01-departure-moved-north__expert/runs/inputs/kjrb_places.csv",
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "temperature": 286.35,
+    "humidity": 63,
+    "pressure": 101.325,
+    "lamax_weighting": "slow",
+    "flow_resistance": 50000
+   },
+   "outputs": [
+    "lamax"
+   ]
+  }
+ },
+ {
+  "tool": "compare_runs",
+  "input": {
+   "base_run_id": "pts_today_grass-20261204-093446",
+   "alternative_run_id": "pts_idea1_grass-20261204-093449"
+  }
+ },
+ {
+  "tool": "compare_runs",
+  "input": {
+   "base_run_id": "pts_today_hard-20261204-093451",
+   "alternative_run_id": "pts_idea1_hard-20261204-093454"
+  }
+ },
+ {
+  "tool": "compare_runs",
+  "input": {
+   "base_run_id": "grid_today_grass-20261204-093435",
+   "alternative_run_id": "grid_idea1_grass-20261204-093437",
+   "levels_db": [
+    65,
+    70,
+    75,
+    80,
+    85
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "pts_today_grass-20261204-093446",
+   "items": [
+    "observers"
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "pts_idea1_grass-20261204-093449",
+   "items": [
+    "observers",
+    "state"
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "pts_today_hard-20261204-093451",
+   "items": [
+    "observers"
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "pts_idea1_hard-20261204-093454",
+   "items": [
+    "observers"
+   ]
+  }
+ },
+ {
+  "tool": "search_knowledge",
+  "input": {
+   "query": "B407.*(climb|departure|takeoff)|(climb|departure|takeoff).*B407"
+  }
+ },
+ {
+  "tool": "search_knowledge",
+  "input": {
+   "query": "B407",
+   "doc": "FIDELITY"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "FIDELITY",
+   "section": "Shipped databases: approach scores per aircraft"
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "pts_today_wind340",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-01-departure-moved-north__expert/runs/procedures/dep_today_236.csv"
+   ],
+   "observers": "mcp/evals/results/batch2/B2-01-departure-moved-north__expert/runs/inputs/kjrb_places.csv",
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "temperature": 286.35,
+    "humidity": 63,
+    "pressure": 101.325,
+    "wind": "10kt,340",
+    "refraction": "stratified"
+   }
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "pts_idea1_wind340",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-01-departure-moved-north__expert/runs/procedures/dep_idea1_north_262.csv"
+   ],
+   "observers": "mcp/evals/results/batch2/B2-01-departure-moved-north__expert/runs/inputs/kjrb_places.csv",
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "temperature": 286.35,
+    "humidity": 63,
+    "pressure": 101.325,
+    "wind": "10kt,340",
+    "refraction": "stratified"
+   }
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "pts_today_wind220",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-01-departure-moved-north__expert/runs/procedures/dep_today_236.csv"
+   ],
+   "observers": "mcp/evals/results/batch2/B2-01-departure-moved-north__expert/runs/inputs/kjrb_places.csv",
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "temperature": 286.35,
+    "humidity": 63,
+    "pressure": 101.325,
+    "wind": "10kt,220",
+    "refraction": "stratified"
+   }
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "pts_idea1_wind220",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-01-departure-moved-north__expert/runs/procedures/dep_idea1_north_262.csv"
+   ],
+   "observers": "mcp/evals/results/batch2/B2-01-departure-moved-north__expert/runs/inputs/kjrb_places.csv",
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "temperature": 286.35,
+    "humidity": 63,
+    "pressure": 101.325,
+    "wind": "10kt,220",
+    "refraction": "stratified"
+   }
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "pts_today_wind340-20261204-093525",
+   "items": [
+    "observers"
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "pts_idea1_wind340-20261204-093527",
+   "items": [
+    "observers"
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "pts_today_wind220-20261204-093530",
+   "items": [
+    "observers"
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "pts_idea1_wind220-20261204-093532",
+   "items": [
+    "observers"
+   ]
+  }
+ },
+ {
+  "tool": "plot",
+  "input": {
+   "kind": "difference",
+   "run_ids": [
+    "grid_today_grass-20261204-093435",
+    "grid_idea1_grass-20261204-093437"
+   ],
+   "floor_db": 60,
+   "points": [
+    {
+     "name": "Governors Island",
+     "lat": 40.69139,
+     "lon": -74.01611
+    },
+    {
+     "name": "Harbor School",
+     "lat": 40.69083,
+     "lon": -74.02056
+    },
+    {
+     "name": "The Battery",
+     "lat": 40.70361,
+     "lon": -74.01611
+    },
+    {
+     "name": "Battery Park City",
+     "lat": 40.71111,
+     "lon": -74.01694
+    },
+    {
+     "name": "Ellis Island",
+     "lat": 40.6997,
+     "lon": -74.0397
+    },
+    {
+     "name": "Statue of Liberty",
+     "lat": 40.68917,
+     "lon": -74.04444
+    },
+    {
+     "name": "Paulus Hook",
+     "lat": 40.71685,
+     "lon": -74.03789
+    },
+    {
+     "name": "Brooklyn Bridge Park",
+     "lat": 40.69778,
+     "lon": -73.99833
+    }
+   ]
+  }
+ }
+]

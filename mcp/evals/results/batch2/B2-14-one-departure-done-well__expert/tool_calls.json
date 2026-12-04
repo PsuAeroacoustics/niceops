@@ -1,0 +1,515 @@
+[
+ {
+  "tool": "get_scenario",
+  "input": {
+   "name": "downtown-manhattan-heliport"
+  }
+ },
+ {
+  "tool": "list_knowledge",
+  "input": {}
+ },
+ {
+  "tool": "list_data",
+  "input": {}
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "guide/analyst-guide"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "expert/judgment-and-cost"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "expert/framing-and-comparing"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "expert/source-data-and-procedures"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "search": "ground"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "b407-dep-h1-236",
+   "procedure": {
+    "start": {
+     "lat": 40.701214,
+     "lon": -74.009028,
+     "alt_ft": 7,
+     "speed_kt": 0,
+     "course_deg": 236,
+     "ground_alt_ft": 0
+    },
+    "segments": [
+     {
+      "type": "hover",
+      "duration_s": 10
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 2,
+      "angle_deg": 6
+     },
+     {
+      "type": "climb",
+      "angle_deg": 6,
+      "until_alt_ft": 1000
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 90,
+      "rate_kt_per_s": 1
+     },
+     {
+      "type": "level",
+      "duration_s": 60
+     }
+    ],
+    "step_s": 0.2
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "search_knowledge",
+  "input": {
+   "query": "id,x,y,z|lat,lon.*observer|observer file",
+   "doc": "MANUAL"
+  }
+ },
+ {
+  "tool": "plot",
+  "input": {
+   "kind": "profile",
+   "run_ids": [
+    "mcp/evals/results/batch2/B2-14-one-departure-done-well__expert/runs/procedures/b407-dep-h1-236.csv"
+   ]
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "MANUAL",
+   "section": "Observers"
+  }
+ },
+ {
+  "tool": "search_knowledge",
+  "input": {
+   "query": "frame_bearing",
+   "doc": "MANUAL"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "names": [
+    "temperature",
+    "pressure",
+    "humidity",
+    "origin",
+    "grid",
+    "gridstep",
+    "contour_levels"
+   ]
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "search": "contour"
+  }
+ },
+ {
+  "tool": "write_input_file",
+  "input": {
+   "kind": "observers",
+   "name": "jrb-places",
+   "content": "id,x_ft,y_ft,z_ft,height_ft\n1,3252.0,-1353.1,0,3.937\n2,2966.4,-1251.1,0,3.937\n3,3628.0,-4743.6,0,3.937\n4,-546.8,-8821.9,0,3.937\n5,-1963.7,-3579.2,0,3.937\n6,-3197.6,-3783.2,0,3.937\n7,-1963.7,872.9,0,3.937\n8,-2193.9,3605.4,0,3.937\n9,-8003.0,5696.7,0,3.937\n10,-9819.2,-4388.0,0,3.937\n"
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "b407-dep-grid",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-14-one-departure-done-well__expert/runs/procedures/b407-dep-h1-236.csv"
+   ],
+   "options": {
+    "origin": [
+     40.701214,
+     -74.009028
+    ],
+    "ground_elevation": 0,
+    "temperature": 298.15,
+    "humidity": 70,
+    "pressure": 101.3,
+    "flow_resistance": 20000,
+    "grid": [
+     -22000,
+     6000,
+     -16000,
+     7000
+    ],
+    "gridstep": 100,
+    "cmin": 80,
+    "cmax": 85,
+    "cstep": 5
+   },
+   "outputs": [
+    "contours"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "b407-dep-places",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-14-one-departure-done-well__expert/runs/procedures/b407-dep-h1-236.csv"
+   ],
+   "observers": "mcp/evals/results/batch2/B2-14-one-departure-done-well__expert/runs/inputs/jrb-places.csv",
+   "options": {
+    "origin": [
+     40.701214,
+     -74.009028
+    ],
+    "ground_elevation": 0,
+    "temperature": 298.15,
+    "humidity": 70,
+    "pressure": 101.3,
+    "flow_resistance": 20000
+   }
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "b407-dep-places-20261204-101214",
+   "items": [
+    "observers",
+    "state"
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "b407-dep-grid-20261204-101208",
+   "items": [
+    "contours",
+    "levels",
+    "points"
+   ],
+   "levels_db": [
+    80,
+    85
+   ],
+   "points": [
+    {
+     "name": "Promenade",
+     "lat": 40.6975,
+     "lon": -73.9973
+    },
+    {
+     "name": "Governors Island",
+     "lat": 40.69139,
+     "lon": -74.01611
+    },
+    {
+     "name": "Statue",
+     "lat": 40.68917,
+     "lon": -74.04444
+    },
+    {
+     "name": "Paulus Hook",
+     "lat": 40.71685,
+     "lon": -74.03789
+    }
+   ]
+  }
+ },
+ {
+  "tool": "search_knowledge",
+  "input": {
+   "query": "state file|smooth|spline",
+   "doc": "MANUAL"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "MANUAL",
+   "section": "`niceops_procedure`"
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "b407-dep-grid-exact",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-14-one-departure-done-well__expert/runs/procedures/b407-dep-h1-236.csv"
+   ],
+   "options": {
+    "origin": [
+     40.701214,
+     -74.009028
+    ],
+    "ground_elevation": 0,
+    "temperature": 298.15,
+    "humidity": 70,
+    "pressure": 101.3,
+    "flow_resistance": 20000,
+    "grid": [
+     -22000,
+     6000,
+     -16000,
+     7000
+    ],
+    "gridstep": 100,
+    "cmin": 80,
+    "cmax": 85,
+    "cstep": 5,
+    "path_smoothing": 0
+   },
+   "outputs": [
+    "contours"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "b407-dep-places-exact",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-14-one-departure-done-well__expert/runs/procedures/b407-dep-h1-236.csv"
+   ],
+   "observers": "mcp/evals/results/batch2/B2-14-one-departure-done-well__expert/runs/inputs/jrb-places.csv",
+   "options": {
+    "origin": [
+     40.701214,
+     -74.009028
+    ],
+    "ground_elevation": 0,
+    "temperature": 298.15,
+    "humidity": 70,
+    "pressure": 101.3,
+    "flow_resistance": 20000,
+    "path_smoothing": 0
+   }
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "b407-dep-places-exact-20261204-101239",
+   "items": [
+    "observers",
+    "state"
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "b407-dep-grid-exact-20261204-101233",
+   "items": [
+    "contours",
+    "levels"
+   ],
+   "levels_db": [
+    80,
+    85
+   ]
+  }
+ },
+ {
+  "tool": "plot",
+  "input": {
+   "kind": "footprint",
+   "run_ids": [
+    "b407-dep-grid-exact-20261204-101233"
+   ],
+   "levels_db": [
+    65,
+    70,
+    75,
+    80,
+    85
+   ],
+   "points": [
+    {
+     "name": "Brooklyn Heights Promenade",
+     "lat": 40.6975,
+     "lon": -73.9973
+    },
+    {
+     "name": "Brooklyn Bridge Park",
+     "lat": 40.69778,
+     "lon": -73.99833
+    },
+    {
+     "name": "Cobble Hill",
+     "lat": 40.688194,
+     "lon": -73.995944
+    },
+    {
+     "name": "Red Hook",
+     "lat": 40.677,
+     "lon": -74.011
+    },
+    {
+     "name": "Governors Island",
+     "lat": 40.69139,
+     "lon": -74.01611
+    },
+    {
+     "name": "NY Harbor School",
+     "lat": 40.69083,
+     "lon": -74.02056
+    },
+    {
+     "name": "The Battery",
+     "lat": 40.70361,
+     "lon": -74.01611
+    },
+    {
+     "name": "Battery Park City",
+     "lat": 40.71111,
+     "lon": -74.01694
+    },
+    {
+     "name": "Paulus Hook",
+     "lat": 40.71685,
+     "lon": -74.03789
+    },
+    {
+     "name": "Statue of Liberty",
+     "lat": 40.68917,
+     "lon": -74.04444
+    }
+   ]
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "b407-dep-h1-236-level120",
+   "procedure": {
+    "start": {
+     "lat": 40.701214,
+     "lon": -74.009028,
+     "alt_ft": 7,
+     "speed_kt": 0,
+     "course_deg": 236,
+     "ground_alt_ft": 0
+    },
+    "segments": [
+     {
+      "type": "hover",
+      "duration_s": 10
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 2,
+      "angle_deg": 6
+     },
+     {
+      "type": "climb",
+      "angle_deg": 6,
+      "until_alt_ft": 1000
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 90,
+      "rate_kt_per_s": 1
+     },
+     {
+      "type": "level",
+      "duration_s": 120
+     }
+    ],
+    "step_s": 0.2
+   }
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "b407-dep-grid-level120-check",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-14-one-departure-done-well__expert/runs/procedures/b407-dep-h1-236-level120.csv"
+   ],
+   "options": {
+    "origin": [
+     40.701214,
+     -74.009028
+    ],
+    "ground_elevation": 0,
+    "temperature": 298.15,
+    "humidity": 70,
+    "pressure": 101.3,
+    "flow_resistance": 20000,
+    "grid": [
+     -30000,
+     6000,
+     -21000,
+     7000
+    ],
+    "gridstep": 100,
+    "cmin": 80,
+    "cmax": 85,
+    "cstep": 5,
+    "path_smoothing": 0
+   },
+   "outputs": [
+    "contours"
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "b407-dep-grid-level120-check-20261204-101258",
+   "items": [
+    "contours"
+   ]
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "guide/metrics-and-evidence",
+   "section": "How well the predictions match measurements"
+  }
+ }
+]

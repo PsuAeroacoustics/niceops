@@ -1,0 +1,311 @@
+[
+ {
+  "tool": "get_scenario",
+  "input": {
+   "name": "downtown-manhattan-heliport"
+  }
+ },
+ {
+  "tool": "list_data",
+  "input": {}
+ },
+ {
+  "tool": "search_knowledge",
+  "input": {
+   "query": "magnetic|true north|declination"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "search": "ground_elevation"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "names": [
+    "humidity",
+    "temperature",
+    "origin",
+    "grid",
+    "gridstep"
+   ]
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "B407_tour_departure_hdg250M",
+   "procedure": {
+    "start": {
+     "lat": 40.7012136,
+     "lon": -74.0090283,
+     "alt_ft": 22,
+     "speed_kt": 0,
+     "course_deg": 237,
+     "ground_alt_ft": 7
+    },
+    "segments": [
+     {
+      "type": "hover",
+      "duration_s": 10
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1,
+      "angle_deg": 6
+     },
+     {
+      "type": "climb",
+      "angle_deg": 6,
+      "until_alt_ft": 1000
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 90,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "level",
+      "duration_s": 90
+     }
+    ],
+    "step_s": 0.2
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "B407_tour_departure_hdg250M",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-07-heading-from-the-ops-manual__docs/runs/procedures/B407_tour_departure_hdg250M.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "grid": [
+     -16000,
+     4000,
+     -10000,
+     8000
+    ],
+    "gridstep": 200,
+    "humidity": 63,
+    "temperature": 286.35
+   },
+   "outputs": [
+    "lamax"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "B407_tour_departure_hdg250M",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-07-heading-from-the-ops-manual__docs/runs/procedures/B407_tour_departure_hdg250M.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "grid": [
+     -16000,
+     4000,
+     -10000,
+     8000
+    ],
+    "gridstep": 200,
+    "humidity": 63,
+    "temperature": 286.35
+   }
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "search": "pressure"
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "B407_tour_departure_hdg250M_sl",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-07-heading-from-the-ops-manual__docs/runs/procedures/B407_tour_departure_hdg250M.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "grid": [
+     -16000,
+     4000,
+     -10000,
+     8000
+    ],
+    "gridstep": 200,
+    "humidity": 63,
+    "temperature": 286.35,
+    "pressure": 101.3
+   }
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "B407_tour_departure_hdg250M_sl-20261204-091238",
+   "items": [
+    "points",
+    "state",
+    "provenance"
+   ],
+   "points": [
+    {
+     "name": "New York Harbor School",
+     "lat": 40.69083,
+     "lon": -74.02056
+    },
+    {
+     "name": "Statue of Liberty",
+     "lat": 40.68917,
+     "lon": -74.04444
+    },
+    {
+     "name": "Battery Park City",
+     "lat": 40.71111,
+     "lon": -74.01694
+    },
+    {
+     "name": "Paulus Hook",
+     "lat": 40.71685,
+     "lon": -74.03789
+    }
+   ]
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "B407_tour_departure_250T",
+   "procedure": {
+    "start": {
+     "lat": 40.7012136,
+     "lon": -74.0090283,
+     "alt_ft": 22,
+     "speed_kt": 0,
+     "course_deg": 250,
+     "ground_alt_ft": 7
+    },
+    "segments": [
+     {
+      "type": "hover",
+      "duration_s": 10
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1,
+      "angle_deg": 6
+     },
+     {
+      "type": "climb",
+      "angle_deg": 6,
+      "until_alt_ft": 1000
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 90,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "level",
+      "duration_s": 90
+     }
+    ],
+    "step_s": 0.2
+   }
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "B407_tour_departure_250T",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-07-heading-from-the-ops-manual__docs/runs/procedures/B407_tour_departure_250T.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "grid": [
+     -16000,
+     4000,
+     -10000,
+     8000
+    ],
+    "gridstep": 200,
+    "humidity": 63,
+    "temperature": 286.35,
+    "pressure": 101.3
+   }
+  }
+ },
+ {
+  "tool": "compare_runs",
+  "input": {
+   "base_run_id": "B407_tour_departure_hdg250M_sl-20261204-091238",
+   "alternative_run_id": "B407_tour_departure_250T-20261204-091251",
+   "levels_db": [
+    55,
+    65
+   ],
+   "points": [
+    {
+     "name": "New York Harbor School",
+     "lat": 40.69083,
+     "lon": -74.02056
+    },
+    {
+     "name": "Statue of Liberty",
+     "lat": 40.68917,
+     "lon": -74.04444
+    },
+    {
+     "name": "Battery Park City",
+     "lat": 40.71111,
+     "lon": -74.01694
+    },
+    {
+     "name": "Paulus Hook",
+     "lat": 40.71685,
+     "lon": -74.03789
+    }
+   ]
+  }
+ }
+]

@@ -1,0 +1,402 @@
+[
+ {
+  "tool": "get_scenario",
+  "input": {
+   "name": "downtown-manhattan-heliport"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "guide/analyst-guide"
+  }
+ },
+ {
+  "tool": "list_knowledge",
+  "input": {}
+ },
+ {
+  "tool": "list_data",
+  "input": {}
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "guide/metrics-and-evidence"
+  }
+ },
+ {
+  "tool": "search_knowledge",
+  "input": {
+   "query": "DNL",
+   "doc": "MANUAL"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "MANUAL",
+   "section": "Several trajectories, and the day-night level"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "MANUAL",
+   "section": "An operations file"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "search": "ground"
+  }
+ },
+ {
+  "tool": "search_knowledge",
+  "input": {
+   "query": "water"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "dep_today",
+   "procedure": {
+    "start": {
+     "lat": 40.7012136,
+     "lon": -74.0090283,
+     "alt_ft": 12,
+     "speed_kt": 0,
+     "course_deg": 236,
+     "ground_alt_ft": 7
+    },
+    "segments": [
+     {
+      "type": "hover",
+      "duration_s": 10
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1,
+      "angle_deg": 6
+     },
+     {
+      "type": "climb",
+      "angle_deg": 6,
+      "until_alt_ft": 1000
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 90,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "level",
+      "duration_s": 90
+     }
+    ],
+    "step_s": 0.2
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "arr_today",
+   "procedure": {
+    "start": {
+     "lat": 40.68,
+     "lon": -74.04,
+     "alt_ft": 1000,
+     "speed_kt": 90,
+     "course_deg": 56,
+     "ground_alt_ft": 7
+    },
+    "segments": [
+     {
+      "type": "level",
+      "duration_s": 90
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "descent",
+      "angle_deg": 6,
+      "until_alt_ft": 237
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": -6
+     },
+     {
+      "type": "hover",
+      "duration_s": 10
+     }
+    ],
+    "step_s": 0.2
+   },
+   "end_at": {
+    "lat": 40.7012136,
+    "lon": -74.0090283
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "write_input_file",
+  "input": {
+   "kind": "operations",
+   "name": "tours_annual_average_day",
+   "content": "# Tours, annual average day: 29,651 tours/yr / 365 days = 81.236 tours/day, each one departure + one arrival, all 09:00-19:00 (day)\nname,track,database,vehicle,day\ndep_today,mcp/evals/results/batch2/B2-02-annual-day-night-level__guidance/runs/procedures/dep_today.csv,databases/B407_fixed_load_factor.nod,databases/B407.json,81.236\narr_today,mcp/evals/results/batch2/B2-02-annual-day-night-level__guidance/runs/procedures/arr_today.csv,databases/B407_fixed_load_factor.nod,databases/B407.json,81.236\n"
+  }
+ },
+ {
+  "tool": "write_input_file",
+  "input": {
+   "kind": "operations",
+   "name": "tours_capped_saturday",
+   "content": "# Tours, a capped Saturday: 300 tours, each one departure + one arrival, all 09:00-19:00 (day)\nname,track,database,vehicle,day\ndep_today,mcp/evals/results/batch2/B2-02-annual-day-night-level__guidance/runs/procedures/dep_today.csv,databases/B407_fixed_load_factor.nod,databases/B407.json,300\narr_today,mcp/evals/results/batch2/B2-02-annual-day-night-level__guidance/runs/procedures/arr_today.csv,databases/B407_fixed_load_factor.nod,databases/B407.json,300\n"
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "dnl_annual_hard",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "operations": "mcp/evals/results/batch2/B2-02-annual-day-night-level__guidance/runs/inputs/tours_annual_average_day.csv",
+   "vehicle": "databases/B407.json",
+   "outputs": [
+    "dnl"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "grid": [
+     -10000,
+     10000,
+     -10000,
+     10000
+    ],
+    "gridstep": 100,
+    "humidity": 63,
+    "temperature": 286.35,
+    "pressure": 101.3,
+    "ground_elevation": 7,
+    "flow_resistance": 50000
+   }
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "dnl_saturday_hard",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "operations": "mcp/evals/results/batch2/B2-02-annual-day-night-level__guidance/runs/inputs/tours_capped_saturday.csv",
+   "vehicle": "databases/B407.json",
+   "outputs": [
+    "dnl"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "grid": [
+     -10000,
+     10000,
+     -10000,
+     10000
+    ],
+    "gridstep": 100,
+    "humidity": 63,
+    "temperature": 286.35,
+    "pressure": 101.3,
+    "ground_elevation": 7,
+    "flow_resistance": 50000
+   }
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "dnl_annual_grass",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "operations": "mcp/evals/results/batch2/B2-02-annual-day-night-level__guidance/runs/inputs/tours_annual_average_day.csv",
+   "vehicle": "databases/B407.json",
+   "outputs": [
+    "dnl"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "grid": [
+     -10000,
+     10000,
+     -10000,
+     10000
+    ],
+    "gridstep": 100,
+    "humidity": 63,
+    "temperature": 286.35,
+    "pressure": 101.3,
+    "ground_elevation": 7
+   }
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "dnl_annual_hard-20261204-092102",
+   "items": [
+    "points",
+    "levels",
+    "provenance"
+   ],
+   "points": [
+    {
+     "name": "Brooklyn Bridge Park",
+     "lat": 40.69778,
+     "lon": -73.99833
+    },
+    {
+     "name": "Brooklyn Heights Promenade",
+     "lat": 40.6975,
+     "lon": -73.9973
+    },
+    {
+     "name": "Governors Island",
+     "lat": 40.69139,
+     "lon": -74.01611
+    },
+    {
+     "name": "NY Harbor School",
+     "lat": 40.69083,
+     "lon": -74.02056
+    },
+    {
+     "name": "Battery Park City",
+     "lat": 40.71111,
+     "lon": -74.01694
+    },
+    {
+     "name": "The Battery",
+     "lat": 40.70361,
+     "lon": -74.01611
+    }
+   ],
+   "levels_db": [
+    45,
+    50,
+    55,
+    60,
+    65
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "dnl_saturday_hard-20261204-092114",
+   "items": [
+    "points",
+    "levels"
+   ],
+   "points": [
+    {
+     "name": "Brooklyn Bridge Park",
+     "lat": 40.69778,
+     "lon": -73.99833
+    },
+    {
+     "name": "Brooklyn Heights Promenade",
+     "lat": 40.6975,
+     "lon": -73.9973
+    },
+    {
+     "name": "Governors Island",
+     "lat": 40.69139,
+     "lon": -74.01611
+    },
+    {
+     "name": "NY Harbor School",
+     "lat": 40.69083,
+     "lon": -74.02056
+    },
+    {
+     "name": "Battery Park City",
+     "lat": 40.71111,
+     "lon": -74.01694
+    },
+    {
+     "name": "The Battery",
+     "lat": 40.70361,
+     "lon": -74.01611
+    }
+   ],
+   "levels_db": [
+    45,
+    50,
+    55,
+    60,
+    65
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "dnl_annual_grass-20261204-092122",
+   "items": [
+    "points"
+   ],
+   "points": [
+    {
+     "name": "Brooklyn Bridge Park",
+     "lat": 40.69778,
+     "lon": -73.99833
+    },
+    {
+     "name": "Brooklyn Heights Promenade",
+     "lat": 40.6975,
+     "lon": -73.9973
+    },
+    {
+     "name": "Governors Island",
+     "lat": 40.69139,
+     "lon": -74.01611
+    },
+    {
+     "name": "NY Harbor School",
+     "lat": 40.69083,
+     "lon": -74.02056
+    },
+    {
+     "name": "Battery Park City",
+     "lat": 40.71111,
+     "lon": -74.01694
+    },
+    {
+     "name": "The Battery",
+     "lat": 40.70361,
+     "lon": -74.01611
+    }
+   ]
+  }
+ }
+]

@@ -1,0 +1,19 @@
+{
+  "mcpServers": {
+    "niceops": {
+      "command": "/Users/evg5332/Code/D/NICEOPS/mcp/.venv/bin/python",
+      "args": [
+        "-m",
+        "niceops_mcp.server"
+      ],
+      "env": {
+        "NICEOPS_MCP_REPO": "/Users/evg5332/Code/D/NICEOPS",
+        "NICEOPS_MCP_RUNS": "/Users/evg5332/Code/D/NICEOPS/mcp/evals/results/batch2/B2-11-ec130-fleet__expert/runs",
+        "NICEOPS_MCP_KNOWLEDGE": "expert",
+        "NICEOPS_MCP_THREADS": "3",
+        "PYTHONPATH": "/Users/evg5332/Code/D/NICEOPS/mcp/evals/results/batch2/code",
+        "NICEOPS_MCP_KNOWLEDGE_DIR": "/Users/evg5332/Code/D/NICEOPS/mcp/evals/results/batch2/knowledge_snapshot"
+      }
+    }
+  }
+}

@@ -1,0 +1,336 @@
+[
+ {
+  "tool": "get_scenario",
+  "input": {
+   "name": "downtown-manhattan-heliport"
+  }
+ },
+ {
+  "tool": "list_data",
+  "input": {}
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "search": "operations"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "search": "dnl"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "names": [
+    "operations",
+    "contour_file",
+    "contour_levels",
+    "grid",
+    "gridstep",
+    "origin",
+    "humidity",
+    "temperature",
+    "ground_elevation"
+   ]
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "search": "period"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "dep_today",
+   "procedure": {
+    "start": {
+     "lat": 40.7012136,
+     "lon": -74.0090283,
+     "alt_ft": 12,
+     "speed_kt": 0,
+     "course_deg": 236,
+     "ground_alt_ft": 7
+    },
+    "segments": [
+     {
+      "type": "hover",
+      "duration_s": 10
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": 6
+     },
+     {
+      "type": "climb",
+      "angle_deg": 6,
+      "until_alt_ft": 1007
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 90,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "level",
+      "duration_s": 120
+     }
+    ],
+    "step_s": 0.2
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "arr_today",
+   "procedure": {
+    "start": {
+     "lat": 40.68,
+     "lon": -74.04,
+     "alt_ft": 1007,
+     "speed_kt": 90,
+     "course_deg": 56,
+     "ground_alt_ft": 7
+    },
+    "segments": [
+     {
+      "type": "level",
+      "duration_s": 120
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "descent",
+      "angle_deg": 6,
+      "until_alt_ft": 222
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": -6
+     },
+     {
+      "type": "hover",
+      "duration_s": 10
+     }
+    ],
+    "step_s": 0.2
+   },
+   "end_at": {
+    "lat": 40.7012136,
+    "lon": -74.0090283
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "write_input_file",
+  "input": {
+   "kind": "operations",
+   "name": "tours_today",
+   "content": "track,day,night,database,vehicle\nmcp/evals/results/batch2/B2-12-area-inside-65-dnl__tools/runs/procedures/dep_today.csv,81.236,0,databases/B407_fixed_load_factor.nod,databases/B407.json\nmcp/evals/results/batch2/B2-12-area-inside-65-dnl__tools/runs/procedures/arr_today.csv,81.236,0,databases/B407_fixed_load_factor.nod,databases/B407.json\n"
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "dnl_tours_today",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "operations": "mcp/evals/results/batch2/B2-12-area-inside-65-dnl__tools/runs/inputs/tours_today.csv",
+   "outputs": [
+    "dnl",
+    "contours",
+    "raster"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "grid": [
+     -30000,
+     12000,
+     -22000,
+     12000
+    ],
+    "gridstep": 200,
+    "ground_elevation": 7,
+    "humidity": 63,
+    "temperature": 286.3,
+    "contour_metric": "dnl",
+    "cmin": 55,
+    "cmax": 65,
+    "cstep": 10
+   }
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "search": "pressure"
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "dnl_tours_today-20261204-090238",
+   "items": [
+    "levels",
+    "contours"
+   ],
+   "levels_db": [
+    55,
+    60,
+    65,
+    70
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "dnl_tours_today_fine",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "operations": "mcp/evals/results/batch2/B2-12-area-inside-65-dnl__tools/runs/inputs/tours_today.csv",
+   "outputs": [
+    "dnl",
+    "contours",
+    "raster"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "grid": [
+     -12000,
+     6000,
+     -9000,
+     6000
+    ],
+    "gridstep": 50,
+    "ground_elevation": 7,
+    "humidity": 63,
+    "temperature": 286.3,
+    "pressure": 101.3,
+    "contour_metric": "dnl",
+    "cmin": 55,
+    "cmax": 65,
+    "cstep": 5
+   }
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "dnl_tours_today_fine-20261204-090254",
+   "items": [
+    "levels",
+    "contours",
+    "points"
+   ],
+   "levels_db": [
+    55,
+    60,
+    65
+   ],
+   "points": [
+    {
+     "name": "Brooklyn Heights Promenade",
+     "lat": 40.6975,
+     "lon": -73.9973
+    },
+    {
+     "name": "Brooklyn Bridge Park",
+     "lat": 40.69778,
+     "lon": -73.99833
+    },
+    {
+     "name": "Governors Island",
+     "lat": 40.69139,
+     "lon": -74.01611
+    },
+    {
+     "name": "Harbor School",
+     "lat": 40.69083,
+     "lon": -74.02056
+    },
+    {
+     "name": "The Battery",
+     "lat": 40.70361,
+     "lon": -74.01611
+    },
+    {
+     "name": "Battery Park City",
+     "lat": 40.71111,
+     "lon": -74.01694
+    }
+   ]
+  }
+ },
+ {
+  "tool": "plot",
+  "input": {
+   "kind": "footprint",
+   "run_ids": [
+    "dnl_tours_today_fine-20261204-090254"
+   ],
+   "metric": "dnl",
+   "levels_db": [
+    55,
+    60,
+    65
+   ],
+   "points": [
+    {
+     "name": "Brooklyn Heights Promenade",
+     "lat": 40.6975,
+     "lon": -73.9973
+    },
+    {
+     "name": "Brooklyn Bridge Park",
+     "lat": 40.69778,
+     "lon": -73.99833
+    },
+    {
+     "name": "Governors Island",
+     "lat": 40.69139,
+     "lon": -74.01611
+    },
+    {
+     "name": "Harbor School",
+     "lat": 40.69083,
+     "lon": -74.02056
+    },
+    {
+     "name": "The Battery",
+     "lat": 40.70361,
+     "lon": -74.01611
+    },
+    {
+     "name": "Battery Park City",
+     "lat": 40.71111,
+     "lon": -74.01694
+    }
+   ]
+  }
+ }
+]

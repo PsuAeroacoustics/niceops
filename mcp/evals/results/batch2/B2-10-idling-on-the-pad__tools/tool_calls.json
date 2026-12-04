@@ -1,0 +1,552 @@
+[
+ {
+  "tool": "get_scenario",
+  "input": {
+   "name": "downtown-manhattan-heliport"
+  }
+ },
+ {
+  "tool": "list_data",
+  "input": {}
+ },
+ {
+  "tool": "describe_database",
+  "input": {
+   "database": "databases/B407_fixed_load_factor.nod"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "search": "idle"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "search": "static"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "search": "hold"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "idle_upper_bound_hover_300s",
+   "procedure": {
+    "start": {
+     "lat": 40.7012136,
+     "lon": -74.0090283,
+     "alt_ft": 17,
+     "speed_kt": 0,
+     "course_deg": 56,
+     "ground_alt_ft": 7
+    },
+    "segments": [
+     {
+      "type": "hover",
+      "duration_s": 300
+     }
+    ],
+    "step_s": 0.5
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "departure_today",
+   "procedure": {
+    "start": {
+     "lat": 40.7012136,
+     "lon": -74.0090283,
+     "alt_ft": 17,
+     "speed_kt": 0,
+     "course_deg": 236,
+     "ground_alt_ft": 7
+    },
+    "segments": [
+     {
+      "type": "hover",
+      "duration_s": 10
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": 6
+     },
+     {
+      "type": "climb",
+      "angle_deg": 6,
+      "until_alt_ft": 1000
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 90,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "level",
+      "duration_s": 60
+     }
+    ],
+    "step_s": 0.2
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "arrival_today",
+   "procedure": {
+    "start": {
+     "lat": 40.68,
+     "lon": -74.04,
+     "alt_ft": 1007,
+     "speed_kt": 90,
+     "course_deg": 56,
+     "ground_alt_ft": 7
+    },
+    "segments": [
+     {
+      "type": "level",
+      "duration_s": 60
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "descent",
+      "angle_deg": 6,
+      "until_alt_ft": 230
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": -6
+     },
+     {
+      "type": "hover",
+      "duration_s": 10
+     }
+    ],
+    "step_s": 0.2
+   },
+   "end_at": {
+    "lat": 40.7012136,
+    "lon": -74.0090283
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "idle_hover300",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-10-idling-on-the-pad__tools/runs/procedures/idle_upper_bound_hover_300s.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "grid": [
+     -5000,
+     5000,
+     -4000,
+     4000
+    ],
+    "gridstep": 100,
+    "humidity": 63,
+    "temperature": 13.2,
+    "ground_elevation": 7
+   }
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "departure",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-10-idling-on-the-pad__tools/runs/procedures/departure_today.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "grid": [
+     -5000,
+     5000,
+     -4000,
+     4000
+    ],
+    "gridstep": 100,
+    "humidity": 63,
+    "temperature": 13.2,
+    "ground_elevation": 7
+   }
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "arrival",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-10-idling-on-the-pad__tools/runs/procedures/arrival_today.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "grid": [
+     -5000,
+     5000,
+     -4000,
+     4000
+    ],
+    "gridstep": 100,
+    "humidity": 63,
+    "temperature": 13.2,
+    "ground_elevation": 7
+   }
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "idle_hover300",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-10-idling-on-the-pad__tools/runs/procedures/idle_upper_bound_hover_300s.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "grid": [
+     -5000,
+     5000,
+     -4000,
+     4000
+    ],
+    "gridstep": 100,
+    "humidity": 63,
+    "temperature": 286.35,
+    "ground_elevation": 7
+   }
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "departure",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-10-idling-on-the-pad__tools/runs/procedures/departure_today.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "grid": [
+     -5000,
+     5000,
+     -4000,
+     4000
+    ],
+    "gridstep": 100,
+    "humidity": 63,
+    "temperature": 286.35,
+    "ground_elevation": 7
+   }
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "arrival",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-10-idling-on-the-pad__tools/runs/procedures/arrival_today.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "grid": [
+     -5000,
+     5000,
+     -4000,
+     4000
+    ],
+    "gridstep": 100,
+    "humidity": 63,
+    "temperature": 286.35,
+    "ground_elevation": 7
+   }
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "idle_hover300-20261204-090055",
+   "items": [
+    "points",
+    "provenance"
+   ],
+   "points": [
+    {
+     "name": "Brooklyn Bridge Park",
+     "lat": 40.69778,
+     "lon": -73.99833
+    },
+    {
+     "name": "The Battery",
+     "lat": 40.70361,
+     "lon": -74.01611
+    }
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "departure-20261204-090057",
+   "items": [
+    "points"
+   ],
+   "points": [
+    {
+     "name": "Brooklyn Bridge Park",
+     "lat": 40.69778,
+     "lon": -73.99833
+    },
+    {
+     "name": "The Battery",
+     "lat": 40.70361,
+     "lon": -74.01611
+    }
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "arrival-20261204-090059",
+   "items": [
+    "points"
+   ],
+   "points": [
+    {
+     "name": "Brooklyn Bridge Park",
+     "lat": 40.69778,
+     "lon": -73.99833
+    },
+    {
+     "name": "The Battery",
+     "lat": 40.70361,
+     "lon": -74.01611
+    }
+   ]
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "search": "flow resistivity"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "names": [
+    "flow_resistance",
+    "pressure",
+    "receiver_height"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "idle_hover300_water",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-10-idling-on-the-pad__tools/runs/procedures/idle_upper_bound_hover_300s.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "grid": [
+     -5000,
+     5000,
+     -4000,
+     4000
+    ],
+    "gridstep": 100,
+    "humidity": 63,
+    "temperature": 286.35,
+    "pressure": 101.325,
+    "flow_resistance": 200000,
+    "ground_elevation": 7
+   },
+   "outputs": [
+    "provenance"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "departure_water",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-10-idling-on-the-pad__tools/runs/procedures/departure_today.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "grid": [
+     -5000,
+     5000,
+     -4000,
+     4000
+    ],
+    "gridstep": 100,
+    "humidity": 63,
+    "temperature": 286.35,
+    "pressure": 101.325,
+    "flow_resistance": 200000,
+    "ground_elevation": 7
+   }
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "arrival_water",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-10-idling-on-the-pad__tools/runs/procedures/arrival_today.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "grid": [
+     -5000,
+     5000,
+     -4000,
+     4000
+    ],
+    "gridstep": 100,
+    "humidity": 63,
+    "temperature": 286.35,
+    "pressure": 101.325,
+    "flow_resistance": 200000,
+    "ground_elevation": 7
+   }
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "idle_hover300_water-20261204-090128",
+   "items": [
+    "points"
+   ],
+   "points": [
+    {
+     "name": "Brooklyn Bridge Park",
+     "lat": 40.69778,
+     "lon": -73.99833
+    },
+    {
+     "name": "The Battery",
+     "lat": 40.70361,
+     "lon": -74.01611
+    }
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "departure_water-20261204-090129",
+   "items": [
+    "points"
+   ],
+   "points": [
+    {
+     "name": "Brooklyn Bridge Park",
+     "lat": 40.69778,
+     "lon": -73.99833
+    },
+    {
+     "name": "The Battery",
+     "lat": 40.70361,
+     "lon": -74.01611
+    }
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "arrival_water-20261204-090131",
+   "items": [
+    "points"
+   ],
+   "points": [
+    {
+     "name": "Brooklyn Bridge Park",
+     "lat": 40.69778,
+     "lon": -73.99833
+    },
+    {
+     "name": "The Battery",
+     "lat": 40.70361,
+     "lon": -74.01611
+    }
+   ]
+  }
+ }
+]

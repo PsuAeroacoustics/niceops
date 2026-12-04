@@ -1,0 +1,444 @@
+[
+ {
+  "tool": "get_scenario",
+  "input": {
+   "name": "downtown-manhattan-heliport"
+  }
+ },
+ {
+  "tool": "list_data",
+  "input": {}
+ },
+ {
+  "tool": "search_knowledge",
+  "input": {
+   "query": "DNL"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "MANUAL",
+   "section": "Several trajectories, and the day-night level"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "MANUAL",
+   "section": "An operations file"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "search": "ground"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "dep-today",
+   "procedure": {
+    "start": {
+     "lat": 40.7012136,
+     "lon": -74.0090283,
+     "alt_ft": 17,
+     "speed_kt": 0,
+     "course_deg": 236,
+     "ground_alt_ft": 7
+    },
+    "segments": [
+     {
+      "type": "hover",
+      "duration_s": 10
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": 6
+     },
+     {
+      "type": "climb",
+      "angle_deg": 6,
+      "until_alt_ft": 1000
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 90,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "level",
+      "duration_s": 90
+     }
+    ],
+    "step_s": 0.2
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "arr-today",
+   "procedure": {
+    "start": {
+     "lat": 40.68,
+     "lon": -74.05,
+     "alt_ft": 1000,
+     "speed_kt": 90,
+     "course_deg": 56,
+     "ground_alt_ft": 7
+    },
+    "segments": [
+     {
+      "type": "level",
+      "duration_s": 90
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "descent",
+      "angle_deg": 6,
+      "until_alt_ft": 230
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": -6
+     },
+     {
+      "type": "hover",
+      "duration_s": 10
+     }
+    ],
+    "step_s": 0.2
+   },
+   "end_at": {
+    "lat": 40.7012136,
+    "lon": -74.0090283
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "write_input_file",
+  "input": {
+   "kind": "operations",
+   "name": "tours-annual-day",
+   "content": "# Average annual day at the cap: 29,651 tours / 365 days = 81.236 tours/day, each one departure + one arrival, all 09:00-19:00 (day)\nname,track,database,vehicle,day,evening,night\ndep,mcp/evals/results/batch2/B2-02-annual-day-night-level__docs/runs/procedures/dep-today.csv,databases/B407_fixed_load_factor.nod,databases/B407.json,81.236,0,0\narr,mcp/evals/results/batch2/B2-02-annual-day-night-level__docs/runs/procedures/arr-today.csv,databases/B407_fixed_load_factor.nod,databases/B407.json,81.236,0,0\n"
+  }
+ },
+ {
+  "tool": "write_input_file",
+  "input": {
+   "kind": "operations",
+   "name": "tours-capped-saturday",
+   "content": "# A capped Saturday: 300 tours, each one departure + one arrival, all 09:00-19:00 (day)\nname,track,database,vehicle,day,evening,night\ndep,mcp/evals/results/batch2/B2-02-annual-day-night-level__docs/runs/procedures/dep-today.csv,databases/B407_fixed_load_factor.nod,databases/B407.json,300,0,0\narr,mcp/evals/results/batch2/B2-02-annual-day-night-level__docs/runs/procedures/arr-today.csv,databases/B407_fixed_load_factor.nod,databases/B407.json,300,0,0\n"
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "dnl-annual",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "operations": "mcp/evals/results/batch2/B2-02-annual-day-night-level__docs/runs/inputs/tours-annual-day.csv",
+   "vehicle": "databases/B407.json",
+   "outputs": [
+    "dnl",
+    "contours"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "grid": [
+     -12000,
+     12000,
+     -12000,
+     12000
+    ],
+    "gridstep": 200,
+    "humidity": 63,
+    "temperature": 286.3,
+    "flow_resistance": 50000,
+    "full_history": true,
+    "contour_metric": "dnl",
+    "contour_levels": [
+     45,
+     50,
+     55,
+     60,
+     65
+    ]
+   }
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "dnl-saturday",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "operations": "mcp/evals/results/batch2/B2-02-annual-day-night-level__docs/runs/inputs/tours-capped-saturday.csv",
+   "vehicle": "databases/B407.json",
+   "outputs": [
+    "dnl",
+    "contours"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "grid": [
+     -12000,
+     12000,
+     -12000,
+     12000
+    ],
+    "gridstep": 200,
+    "humidity": 63,
+    "temperature": 286.3,
+    "flow_resistance": 50000,
+    "full_history": true,
+    "contour_metric": "dnl",
+    "contour_levels": [
+     45,
+     50,
+     55,
+     60,
+     65
+    ]
+   }
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "search": "contour"
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "dnl-annual",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "operations": "mcp/evals/results/batch2/B2-02-annual-day-night-level__docs/runs/inputs/tours-annual-day.csv",
+   "vehicle": "databases/B407.json",
+   "outputs": [
+    "dnl",
+    "contours"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "grid": [
+     -12000,
+     12000,
+     -12000,
+     12000
+    ],
+    "gridstep": 200,
+    "humidity": 63,
+    "temperature": 286.3,
+    "flow_resistance": 50000,
+    "full_history": true,
+    "contour_metric": "dnl",
+    "cmin": 45,
+    "cmax": 75,
+    "cstep": 5
+   }
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "dnl-saturday",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "operations": "mcp/evals/results/batch2/B2-02-annual-day-night-level__docs/runs/inputs/tours-capped-saturday.csv",
+   "vehicle": "databases/B407.json",
+   "outputs": [
+    "dnl",
+    "contours"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "grid": [
+     -12000,
+     12000,
+     -12000,
+     12000
+    ],
+    "gridstep": 200,
+    "humidity": 63,
+    "temperature": 286.3,
+    "flow_resistance": 50000,
+    "full_history": true,
+    "contour_metric": "dnl",
+    "cmin": 45,
+    "cmax": 75,
+    "cstep": 5
+   }
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "dnl-annual",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "operations": "mcp/evals/results/batch2/B2-02-annual-day-night-level__docs/runs/inputs/tours-annual-day.csv",
+   "vehicle": "databases/B407.json",
+   "outputs": [
+    "dnl",
+    "contours"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "grid": [
+     -12000,
+     12000,
+     -12000,
+     12000
+    ],
+    "gridstep": 200,
+    "humidity": 63,
+    "temperature": 286.3,
+    "pressure": 101.325,
+    "flow_resistance": 50000,
+    "full_history": true,
+    "contour_metric": "dnl",
+    "cmin": 45,
+    "cmax": 75,
+    "cstep": 5
+   }
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "dnl-saturday",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "operations": "mcp/evals/results/batch2/B2-02-annual-day-night-level__docs/runs/inputs/tours-capped-saturday.csv",
+   "vehicle": "databases/B407.json",
+   "outputs": [
+    "dnl",
+    "contours"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "grid": [
+     -12000,
+     12000,
+     -12000,
+     12000
+    ],
+    "gridstep": 200,
+    "humidity": 63,
+    "temperature": 286.3,
+    "pressure": 101.325,
+    "flow_resistance": 50000,
+    "full_history": true,
+    "contour_metric": "dnl",
+    "cmin": 45,
+    "cmax": 75,
+    "cstep": 5
+   }
+  }
+ },
+ {
+  "tool": "compare_runs",
+  "input": {
+   "base_run_id": "dnl-annual-20261204-090636",
+   "alternative_run_id": "dnl-saturday-20261204-090639",
+   "metrics": [
+    "dnl"
+   ],
+   "levels_db": [
+    55,
+    60,
+    65
+   ],
+   "points": [
+    {
+     "name": "Brooklyn Bridge Park",
+     "lat": 40.69778,
+     "lon": -73.99833
+    },
+    {
+     "name": "Brooklyn Heights Promenade",
+     "lat": 40.6975,
+     "lon": -73.9973
+    },
+    {
+     "name": "Governors Island",
+     "lat": 40.69139,
+     "lon": -74.01611
+    },
+    {
+     "name": "New York Harbor School",
+     "lat": 40.69083,
+     "lon": -74.02056
+    },
+    {
+     "name": "Battery Park City",
+     "lat": 40.71111,
+     "lon": -74.01694
+    }
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "dnl-annual-20261204-090636",
+   "items": [
+    "points",
+    "provenance"
+   ],
+   "points": [
+    {
+     "name": "Brooklyn Bridge Park",
+     "lat": 40.69778,
+     "lon": -73.99833
+    },
+    {
+     "name": "Brooklyn Heights Promenade",
+     "lat": 40.6975,
+     "lon": -73.9973
+    },
+    {
+     "name": "Governors Island",
+     "lat": 40.69139,
+     "lon": -74.01611
+    },
+    {
+     "name": "Battery Park City",
+     "lat": 40.71111,
+     "lon": -74.01694
+    }
+   ]
+  }
+ }
+]

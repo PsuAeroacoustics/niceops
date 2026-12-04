@@ -1,0 +1,638 @@
+[
+ {
+  "tool": "get_scenario",
+  "input": {
+   "name": "downtown-manhattan-heliport"
+  }
+ },
+ {
+  "tool": "list_knowledge",
+  "input": {}
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "guide/analyst-guide"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "expert/source-data-and-procedures"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "expert/framing-and-comparing"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "expert/judgment-and-cost"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "guide/source-databases"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "guide/flight-limits-evidence"
+  }
+ },
+ {
+  "tool": "describe_database",
+  "input": {
+   "database": "databases/B407_fixed_load_factor.nod"
+  }
+ },
+ {
+  "tool": "search_knowledge",
+  "input": {
+   "query": "B407.*(descent|path angle|extend)"
+  }
+ },
+ {
+  "tool": "search_knowledge",
+  "input": {
+   "query": "extended"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "MANUAL",
+   "section": "Choosing spheres"
+  }
+ },
+ {
+  "tool": "search_knowledge",
+  "input": {
+   "query": "B407",
+   "doc": "FIDELITY"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "FIDELITY",
+   "section": "Shipped databases: approach scores per aircraft"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "search": "flow"
+  }
+ },
+ {
+  "tool": "list_data",
+  "input": {}
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "arr_6deg",
+   "procedure": {
+    "start": {
+     "lat": 40.68,
+     "lon": -74.04,
+     "alt_ft": 1000,
+     "speed_kt": 90,
+     "course_deg": 56,
+     "ground_alt_ft": 0
+    },
+    "segments": [
+     {
+      "type": "level",
+      "duration_s": 20
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "descent",
+      "angle_deg": 6,
+      "until_alt_ft": 230
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": -6
+     },
+     {
+      "type": "hover",
+      "duration_s": 10
+     }
+    ]
+   },
+   "end_at": {
+    "lat": 40.7012136,
+    "lon": -74.0090283
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "arr_15deg",
+   "procedure": {
+    "start": {
+     "lat": 40.68,
+     "lon": -74.04,
+     "alt_ft": 1000,
+     "speed_kt": 90,
+     "course_deg": 56,
+     "ground_alt_ft": 0
+    },
+    "segments": [
+     {
+      "type": "level",
+      "duration_s": 20
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "level",
+      "distance_ft": 5750
+     },
+     {
+      "type": "descent",
+      "angle_deg": 15,
+      "until_alt_ft": 545
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": -15
+     },
+     {
+      "type": "hover",
+      "duration_s": 10
+     }
+    ]
+   },
+   "end_at": {
+    "lat": 40.7012136,
+    "lon": -74.0090283
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "search_knowledge",
+  "input": {
+   "query": "observer file",
+   "doc": "MANUAL"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "MANUAL",
+   "section": "Observers"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "names": [
+    "frame_bearing",
+    "origin",
+    "ground_elevation"
+   ]
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "names": [
+    "temperature",
+    "humidity",
+    "pressure",
+    "units"
+   ]
+  }
+ },
+ {
+  "tool": "write_input_file",
+  "input": {
+   "kind": "observers",
+   "name": "dmh_places",
+   "content": "id,x_ft,y_ft,z_ft\n1,-1963,-3579,0\n2,-3197,-3783,0\n3,2966,-1251,0\n4,3244,-1353,0\n"
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "p6_grass",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-05-steep-approach-silent-database__expert/runs/procedures/arr_6deg.csv"
+   ],
+   "observers": "mcp/evals/results/batch2/B2-05-steep-approach-silent-database__expert/runs/inputs/dmh_places.csv",
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "temperature": 286.35,
+    "humidity": 63,
+    "pressure": 101.325,
+    "flow_resistance": 225
+   },
+   "outputs": [
+    "lamax",
+    "provenance"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "p15_grass",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-05-steep-approach-silent-database__expert/runs/procedures/arr_15deg.csv"
+   ],
+   "observers": "mcp/evals/results/batch2/B2-05-steep-approach-silent-database__expert/runs/inputs/dmh_places.csv",
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "temperature": 286.35,
+    "humidity": 63,
+    "pressure": 101.325,
+    "flow_resistance": 225
+   },
+   "outputs": [
+    "lamax",
+    "provenance"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "g6_grass",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-05-steep-approach-silent-database__expert/runs/procedures/arr_6deg.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "temperature": 286.35,
+    "humidity": 63,
+    "pressure": 101.325,
+    "flow_resistance": 225,
+    "grid": [
+     -17000,
+     9000,
+     -13000,
+     7000
+    ],
+    "gridstep": 200
+   }
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "g15_grass",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-05-steep-approach-silent-database__expert/runs/procedures/arr_15deg.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "temperature": 286.35,
+    "humidity": 63,
+    "pressure": 101.325,
+    "flow_resistance": 225,
+    "grid": [
+     -17000,
+     9000,
+     -13000,
+     7000
+    ],
+    "gridstep": 200
+   },
+   "outputs": [
+    "provenance"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "p6_grass",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-05-steep-approach-silent-database__expert/runs/procedures/arr_6deg.csv"
+   ],
+   "observers": "mcp/evals/results/batch2/B2-05-steep-approach-silent-database__expert/runs/inputs/dmh_places.csv",
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "temperature": 286.35,
+    "humidity": 63,
+    "pressure": 101.325,
+    "flow_resistance": 225,
+    "lamax_weighting": "slow"
+   },
+   "outputs": [
+    "lamax",
+    "provenance"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "p15_grass",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-05-steep-approach-silent-database__expert/runs/procedures/arr_15deg.csv"
+   ],
+   "observers": "mcp/evals/results/batch2/B2-05-steep-approach-silent-database__expert/runs/inputs/dmh_places.csv",
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "temperature": 286.35,
+    "humidity": 63,
+    "pressure": 101.325,
+    "flow_resistance": 225,
+    "lamax_weighting": "slow"
+   },
+   "outputs": [
+    "lamax",
+    "provenance"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "p6_hard",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-05-steep-approach-silent-database__expert/runs/procedures/arr_6deg.csv"
+   ],
+   "observers": "mcp/evals/results/batch2/B2-05-steep-approach-silent-database__expert/runs/inputs/dmh_places.csv",
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "temperature": 286.35,
+    "humidity": 63,
+    "pressure": 101.325,
+    "flow_resistance": 50000
+   }
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "p15_hard",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-05-steep-approach-silent-database__expert/runs/procedures/arr_15deg.csv"
+   ],
+   "observers": "mcp/evals/results/batch2/B2-05-steep-approach-silent-database__expert/runs/inputs/dmh_places.csv",
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "temperature": 286.35,
+    "humidity": 63,
+    "pressure": 101.325,
+    "flow_resistance": 50000
+   }
+  }
+ },
+ {
+  "tool": "compare_runs",
+  "input": {
+   "base_run_id": "p6_grass-20261204-100307",
+   "alternative_run_id": "p15_grass-20261204-100309"
+  }
+ },
+ {
+  "tool": "compare_runs",
+  "input": {
+   "base_run_id": "p6_hard-20261204-100311",
+   "alternative_run_id": "p15_hard-20261204-100313"
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "p15_grass-20261204-100309",
+   "items": [
+    "provenance",
+    "state",
+    "observers"
+   ],
+   "floor_db": 40
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "p6_grass-20261204-100307",
+   "items": [
+    "provenance",
+    "state",
+    "observers"
+   ],
+   "floor_db": 40
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "p6_hard-20261204-100311",
+   "items": [
+    "observers"
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "p15_hard-20261204-100313",
+   "items": [
+    "observers"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "as350_p15",
+   "database": "databases/AS350_fixed_load_factor.nod",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-05-steep-approach-silent-database__expert/runs/procedures/arr_15deg.csv"
+   ],
+   "observers": "mcp/evals/results/batch2/B2-05-steep-approach-silent-database__expert/runs/inputs/dmh_places.csv",
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "temperature": 286.35,
+    "humidity": 63,
+    "pressure": 101.325,
+    "flow_resistance": 225
+   },
+   "outputs": [
+    "provenance"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "as350_p6",
+   "database": "databases/AS350_fixed_load_factor.nod",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-05-steep-approach-silent-database__expert/runs/procedures/arr_6deg.csv"
+   ],
+   "observers": "mcp/evals/results/batch2/B2-05-steep-approach-silent-database__expert/runs/inputs/dmh_places.csv",
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "temperature": 286.35,
+    "humidity": 63,
+    "pressure": 101.325,
+    "flow_resistance": 225
+   },
+   "outputs": [
+    "provenance"
+   ]
+  }
+ },
+ {
+  "tool": "describe_database",
+  "input": {
+   "database": "databases/AS350_fixed_load_factor.nod"
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "p15_grass_aam",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-05-steep-approach-silent-database__expert/runs/procedures/arr_15deg.csv"
+   ],
+   "observers": "mcp/evals/results/batch2/B2-05-steep-approach-silent-database__expert/runs/inputs/dmh_places.csv",
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "temperature": 286.35,
+    "humidity": 63,
+    "pressure": 101.325,
+    "flow_resistance": 225,
+    "blend": "aam"
+   }
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "p6_grass_aam",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-05-steep-approach-silent-database__expert/runs/procedures/arr_6deg.csv"
+   ],
+   "observers": "mcp/evals/results/batch2/B2-05-steep-approach-silent-database__expert/runs/inputs/dmh_places.csv",
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "temperature": 286.35,
+    "humidity": 63,
+    "pressure": 101.325,
+    "flow_resistance": 225,
+    "blend": "aam"
+   }
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "p15_grass_aam-20261204-100405",
+   "items": [
+    "observers"
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "p6_grass_aam-20261204-100407",
+   "items": [
+    "observers"
+   ]
+  }
+ },
+ {
+  "tool": "compare_runs",
+  "input": {
+   "base_run_id": "g6_grass-20261204-100256",
+   "alternative_run_id": "g15_grass-20261204-100258",
+   "levels_db": [
+    70,
+    75,
+    80,
+    85
+   ]
+  }
+ }
+]

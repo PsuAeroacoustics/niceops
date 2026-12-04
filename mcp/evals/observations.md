@@ -60,3 +60,12 @@ model). Defects fixed after an observation say so; the observation stays.
 - **The guidance leaked a rubric answer.** The A1 expert session found the missing microphone
   partly by reading `guide/open-questions`, which describes that very defect. Knowledge written
   while building the cases can hand the agent their answers; such rubric items are discounted.
+
+## Batch 2 (held-out cases, all four tiers)
+
+- **Two sessions lost the network** (B2-03, B2-04 at the expert tier; `ENOTFOUND`) and were rerun;
+  the failed ones are kept as `_<case>__expert.network-failure`.
+- **The tier blinding leaked.** `blind.py` hid directory names, knowledge calls and transcripts, but
+  every copied `run.json` still named the original session directory, whose suffix is the tier.
+  The first grader noticed and reports grading without using it; this cannot be verified, so batch
+  2's grades are blinded in intent only. `blind.py` now rewrites those paths.

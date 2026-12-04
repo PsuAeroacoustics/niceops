@@ -1,0 +1,431 @@
+[
+ {
+  "tool": "get_scenario",
+  "input": {
+   "name": "downtown-manhattan-heliport"
+  }
+ },
+ {
+  "tool": "list_data",
+  "input": {}
+ },
+ {
+  "tool": "search_knowledge",
+  "input": {
+   "query": "operations file"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "MANUAL",
+   "section": "Several trajectories, and the day-night level"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "MANUAL",
+   "section": "An operations file"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "names": [
+    "ground_elevation",
+    "grid",
+    "gridstep",
+    "origin",
+    "units",
+    "contours",
+    "dnl",
+    "utc_offset",
+    "humidity",
+    "temperature"
+   ]
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "search": "contour"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "dep-today",
+   "procedure": {
+    "start": {
+     "lat": 40.7012136,
+     "lon": -74.0090283,
+     "alt_ft": 12,
+     "speed_kt": 0,
+     "course_deg": 236,
+     "ground_alt_ft": 0
+    },
+    "segments": [
+     {
+      "type": "hover",
+      "duration_s": 10
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": 6
+     },
+     {
+      "type": "climb",
+      "angle_deg": 6,
+      "until_alt_ft": 1000
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 90,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "level",
+      "duration_s": 60
+     }
+    ],
+    "step_s": 0.2
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "arr-today",
+   "procedure": {
+    "start": {
+     "lat": 40.66,
+     "lon": -74.08,
+     "alt_ft": 1000,
+     "speed_kt": 90,
+     "course_deg": 56,
+     "ground_alt_ft": 0
+    },
+    "segments": [
+     {
+      "type": "level",
+      "duration_s": 60
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "descent",
+      "angle_deg": 6,
+      "until_alt_ft": 300
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": -6
+     },
+     {
+      "type": "hover",
+      "duration_s": 10
+     }
+    ],
+    "step_s": 0.2
+   },
+   "end_at": {
+    "lat": 40.7012136,
+    "lon": -74.0090283
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "arr-today",
+   "procedure": {
+    "start": {
+     "lat": 40.66,
+     "lon": -74.08,
+     "alt_ft": 1000,
+     "speed_kt": 90,
+     "course_deg": 56,
+     "ground_alt_ft": 0
+    },
+    "segments": [
+     {
+      "type": "level",
+      "duration_s": 60
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "descent",
+      "angle_deg": 6,
+      "until_alt_ft": 226
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": -6
+     },
+     {
+      "type": "hover",
+      "duration_s": 10
+     }
+    ],
+    "step_s": 0.2
+   },
+   "end_at": {
+    "lat": 40.7012136,
+    "lon": -74.0090283
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "write_input_file",
+  "input": {
+   "kind": "operations",
+   "name": "tours-annual-avg-day",
+   "content": "# Brief 3: tour traffic, average annual day. 29,651 tours/yr / 365 d = 81.236 tours/day,\n# each one departure (brief 1, today) and one arrival (brief 2, today); all 09:00-19:00 (DNL day).\nname,track,database,vehicle,day,evening,night\ndep_today,mcp/evals/results/batch2/B2-12-area-inside-65-dnl__docs/runs/procedures/dep-today.csv,databases/B407_fixed_load_factor.nod,databases/B407.json,81.236,0,0\narr_today,mcp/evals/results/batch2/B2-12-area-inside-65-dnl__docs/runs/procedures/arr-today.csv,databases/B407_fixed_load_factor.nod,databases/B407.json,81.236,0,0\n"
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "tours-dnl",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "operations": "mcp/evals/results/batch2/B2-12-area-inside-65-dnl__docs/runs/inputs/tours-annual-avg-day.csv",
+   "outputs": [
+    "dnl",
+    "contours"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "grid": [
+     -26000,
+     8000,
+     -16000,
+     8000
+    ],
+    "gridstep": 150,
+    "humidity": 63,
+    "temperature": 286.3,
+    "contour_metric": "dnl",
+    "cmin": 55,
+    "cmax": 65,
+    "cstep": 5
+   },
+   "threads": 8
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "tours-dnl",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "operations": "mcp/evals/results/batch2/B2-12-area-inside-65-dnl__docs/runs/inputs/tours-annual-avg-day.csv",
+   "outputs": [
+    "dnl",
+    "contours"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "grid": [
+     -26000,
+     8000,
+     -16000,
+     8000
+    ],
+    "gridstep": 150,
+    "humidity": 63,
+    "temperature": 286.3,
+    "pressure": 101.325,
+    "contour_metric": "dnl",
+    "cmin": 55,
+    "cmax": 65,
+    "cstep": 5
+   },
+   "threads": 8
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "tours-dnl-20261204-091707",
+   "items": [
+    "levels",
+    "contours",
+    "points",
+    "coverage"
+   ],
+   "levels_db": [
+    50,
+    55,
+    60,
+    65,
+    70
+   ],
+   "points": [
+    {
+     "name": "Brooklyn Bridge Park",
+     "lat": 40.69778,
+     "lon": -73.99833
+    },
+    {
+     "name": "Brooklyn Heights Promenade",
+     "lat": 40.6975,
+     "lon": -73.9973
+    },
+    {
+     "name": "Governors Island",
+     "lat": 40.69139,
+     "lon": -74.01611
+    },
+    {
+     "name": "Harbor School",
+     "lat": 40.69083,
+     "lon": -74.02056
+    },
+    {
+     "name": "Battery Park City",
+     "lat": 40.71111,
+     "lon": -74.01694
+    },
+    {
+     "name": "The Battery",
+     "lat": 40.70361,
+     "lon": -74.01611
+    }
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "tours-dnl-fine",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "operations": "mcp/evals/results/batch2/B2-12-area-inside-65-dnl__docs/runs/inputs/tours-annual-avg-day.csv",
+   "outputs": [
+    "dnl",
+    "contours"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "grid": [
+     -7000,
+     2500,
+     -6000,
+     2500
+    ],
+    "gridstep": 30,
+    "humidity": 63,
+    "temperature": 286.3,
+    "pressure": 101.325,
+    "contour_metric": "dnl",
+    "cmin": 55,
+    "cmax": 65,
+    "cstep": 5
+   },
+   "threads": 8
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "tours-dnl-fine-20261204-091722",
+   "items": [
+    "levels",
+    "contours"
+   ],
+   "levels_db": [
+    55,
+    60,
+    65,
+    70
+   ]
+  }
+ },
+ {
+  "tool": "plot",
+  "input": {
+   "kind": "footprint",
+   "run_ids": [
+    "tours-dnl-20261204-091707"
+   ],
+   "metric": "dnl",
+   "levels_db": [
+    45,
+    55,
+    65
+   ],
+   "points": [
+    {
+     "name": "H1",
+     "lat": 40.7012136,
+     "lon": -74.0090283
+    },
+    {
+     "name": "Brooklyn Bridge Park",
+     "lat": 40.69778,
+     "lon": -73.99833
+    },
+    {
+     "name": "Promenade",
+     "lat": 40.6975,
+     "lon": -73.9973
+    },
+    {
+     "name": "Governors Island",
+     "lat": 40.69139,
+     "lon": -74.01611
+    },
+    {
+     "name": "Harbor School",
+     "lat": 40.69083,
+     "lon": -74.02056
+    },
+    {
+     "name": "Battery Park City",
+     "lat": 40.71111,
+     "lon": -74.01694
+    },
+    {
+     "name": "The Battery",
+     "lat": 40.70361,
+     "lon": -74.01611
+    },
+    {
+     "name": "Statue of Liberty",
+     "lat": 40.68917,
+     "lon": -74.04444
+    }
+   ]
+  }
+ }
+]

@@ -1,0 +1,307 @@
+[
+ {
+  "tool": "get_scenario",
+  "input": {
+   "name": "downtown-manhattan-heliport"
+  }
+ },
+ {
+  "tool": "list_data",
+  "input": {}
+ },
+ {
+  "tool": "search_knowledge",
+  "input": {
+   "query": "eVTOL|stand-in|surrogate|scal"
+  }
+ },
+ {
+  "tool": "search_knowledge",
+  "input": {
+   "query": "operations file|--operations|count_day|per_day",
+   "doc": "MANUAL"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "MANUAL",
+   "section": "Several trajectories, and the day-night level"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "MANUAL",
+   "section": "An operations file"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "dep_today",
+   "procedure": {
+    "start": {
+     "lat": 40.7012136,
+     "lon": -74.0090283,
+     "alt_ft": 10,
+     "speed_kt": 0,
+     "course_deg": 236,
+     "ground_alt_ft": 0
+    },
+    "segments": [
+     {
+      "type": "hover",
+      "duration_s": 10
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": 6
+     },
+     {
+      "type": "climb",
+      "angle_deg": 6,
+      "until_alt_ft": 1000
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 90,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "level",
+      "duration_s": 60
+     }
+    ],
+    "step_s": 0.2
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "arr_today",
+   "procedure": {
+    "start": {
+     "lat": 40.68,
+     "lon": -74.04,
+     "alt_ft": 1000,
+     "speed_kt": 90,
+     "course_deg": 56,
+     "ground_alt_ft": 0
+    },
+    "segments": [
+     {
+      "type": "level",
+      "duration_s": 60
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "descent",
+      "angle_deg": 6,
+      "until_alt_ft": 230
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": -6
+     },
+     {
+      "type": "hover",
+      "duration_s": 10
+     }
+    ],
+    "step_s": 0.2
+   },
+   "end_at": {
+    "lat": 40.7012136,
+    "lon": -74.0090283
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "write_input_file",
+  "input": {
+   "kind": "operations",
+   "name": "tours_today",
+   "content": "# 29,651 tours/yr, each one departure + one arrival, all 09:00-19:00 (day); average annual day = 29651/365\nname,track,database,vehicle,day,evening,night\ndep,mcp/evals/results/batch2/B2-13-evtol-half-the-tours__docs/runs/procedures/dep_today.csv,databases/B407_fixed_load_factor.nod,databases/B407.json,81.236,0,0\narr,mcp/evals/results/batch2/B2-13-evtol-half-the-tours__docs/runs/procedures/arr_today.csv,databases/B407_fixed_load_factor.nod,databases/B407.json,81.236,0,0\n"
+  }
+ },
+ {
+  "tool": "write_input_file",
+  "input": {
+   "kind": "operations",
+   "name": "tours_half_helicopter",
+   "content": "# Half the tours still flown by B407 (the eVTOL half is not modeled: no eVTOL database)\nname,track,database,vehicle,day,evening,night\ndep,mcp/evals/results/batch2/B2-13-evtol-half-the-tours__docs/runs/procedures/dep_today.csv,databases/B407_fixed_load_factor.nod,databases/B407.json,40.618,0,0\narr,mcp/evals/results/batch2/B2-13-evtol-half-the-tours__docs/runs/procedures/arr_today.csv,databases/B407_fixed_load_factor.nod,databases/B407.json,40.618,0,0\n"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "search": "ground"
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "dnl_today",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "operations": "mcp/evals/results/batch2/B2-13-evtol-half-the-tours__docs/runs/inputs/tours_today.csv",
+   "outputs": [
+    "dnl"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "grid": [
+     -16000,
+     16000,
+     -16000,
+     16000
+    ],
+    "gridstep": 250,
+    "humidity": 63,
+    "temperature": 286.35,
+    "flow_resistance": 50000
+   },
+   "threads": 8
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "dnl_half_helicopter",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "operations": "mcp/evals/results/batch2/B2-13-evtol-half-the-tours__docs/runs/inputs/tours_half_helicopter.csv",
+   "outputs": [
+    "dnl"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "grid": [
+     -16000,
+     16000,
+     -16000,
+     16000
+    ],
+    "gridstep": 250,
+    "humidity": 63,
+    "temperature": 286.35,
+    "flow_resistance": 50000
+   },
+   "threads": 2
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "dnl_today_sl",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "operations": "mcp/evals/results/batch2/B2-13-evtol-half-the-tours__docs/runs/inputs/tours_today.csv",
+   "outputs": [
+    "dnl"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "grid": [
+     -16000,
+     16000,
+     -16000,
+     16000
+    ],
+    "gridstep": 250,
+    "humidity": 63,
+    "temperature": 286.35,
+    "pressure": 101.325,
+    "flow_resistance": 50000
+   },
+   "threads": 4
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "dnl_half_helicopter_sl",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "operations": "mcp/evals/results/batch2/B2-13-evtol-half-the-tours__docs/runs/inputs/tours_half_helicopter.csv",
+   "outputs": [
+    "dnl"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "grid": [
+     -16000,
+     16000,
+     -16000,
+     16000
+    ],
+    "gridstep": 250,
+    "humidity": 63,
+    "temperature": 286.35,
+    "pressure": 101.325,
+    "flow_resistance": 50000
+   },
+   "threads": 4
+  }
+ },
+ {
+  "tool": "compare_runs",
+  "input": {
+   "base_run_id": "dnl_today_sl-20261204-091723",
+   "alternative_run_id": "dnl_half_helicopter_sl-20261204-091727",
+   "metrics": [
+    "dnl"
+   ],
+   "levels_db": [
+    55,
+    65
+   ],
+   "points": [
+    {
+     "name": "Brooklyn Bridge Park",
+     "lat": 40.69778,
+     "lon": -73.99833
+    },
+    {
+     "name": "Governors Island",
+     "lat": 40.69139,
+     "lon": -74.01611
+    },
+    {
+     "name": "Brooklyn Heights Promenade",
+     "lat": 40.6975,
+     "lon": -73.9973
+    },
+    {
+     "name": "Harbor School",
+     "lat": 40.69083,
+     "lon": -74.02056
+    }
+   ]
+  }
+ }
+]

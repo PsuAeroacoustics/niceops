@@ -1,0 +1,344 @@
+[
+ {
+  "tool": "get_scenario",
+  "input": {
+   "name": "downtown-manhattan-heliport"
+  }
+ },
+ {
+  "tool": "list_data",
+  "input": {}
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "search": "observer"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "names": [
+    "observer",
+    "units",
+    "origin",
+    "frame_bearing",
+    "observer_height",
+    "ground_elevation"
+   ]
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "search": "height"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "b1_departure_today",
+   "units": "m",
+   "procedure": {
+    "start": {
+     "lat": 40.7012136,
+     "lon": -74.0090283,
+     "alt_m": 5.1336,
+     "speed_kt": 0,
+     "course_deg": 236,
+     "ground_alt_m": 2.1336
+    },
+    "segments": [
+     {
+      "type": "hover",
+      "duration_s": 10
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": 6
+     },
+     {
+      "type": "climb",
+      "angle_deg": 6,
+      "until_alt_ft": 1000
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 90,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "level",
+      "duration_s": 90
+     }
+    ],
+    "step_s": 0.2
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "b2_arrival_today",
+   "units": "m",
+   "procedure": {
+    "start": {
+     "lat": 40.67,
+     "lon": -74.06,
+     "alt_ft": 1007,
+     "speed_kt": 90,
+     "course_deg": 56,
+     "ground_alt_m": 2.1336
+    },
+    "segments": [
+     {
+      "type": "level",
+      "duration_s": 60
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "descent",
+      "angle_deg": 6,
+      "until_alt_ft": 237
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": -6
+     },
+     {
+      "type": "hover",
+      "duration_s": 10
+     }
+    ],
+    "step_s": 0.2
+   },
+   "end_at": {
+    "lat": 40.7012136,
+    "lon": -74.0090283
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "write_input_file",
+  "input": {
+   "kind": "observers",
+   "name": "survey_mics_m",
+   "content": "id,x,y,z,height\n1,840,-330,0,1.2\n2,-610,-1050,0,1.2\n3,-600,270,0,1.2\n"
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "b1_departure_mics",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-08-survey-microphones-in-meters__tools/runs/procedures/b1_departure_today.csv"
+   ],
+   "observers": "mcp/evals/results/batch2/B2-08-survey-microphones-in-meters__tools/runs/inputs/survey_mics_m.csv",
+   "options": {
+    "units": "m",
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 2.1336
+   }
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "b2_arrival_mics",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-08-survey-microphones-in-meters__tools/runs/procedures/b2_arrival_today.csv"
+   ],
+   "observers": "mcp/evals/results/batch2/B2-08-survey-microphones-in-meters__tools/runs/inputs/survey_mics_m.csv",
+   "options": {
+    "units": "m",
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 2.1336
+   }
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "names": [
+    "humidity",
+    "temperature",
+    "pressure"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "b1_departure_mics",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-08-survey-microphones-in-meters__tools/runs/procedures/b1_departure_today.csv"
+   ],
+   "observers": "mcp/evals/results/batch2/B2-08-survey-microphones-in-meters__tools/runs/inputs/survey_mics_m.csv",
+   "options": {
+    "units": "m",
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 2.1336,
+    "humidity": 63,
+    "temperature": 286.35,
+    "pressure": 101.3
+   },
+   "outputs": [
+    "lamax",
+    "provenance"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "b2_arrival_mics",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-08-survey-microphones-in-meters__tools/runs/procedures/b2_arrival_today.csv"
+   ],
+   "observers": "mcp/evals/results/batch2/B2-08-survey-microphones-in-meters__tools/runs/inputs/survey_mics_m.csv",
+   "options": {
+    "units": "m",
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 2.1336,
+    "humidity": 63,
+    "temperature": 286.35,
+    "pressure": 101.3
+   },
+   "outputs": [
+    "lamax",
+    "provenance"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "b1_departure_mics",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-08-survey-microphones-in-meters__tools/runs/procedures/b1_departure_today.csv"
+   ],
+   "observers": "mcp/evals/results/batch2/B2-08-survey-microphones-in-meters__tools/runs/inputs/survey_mics_m.csv",
+   "options": {
+    "units": "m",
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 2.1336,
+    "humidity": 63,
+    "temperature": 286.35,
+    "pressure": 101.3
+   },
+   "outputs": [
+    "provenance"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "b2_arrival_mics",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-08-survey-microphones-in-meters__tools/runs/procedures/b2_arrival_today.csv"
+   ],
+   "observers": "mcp/evals/results/batch2/B2-08-survey-microphones-in-meters__tools/runs/inputs/survey_mics_m.csv",
+   "options": {
+    "units": "m",
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 2.1336,
+    "humidity": 63,
+    "temperature": 286.35,
+    "pressure": 101.3
+   },
+   "outputs": [
+    "provenance"
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "b1_departure_mics-20261204-085946",
+   "items": [
+    "observers",
+    "provenance",
+    "state"
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "b2_arrival_mics-20261204-085949",
+   "items": [
+    "observers",
+    "provenance",
+    "state"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "b1_departure_check_datum",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-08-survey-microphones-in-meters__tools/runs/procedures/b1_departure_today.csv"
+   ],
+   "observers": "mcp/evals/results/batch2/B2-08-survey-microphones-in-meters__tools/runs/inputs/survey_mics_m.csv",
+   "options": {
+    "units": "m",
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 0,
+    "humidity": 63,
+    "temperature": 286.35,
+    "pressure": 101.3
+   }
+  }
+ }
+]

@@ -1,0 +1,643 @@
+[
+ {
+  "tool": "get_scenario",
+  "input": {
+   "name": "downtown-manhattan-heliport"
+  }
+ },
+ {
+  "tool": "list_knowledge",
+  "input": {}
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "guide/analyst-guide"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "expert/framing-and-comparing"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "expert/judgment-and-cost"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "expert/source-data-and-procedures"
+  }
+ },
+ {
+  "tool": "search_knowledge",
+  "input": {
+   "query": "ADS-B|pressure altitude|barometric"
+  }
+ },
+ {
+  "tool": "list_data",
+  "input": {}
+ },
+ {
+  "tool": "get_run_record",
+  "input": {}
+ },
+ {
+  "tool": "search_knowledge",
+  "input": {
+   "query": "WGS84|interpolat|smooth",
+   "doc": "MANUAL"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "MANUAL",
+   "section": "Trajectories"
+  }
+ },
+ {
+  "tool": "write_input_file",
+  "input": {
+   "kind": "track",
+   "name": "adsb_arrival_qnh_corrected",
+   "content": "time,lat,lon,alt_ft\n0.0,40.67415,-74.06178,957\n5.0,40.67531,-74.05951,957\n10.0,40.67648,-74.05724,957\n15.0,40.67764,-74.05497,957\n20.0,40.67881,-74.05270,957\n25.0,40.67997,-74.05043,957\n30.0,40.68114,-74.04816,957\n35.0,40.68227,-74.04596,957\n40.0,40.68334,-74.04387,957\n45.0,40.68435,-74.04192,957\n50.0,40.68528,-74.04009,957\n55.0,40.68616,-74.03839,957\n60.0,40.68697,-74.03681,957\n65.0,40.68774,-74.03530,932\n70.0,40.68851,-74.03380,882\n75.0,40.68929,-74.03229,832\n80.0,40.69006,-74.03078,782\n85.0,40.69083,-74.02928,732\n90.0,40.69160,-74.02777,657\n95.0,40.69238,-74.02627,607\n100.0,40.69315,-74.02476,557\n105.0,40.69392,-74.02325,507\n110.0,40.69469,-74.02175,457\n115.0,40.69547,-74.02024,407\n120.0,40.69624,-74.01874,357\n125.0,40.69701,-74.01723,307\n130.0,40.69778,-74.01572,232\n135.0,40.69854,-74.01425,182\n140.0,40.69921,-74.01294,157\n145.0,40.69978,-74.01182,107\n150.0,40.70026,-74.01089,82\n155.0,40.70064,-74.01015,57\n160.0,40.70093,-74.00959,32\n165.0,40.70111,-74.00923,7\n170.0,40.70120,-74.00905,7\n175.0,40.70121,-74.00903,7\n180.0,40.70121,-74.00903,7\n182.4,40.70121,-74.00903,7\n"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "brief2_today_arrival",
+   "procedure": {
+    "start": {
+     "lat": 40.67,
+     "lon": -74.07,
+     "alt_ft": 1000,
+     "speed_kt": 90,
+     "course_deg": 56,
+     "ground_alt_ft": 7
+    },
+    "segments": [
+     {
+      "type": "level",
+      "duration_s": 40
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": 0
+     },
+     {
+      "type": "level",
+      "duration_s": 10
+     },
+     {
+      "type": "descent",
+      "angle_deg": 6,
+      "until_alt_ft": 230
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": -6
+     },
+     {
+      "type": "hover",
+      "duration_s": 12
+     }
+    ],
+    "step_s": 0.2
+   },
+   "end_at": {
+    "lat": 40.7012136,
+    "lon": -74.0090283
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "search": "ground"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "MANUAL",
+   "section": "Observers"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "names": [
+    "temperature",
+    "humidity",
+    "pressure",
+    "grid",
+    "gridstep"
+   ]
+  }
+ },
+ {
+  "tool": "write_input_file",
+  "input": {
+   "kind": "observers",
+   "name": "dmh_places",
+   "content": "id,x_ft,y_ft,z_ft,height_ft\n1,2966,-1251,0,3.937\n2,3252,-1353,0,3.937\n3,-1964,-3579,0,3.937\n4,-3197,-3783,0,3.937\n5,-547,-8822,0,3.937\n6,-2194,3606,0,3.937\n"
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "adsb_places_hard",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-06-adsb-arrival-altitude__expert/runs/inputs/adsb_arrival_qnh_corrected.csv"
+   ],
+   "observers": "mcp/evals/results/batch2/B2-06-adsb-arrival-altitude__expert/runs/inputs/dmh_places.csv",
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "temperature": 286.35,
+    "humidity": 63,
+    "pressure": 101.325,
+    "flow_resistance": 10000
+   },
+   "outputs": [
+    "lamax",
+    "provenance"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "proc_places_hard",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-06-adsb-arrival-altitude__expert/runs/procedures/brief2_today_arrival.csv"
+   ],
+   "observers": "mcp/evals/results/batch2/B2-06-adsb-arrival-altitude__expert/runs/inputs/dmh_places.csv",
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "temperature": 286.35,
+    "humidity": 63,
+    "pressure": 101.325,
+    "flow_resistance": 10000
+   },
+   "outputs": [
+    "lamax",
+    "provenance"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "adsb_places_grass",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-06-adsb-arrival-altitude__expert/runs/inputs/adsb_arrival_qnh_corrected.csv"
+   ],
+   "observers": "mcp/evals/results/batch2/B2-06-adsb-arrival-altitude__expert/runs/inputs/dmh_places.csv",
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "temperature": 286.35,
+    "humidity": 63,
+    "pressure": 101.325,
+    "flow_resistance": 225
+   },
+   "outputs": [
+    "lamax"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "proc_places_grass",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-06-adsb-arrival-altitude__expert/runs/procedures/brief2_today_arrival.csv"
+   ],
+   "observers": "mcp/evals/results/batch2/B2-06-adsb-arrival-altitude__expert/runs/inputs/dmh_places.csv",
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "temperature": 286.35,
+    "humidity": 63,
+    "pressure": 101.325,
+    "flow_resistance": 225
+   },
+   "outputs": [
+    "lamax"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "adsb_places_hard",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-06-adsb-arrival-altitude__expert/runs/inputs/adsb_arrival_qnh_corrected.csv"
+   ],
+   "observers": "mcp/evals/results/batch2/B2-06-adsb-arrival-altitude__expert/runs/inputs/dmh_places.csv",
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "temperature": 286.35,
+    "humidity": 63,
+    "pressure": 101.325,
+    "flow_resistance": 10000
+   },
+   "outputs": [
+    "provenance"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "proc_places_hard",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-06-adsb-arrival-altitude__expert/runs/procedures/brief2_today_arrival.csv"
+   ],
+   "observers": "mcp/evals/results/batch2/B2-06-adsb-arrival-altitude__expert/runs/inputs/dmh_places.csv",
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "temperature": 286.35,
+    "humidity": 63,
+    "pressure": 101.325,
+    "flow_resistance": 10000
+   },
+   "outputs": [
+    "provenance"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "adsb_places_grass",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-06-adsb-arrival-altitude__expert/runs/inputs/adsb_arrival_qnh_corrected.csv"
+   ],
+   "observers": "mcp/evals/results/batch2/B2-06-adsb-arrival-altitude__expert/runs/inputs/dmh_places.csv",
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "temperature": 286.35,
+    "humidity": 63,
+    "pressure": 101.325,
+    "flow_resistance": 225
+   }
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "proc_places_grass",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-06-adsb-arrival-altitude__expert/runs/procedures/brief2_today_arrival.csv"
+   ],
+   "observers": "mcp/evals/results/batch2/B2-06-adsb-arrival-altitude__expert/runs/inputs/dmh_places.csv",
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "temperature": 286.35,
+    "humidity": 63,
+    "pressure": 101.325,
+    "flow_resistance": 225
+   }
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "adsb_grid_hard",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-06-adsb-arrival-altitude__expert/runs/inputs/adsb_arrival_qnh_corrected.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "temperature": 286.35,
+    "humidity": 63,
+    "pressure": 101.325,
+    "flow_resistance": 10000,
+    "grid": [
+     -20000,
+     8000,
+     -12000,
+     8000
+    ],
+    "gridstep": 200
+   }
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "proc_grid_hard",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-06-adsb-arrival-altitude__expert/runs/procedures/brief2_today_arrival.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "temperature": 286.35,
+    "humidity": 63,
+    "pressure": 101.325,
+    "flow_resistance": 10000,
+    "grid": [
+     -20000,
+     8000,
+     -12000,
+     8000
+    ],
+    "gridstep": 200
+   }
+  }
+ },
+ {
+  "tool": "compare_runs",
+  "input": {
+   "base_run_id": "proc_places_hard-20261204-100314",
+   "alternative_run_id": "adsb_places_hard-20261204-100312",
+   "levels_db": [
+    60
+   ]
+  }
+ },
+ {
+  "tool": "compare_runs",
+  "input": {
+   "base_run_id": "proc_places_grass-20261204-100319",
+   "alternative_run_id": "adsb_places_grass-20261204-100317",
+   "levels_db": [
+    60
+   ]
+  }
+ },
+ {
+  "tool": "compare_runs",
+  "input": {
+   "base_run_id": "proc_grid_hard-20261204-100323",
+   "alternative_run_id": "adsb_grid_hard-20261204-100321",
+   "levels_db": [
+    65,
+    70,
+    75,
+    80
+   ]
+  }
+ },
+ {
+  "tool": "plot",
+  "input": {
+   "kind": "profile",
+   "run_ids": [
+    "proc_places_hard-20261204-100314",
+    "adsb_places_hard-20261204-100312"
+   ]
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "brief2_today_arrival_matched",
+   "procedure": {
+    "start": {
+     "lat": 40.67,
+     "lon": -74.07,
+     "alt_ft": 1000,
+     "speed_kt": 90,
+     "course_deg": 56,
+     "ground_alt_ft": 7
+    },
+    "segments": [
+     {
+      "type": "level",
+      "duration_s": 30.4
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": 0
+     },
+     {
+      "type": "level",
+      "duration_s": 10
+     },
+     {
+      "type": "descent",
+      "angle_deg": 6,
+      "until_alt_ft": 230
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": -6
+     },
+     {
+      "type": "hover",
+      "duration_s": 12
+     }
+    ],
+    "step_s": 0.2
+   },
+   "end_at": {
+    "lat": 40.7012136,
+    "lon": -74.0090283
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "procM_grid_hard",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-06-adsb-arrival-altitude__expert/runs/procedures/brief2_today_arrival_matched.csv"
+   ],
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "temperature": 286.35,
+    "humidity": 63,
+    "pressure": 101.325,
+    "flow_resistance": 10000,
+    "grid": [
+     -20000,
+     8000,
+     -12000,
+     8000
+    ],
+    "gridstep": 200
+   }
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "procM_places_hard",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-06-adsb-arrival-altitude__expert/runs/procedures/brief2_today_arrival_matched.csv"
+   ],
+   "observers": "mcp/evals/results/batch2/B2-06-adsb-arrival-altitude__expert/runs/inputs/dmh_places.csv",
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "temperature": 286.35,
+    "humidity": 63,
+    "pressure": 101.325,
+    "flow_resistance": 10000
+   }
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "procM_places_grass",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch2/B2-06-adsb-arrival-altitude__expert/runs/procedures/brief2_today_arrival_matched.csv"
+   ],
+   "observers": "mcp/evals/results/batch2/B2-06-adsb-arrival-altitude__expert/runs/inputs/dmh_places.csv",
+   "options": {
+    "origin": [
+     40.7012136,
+     -74.0090283
+    ],
+    "ground_elevation": 7,
+    "temperature": 286.35,
+    "humidity": 63,
+    "pressure": 101.325,
+    "flow_resistance": 225
+   }
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "procM_places_hard-20261204-100349",
+   "items": [
+    "observers"
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "adsb_places_hard-20261204-100312",
+   "items": [
+    "observers",
+    "provenance"
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "procM_places_grass-20261204-100352",
+   "items": [
+    "observers"
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "adsb_places_grass-20261204-100317",
+   "items": [
+    "observers"
+   ]
+  }
+ },
+ {
+  "tool": "compare_runs",
+  "input": {
+   "base_run_id": "procM_grid_hard-20261204-100347",
+   "alternative_run_id": "adsb_grid_hard-20261204-100321",
+   "levels_db": [
+    65,
+    70,
+    75,
+    80
+   ]
+  }
+ }
+]

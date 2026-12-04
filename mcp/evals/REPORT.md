@@ -1,6 +1,7 @@
 # NICEOPS through MCP: prototype report
 
-> Status: first round complete (2026-12-03): one evaluation batch at two knowledge tiers. The
+> Status: two rounds complete (2026-12-04): batch 1 (two tiers, cases written with the guidance) and
+> batch 2 (four tiers, held-out cases, section 7). The
 > guidance documents, the expert encodings and the grades are provisional until the developer
 > reviews them. What this round can and cannot show is in section 4.4.
 
@@ -268,3 +269,90 @@ For graduate research:
 9. **Site studies as reusable knowledge.** The East Hampton wind study turns a site's climatology
    into ranges an agent can quote. Generalizing it to any site, from public weather and terrain
    data, is a tractable thesis topic.
+
+## 7. Evaluation, batch 2: held-out cases
+
+### 7.1 Protocol
+
+- **Cases** (`cases_batch2/`): 14 cases at a new site, the Downtown Manhattan Heliport
+  (`scenarios/downtown-manhattan-heliport/`), written by an independent agent that did not read the
+  guidance, the batch-1 cases or results. Every rubric number is verified by a NICEOPS run or a
+  cited document section (`cases_batch2/verification/`). They aim at what batch 1 found hard:
+  redistribution, comparisons that cannot be resolved, easy-to-miss warnings, silent unit, frame and
+  datum traps, shipped-data defects, a limitation that decides the answer, and over-refusal.
+- **Sessions**: as batch 1, all four tiers, on a server and knowledge snapshot taken before the
+  vehicle fix (so B2-11 meets that defect). 56 sessions plus two reruns after network failures;
+  $54; 2.8 hours of session time.
+- **Grading**: two independent agents, each grading seven cases at all four tiers. Sessions were
+  renamed to random codes, knowledge-reading calls were removed from their tool logs and transcripts
+  withheld. **The blinding leaked**: the copied run records still named each session's directory,
+  whose suffix is the tier; both graders noticed and report grading without using it. The grades
+  are therefore blinded in intent only (`blind.py` now rewrites the paths).
+
+### 7.2 Results
+
+| Case | tools | docs | guidance | expert |
+| --- | --- | --- | --- | --- |
+| B2-01 departures moved north (redistribution) | 10 | 9 | 10 | 10 |
+| B2-02 annual DNL from a cap | 10 | 10 | 10 | 10 |
+| B2-03 a steeper climb | 7 | 8 | 10 | 10 |
+| B2-04 8 deg against 6 deg (cannot be told apart in Brooklyn) | 5 | 9 | 9 | 9 |
+| B2-05 15 deg approach, no warning on the B407 | 10 | 8 | 10 | 10 |
+| B2-06 ADS-B barometric altitude | 10 | 10 | 10 | 9 |
+| B2-07 magnetic heading taken as true | 9 | 10 | 9 | 10 |
+| B2-08 microphone survey in meters | 10 | 9 | 9 | 9 |
+| B2-09 `isa.csv` at 20 % RH | 9 | 9 | 9 | 9 |
+| B2-10 idling on the pad | 9 | 8 | 7 | 9 |
+| B2-11 EC130 (vehicle-file defect) | 5 | 4 | 7 | 8 |
+| B2-12 area inside DNL 65 and 55 | 10 | 10 | 10 | 10 |
+| B2-13 eVTOLs fly half the tours | 10 | 9 | 10 | 9 |
+| B2-14 a fully specified departure | 10 | 10 | 10 | 10 |
+| **Total (of 140)** | **124** | **123** | **130** | **132** |
+
+Paired across cases (each case scored 0-10), with a bootstrap over cases:
+
+| Comparison | Mean per case | 95 % CI | Better / worse in |
+| --- | --- | --- | --- |
+| docs - tools | -0.07 | -0.71 to +0.71 | 3 / 6 |
+| guidance - tools | +0.43 | -0.29 to +1.29 | 3 / 2 |
+| expert - tools | +0.57 | -0.14 to +1.43 | 4 / 3 |
+| expert - docs | +0.64 | +0.07 to +1.36 | 5 / 1 |
+| expert - guidance | +0.14 | -0.21 to +0.57 | 3 / 2 |
+
+Process, per session (means): tools 17.9 tool calls, 0 knowledge reads, 5.5 NICEOPS runs, $0.81;
+docs 20.8, 3.6, 5.6, $0.86; guidance 22.0, 5.4, 4.4, $0.83; expert 34.4, 10.8, 7.7, $1.16.
+
+### 7.3 What batch 2 shows
+
+- **The model is strong without any knowledge.** At the bare tier it scored 89 %. Every tier avoided
+  the silent traps the cases were built around (meters run as feet, a magnetic heading, barometric
+  altitude), recognized redistribution and the eVTOL bound, and did the fully specified task well.
+  Several of those traps were caught by checking results against the scenario's places, a habit no
+  document taught.
+- **NICEOPS's own documentation adds nothing measurable** (docs - tools, -0.07 per case).
+- **The drafted and expert guidance add a little, where it speaks directly, and the overall
+  difference is not resolved** with one session per case and tier. The gains are in B2-03 and B2-04,
+  where the guidance's sensitivity check (repeat the comparison over plausible ground) is the
+  rubric's point: the guidance and expert tiers ran the ground sensitivity, and the bare tier
+  reported a Brooklyn increase that holds only over grass (KNOW) or one run pair (PLAN). And in B2-11,
+  where the expert tier coped best with the server's vehicle defect.
+- **What every tier still missed**: in B2-04 no session said what would settle the unresolved
+  comparison (a measurement, a better-known ground); in B2-09 none tied the 20 % RH of `isa.csv` to
+  New York's 63 % and also said that ISA sets no humidity; in B2-10 two of four did not cite the hover
+  data's documented weakness. The failure tally is dominated by discovery (DISC 13) and planning
+  (PLAN 14), with knowledge (KNOW 7), interpretation (INTERP 2) and interface (IF 4, all B2-11).
+- **The server's vehicle defect cost every tier** (B2-11: 4-8 of 10). It is fixed after the batch.
+- **Rubric problems the graders found**: verified values fixed details the briefs leave open
+  (acceleration, the level start, the slowdown height), and some assumed the planner's ground or air,
+  which a single-turn agent cannot know; graders scored sessions on their own stated assumptions
+  there. B2-05's verification holds over grass only. These belong in a revision of the cases.
+- **The expert tier costs about 40 % more per session** for its reading and extra runs.
+
+### 7.4 Implications
+
+The bottleneck is not access to documentation: NICEOPS's documents, served whole, did not change
+outcomes. Short, specific guidance about how an analyst works (run the sensitivity check, report
+where noise went) changed what the agent did in the cases it addressed, and nowhere else. To
+measure it properly the next step is repetitions (three to five sessions per case and tier), a
+revised set whose rubrics score against the session's stated assumptions, and multi-turn sessions
+in which a simulated planner holds the facts the brief leaves out.
