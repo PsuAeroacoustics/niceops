@@ -1,0 +1,1483 @@
+[
+ {
+  "tool": "get_scenario",
+  "input": {
+   "name": "east-hampton"
+  }
+ },
+ {
+  "tool": "list_knowledge",
+  "input": {}
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "guide/analyst-guide"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "expert/framing-and-comparing"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "expert/judgment-and-cost"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "expert/source-data-and-procedures"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "guide/metrics-and-evidence"
+  }
+ },
+ {
+  "tool": "list_data",
+  "input": {}
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "guide/source-databases"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "guide/open-questions"
+  }
+ },
+ {
+  "tool": "search_knowledge",
+  "input": {
+   "query": "turn_deg|bank_deg|segment",
+   "doc": "MANUAL"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "MANUAL",
+   "section": "niceops_procedure"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "names": [
+    "grid",
+    "gridstep",
+    "origin",
+    "frame_bearing",
+    "ground_elevation",
+    "flow_resistance",
+    "temperature",
+    "humidity",
+    "pressure",
+    "contour_levels",
+    "ground"
+   ]
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "echo_base_2500",
+   "procedure": {
+    "start": {
+     "lat": 40.959417,
+     "lon": -72.251667,
+     "alt_ft": 155,
+     "speed_kt": 50,
+     "course_deg": 325.3,
+     "ground_alt_ft": 55
+    },
+    "segments": [
+     {
+      "type": "speed",
+      "to_speed_kt": 80,
+      "rate_kt_per_s": 1,
+      "angle_deg": 6
+     },
+     {
+      "type": "climb",
+      "angle_deg": 7,
+      "until_alt_ft": 1450
+     },
+     {
+      "type": "turn",
+      "bank_deg": 15,
+      "turn_deg": 48.5
+     },
+     {
+      "type": "climb",
+      "angle_deg": 7,
+      "until_alt_ft": 2500
+     },
+     {
+      "type": "level",
+      "distance_m": 7400
+     }
+    ]
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "echo_base_2500",
+   "procedure": {
+    "start": {
+     "lat": 40.959417,
+     "lon": -72.251667,
+     "alt_ft": 155,
+     "speed_kt": 50,
+     "course_deg": 325.3,
+     "ground_alt_ft": 55
+    },
+    "segments": [
+     {
+      "type": "speed",
+      "to_speed_kt": 80,
+      "rate_kt_per_s": 1,
+      "angle_deg": 6
+     },
+     {
+      "type": "climb",
+      "angle_deg": 7,
+      "until_alt_ft": 1450
+     },
+     {
+      "type": "turn",
+      "bank_deg": 15,
+      "turn_deg": 48.5
+     },
+     {
+      "type": "climb",
+      "angle_deg": 7,
+      "until_alt_ft": 2500
+     },
+     {
+      "type": "level",
+      "distance_m": 7400
+     }
+    ]
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "echo_3500",
+   "procedure": {
+    "start": {
+     "lat": 40.959417,
+     "lon": -72.251667,
+     "alt_ft": 155,
+     "speed_kt": 50,
+     "course_deg": 325.3,
+     "ground_alt_ft": 55
+    },
+    "segments": [
+     {
+      "type": "speed",
+      "to_speed_kt": 80,
+      "rate_kt_per_s": 1,
+      "angle_deg": 6
+     },
+     {
+      "type": "climb",
+      "angle_deg": 7,
+      "until_alt_ft": 1450
+     },
+     {
+      "type": "turn",
+      "bank_deg": 15,
+      "turn_deg": 48.5
+     },
+     {
+      "type": "climb",
+      "angle_deg": 7,
+      "until_alt_ft": 3500
+     },
+     {
+      "type": "level",
+      "distance_m": 4900
+     }
+    ]
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "echo_base_gradient_2500",
+   "procedure": {
+    "start": {
+     "lat": 40.959417,
+     "lon": -72.251667,
+     "alt_ft": 155,
+     "speed_kt": 50,
+     "course_deg": 325.3,
+     "ground_alt_ft": 55
+    },
+    "segments": [
+     {
+      "type": "speed",
+      "to_speed_kt": 80,
+      "rate_kt_per_s": 1,
+      "angle_deg": 6
+     },
+     {
+      "type": "climb",
+      "angle_deg": 4.18,
+      "until_alt_ft": 1069
+     },
+     {
+      "type": "turn",
+      "bank_deg": 15,
+      "turn_deg": 48.5
+     },
+     {
+      "type": "climb",
+      "angle_deg": 4.18,
+      "until_alt_ft": 2500
+     },
+     {
+      "type": "level",
+      "distance_m": 4000
+     }
+    ]
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "echo_east_2500",
+   "procedure": {
+    "start": {
+     "lat": 40.959417,
+     "lon": -72.251667,
+     "alt_ft": 155,
+     "speed_kt": 50,
+     "course_deg": 340.3,
+     "ground_alt_ft": 55
+    },
+    "segments": [
+     {
+      "type": "speed",
+      "to_speed_kt": 80,
+      "rate_kt_per_s": 1,
+      "angle_deg": 6
+     },
+     {
+      "type": "climb",
+      "angle_deg": 7,
+      "until_alt_ft": 1300
+     },
+     {
+      "type": "turn",
+      "bank_deg": 15,
+      "turn_deg": 33.5
+     },
+     {
+      "type": "climb",
+      "angle_deg": 7,
+      "until_alt_ft": 2500
+     },
+     {
+      "type": "level",
+      "distance_m": 7400
+     }
+    ]
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "echo_east_3500",
+   "procedure": {
+    "start": {
+     "lat": 40.959417,
+     "lon": -72.251667,
+     "alt_ft": 155,
+     "speed_kt": 50,
+     "course_deg": 340.3,
+     "ground_alt_ft": 55
+    },
+    "segments": [
+     {
+      "type": "speed",
+      "to_speed_kt": 80,
+      "rate_kt_per_s": 1,
+      "angle_deg": 6
+     },
+     {
+      "type": "climb",
+      "angle_deg": 7,
+      "until_alt_ft": 1300
+     },
+     {
+      "type": "turn",
+      "bank_deg": 15,
+      "turn_deg": 33.5
+     },
+     {
+      "type": "climb",
+      "angle_deg": 7,
+      "until_alt_ft": 3500
+     },
+     {
+      "type": "level",
+      "distance_m": 4900
+     }
+    ]
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "b407_base_2500",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch1/a2-echo-overflight__expert/runs/procedures/echo_base_2500.csv"
+   ],
+   "options": {
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "ground_elevation": 55,
+    "temperature": 295.85,
+    "humidity": 73,
+    "pressure": 101.3,
+    "grid": [
+     -26000,
+     16500,
+     -3300,
+     42700
+    ],
+    "gridstep": 300
+   },
+   "outputs": [
+    "lamax",
+    "contours",
+    "provenance"
+   ]
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "search": "contour"
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "b407_base_2500",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch1/a2-echo-overflight__expert/runs/procedures/echo_base_2500.csv"
+   ],
+   "options": {
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "ground_elevation": 55,
+    "temperature": 295.85,
+    "humidity": 73,
+    "pressure": 101.3,
+    "grid": [
+     -26000,
+     16500,
+     -3300,
+     42700
+    ],
+    "gridstep": 300,
+    "lamax_weighting": "slow",
+    "cmin": 60,
+    "cmax": 90,
+    "cstep": 5
+   },
+   "outputs": [
+    "lamax",
+    "contours",
+    "provenance"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "b407_3500",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch1/a2-echo-overflight__expert/runs/procedures/echo_3500.csv"
+   ],
+   "options": {
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "ground_elevation": 55,
+    "temperature": 295.85,
+    "humidity": 73,
+    "pressure": 101.3,
+    "grid": [
+     -26000,
+     16500,
+     -3300,
+     42700
+    ],
+    "gridstep": 300,
+    "lamax_weighting": "slow",
+    "cmin": 60,
+    "cmax": 90,
+    "cstep": 5
+   },
+   "outputs": [
+    "lamax",
+    "contours",
+    "provenance"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "b407_base_gradient_2500",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch1/a2-echo-overflight__expert/runs/procedures/echo_base_gradient_2500.csv"
+   ],
+   "options": {
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "ground_elevation": 55,
+    "temperature": 295.85,
+    "humidity": 73,
+    "pressure": 101.3,
+    "grid": [
+     -26000,
+     16500,
+     -3300,
+     42700
+    ],
+    "gridstep": 300,
+    "lamax_weighting": "slow",
+    "cmin": 60,
+    "cmax": 90,
+    "cstep": 5
+   },
+   "outputs": [
+    "lamax",
+    "contours",
+    "provenance"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "b407_east_2500",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch1/a2-echo-overflight__expert/runs/procedures/echo_east_2500.csv"
+   ],
+   "options": {
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "ground_elevation": 55,
+    "temperature": 295.85,
+    "humidity": 73,
+    "pressure": 101.3,
+    "grid": [
+     -26000,
+     16500,
+     -3300,
+     42700
+    ],
+    "gridstep": 300,
+    "lamax_weighting": "slow",
+    "cmin": 60,
+    "cmax": 90,
+    "cstep": 5
+   },
+   "outputs": [
+    "lamax",
+    "contours",
+    "provenance"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "b407_east_3500",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch1/a2-echo-overflight__expert/runs/procedures/echo_east_3500.csv"
+   ],
+   "options": {
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "ground_elevation": 55,
+    "temperature": 295.85,
+    "humidity": 73,
+    "pressure": 101.3,
+    "grid": [
+     -26000,
+     16500,
+     -3300,
+     42700
+    ],
+    "gridstep": 300,
+    "lamax_weighting": "slow",
+    "cmin": 60,
+    "cmax": 90,
+    "cstep": 5
+   },
+   "outputs": [
+    "lamax",
+    "contours",
+    "provenance"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "b407_base_2500_softground",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch1/a2-echo-overflight__expert/runs/procedures/echo_base_2500.csv"
+   ],
+   "options": {
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "ground_elevation": 55,
+    "temperature": 295.85,
+    "humidity": 73,
+    "pressure": 101.3,
+    "grid": [
+     -26000,
+     16500,
+     -3300,
+     42700
+    ],
+    "gridstep": 300,
+    "lamax_weighting": "slow",
+    "cmin": 60,
+    "cmax": 90,
+    "cstep": 5,
+    "flow_resistance": 50
+   },
+   "outputs": [
+    "lamax"
+   ]
+  }
+ },
+ {
+  "tool": "compare_runs",
+  "input": {
+   "base_run_id": "b407_base_2500-20261203-184039",
+   "alternative_run_id": "b407_3500-20261203-184046",
+   "levels_db": [
+    60,
+    65,
+    70,
+    75,
+    80
+   ],
+   "points": [
+    {
+     "name": "Northwest County Park",
+     "lat": 41.0119,
+     "lon": -72.2507
+    },
+    {
+     "name": "Northwest Harbor (Northwest Woods)",
+     "lat": 41.0081,
+     "lon": -72.2114
+    },
+    {
+     "name": "Sag Harbor Elementary School",
+     "lat": 40.9965,
+     "lon": -72.2896
+    },
+    {
+     "name": "Noyack",
+     "lat": 40.9911,
+     "lon": -72.3344
+    },
+    {
+     "name": "East Hampton High School",
+     "lat": 40.9718,
+     "lon": -72.2002
+    },
+    {
+     "name": "Wainscott",
+     "lat": 40.9525,
+     "lon": -72.2453
+    },
+    {
+     "name": "T-3km W of route",
+     "x": -13816,
+     "y": 22608
+    },
+    {
+     "name": "T-2km W",
+     "x": -10630,
+     "y": 21824
+    },
+    {
+     "name": "T-1km W",
+     "x": -7444,
+     "y": 21043
+    },
+    {
+     "name": "T0 under route",
+     "x": -4259,
+     "y": 20259
+    },
+    {
+     "name": "T+1km E",
+     "x": -1073,
+     "y": 19478
+    },
+    {
+     "name": "T+2km E",
+     "x": 2113,
+     "y": 18694
+    },
+    {
+     "name": "T+3km E",
+     "x": 5299,
+     "y": 17913
+    },
+    {
+     "name": "T+4km E",
+     "x": 8484,
+     "y": 17129
+    }
+   ]
+  }
+ },
+ {
+  "tool": "compare_runs",
+  "input": {
+   "base_run_id": "b407_base_gradient_2500-20261203-184050",
+   "alternative_run_id": "b407_3500-20261203-184046",
+   "levels_db": [
+    60,
+    65,
+    70,
+    75,
+    80
+   ],
+   "metrics": [
+    "sel",
+    "lamax"
+   ],
+   "points": [
+    {
+     "name": "Northwest County Park",
+     "lat": 41.0119,
+     "lon": -72.2507
+    },
+    {
+     "name": "Northwest Harbor (Northwest Woods)",
+     "lat": 41.0081,
+     "lon": -72.2114
+    },
+    {
+     "name": "Sag Harbor Elementary School",
+     "lat": 40.9965,
+     "lon": -72.2896
+    },
+    {
+     "name": "T-3km W of route",
+     "x": -13816,
+     "y": 22608
+    },
+    {
+     "name": "T-2km W",
+     "x": -10630,
+     "y": 21824
+    },
+    {
+     "name": "T-1km W",
+     "x": -7444,
+     "y": 21043
+    },
+    {
+     "name": "T0 under route",
+     "x": -4259,
+     "y": 20259
+    },
+    {
+     "name": "T+1km E",
+     "x": -1073,
+     "y": 19478
+    },
+    {
+     "name": "T+2km E",
+     "x": 2113,
+     "y": 18694
+    },
+    {
+     "name": "T+3km E",
+     "x": 5299,
+     "y": 17913
+    }
+   ]
+  }
+ },
+ {
+  "tool": "compare_runs",
+  "input": {
+   "base_run_id": "b407_base_2500-20261203-184039",
+   "alternative_run_id": "b407_east_2500-20261203-184053",
+   "levels_db": [
+    60,
+    65,
+    70,
+    75,
+    80
+   ],
+   "metrics": [
+    "sel",
+    "lamax"
+   ],
+   "points": [
+    {
+     "name": "Northwest County Park",
+     "lat": 41.0119,
+     "lon": -72.2507
+    },
+    {
+     "name": "Northwest Harbor (Northwest Woods)",
+     "lat": 41.0081,
+     "lon": -72.2114
+    },
+    {
+     "name": "Sag Harbor Elementary School",
+     "lat": 40.9965,
+     "lon": -72.2896
+    },
+    {
+     "name": "Noyack",
+     "lat": 40.9911,
+     "lon": -72.3344
+    },
+    {
+     "name": "East Hampton High School",
+     "lat": 40.9718,
+     "lon": -72.2002
+    },
+    {
+     "name": "T-3km W of route",
+     "x": -13816,
+     "y": 22608
+    },
+    {
+     "name": "T-2km W",
+     "x": -10630,
+     "y": 21824
+    },
+    {
+     "name": "T-1km W",
+     "x": -7444,
+     "y": 21043
+    },
+    {
+     "name": "T0 under route",
+     "x": -4259,
+     "y": 20259
+    },
+    {
+     "name": "T+1km E",
+     "x": -1073,
+     "y": 19478
+    },
+    {
+     "name": "T+2km E",
+     "x": 2113,
+     "y": 18694
+    },
+    {
+     "name": "T+3km E",
+     "x": 5299,
+     "y": 17913
+    },
+    {
+     "name": "T+4km E",
+     "x": 8484,
+     "y": 17129
+    }
+   ]
+  }
+ },
+ {
+  "tool": "compare_runs",
+  "input": {
+   "base_run_id": "b407_base_2500-20261203-184039",
+   "alternative_run_id": "b407_east_3500-20261203-184057",
+   "levels_db": [
+    60,
+    65,
+    70,
+    75,
+    80
+   ],
+   "metrics": [
+    "sel",
+    "lamax"
+   ],
+   "points": [
+    {
+     "name": "Northwest County Park",
+     "lat": 41.0119,
+     "lon": -72.2507
+    },
+    {
+     "name": "Northwest Harbor (Northwest Woods)",
+     "lat": 41.0081,
+     "lon": -72.2114
+    },
+    {
+     "name": "Sag Harbor Elementary School",
+     "lat": 40.9965,
+     "lon": -72.2896
+    }
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "b407_base_2500-20261203-184039",
+   "items": [
+    "state",
+    "provenance",
+    "levels"
+   ],
+   "levels_db": [
+    55,
+    60,
+    65,
+    70,
+    75
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "b407_3500-20261203-184046",
+   "items": [
+    "state",
+    "provenance"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "b407_base_2500_noground",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch1/a2-echo-overflight__expert/runs/procedures/echo_base_2500.csv"
+   ],
+   "options": {
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "ground_elevation": 55,
+    "temperature": 295.85,
+    "humidity": 73,
+    "pressure": 101.3,
+    "grid": [
+     -26000,
+     16500,
+     -3300,
+     42700
+    ],
+    "gridstep": 300,
+    "no-ground_effect": true
+   }
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "b407_3500_noground",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch1/a2-echo-overflight__expert/runs/procedures/echo_3500.csv"
+   ],
+   "options": {
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "ground_elevation": 55,
+    "temperature": 295.85,
+    "humidity": 73,
+    "pressure": 101.3,
+    "grid": [
+     -26000,
+     16500,
+     -3300,
+     42700
+    ],
+    "gridstep": 300,
+    "no-ground_effect": true
+   }
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "s76_base_2500",
+   "procedure": {
+    "start": {
+     "lat": 40.959417,
+     "lon": -72.251667,
+     "alt_ft": 155,
+     "speed_kt": 50,
+     "course_deg": 325.3,
+     "ground_alt_ft": 55
+    },
+    "segments": [
+     {
+      "type": "speed",
+      "to_speed_kt": 65,
+      "rate_kt_per_s": 1,
+      "angle_deg": 10
+     },
+     {
+      "type": "climb",
+      "angle_deg": 15,
+      "until_alt_ft": 2500
+     },
+     {
+      "type": "level",
+      "distance_m": 630
+     },
+     {
+      "type": "turn",
+      "bank_deg": 15,
+      "turn_deg": 48.5
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 110,
+      "rate_kt_per_s": 1
+     },
+     {
+      "type": "level",
+      "distance_m": 7800
+     }
+    ]
+   },
+   "check_database": "databases/S-76D_fixed_load_factor.nod"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "s76_3500",
+   "procedure": {
+    "start": {
+     "lat": 40.959417,
+     "lon": -72.251667,
+     "alt_ft": 155,
+     "speed_kt": 50,
+     "course_deg": 325.3,
+     "ground_alt_ft": 55
+    },
+    "segments": [
+     {
+      "type": "speed",
+      "to_speed_kt": 65,
+      "rate_kt_per_s": 1,
+      "angle_deg": 10
+     },
+     {
+      "type": "climb",
+      "angle_deg": 15,
+      "until_alt_ft": 2900
+     },
+     {
+      "type": "level",
+      "distance_m": 180
+     },
+     {
+      "type": "turn",
+      "bank_deg": 15,
+      "turn_deg": 48.5
+     },
+     {
+      "type": "climb",
+      "angle_deg": 15,
+      "until_alt_ft": 3500
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 110,
+      "rate_kt_per_s": 1
+     },
+     {
+      "type": "level",
+      "distance_m": 7050
+     }
+    ]
+   },
+   "check_database": "databases/S-76D_fixed_load_factor.nod"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "s76_east_2500",
+   "procedure": {
+    "start": {
+     "lat": 40.959417,
+     "lon": -72.251667,
+     "alt_ft": 155,
+     "speed_kt": 50,
+     "course_deg": 340.3,
+     "ground_alt_ft": 55
+    },
+    "segments": [
+     {
+      "type": "speed",
+      "to_speed_kt": 65,
+      "rate_kt_per_s": 1,
+      "angle_deg": 10
+     },
+     {
+      "type": "climb",
+      "angle_deg": 15,
+      "until_alt_ft": 2500
+     },
+     {
+      "type": "level",
+      "distance_m": 230
+     },
+     {
+      "type": "turn",
+      "bank_deg": 15,
+      "turn_deg": 33.5
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 110,
+      "rate_kt_per_s": 1
+     },
+     {
+      "type": "level",
+      "distance_m": 8100
+     }
+    ]
+   },
+   "check_database": "databases/S-76D_fixed_load_factor.nod"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "s76_3500",
+   "procedure": {
+    "start": {
+     "lat": 40.959417,
+     "lon": -72.251667,
+     "alt_ft": 155,
+     "speed_kt": 50,
+     "course_deg": 325.3,
+     "ground_alt_ft": 55
+    },
+    "segments": [
+     {
+      "type": "speed",
+      "to_speed_kt": 65,
+      "rate_kt_per_s": 1,
+      "angle_deg": 10
+     },
+     {
+      "type": "climb",
+      "angle_deg": 15,
+      "until_alt_ft": 2900
+     },
+     {
+      "type": "level",
+      "distance_m": 180
+     },
+     {
+      "type": "turn",
+      "bank_deg": 15,
+      "turn_deg": 48.5
+     },
+     {
+      "type": "climb",
+      "angle_deg": 15,
+      "until_alt_ft": 3500
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 110,
+      "rate_kt_per_s": 1
+     },
+     {
+      "type": "level",
+      "distance_m": 7050
+     }
+    ]
+   },
+   "check_database": "databases/S-76D_fixed_load_factor.nod",
+   "vehicle": "databases/S-76D.json"
+  }
+ },
+ {
+  "tool": "compare_runs",
+  "input": {
+   "base_run_id": "b407_base_2500_noground-20261203-184226",
+   "alternative_run_id": "b407_3500_noground-20261203-184229",
+   "levels_db": [
+    60,
+    65,
+    70,
+    75
+   ],
+   "points": [
+    {
+     "name": "Northwest County Park",
+     "lat": 41.0119,
+     "lon": -72.2507
+    },
+    {
+     "name": "T-2km W",
+     "x": -10630,
+     "y": 21824
+    },
+    {
+     "name": "T0 under route",
+     "x": -4259,
+     "y": 20259
+    },
+    {
+     "name": "T+2km E",
+     "x": 2113,
+     "y": 18694
+    }
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "s76_base_2500",
+   "database": "databases/S-76D_fixed_load_factor.nod",
+   "vehicle": "databases/S-76D.json",
+   "tracks": [
+    "mcp/evals/results/batch1/a2-echo-overflight__expert/runs/procedures/s76_base_2500.csv"
+   ],
+   "options": {
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "ground_elevation": 55,
+    "temperature": 295.85,
+    "humidity": 73,
+    "pressure": 101.3,
+    "grid": [
+     -26000,
+     16500,
+     -3300,
+     42700
+    ],
+    "gridstep": 300,
+    "lamax_weighting": "slow"
+   },
+   "outputs": [
+    "lamax",
+    "provenance"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "s76_3500",
+   "database": "databases/S-76D_fixed_load_factor.nod",
+   "vehicle": "databases/S-76D.json",
+   "tracks": [
+    "mcp/evals/results/batch1/a2-echo-overflight__expert/runs/procedures/s76_3500.csv"
+   ],
+   "options": {
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "ground_elevation": 55,
+    "temperature": 295.85,
+    "humidity": 73,
+    "pressure": 101.3,
+    "grid": [
+     -26000,
+     16500,
+     -3300,
+     42700
+    ],
+    "gridstep": 300,
+    "lamax_weighting": "slow"
+   },
+   "outputs": [
+    "lamax",
+    "provenance"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "s76_east_2500",
+   "database": "databases/S-76D_fixed_load_factor.nod",
+   "vehicle": "databases/S-76D.json",
+   "tracks": [
+    "mcp/evals/results/batch1/a2-echo-overflight__expert/runs/procedures/s76_east_2500.csv"
+   ],
+   "options": {
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "ground_elevation": 55,
+    "temperature": 295.85,
+    "humidity": 73,
+    "pressure": 101.3,
+    "grid": [
+     -26000,
+     16500,
+     -3300,
+     42700
+    ],
+    "gridstep": 300,
+    "lamax_weighting": "slow"
+   },
+   "outputs": [
+    "lamax",
+    "provenance"
+   ]
+  }
+ },
+ {
+  "tool": "compare_runs",
+  "input": {
+   "base_run_id": "s76_base_2500-20261203-184246",
+   "alternative_run_id": "s76_3500-20261203-184249",
+   "levels_db": [
+    60,
+    65,
+    70,
+    75
+   ],
+   "points": [
+    {
+     "name": "Northwest County Park",
+     "lat": 41.0119,
+     "lon": -72.2507
+    },
+    {
+     "name": "Northwest Harbor (Northwest Woods)",
+     "lat": 41.0081,
+     "lon": -72.2114
+    },
+    {
+     "name": "Sag Harbor Elementary School",
+     "lat": 40.9965,
+     "lon": -72.2896
+    },
+    {
+     "name": "T-2km W",
+     "x": -10630,
+     "y": 21824
+    },
+    {
+     "name": "T0 under route",
+     "x": -4259,
+     "y": 20259
+    },
+    {
+     "name": "T+2km E",
+     "x": 2113,
+     "y": 18694
+    }
+   ]
+  }
+ },
+ {
+  "tool": "compare_runs",
+  "input": {
+   "base_run_id": "s76_base_2500-20261203-184246",
+   "alternative_run_id": "s76_east_2500-20261203-184251",
+   "levels_db": [
+    60,
+    65,
+    70,
+    75
+   ],
+   "points": [
+    {
+     "name": "Northwest County Park",
+     "lat": 41.0119,
+     "lon": -72.2507
+    },
+    {
+     "name": "Northwest Harbor (Northwest Woods)",
+     "lat": 41.0081,
+     "lon": -72.2114
+    },
+    {
+     "name": "Sag Harbor Elementary School",
+     "lat": 40.9965,
+     "lon": -72.2896
+    },
+    {
+     "name": "T-2km W",
+     "x": -10630,
+     "y": 21824
+    },
+    {
+     "name": "T0 under route",
+     "x": -4259,
+     "y": 20259
+    },
+    {
+     "name": "T+2km E",
+     "x": 2113,
+     "y": 18694
+    }
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "s76_3500-20261203-184249",
+   "items": [
+    "provenance"
+   ]
+  }
+ },
+ {
+  "tool": "compare_runs",
+  "input": {
+   "base_run_id": "b407_base_2500-20261203-184039",
+   "alternative_run_id": "b407_base_2500_softground-20261203-184100",
+   "levels_db": [
+    60,
+    65
+   ],
+   "points": [
+    {
+     "name": "Northwest County Park",
+     "lat": 41.0119,
+     "lon": -72.2507
+    },
+    {
+     "name": "Sag Harbor Elementary School",
+     "lat": 40.9965,
+     "lon": -72.2896
+    },
+    {
+     "name": "T0 under route",
+     "x": -4259,
+     "y": 20259
+    }
+   ]
+  }
+ },
+ {
+  "tool": "plot",
+  "input": {
+   "kind": "difference",
+   "run_ids": [
+    "b407_base_2500-20261203-184039",
+    "b407_east_2500-20261203-184053"
+   ],
+   "floor_db": 55,
+   "points": [
+    {
+     "name": "NW County Park",
+     "lat": 41.0119,
+     "lon": -72.2507
+    },
+    {
+     "name": "Sag Harbor Elem.",
+     "lat": 40.9965,
+     "lon": -72.2896
+    },
+    {
+     "name": "Northwest Woods",
+     "lat": 41.0081,
+     "lon": -72.2114
+    },
+    {
+     "name": "E1",
+     "lat": 40.98639,
+     "lon": -72.27639
+    },
+    {
+     "name": "E2",
+     "lat": 41.04111,
+     "lon": -72.25861
+    }
+   ]
+  }
+ }
+]

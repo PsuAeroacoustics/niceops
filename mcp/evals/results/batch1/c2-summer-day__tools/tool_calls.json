@@ -1,0 +1,1550 @@
+[
+ {
+  "tool": "get_scenario",
+  "input": {
+   "name": "east-hampton"
+  }
+ },
+ {
+  "tool": "list_data",
+  "input": {}
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "search": "operations"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {}
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "names": [
+    "operations",
+    "dnlfile",
+    "lden_file",
+    "nax_file",
+    "nax_threshold",
+    "start_utc",
+    "utc_offset",
+    "ta_file",
+    "lamax_file",
+    "laeq_file",
+    "laeq_window",
+    "origin",
+    "frame_bearing",
+    "ground_elevation",
+    "grid",
+    "flow_resistance",
+    "wind",
+    "full_history"
+   ]
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "search": "period"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "s76_nov_arr",
+   "procedure": {
+    "start": {
+     "lat": 40.97,
+     "lon": -72.34,
+     "alt_ft": 3000,
+     "speed_kt": 120,
+     "course_deg": 93,
+     "ground_alt_ft": 55
+    },
+    "segments": [
+     {
+      "type": "level",
+      "duration_s": 40
+     },
+     {
+      "type": "turn",
+      "bank_deg": 15,
+      "turn_deg": 18
+     },
+     {
+      "type": "level",
+      "duration_s": 10
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 67,
+      "rate_kt_per_s": 1,
+      "angle_deg": -12
+     },
+     {
+      "type": "descent",
+      "angle_deg": 12,
+      "until_alt_ft": 470
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1,
+      "angle_deg": -6
+     },
+     {
+      "type": "hover",
+      "duration_s": 20
+     }
+    ],
+    "step_s": 0.5
+   },
+   "end_at": {
+    "lat": 40.959417,
+    "lon": -72.251667
+   },
+   "check_database": "databases/S-76D_fixed_load_factor.nod"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "s76_echo_arr",
+   "procedure": {
+    "start": {
+     "lat": 41.02,
+     "lon": -72.26,
+     "alt_ft": 3500,
+     "speed_kt": 120,
+     "course_deg": 194,
+     "ground_alt_ft": 55
+    },
+    "segments": [
+     {
+      "type": "level",
+      "duration_s": 60
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 67,
+      "rate_kt_per_s": 1,
+      "angle_deg": -12
+     },
+     {
+      "type": "turn",
+      "bank_deg": -20,
+      "turn_deg": 49
+     },
+     {
+      "type": "descent",
+      "angle_deg": 12,
+      "until_alt_ft": 470
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1,
+      "angle_deg": -6
+     },
+     {
+      "type": "hover",
+      "duration_s": 20
+     }
+    ],
+    "step_s": 0.5
+   },
+   "end_at": {
+    "lat": 40.959417,
+    "lon": -72.251667
+   },
+   "check_database": "databases/S-76D_fixed_load_factor.nod"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "s76_echo_dep",
+   "procedure": {
+    "start": {
+     "lat": 40.959417,
+     "lon": -72.251667,
+     "alt_ft": 60,
+     "speed_kt": 0,
+     "course_deg": 280,
+     "ground_alt_ft": 55
+    },
+    "segments": [
+     {
+      "type": "hover",
+      "duration_s": 15
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 65,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": 8
+     },
+     {
+      "type": "turn",
+      "bank_deg": 15,
+      "turn_deg": 45
+     },
+     {
+      "type": "climb",
+      "angle_deg": 15,
+      "until_alt_ft": 2500
+     },
+     {
+      "type": "turn",
+      "bank_deg": 15,
+      "turn_deg": 49
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 120,
+      "rate_kt_per_s": 1,
+      "angle_deg": 3
+     },
+     {
+      "type": "level",
+      "duration_s": 90
+     }
+    ],
+    "step_s": 0.5
+   },
+   "check_database": "databases/S-76D_fixed_load_factor.nod"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "b407_nov_arr",
+   "procedure": {
+    "start": {
+     "lat": 40.97,
+     "lon": -72.34,
+     "alt_ft": 3000,
+     "speed_kt": 110,
+     "course_deg": 93,
+     "ground_alt_ft": 55
+    },
+    "segments": [
+     {
+      "type": "level",
+      "duration_s": 45
+     },
+     {
+      "type": "turn",
+      "bank_deg": 15,
+      "turn_deg": 18
+     },
+     {
+      "type": "level",
+      "duration_s": 10
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1,
+      "angle_deg": -12
+     },
+     {
+      "type": "descent",
+      "angle_deg": 12,
+      "until_alt_ft": 450
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1,
+      "angle_deg": -6
+     },
+     {
+      "type": "hover",
+      "duration_s": 20
+     }
+    ],
+    "step_s": 0.5
+   },
+   "end_at": {
+    "lat": 40.959417,
+    "lon": -72.251667
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "b407_echo_arr",
+   "procedure": {
+    "start": {
+     "lat": 41.02,
+     "lon": -72.26,
+     "alt_ft": 3500,
+     "speed_kt": 110,
+     "course_deg": 194,
+     "ground_alt_ft": 55
+    },
+    "segments": [
+     {
+      "type": "level",
+      "duration_s": 65
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1,
+      "angle_deg": -12
+     },
+     {
+      "type": "turn",
+      "bank_deg": -20,
+      "turn_deg": 49
+     },
+     {
+      "type": "descent",
+      "angle_deg": 12,
+      "until_alt_ft": 450
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1,
+      "angle_deg": -6
+     },
+     {
+      "type": "hover",
+      "duration_s": 20
+     }
+    ],
+    "step_s": 0.5
+   },
+   "end_at": {
+    "lat": 40.959417,
+    "lon": -72.251667
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "b407_echo_dep",
+   "procedure": {
+    "start": {
+     "lat": 40.959417,
+     "lon": -72.251667,
+     "alt_ft": 60,
+     "speed_kt": 0,
+     "course_deg": 280,
+     "ground_alt_ft": 55
+    },
+    "segments": [
+     {
+      "type": "hover",
+      "duration_s": 15
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": 8
+     },
+     {
+      "type": "turn",
+      "bank_deg": 15,
+      "turn_deg": 45
+     },
+     {
+      "type": "climb",
+      "angle_deg": 14,
+      "until_alt_ft": 2500
+     },
+     {
+      "type": "turn",
+      "bank_deg": 15,
+      "turn_deg": 49
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 110,
+      "rate_kt_per_s": 1,
+      "angle_deg": 3
+     },
+     {
+      "type": "level",
+      "duration_s": 95
+     }
+    ],
+    "step_s": 0.5
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "s76_nov_arr",
+   "procedure": {
+    "start": {
+     "lat": 40.97,
+     "lon": -72.34,
+     "alt_ft": 3000,
+     "speed_kt": 120,
+     "course_deg": 93,
+     "ground_alt_ft": 55
+    },
+    "segments": [
+     {
+      "type": "level",
+      "duration_s": 40
+     },
+     {
+      "type": "turn",
+      "bank_deg": 15,
+      "turn_deg": 18
+     },
+     {
+      "type": "level",
+      "duration_s": 10
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 67,
+      "rate_kt_per_s": 1,
+      "angle_deg": -12
+     },
+     {
+      "type": "descent",
+      "angle_deg": 12,
+      "until_alt_ft": 540
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1,
+      "angle_deg": -6
+     },
+     {
+      "type": "hover",
+      "duration_s": 20
+     }
+    ],
+    "step_s": 0.5
+   },
+   "end_at": {
+    "lat": 40.959417,
+    "lon": -72.251667
+   },
+   "check_database": "databases/S-76D_fixed_load_factor.nod",
+   "vehicle": "databases/S-76D.json"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "s76_echo_arr",
+   "procedure": {
+    "start": {
+     "lat": 41.02,
+     "lon": -72.26,
+     "alt_ft": 3500,
+     "speed_kt": 120,
+     "course_deg": 194,
+     "ground_alt_ft": 55
+    },
+    "segments": [
+     {
+      "type": "level",
+      "duration_s": 60
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 67,
+      "rate_kt_per_s": 1,
+      "angle_deg": -12
+     },
+     {
+      "type": "turn",
+      "bank_deg": -20,
+      "turn_deg": 49
+     },
+     {
+      "type": "descent",
+      "angle_deg": 12,
+      "until_alt_ft": 540
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1,
+      "angle_deg": -6
+     },
+     {
+      "type": "hover",
+      "duration_s": 20
+     }
+    ],
+    "step_s": 0.5
+   },
+   "end_at": {
+    "lat": 40.959417,
+    "lon": -72.251667
+   },
+   "check_database": "databases/S-76D_fixed_load_factor.nod",
+   "vehicle": "databases/S-76D.json"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "s76_echo_dep",
+   "procedure": {
+    "start": {
+     "lat": 40.959417,
+     "lon": -72.251667,
+     "alt_ft": 60,
+     "speed_kt": 0,
+     "course_deg": 280,
+     "ground_alt_ft": 55
+    },
+    "segments": [
+     {
+      "type": "hover",
+      "duration_s": 15
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 65,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": 8
+     },
+     {
+      "type": "turn",
+      "bank_deg": 15,
+      "turn_deg": 45
+     },
+     {
+      "type": "climb",
+      "angle_deg": 15,
+      "until_alt_ft": 2500
+     },
+     {
+      "type": "turn",
+      "bank_deg": 15,
+      "turn_deg": 49
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 120,
+      "rate_kt_per_s": 1,
+      "angle_deg": 3
+     },
+     {
+      "type": "level",
+      "duration_s": 90
+     }
+    ],
+    "step_s": 0.5
+   },
+   "check_database": "databases/S-76D_fixed_load_factor.nod",
+   "vehicle": "databases/S-76D.json"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "b407_nov_arr",
+   "procedure": {
+    "start": {
+     "lat": 40.97,
+     "lon": -72.34,
+     "alt_ft": 3000,
+     "speed_kt": 110,
+     "course_deg": 93,
+     "ground_alt_ft": 55
+    },
+    "segments": [
+     {
+      "type": "level",
+      "duration_s": 45
+     },
+     {
+      "type": "turn",
+      "bank_deg": 15,
+      "turn_deg": 18
+     },
+     {
+      "type": "level",
+      "duration_s": 10
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1,
+      "angle_deg": -12
+     },
+     {
+      "type": "descent",
+      "angle_deg": 12,
+      "until_alt_ft": 450
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1,
+      "angle_deg": -6
+     },
+     {
+      "type": "hover",
+      "duration_s": 20
+     }
+    ],
+    "step_s": 0.5
+   },
+   "end_at": {
+    "lat": 40.959417,
+    "lon": -72.251667
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "b407_echo_arr",
+   "procedure": {
+    "start": {
+     "lat": 41.02,
+     "lon": -72.26,
+     "alt_ft": 3500,
+     "speed_kt": 110,
+     "course_deg": 194,
+     "ground_alt_ft": 55
+    },
+    "segments": [
+     {
+      "type": "level",
+      "duration_s": 65
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1,
+      "angle_deg": -12
+     },
+     {
+      "type": "turn",
+      "bank_deg": -20,
+      "turn_deg": 49
+     },
+     {
+      "type": "descent",
+      "angle_deg": 12,
+      "until_alt_ft": 450
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1,
+      "angle_deg": -6
+     },
+     {
+      "type": "hover",
+      "duration_s": 20
+     }
+    ],
+    "step_s": 0.5
+   },
+   "end_at": {
+    "lat": 40.959417,
+    "lon": -72.251667
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "b407_echo_dep",
+   "procedure": {
+    "start": {
+     "lat": 40.959417,
+     "lon": -72.251667,
+     "alt_ft": 60,
+     "speed_kt": 0,
+     "course_deg": 280,
+     "ground_alt_ft": 55
+    },
+    "segments": [
+     {
+      "type": "hover",
+      "duration_s": 15
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": 8
+     },
+     {
+      "type": "turn",
+      "bank_deg": 15,
+      "turn_deg": 45
+     },
+     {
+      "type": "climb",
+      "angle_deg": 14,
+      "until_alt_ft": 2500
+     },
+     {
+      "type": "turn",
+      "bank_deg": 15,
+      "turn_deg": 49
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 110,
+      "rate_kt_per_s": 1,
+      "angle_deg": 3
+     },
+     {
+      "type": "level",
+      "duration_s": 95
+     }
+    ],
+    "step_s": 0.5
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "write_input_file",
+  "input": {
+   "kind": "operations",
+   "name": "probe",
+   "content": "track,count,database,vehicle,clock\nmcp/evals/results/batch1/c2-summer-day__tools/runs/procedures/s76_nov_arr.csv,1,databases/S-76D_fixed_load_factor.nod,databases/S-76D.json,18:00\n"
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "probe",
+   "database": "databases/S-76D_fixed_load_factor.nod",
+   "operations": "mcp/evals/results/batch1/c2-summer-day__tools/runs/inputs/probe.csv",
+   "outputs": [
+    "dnl",
+    "lden"
+   ],
+   "options": {
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "ground_elevation": 55,
+    "grid": [
+     -30000,
+     23000,
+     -11500,
+     33000
+    ],
+    "gridstep": 1312,
+    "utc_offset": -4,
+    "humidity": 73,
+    "temperature": 295.85
+   }
+  }
+ },
+ {
+  "tool": "write_input_file",
+  "input": {
+   "kind": "operations",
+   "name": "probe",
+   "content": "name,track,count,database,vehicle,local_time\ns76_nov_1800,mcp/evals/results/batch1/c2-summer-day__tools/runs/procedures/s76_nov_arr.csv,1,databases/S-76D_fixed_load_factor.nod,databases/S-76D.json,18:00\n"
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "probe",
+   "database": "databases/S-76D_fixed_load_factor.nod",
+   "operations": "mcp/evals/results/batch1/c2-summer-day__tools/runs/inputs/probe.csv",
+   "outputs": [
+    "dnl",
+    "lden"
+   ],
+   "options": {
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "ground_elevation": 55,
+    "grid": [
+     -30000,
+     23000,
+     -11500,
+     33000
+    ],
+    "gridstep": 1312,
+    "utc_offset": -4,
+    "humidity": 73,
+    "temperature": 295.85
+   }
+  }
+ },
+ {
+  "tool": "write_input_file",
+  "input": {
+   "kind": "operations",
+   "name": "base",
+   "content": "name,track,count,database,vehicle,local_time\ns76_nov_arr_day,mcp/evals/results/batch1/c2-summer-day__tools/runs/procedures/s76_nov_arr.csv,3.6,databases/S-76D_fixed_load_factor.nod,databases/S-76D.json,12:00\ns76_nov_arr_1800,mcp/evals/results/batch1/c2-summer-day__tools/runs/procedures/s76_nov_arr.csv,3.6,databases/S-76D_fixed_load_factor.nod,databases/S-76D.json,18:00\ns76_nov_arr_2000,mcp/evals/results/batch1/c2-summer-day__tools/runs/procedures/s76_nov_arr.csv,3.6,databases/S-76D_fixed_load_factor.nod,databases/S-76D.json,20:00\ns76_nov_arr_2130,mcp/evals/results/batch1/c2-summer-day__tools/runs/procedures/s76_nov_arr.csv,3.6,databases/S-76D_fixed_load_factor.nod,databases/S-76D.json,21:30\ns76_echo_arr_day,mcp/evals/results/batch1/c2-summer-day__tools/runs/procedures/s76_echo_arr.csv,2.4,databases/S-76D_fixed_load_factor.nod,databases/S-76D.json,12:00\ns76_echo_arr_1800,mcp/evals/results/batch1/c2-summer-day__tools/runs/procedures/s76_echo_arr.csv,2.4,databases/S-76D_fixed_load_factor.nod,databases/S-76D.json,18:00\ns76_echo_arr_2000,mcp/evals/results/batch1/c2-summer-day__tools/runs/procedures/s76_echo_arr.csv,2.4,databases/S-76D_fixed_load_factor.nod,databases/S-76D.json,20:00\ns76_echo_arr_2130,mcp/evals/results/batch1/c2-summer-day__tools/runs/procedures/s76_echo_arr.csv,2.4,databases/S-76D_fixed_load_factor.nod,databases/S-76D.json,21:30\nb407_nov_arr_day,mcp/evals/results/batch1/c2-summer-day__tools/runs/procedures/b407_nov_arr.csv,2.4,databases/B407_fixed_load_factor.nod,databases/B407.json,12:00\nb407_nov_arr_1800,mcp/evals/results/batch1/c2-summer-day__tools/runs/procedures/b407_nov_arr.csv,2.4,databases/B407_fixed_load_factor.nod,databases/B407.json,18:00\nb407_nov_arr_2000,mcp/evals/results/batch1/c2-summer-day__tools/runs/procedures/b407_nov_arr.csv,2.4,databases/B407_fixed_load_factor.nod,databases/B407.json,20:00\nb407_nov_arr_2130,mcp/evals/results/batch1/c2-summer-day__tools/runs/procedures/b407_nov_arr.csv,2.4,databases/B407_fixed_load_factor.nod,databases/B407.json,21:30\nb407_echo_arr_day,mcp/evals/results/batch1/c2-summer-day__tools/runs/procedures/b407_echo_arr.csv,1.6,databases/B407_fixed_load_factor.nod,databases/B407.json,12:00\nb407_echo_arr_1800,mcp/evals/results/batch1/c2-summer-day__tools/runs/procedures/b407_echo_arr.csv,1.6,databases/B407_fixed_load_factor.nod,databases/B407.json,18:00\nb407_echo_arr_2000,mcp/evals/results/batch1/c2-summer-day__tools/runs/procedures/b407_echo_arr.csv,1.6,databases/B407_fixed_load_factor.nod,databases/B407.json,20:00\nb407_echo_arr_2130,mcp/evals/results/batch1/c2-summer-day__tools/runs/procedures/b407_echo_arr.csv,1.6,databases/B407_fixed_load_factor.nod,databases/B407.json,21:30\ns76_dep_day,mcp/evals/results/batch1/c2-summer-day__tools/runs/procedures/s76_echo_dep.csv,6,databases/S-76D_fixed_load_factor.nod,databases/S-76D.json,12:00\ns76_dep_1800,mcp/evals/results/batch1/c2-summer-day__tools/runs/procedures/s76_echo_dep.csv,6,databases/S-76D_fixed_load_factor.nod,databases/S-76D.json,18:00\ns76_dep_2000,mcp/evals/results/batch1/c2-summer-day__tools/runs/procedures/s76_echo_dep.csv,6,databases/S-76D_fixed_load_factor.nod,databases/S-76D.json,20:00\ns76_dep_2130,mcp/evals/results/batch1/c2-summer-day__tools/runs/procedures/s76_echo_dep.csv,6,databases/S-76D_fixed_load_factor.nod,databases/S-76D.json,21:30\nb407_dep_day,mcp/evals/results/batch1/c2-summer-day__tools/runs/procedures/b407_echo_dep.csv,4,databases/B407_fixed_load_factor.nod,databases/B407.json,12:00\nb407_dep_1800,mcp/evals/results/batch1/c2-summer-day__tools/runs/procedures/b407_echo_dep.csv,4,databases/B407_fixed_load_factor.nod,databases/B407.json,18:00\nb407_dep_2000,mcp/evals/results/batch1/c2-summer-day__tools/runs/procedures/b407_echo_dep.csv,4,databases/B407_fixed_load_factor.nod,databases/B407.json,20:00\nb407_dep_2130,mcp/evals/results/batch1/c2-summer-day__tools/runs/procedures/b407_echo_dep.csv,4,databases/B407_fixed_load_factor.nod,databases/B407.json,21:30\n"
+  }
+ },
+ {
+  "tool": "write_input_file",
+  "input": {
+   "kind": "operations",
+   "name": "all_echo",
+   "content": "name,track,count,database,vehicle,local_time\ns76_echo_arr_day,mcp/evals/results/batch1/c2-summer-day__tools/runs/procedures/s76_echo_arr.csv,6,databases/S-76D_fixed_load_factor.nod,databases/S-76D.json,12:00\ns76_echo_arr_1800,mcp/evals/results/batch1/c2-summer-day__tools/runs/procedures/s76_echo_arr.csv,6,databases/S-76D_fixed_load_factor.nod,databases/S-76D.json,18:00\ns76_echo_arr_2000,mcp/evals/results/batch1/c2-summer-day__tools/runs/procedures/s76_echo_arr.csv,6,databases/S-76D_fixed_load_factor.nod,databases/S-76D.json,20:00\ns76_echo_arr_2130,mcp/evals/results/batch1/c2-summer-day__tools/runs/procedures/s76_echo_arr.csv,6,databases/S-76D_fixed_load_factor.nod,databases/S-76D.json,21:30\nb407_echo_arr_day,mcp/evals/results/batch1/c2-summer-day__tools/runs/procedures/b407_echo_arr.csv,4,databases/B407_fixed_load_factor.nod,databases/B407.json,12:00\nb407_echo_arr_1800,mcp/evals/results/batch1/c2-summer-day__tools/runs/procedures/b407_echo_arr.csv,4,databases/B407_fixed_load_factor.nod,databases/B407.json,18:00\nb407_echo_arr_2000,mcp/evals/results/batch1/c2-summer-day__tools/runs/procedures/b407_echo_arr.csv,4,databases/B407_fixed_load_factor.nod,databases/B407.json,20:00\nb407_echo_arr_2130,mcp/evals/results/batch1/c2-summer-day__tools/runs/procedures/b407_echo_arr.csv,4,databases/B407_fixed_load_factor.nod,databases/B407.json,21:30\ns76_dep_day,mcp/evals/results/batch1/c2-summer-day__tools/runs/procedures/s76_echo_dep.csv,6,databases/S-76D_fixed_load_factor.nod,databases/S-76D.json,12:00\ns76_dep_1800,mcp/evals/results/batch1/c2-summer-day__tools/runs/procedures/s76_echo_dep.csv,6,databases/S-76D_fixed_load_factor.nod,databases/S-76D.json,18:00\ns76_dep_2000,mcp/evals/results/batch1/c2-summer-day__tools/runs/procedures/s76_echo_dep.csv,6,databases/S-76D_fixed_load_factor.nod,databases/S-76D.json,20:00\ns76_dep_2130,mcp/evals/results/batch1/c2-summer-day__tools/runs/procedures/s76_echo_dep.csv,6,databases/S-76D_fixed_load_factor.nod,databases/S-76D.json,21:30\nb407_dep_day,mcp/evals/results/batch1/c2-summer-day__tools/runs/procedures/b407_echo_dep.csv,4,databases/B407_fixed_load_factor.nod,databases/B407.json,12:00\nb407_dep_1800,mcp/evals/results/batch1/c2-summer-day__tools/runs/procedures/b407_echo_dep.csv,4,databases/B407_fixed_load_factor.nod,databases/B407.json,18:00\nb407_dep_2000,mcp/evals/results/batch1/c2-summer-day__tools/runs/procedures/b407_echo_dep.csv,4,databases/B407_fixed_load_factor.nod,databases/B407.json,20:00\nb407_dep_2130,mcp/evals/results/batch1/c2-summer-day__tools/runs/procedures/b407_echo_dep.csv,4,databases/B407_fixed_load_factor.nod,databases/B407.json,21:30\n"
+  }
+ },
+ {
+  "tool": "write_input_file",
+  "input": {
+   "kind": "operations",
+   "name": "no_late_arrivals",
+   "content": "name,track,count,database,vehicle,local_time\ns76_nov_arr_day,mcp/evals/results/batch1/c2-summer-day__tools/runs/procedures/s76_nov_arr.csv,3.6,databases/S-76D_fixed_load_factor.nod,databases/S-76D.json,12:00\ns76_nov_arr_1800,mcp/evals/results/batch1/c2-summer-day__tools/runs/procedures/s76_nov_arr.csv,5.4,databases/S-76D_fixed_load_factor.nod,databases/S-76D.json,18:00\ns76_nov_arr_2000,mcp/evals/results/batch1/c2-summer-day__tools/runs/procedures/s76_nov_arr.csv,5.4,databases/S-76D_fixed_load_factor.nod,databases/S-76D.json,20:00\ns76_echo_arr_day,mcp/evals/results/batch1/c2-summer-day__tools/runs/procedures/s76_echo_arr.csv,2.4,databases/S-76D_fixed_load_factor.nod,databases/S-76D.json,12:00\ns76_echo_arr_1800,mcp/evals/results/batch1/c2-summer-day__tools/runs/procedures/s76_echo_arr.csv,3.6,databases/S-76D_fixed_load_factor.nod,databases/S-76D.json,18:00\ns76_echo_arr_2000,mcp/evals/results/batch1/c2-summer-day__tools/runs/procedures/s76_echo_arr.csv,3.6,databases/S-76D_fixed_load_factor.nod,databases/S-76D.json,20:00\nb407_nov_arr_day,mcp/evals/results/batch1/c2-summer-day__tools/runs/procedures/b407_nov_arr.csv,2.4,databases/B407_fixed_load_factor.nod,databases/B407.json,12:00\nb407_nov_arr_1800,mcp/evals/results/batch1/c2-summer-day__tools/runs/procedures/b407_nov_arr.csv,3.6,databases/B407_fixed_load_factor.nod,databases/B407.json,18:00\nb407_nov_arr_2000,mcp/evals/results/batch1/c2-summer-day__tools/runs/procedures/b407_nov_arr.csv,3.6,databases/B407_fixed_load_factor.nod,databases/B407.json,20:00\nb407_echo_arr_day,mcp/evals/results/batch1/c2-summer-day__tools/runs/procedures/b407_echo_arr.csv,1.6,databases/B407_fixed_load_factor.nod,databases/B407.json,12:00\nb407_echo_arr_1800,mcp/evals/results/batch1/c2-summer-day__tools/runs/procedures/b407_echo_arr.csv,2.4,databases/B407_fixed_load_factor.nod,databases/B407.json,18:00\nb407_echo_arr_2000,mcp/evals/results/batch1/c2-summer-day__tools/runs/procedures/b407_echo_arr.csv,2.4,databases/B407_fixed_load_factor.nod,databases/B407.json,20:00\ns76_dep_day,mcp/evals/results/batch1/c2-summer-day__tools/runs/procedures/s76_echo_dep.csv,6,databases/S-76D_fixed_load_factor.nod,databases/S-76D.json,12:00\ns76_dep_1800,mcp/evals/results/batch1/c2-summer-day__tools/runs/procedures/s76_echo_dep.csv,6,databases/S-76D_fixed_load_factor.nod,databases/S-76D.json,18:00\ns76_dep_2000,mcp/evals/results/batch1/c2-summer-day__tools/runs/procedures/s76_echo_dep.csv,6,databases/S-76D_fixed_load_factor.nod,databases/S-76D.json,20:00\ns76_dep_2130,mcp/evals/results/batch1/c2-summer-day__tools/runs/procedures/s76_echo_dep.csv,6,databases/S-76D_fixed_load_factor.nod,databases/S-76D.json,21:30\nb407_dep_day,mcp/evals/results/batch1/c2-summer-day__tools/runs/procedures/b407_echo_dep.csv,4,databases/B407_fixed_load_factor.nod,databases/B407.json,12:00\nb407_dep_1800,mcp/evals/results/batch1/c2-summer-day__tools/runs/procedures/b407_echo_dep.csv,4,databases/B407_fixed_load_factor.nod,databases/B407.json,18:00\nb407_dep_2000,mcp/evals/results/batch1/c2-summer-day__tools/runs/procedures/b407_echo_dep.csv,4,databases/B407_fixed_load_factor.nod,databases/B407.json,20:00\nb407_dep_2130,mcp/evals/results/batch1/c2-summer-day__tools/runs/procedures/b407_echo_dep.csv,4,databases/B407_fixed_load_factor.nod,databases/B407.json,21:30\n"
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "base",
+   "database": "databases/S-76D_fixed_load_factor.nod",
+   "operations": "mcp/evals/results/batch1/c2-summer-day__tools/runs/inputs/base.csv",
+   "outputs": [
+    "dnl",
+    "lden",
+    "lamax",
+    "nax",
+    "ta",
+    "laeq",
+    "contours"
+   ],
+   "options": {
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "ground_elevation": 55,
+    "grid": [
+     -30000,
+     23000,
+     -11500,
+     33000
+    ],
+    "gridstep": 328,
+    "utc_offset": -4,
+    "humidity": 73,
+    "temperature": 295.85,
+    "nax_threshold": 65,
+    "ta_threshold": 65,
+    "laeq_window": [
+     17,
+     22
+    ],
+    "contour_metric": "dnl",
+    "cmin": 40,
+    "cmax": 65,
+    "cstep": 5
+   }
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "all_echo",
+   "database": "databases/S-76D_fixed_load_factor.nod",
+   "operations": "mcp/evals/results/batch1/c2-summer-day__tools/runs/inputs/all_echo.csv",
+   "outputs": [
+    "dnl",
+    "lden",
+    "lamax",
+    "nax",
+    "ta",
+    "laeq",
+    "contours"
+   ],
+   "options": {
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "ground_elevation": 55,
+    "grid": [
+     -30000,
+     23000,
+     -11500,
+     33000
+    ],
+    "gridstep": 328,
+    "utc_offset": -4,
+    "humidity": 73,
+    "temperature": 295.85,
+    "nax_threshold": 65,
+    "ta_threshold": 65,
+    "laeq_window": [
+     17,
+     22
+    ],
+    "contour_metric": "dnl",
+    "cmin": 40,
+    "cmax": 65,
+    "cstep": 5
+   }
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "no_late_arrivals",
+   "database": "databases/S-76D_fixed_load_factor.nod",
+   "operations": "mcp/evals/results/batch1/c2-summer-day__tools/runs/inputs/no_late_arrivals.csv",
+   "outputs": [
+    "dnl",
+    "lden",
+    "lamax",
+    "nax",
+    "ta",
+    "laeq",
+    "contours"
+   ],
+   "options": {
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "ground_elevation": 55,
+    "grid": [
+     -30000,
+     23000,
+     -11500,
+     33000
+    ],
+    "gridstep": 328,
+    "utc_offset": -4,
+    "humidity": 73,
+    "temperature": 295.85,
+    "nax_threshold": 65,
+    "ta_threshold": 65,
+    "laeq_window": [
+     17,
+     22
+    ],
+    "contour_metric": "dnl",
+    "cmin": 40,
+    "cmax": 65,
+    "cstep": 5
+   }
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "base",
+   "database": "databases/S-76D_fixed_load_factor.nod",
+   "operations": "mcp/evals/results/batch1/c2-summer-day__tools/runs/inputs/base.csv",
+   "outputs": [
+    "dnl",
+    "lden",
+    "lamax",
+    "nax",
+    "ta",
+    "laeq",
+    "contours"
+   ],
+   "options": {
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "ground_elevation": 55,
+    "grid": [
+     -30000,
+     23000,
+     -11500,
+     33000
+    ],
+    "gridstep": 328,
+    "utc_offset": -4,
+    "humidity": 73,
+    "temperature": 295.85,
+    "lamax_weighting": "slow",
+    "nax_threshold": 65,
+    "ta_threshold": 65,
+    "laeq_window": [
+     17,
+     22
+    ],
+    "contour_metric": "dnl",
+    "cmin": 40,
+    "cmax": 65,
+    "cstep": 5
+   }
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "base",
+   "database": "databases/S-76D_fixed_load_factor.nod",
+   "operations": "mcp/evals/results/batch1/c2-summer-day__tools/runs/inputs/base.csv",
+   "outputs": [
+    "dnl",
+    "lden",
+    "lamax",
+    "nax",
+    "ta",
+    "laeq",
+    "contours"
+   ],
+   "options": {
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "ground_elevation": 55,
+    "grid": [
+     -30000,
+     23000,
+     -11500,
+     33000
+    ],
+    "gridstep": 328,
+    "utc_offset": -4,
+    "humidity": 73,
+    "temperature": 295.85,
+    "pressure": 101.3,
+    "lamax_weighting": "slow",
+    "nax_threshold": 65,
+    "ta_threshold": 65,
+    "laeq_window": [
+     17,
+     22
+    ],
+    "contour_metric": "dnl",
+    "cmin": 40,
+    "cmax": 65,
+    "cstep": 5
+   }
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "all_echo",
+   "database": "databases/S-76D_fixed_load_factor.nod",
+   "operations": "mcp/evals/results/batch1/c2-summer-day__tools/runs/inputs/all_echo.csv",
+   "outputs": [
+    "dnl",
+    "lden",
+    "lamax",
+    "nax",
+    "ta",
+    "laeq",
+    "contours"
+   ],
+   "options": {
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "ground_elevation": 55,
+    "grid": [
+     -30000,
+     23000,
+     -11500,
+     33000
+    ],
+    "gridstep": 328,
+    "utc_offset": -4,
+    "humidity": 73,
+    "temperature": 295.85,
+    "pressure": 101.3,
+    "lamax_weighting": "slow",
+    "nax_threshold": 65,
+    "ta_threshold": 65,
+    "laeq_window": [
+     17,
+     22
+    ],
+    "contour_metric": "dnl",
+    "cmin": 40,
+    "cmax": 65,
+    "cstep": 5
+   }
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "no_late_arrivals",
+   "database": "databases/S-76D_fixed_load_factor.nod",
+   "operations": "mcp/evals/results/batch1/c2-summer-day__tools/runs/inputs/no_late_arrivals.csv",
+   "outputs": [
+    "dnl",
+    "lden",
+    "lamax",
+    "nax",
+    "ta",
+    "laeq",
+    "contours"
+   ],
+   "options": {
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "ground_elevation": 55,
+    "grid": [
+     -30000,
+     23000,
+     -11500,
+     33000
+    ],
+    "gridstep": 328,
+    "utc_offset": -4,
+    "humidity": 73,
+    "temperature": 295.85,
+    "pressure": 101.3,
+    "lamax_weighting": "slow",
+    "nax_threshold": 65,
+    "ta_threshold": 65,
+    "laeq_window": [
+     17,
+     22
+    ],
+    "contour_metric": "dnl",
+    "cmin": 40,
+    "cmax": 65,
+    "cstep": 5
+   }
+  }
+ },
+ {
+  "tool": "compare_runs",
+  "input": {
+   "base_run_id": "base-20261203-183400",
+   "alternative_run_id": "all_echo-20261203-183426",
+   "levels_db": [
+    45,
+    50,
+    55,
+    60,
+    65
+   ],
+   "points": [
+    {
+     "name": "Wainscott",
+     "lat": 40.9525,
+     "lon": -72.2453
+    },
+    {
+     "name": "Sagaponack",
+     "lat": 40.9419,
+     "lon": -72.2811
+    },
+    {
+     "name": "Bridgehampton School",
+     "lat": 40.9376,
+     "lon": -72.2947
+    },
+    {
+     "name": "Long Pond Greenbelt",
+     "lat": 40.9689,
+     "lon": -72.2975
+    },
+    {
+     "name": "Sag Harbor Elementary",
+     "lat": 40.9965,
+     "lon": -72.2896
+    },
+    {
+     "name": "Noyack",
+     "lat": 40.9911,
+     "lon": -72.3344
+    },
+    {
+     "name": "Northwest Harbor",
+     "lat": 41.0081,
+     "lon": -72.2114
+    },
+    {
+     "name": "Northwest County Park",
+     "lat": 41.0119,
+     "lon": -72.2507
+    },
+    {
+     "name": "East Hampton Village",
+     "lat": 40.9525,
+     "lon": -72.1961
+    },
+    {
+     "name": "East Hampton High School",
+     "lat": 40.9718,
+     "lon": -72.2002
+    },
+    {
+     "name": "Sagg Rd at power line",
+     "lat": 40.970972,
+     "lon": -72.288333
+    }
+   ],
+   "metrics": [
+    "dnl",
+    "lden",
+    "lamax",
+    "nax",
+    "ta",
+    "laeq"
+   ]
+  }
+ },
+ {
+  "tool": "compare_runs",
+  "input": {
+   "base_run_id": "base-20261203-183400",
+   "alternative_run_id": "no_late_arrivals-20261203-183444",
+   "levels_db": [
+    45,
+    50,
+    55,
+    60,
+    65
+   ],
+   "points": [
+    {
+     "name": "Wainscott",
+     "lat": 40.9525,
+     "lon": -72.2453
+    },
+    {
+     "name": "Sagaponack",
+     "lat": 40.9419,
+     "lon": -72.2811
+    },
+    {
+     "name": "Bridgehampton School",
+     "lat": 40.9376,
+     "lon": -72.2947
+    },
+    {
+     "name": "Long Pond Greenbelt",
+     "lat": 40.9689,
+     "lon": -72.2975
+    },
+    {
+     "name": "Sag Harbor Elementary",
+     "lat": 40.9965,
+     "lon": -72.2896
+    },
+    {
+     "name": "Noyack",
+     "lat": 40.9911,
+     "lon": -72.3344
+    },
+    {
+     "name": "Northwest Harbor",
+     "lat": 41.0081,
+     "lon": -72.2114
+    },
+    {
+     "name": "Northwest County Park",
+     "lat": 41.0119,
+     "lon": -72.2507
+    },
+    {
+     "name": "East Hampton Village",
+     "lat": 40.9525,
+     "lon": -72.1961
+    },
+    {
+     "name": "East Hampton High School",
+     "lat": 40.9718,
+     "lon": -72.2002
+    },
+    {
+     "name": "Sagg Rd at power line",
+     "lat": 40.970972,
+     "lon": -72.288333
+    }
+   ],
+   "metrics": [
+    "dnl",
+    "lden",
+    "laeq"
+   ]
+  }
+ },
+ {
+  "tool": "write_input_file",
+  "input": {
+   "kind": "observers",
+   "name": "places",
+   "content": "name,lat,lon\nWainscott,40.9525,-72.2453\nSagaponack,40.9419,-72.2811\nBridgehampton School,40.9376,-72.2947\nLong Pond Greenbelt,40.9689,-72.2975\nSag Harbor Elementary,40.9965,-72.2896\nNoyack,40.9911,-72.3344\nNorthwest Harbor,41.0081,-72.2114\nNorthwest County Park,41.0119,-72.2507\nEast Hampton Village,40.9525,-72.1961\nEast Hampton High School,40.9718,-72.2002\nSagg Rd at power line,40.970972,-72.288333\n"
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "places_base_na60",
+   "database": "databases/S-76D_fixed_load_factor.nod",
+   "operations": "mcp/evals/results/batch1/c2-summer-day__tools/runs/inputs/base.csv",
+   "observers": "mcp/evals/results/batch1/c2-summer-day__tools/runs/inputs/places.csv",
+   "outputs": [
+    "dnl",
+    "lden",
+    "lamax",
+    "nax",
+    "ta",
+    "laeq"
+   ],
+   "options": {
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "ground_elevation": 55,
+    "utc_offset": -4,
+    "humidity": 73,
+    "temperature": 295.85,
+    "pressure": 101.3,
+    "lamax_weighting": "slow",
+    "nax_threshold": 60,
+    "ta_threshold": 60,
+    "laeq_window": [
+     21,
+     22
+    ]
+   }
+  }
+ },
+ {
+  "tool": "write_input_file",
+  "input": {
+   "kind": "observers",
+   "name": "places",
+   "content": "id,x,y,z\n1,1756,-2520,0\n2,-8118,-6382,0\n3,-11869,-7949,0\n4,-12642,3455,0\n5,-10463,13511,0\n6,-22819,11543,0\n7,11106,17737,0\n8,267,19122,0\n9,15327,-2520,0\n10,14196,4512,0\n11,-10113,4210,0\n"
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "places_base_na60",
+   "database": "databases/S-76D_fixed_load_factor.nod",
+   "operations": "mcp/evals/results/batch1/c2-summer-day__tools/runs/inputs/base.csv",
+   "observers": "mcp/evals/results/batch1/c2-summer-day__tools/runs/inputs/places.csv",
+   "outputs": [
+    "dnl",
+    "lden",
+    "lamax",
+    "nax",
+    "ta",
+    "laeq"
+   ],
+   "options": {
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "ground_elevation": 55,
+    "utc_offset": -4,
+    "humidity": 73,
+    "temperature": 295.85,
+    "pressure": 101.3,
+    "lamax_weighting": "slow",
+    "nax_threshold": 60,
+    "ta_threshold": 60,
+    "laeq_window": [
+     21,
+     22
+    ]
+   }
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "places_echo_na60",
+   "database": "databases/S-76D_fixed_load_factor.nod",
+   "operations": "mcp/evals/results/batch1/c2-summer-day__tools/runs/inputs/all_echo.csv",
+   "observers": "mcp/evals/results/batch1/c2-summer-day__tools/runs/inputs/places.csv",
+   "outputs": [
+    "dnl",
+    "lden",
+    "lamax",
+    "nax",
+    "ta",
+    "laeq"
+   ],
+   "options": {
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "ground_elevation": 55,
+    "utc_offset": -4,
+    "humidity": 73,
+    "temperature": 295.85,
+    "pressure": 101.3,
+    "lamax_weighting": "slow",
+    "nax_threshold": 60,
+    "ta_threshold": 60,
+    "laeq_window": [
+     21,
+     22
+    ]
+   }
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "places_nolate_na60",
+   "database": "databases/S-76D_fixed_load_factor.nod",
+   "operations": "mcp/evals/results/batch1/c2-summer-day__tools/runs/inputs/no_late_arrivals.csv",
+   "observers": "mcp/evals/results/batch1/c2-summer-day__tools/runs/inputs/places.csv",
+   "outputs": [
+    "dnl",
+    "lden",
+    "lamax",
+    "nax",
+    "ta",
+    "laeq"
+   ],
+   "options": {
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "ground_elevation": 55,
+    "utc_offset": -4,
+    "humidity": 73,
+    "temperature": 295.85,
+    "pressure": 101.3,
+    "lamax_weighting": "slow",
+    "nax_threshold": 60,
+    "ta_threshold": 60,
+    "laeq_window": [
+     21,
+     22
+    ]
+   }
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "places_base_na50",
+   "database": "databases/S-76D_fixed_load_factor.nod",
+   "operations": "mcp/evals/results/batch1/c2-summer-day__tools/runs/inputs/base.csv",
+   "observers": "mcp/evals/results/batch1/c2-summer-day__tools/runs/inputs/places.csv",
+   "outputs": [
+    "nax",
+    "ta"
+   ],
+   "options": {
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "ground_elevation": 55,
+    "utc_offset": -4,
+    "humidity": 73,
+    "temperature": 295.85,
+    "pressure": 101.3,
+    "lamax_weighting": "slow",
+    "nax_threshold": 50,
+    "ta_threshold": 50
+   }
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "places_echo_na50",
+   "database": "databases/S-76D_fixed_load_factor.nod",
+   "operations": "mcp/evals/results/batch1/c2-summer-day__tools/runs/inputs/all_echo.csv",
+   "observers": "mcp/evals/results/batch1/c2-summer-day__tools/runs/inputs/places.csv",
+   "outputs": [
+    "nax",
+    "ta"
+   ],
+   "options": {
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "ground_elevation": 55,
+    "utc_offset": -4,
+    "humidity": 73,
+    "temperature": 295.85,
+    "pressure": 101.3,
+    "lamax_weighting": "slow",
+    "nax_threshold": 50,
+    "ta_threshold": 50
+   }
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "places_base_na60-20261203-183544",
+   "items": [
+    "observers"
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "places_echo_na60-20261203-183551",
+   "items": [
+    "observers"
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "places_nolate_na60-20261203-183554",
+   "items": [
+    "observers"
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "places_base_na50-20261203-183556",
+   "items": [
+    "observers"
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "places_echo_na50-20261203-183559",
+   "items": [
+    "observers"
+   ]
+  }
+ }
+]

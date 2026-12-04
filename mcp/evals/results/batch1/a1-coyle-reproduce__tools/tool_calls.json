@@ -1,0 +1,64 @@
+[
+ {
+  "tool": "list_data",
+  "input": {}
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "s76d_197421_coyle",
+   "database": "databases/S-76D_fixed_load_factor.nod",
+   "tracks": [
+    "tracks/S-76D/197421AC.csv"
+   ],
+   "observers": "arrays/coyle_approach.csv",
+   "options": {
+    "humidity": 70
+   },
+   "outputs": [
+    "provenance"
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "s76d_197421_coyle-20261203-165754",
+   "items": [
+    "observers",
+    "state",
+    "provenance",
+    "coverage",
+    "record"
+   ]
+  }
+ },
+ {
+  "tool": "describe_database",
+  "input": {
+   "database": "databases/S-76D_fixed_load_factor.nod"
+  }
+ },
+ {
+  "tool": "get_run_record",
+  "input": {
+   "run_id": "s76d_197421_coyle-20261203-165754"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "names": [
+    "temperature",
+    "pressure",
+    "humidity"
+   ]
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "search": "weighting"
+  }
+ }
+]

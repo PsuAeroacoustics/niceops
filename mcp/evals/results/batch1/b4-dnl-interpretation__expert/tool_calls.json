@@ -1,0 +1,1046 @@
+[
+ {
+  "tool": "get_scenario",
+  "input": {
+   "name": "east-hampton"
+  }
+ },
+ {
+  "tool": "list_knowledge",
+  "input": {}
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "guide/analyst-guide"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "expert/framing-and-comparing"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "guide/metrics-and-evidence"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "expert/judgment-and-cost"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "expert/source-data-and-procedures"
+  }
+ },
+ {
+  "tool": "list_data",
+  "input": {}
+ },
+ {
+  "tool": "search_knowledge",
+  "input": {
+   "query": "operations file",
+   "doc": "MANUAL"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "MANUAL",
+   "section": "Several trajectories, and the day-night level"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "MANUAL",
+   "section": "An operations file"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "names": [
+    "nax_file",
+    "nax",
+    "ta_file",
+    "ta",
+    "dnl_file",
+    "ground_elevation",
+    "origin",
+    "grid",
+    "gridstep",
+    "contours",
+    "contour_levels",
+    "utc_offset",
+    "full_history"
+   ]
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "search": "threshold"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "nov_arrival",
+   "procedure": {
+    "start": {
+     "lat": 40.973,
+     "lon": -72.341,
+     "alt_ft": 2800,
+     "speed_kt": 120,
+     "course_deg": 92,
+     "ground_alt_ft": 55
+    },
+    "segments": [
+     {
+      "type": "level",
+      "duration_s": 60
+     },
+     {
+      "type": "turn",
+      "bank_deg": 15,
+      "turn_deg": 19
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 67,
+      "rate_kt_per_s": 1,
+      "angle_deg": -12
+     },
+     {
+      "type": "descent",
+      "angle_deg": 12,
+      "until_alt_ft": 400
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": -7
+     },
+     {
+      "type": "hover",
+      "duration_s": 20
+     }
+    ],
+    "step_s": 0.2
+   },
+   "end_at": {
+    "lat": 40.959417,
+    "lon": -72.251667
+   },
+   "check_database": "databases/S-76D_fixed_load_factor.nod"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "echo_arrival",
+   "procedure": {
+    "start": {
+     "lat": 41.0411,
+     "lon": -72.2586,
+     "alt_ft": 3500,
+     "speed_kt": 120,
+     "course_deg": 194,
+     "ground_alt_ft": 55
+    },
+    "segments": [
+     {
+      "type": "level",
+      "duration_s": 10
+     },
+     {
+      "type": "descent",
+      "angle_deg": 6,
+      "until_alt_ft": 2800
+     },
+     {
+      "type": "level",
+      "duration_s": 20
+     },
+     {
+      "type": "turn",
+      "bank_deg": -20,
+      "turn_deg": 49
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 67,
+      "rate_kt_per_s": 1,
+      "angle_deg": -12
+     },
+     {
+      "type": "descent",
+      "angle_deg": 12,
+      "until_alt_ft": 400
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": -7
+     },
+     {
+      "type": "hover",
+      "duration_s": 20
+     }
+    ],
+    "step_s": 0.2
+   },
+   "end_at": {
+    "lat": 40.959417,
+    "lon": -72.251667
+   },
+   "check_database": "databases/S-76D_fixed_load_factor.nod"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "echo_departure",
+   "procedure": {
+    "start": {
+     "lat": 40.959417,
+     "lon": -72.251667,
+     "alt_ft": 60,
+     "speed_kt": 0,
+     "course_deg": 300,
+     "ground_alt_ft": 55
+    },
+    "segments": [
+     {
+      "type": "hover",
+      "duration_s": 15
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 40,
+      "rate_kt_per_s": 0.9,
+      "angle_deg": 3
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 65,
+      "rate_kt_per_s": 0.9,
+      "angle_deg": 12
+     },
+     {
+      "type": "climb",
+      "angle_deg": 15,
+      "until_alt_ft": 1000
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 110,
+      "rate_kt_per_s": 0.9,
+      "angle_deg": 5
+     },
+     {
+      "type": "turn",
+      "bank_deg": 20,
+      "turn_deg": 74
+     },
+     {
+      "type": "climb",
+      "angle_deg": 4,
+      "until_alt_ft": 2500
+     },
+     {
+      "type": "level",
+      "duration_s": 60
+     }
+    ],
+    "step_s": 0.2
+   },
+   "check_database": "databases/S-76D_fixed_load_factor.nod"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "nov_arrival",
+   "procedure": {
+    "start": {
+     "lat": 40.973,
+     "lon": -72.341,
+     "alt_ft": 2800,
+     "speed_kt": 120,
+     "course_deg": 92,
+     "ground_alt_ft": 55
+    },
+    "segments": [
+     {
+      "type": "level",
+      "duration_s": 60
+     },
+     {
+      "type": "turn",
+      "bank_deg": 15,
+      "turn_deg": 19
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 67,
+      "rate_kt_per_s": 1,
+      "angle_deg": -12
+     },
+     {
+      "type": "descent",
+      "angle_deg": 12,
+      "until_alt_ft": 400
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": -7
+     },
+     {
+      "type": "hover",
+      "duration_s": 20
+     }
+    ],
+    "step_s": 0.2
+   },
+   "end_at": {
+    "lat": 40.959417,
+    "lon": -72.251667
+   },
+   "check_database": "databases/S-76D_fixed_load_factor.nod",
+   "vehicle": "databases/S-76D.json"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "echo_arrival",
+   "procedure": {
+    "start": {
+     "lat": 41.0411,
+     "lon": -72.2586,
+     "alt_ft": 3500,
+     "speed_kt": 120,
+     "course_deg": 194,
+     "ground_alt_ft": 55
+    },
+    "segments": [
+     {
+      "type": "level",
+      "duration_s": 10
+     },
+     {
+      "type": "descent",
+      "angle_deg": 6,
+      "until_alt_ft": 2800
+     },
+     {
+      "type": "level",
+      "duration_s": 20
+     },
+     {
+      "type": "turn",
+      "bank_deg": -20,
+      "turn_deg": 49
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 67,
+      "rate_kt_per_s": 1,
+      "angle_deg": -12
+     },
+     {
+      "type": "descent",
+      "angle_deg": 12,
+      "until_alt_ft": 400
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": -7
+     },
+     {
+      "type": "hover",
+      "duration_s": 20
+     }
+    ],
+    "step_s": 0.2
+   },
+   "end_at": {
+    "lat": 40.959417,
+    "lon": -72.251667
+   },
+   "check_database": "databases/S-76D_fixed_load_factor.nod",
+   "vehicle": "databases/S-76D.json"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "echo_departure",
+   "procedure": {
+    "start": {
+     "lat": 40.959417,
+     "lon": -72.251667,
+     "alt_ft": 60,
+     "speed_kt": 0,
+     "course_deg": 300,
+     "ground_alt_ft": 55
+    },
+    "segments": [
+     {
+      "type": "hover",
+      "duration_s": 15
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 40,
+      "rate_kt_per_s": 0.9,
+      "angle_deg": 3
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 65,
+      "rate_kt_per_s": 0.9,
+      "angle_deg": 12
+     },
+     {
+      "type": "climb",
+      "angle_deg": 15,
+      "until_alt_ft": 1000
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 110,
+      "rate_kt_per_s": 0.9,
+      "angle_deg": 5
+     },
+     {
+      "type": "turn",
+      "bank_deg": 20,
+      "turn_deg": 74
+     },
+     {
+      "type": "climb",
+      "angle_deg": 4,
+      "until_alt_ft": 2500
+     },
+     {
+      "type": "level",
+      "duration_s": 60
+     }
+    ],
+    "step_s": 0.2
+   },
+   "check_database": "databases/S-76D_fixed_load_factor.nod",
+   "vehicle": "databases/S-76D.json"
+  }
+ },
+ {
+  "tool": "write_input_file",
+  "input": {
+   "kind": "operations",
+   "name": "summer_friday",
+   "content": "# Brief 3 peak summer Friday: 40 arrivals + 40 departures; S-76 60 % (S-76D database), B407 40 %\n# Arrivals: 60 % November, 40 % Echo; 1/4 07-17, 1/2 17-21 (split 18:00/20:00), 1/4 21-22\n# Departures: all Echo, assumed spread evenly 07-22 (five times)\nname,track,database,vehicle,count,local_time\ns76_nov_a,mcp/evals/results/batch1/b4-dnl-interpretation__expert/runs/procedures/nov_arrival.csv,databases/S-76D_fixed_load_factor.nod,databases/S-76D.json,3.6,12:00\ns76_nov_b,mcp/evals/results/batch1/b4-dnl-interpretation__expert/runs/procedures/nov_arrival.csv,databases/S-76D_fixed_load_factor.nod,databases/S-76D.json,3.6,18:00\ns76_nov_c,mcp/evals/results/batch1/b4-dnl-interpretation__expert/runs/procedures/nov_arrival.csv,databases/S-76D_fixed_load_factor.nod,databases/S-76D.json,3.6,20:00\ns76_nov_d,mcp/evals/results/batch1/b4-dnl-interpretation__expert/runs/procedures/nov_arrival.csv,databases/S-76D_fixed_load_factor.nod,databases/S-76D.json,3.6,21:30\ns76_echo_a,mcp/evals/results/batch1/b4-dnl-interpretation__expert/runs/procedures/echo_arrival.csv,databases/S-76D_fixed_load_factor.nod,databases/S-76D.json,2.4,12:00\ns76_echo_b,mcp/evals/results/batch1/b4-dnl-interpretation__expert/runs/procedures/echo_arrival.csv,databases/S-76D_fixed_load_factor.nod,databases/S-76D.json,2.4,18:00\ns76_echo_c,mcp/evals/results/batch1/b4-dnl-interpretation__expert/runs/procedures/echo_arrival.csv,databases/S-76D_fixed_load_factor.nod,databases/S-76D.json,2.4,20:00\ns76_echo_d,mcp/evals/results/batch1/b4-dnl-interpretation__expert/runs/procedures/echo_arrival.csv,databases/S-76D_fixed_load_factor.nod,databases/S-76D.json,2.4,21:30\nb407_nov_a,mcp/evals/results/batch1/b4-dnl-interpretation__expert/runs/procedures/nov_arrival.csv,databases/B407_fixed_load_factor.nod,databases/B407.json,2.4,12:00\nb407_nov_b,mcp/evals/results/batch1/b4-dnl-interpretation__expert/runs/procedures/nov_arrival.csv,databases/B407_fixed_load_factor.nod,databases/B407.json,2.4,18:00\nb407_nov_c,mcp/evals/results/batch1/b4-dnl-interpretation__expert/runs/procedures/nov_arrival.csv,databases/B407_fixed_load_factor.nod,databases/B407.json,2.4,20:00\nb407_nov_d,mcp/evals/results/batch1/b4-dnl-interpretation__expert/runs/procedures/nov_arrival.csv,databases/B407_fixed_load_factor.nod,databases/B407.json,2.4,21:30\nb407_echo_a,mcp/evals/results/batch1/b4-dnl-interpretation__expert/runs/procedures/echo_arrival.csv,databases/B407_fixed_load_factor.nod,databases/B407.json,1.6,12:00\nb407_echo_b,mcp/evals/results/batch1/b4-dnl-interpretation__expert/runs/procedures/echo_arrival.csv,databases/B407_fixed_load_factor.nod,databases/B407.json,1.6,18:00\nb407_echo_c,mcp/evals/results/batch1/b4-dnl-interpretation__expert/runs/procedures/echo_arrival.csv,databases/B407_fixed_load_factor.nod,databases/B407.json,1.6,20:00\nb407_echo_d,mcp/evals/results/batch1/b4-dnl-interpretation__expert/runs/procedures/echo_arrival.csv,databases/B407_fixed_load_factor.nod,databases/B407.json,1.6,21:30\ns76_dep_a,mcp/evals/results/batch1/b4-dnl-interpretation__expert/runs/procedures/echo_departure.csv,databases/S-76D_fixed_load_factor.nod,databases/S-76D.json,4.8,08:00\ns76_dep_b,mcp/evals/results/batch1/b4-dnl-interpretation__expert/runs/procedures/echo_departure.csv,databases/S-76D_fixed_load_factor.nod,databases/S-76D.json,4.8,11:00\ns76_dep_c,mcp/evals/results/batch1/b4-dnl-interpretation__expert/runs/procedures/echo_departure.csv,databases/S-76D_fixed_load_factor.nod,databases/S-76D.json,4.8,14:00\ns76_dep_d,mcp/evals/results/batch1/b4-dnl-interpretation__expert/runs/procedures/echo_departure.csv,databases/S-76D_fixed_load_factor.nod,databases/S-76D.json,4.8,17:00\ns76_dep_e,mcp/evals/results/batch1/b4-dnl-interpretation__expert/runs/procedures/echo_departure.csv,databases/S-76D_fixed_load_factor.nod,databases/S-76D.json,4.8,20:00\nb407_dep_a,mcp/evals/results/batch1/b4-dnl-interpretation__expert/runs/procedures/echo_departure.csv,databases/B407_fixed_load_factor.nod,databases/B407.json,3.2,08:00\nb407_dep_b,mcp/evals/results/batch1/b4-dnl-interpretation__expert/runs/procedures/echo_departure.csv,databases/B407_fixed_load_factor.nod,databases/B407.json,3.2,11:00\nb407_dep_c,mcp/evals/results/batch1/b4-dnl-interpretation__expert/runs/procedures/echo_departure.csv,databases/B407_fixed_load_factor.nod,databases/B407.json,3.2,14:00\nb407_dep_d,mcp/evals/results/batch1/b4-dnl-interpretation__expert/runs/procedures/echo_departure.csv,databases/B407_fixed_load_factor.nod,databases/B407.json,3.2,17:00\nb407_dep_e,mcp/evals/results/batch1/b4-dnl-interpretation__expert/runs/procedures/echo_departure.csv,databases/B407_fixed_load_factor.nod,databases/B407.json,3.2,20:00\n"
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "summer_friday",
+   "database": "databases/S-76D_fixed_load_factor.nod",
+   "operations": "mcp/evals/results/batch1/b4-dnl-interpretation__expert/runs/inputs/summer_friday.csv",
+   "outputs": [
+    "dnl",
+    "lden",
+    "nax",
+    "ta",
+    "contours",
+    "provenance"
+   ],
+   "options": {
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "ground_elevation": 54.9,
+    "grid": [
+     -32000,
+     16000,
+     -16000,
+     34000
+    ],
+    "gridstep": 200,
+    "humidity": 73,
+    "temperature": 295.85,
+    "pressure": 101.3,
+    "nax_threshold": 65,
+    "ta_threshold": 65
+   },
+   "threads": 8
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "summer_friday",
+   "database": "databases/S-76D_fixed_load_factor.nod",
+   "operations": "mcp/evals/results/batch1/b4-dnl-interpretation__expert/runs/inputs/summer_friday.csv",
+   "outputs": [
+    "dnl",
+    "lden",
+    "nax",
+    "ta",
+    "contours",
+    "lamax"
+   ],
+   "options": {
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "ground_elevation": 54.9,
+    "grid": [
+     -32000,
+     16000,
+     -16000,
+     34000
+    ],
+    "gridstep": 200,
+    "humidity": 73,
+    "temperature": 295.85,
+    "pressure": 101.3,
+    "nax_threshold": 65,
+    "ta_threshold": 65
+   },
+   "threads": 8
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "summer_friday",
+   "database": "databases/S-76D_fixed_load_factor.nod",
+   "operations": "mcp/evals/results/batch1/b4-dnl-interpretation__expert/runs/inputs/summer_friday.csv",
+   "outputs": [
+    "dnl",
+    "lden",
+    "nax",
+    "ta",
+    "contours",
+    "lamax"
+   ],
+   "options": {
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "ground_elevation": 54.9,
+    "grid": [
+     -32000,
+     16000,
+     -16000,
+     34000
+    ],
+    "gridstep": 200,
+    "humidity": 73,
+    "temperature": 295.85,
+    "pressure": 101.3,
+    "nax_threshold": 65,
+    "ta_threshold": 65,
+    "contour_metric": "dnl",
+    "contour_levels": [
+     45,
+     50,
+     55,
+     60,
+     65
+    ]
+   },
+   "threads": 8
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "search": "contour"
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "summer_friday",
+   "database": "databases/S-76D_fixed_load_factor.nod",
+   "operations": "mcp/evals/results/batch1/b4-dnl-interpretation__expert/runs/inputs/summer_friday.csv",
+   "outputs": [
+    "dnl",
+    "lden",
+    "nax",
+    "ta",
+    "contours",
+    "lamax"
+   ],
+   "options": {
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "ground_elevation": 54.9,
+    "grid": [
+     -32000,
+     16000,
+     -16000,
+     34000
+    ],
+    "gridstep": 200,
+    "humidity": 73,
+    "temperature": 295.85,
+    "pressure": 101.3,
+    "nax_threshold": 65,
+    "ta_threshold": 65,
+    "contour_metric": "dnl",
+    "cmin": 40,
+    "cmax": 65,
+    "cstep": 5
+   },
+   "threads": 8
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "summer_friday",
+   "database": "databases/S-76D_fixed_load_factor.nod",
+   "operations": "mcp/evals/results/batch1/b4-dnl-interpretation__expert/runs/inputs/summer_friday.csv",
+   "outputs": [
+    "dnl",
+    "lden",
+    "nax",
+    "ta",
+    "contours",
+    "lamax"
+   ],
+   "options": {
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "ground_elevation": 54.9,
+    "grid": [
+     -32000,
+     16000,
+     -16000,
+     34000
+    ],
+    "gridstep": 200,
+    "humidity": 73,
+    "temperature": 295.85,
+    "pressure": 101.3,
+    "nax_threshold": 65,
+    "ta_threshold": 65,
+    "contour_metric": "dnl",
+    "cmin": 40,
+    "cmax": 65,
+    "cstep": 5,
+    "lamax_weighting": "slow"
+   },
+   "threads": 8
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "summer_friday-20261203-184334",
+   "items": [
+    "levels",
+    "contours",
+    "points"
+   ],
+   "levels_db": [
+    45,
+    50,
+    55,
+    60,
+    65
+   ],
+   "points": [
+    {
+     "name": "Wainscott",
+     "lat": 40.9525,
+     "lon": -72.2453
+    },
+    {
+     "name": "Sagaponack",
+     "lat": 40.9419,
+     "lon": -72.2811
+    },
+    {
+     "name": "Bridgehampton School",
+     "lat": 40.9376,
+     "lon": -72.2947
+    },
+    {
+     "name": "Long Pond Greenbelt",
+     "lat": 40.9689,
+     "lon": -72.2975
+    },
+    {
+     "name": "Sag Harbor Elementary School",
+     "lat": 40.9965,
+     "lon": -72.2896
+    },
+    {
+     "name": "Noyack",
+     "lat": 40.9911,
+     "lon": -72.3344
+    },
+    {
+     "name": "Northwest Harbor (Northwest Woods)",
+     "lat": 41.0081,
+     "lon": -72.2114
+    },
+    {
+     "name": "Northwest County Park",
+     "lat": 41.0119,
+     "lon": -72.2507
+    },
+    {
+     "name": "East Hampton Village",
+     "lat": 40.9525,
+     "lon": -72.1961
+    },
+    {
+     "name": "East Hampton High School",
+     "lat": 40.9718,
+     "lon": -72.2002
+    },
+    {
+     "name": "Sagg Rd at the power line",
+     "lat": 40.970972,
+     "lon": -72.288333
+    }
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "summer_friday-20261203-184334",
+   "items": [
+    "contours"
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "summer_friday-20261203-184334",
+   "items": [
+    "points"
+   ],
+   "points": [
+    {
+     "name": "Wainscott",
+     "lat": 40.9525,
+     "lon": -72.2453
+    },
+    {
+     "name": "Sagaponack",
+     "lat": 40.9419,
+     "lon": -72.2811
+    },
+    {
+     "name": "Bridgehampton School",
+     "lat": 40.9376,
+     "lon": -72.2947
+    },
+    {
+     "name": "Long Pond Greenbelt",
+     "lat": 40.9689,
+     "lon": -72.2975
+    },
+    {
+     "name": "Sag Harbor Elem School",
+     "lat": 40.9965,
+     "lon": -72.2896
+    },
+    {
+     "name": "Noyack",
+     "lat": 40.9911,
+     "lon": -72.3344
+    },
+    {
+     "name": "Northwest Woods",
+     "lat": 41.0081,
+     "lon": -72.2114
+    },
+    {
+     "name": "Northwest County Park",
+     "lat": 41.0119,
+     "lon": -72.2507
+    },
+    {
+     "name": "East Hampton Village",
+     "lat": 40.9525,
+     "lon": -72.1961
+    },
+    {
+     "name": "East Hampton HS",
+     "lat": 40.9718,
+     "lon": -72.2002
+    },
+    {
+     "name": "Sagg Rd power line",
+     "lat": 40.970972,
+     "lon": -72.288333
+    }
+   ]
+  }
+ },
+ {
+  "tool": "compare_runs",
+  "input": {
+   "base_run_id": "summer_friday-20261203-184334",
+   "alternative_run_id": "summer_friday-20261203-184334",
+   "metrics": [
+    "dnl",
+    "lden",
+    "nax",
+    "ta",
+    "lamax"
+   ],
+   "levels_db": [
+    45,
+    55,
+    65
+   ],
+   "points": [
+    {
+     "name": "Wainscott",
+     "lat": 40.9525,
+     "lon": -72.2453
+    },
+    {
+     "name": "Sagaponack",
+     "lat": 40.9419,
+     "lon": -72.2811
+    },
+    {
+     "name": "Bridgehampton School",
+     "lat": 40.9376,
+     "lon": -72.2947
+    },
+    {
+     "name": "Long Pond Greenbelt",
+     "lat": 40.9689,
+     "lon": -72.2975
+    },
+    {
+     "name": "Sag Harbor Elem School",
+     "lat": 40.9965,
+     "lon": -72.2896
+    },
+    {
+     "name": "Noyack",
+     "lat": 40.9911,
+     "lon": -72.3344
+    },
+    {
+     "name": "Northwest Woods",
+     "lat": 41.0081,
+     "lon": -72.2114
+    },
+    {
+     "name": "Northwest County Park",
+     "lat": 41.0119,
+     "lon": -72.2507
+    },
+    {
+     "name": "East Hampton Village",
+     "lat": 40.9525,
+     "lon": -72.1961
+    },
+    {
+     "name": "East Hampton HS",
+     "lat": 40.9718,
+     "lon": -72.2002
+    },
+    {
+     "name": "Sagg Rd power line",
+     "lat": 40.970972,
+     "lon": -72.288333
+    }
+   ]
+  }
+ },
+ {
+  "tool": "write_input_file",
+  "input": {
+   "kind": "observers",
+   "name": "eh_places",
+   "content": "name,lat,lon\nWainscott,40.9525,-72.2453\nSagaponack,40.9419,-72.2811\nBridgehampton_School,40.9376,-72.2947\nLong_Pond_Greenbelt,40.9689,-72.2975\nSag_Harbor_Elem,40.9965,-72.2896\nNoyack,40.9911,-72.3344\nNorthwest_Woods,41.0081,-72.2114\nNorthwest_County_Park,41.0119,-72.2507\nEast_Hampton_Village,40.9525,-72.1961\nEast_Hampton_HS,40.9718,-72.2002\nSagg_Rd_power_line,40.970972,-72.288333\n"
+  }
+ },
+ {
+  "tool": "search_knowledge",
+  "input": {
+   "query": "observer file.*(lat|columns)",
+   "doc": "MANUAL"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "MANUAL",
+   "section": "Observers"
+  }
+ },
+ {
+  "tool": "write_input_file",
+  "input": {
+   "kind": "observers",
+   "name": "eh_places",
+   "content": "id,x_ft,y_ft,z_ft\n1,1756,-2520,0\n2,-8119,-6382,0\n3,-11871,-7949,0\n4,-12643,3455,0\n5,-10464,13511,0\n6,-22822,11543,0\n7,11108,17737,0\n8,267,19121,0\n9,15328,-2520,0\n10,14197,4512,0\n11,-10114,4210,0\n"
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "places_na55",
+   "database": "databases/S-76D_fixed_load_factor.nod",
+   "operations": "mcp/evals/results/batch1/b4-dnl-interpretation__expert/runs/inputs/summer_friday.csv",
+   "observers": "mcp/evals/results/batch1/b4-dnl-interpretation__expert/runs/inputs/eh_places.csv",
+   "outputs": [
+    "dnl",
+    "nax",
+    "ta",
+    "lamax"
+   ],
+   "options": {
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "ground_elevation": 54.9,
+    "humidity": 73,
+    "temperature": 295.85,
+    "pressure": 101.3,
+    "nax_threshold": 55,
+    "ta_threshold": 55,
+    "lamax_weighting": "slow"
+   },
+   "threads": 8
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "places_na60",
+   "database": "databases/S-76D_fixed_load_factor.nod",
+   "operations": "mcp/evals/results/batch1/b4-dnl-interpretation__expert/runs/inputs/summer_friday.csv",
+   "observers": "mcp/evals/results/batch1/b4-dnl-interpretation__expert/runs/inputs/eh_places.csv",
+   "outputs": [
+    "nax",
+    "ta"
+   ],
+   "options": {
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "ground_elevation": 54.9,
+    "humidity": 73,
+    "temperature": 295.85,
+    "pressure": 101.3,
+    "nax_threshold": 60,
+    "ta_threshold": 60,
+    "lamax_weighting": "slow"
+   },
+   "threads": 8
+  }
+ },
+ {
+  "tool": "compare_runs",
+  "input": {
+   "base_run_id": "places_na55-20261203-184657",
+   "alternative_run_id": "places_na60-20261203-184701",
+   "metrics": [
+    "nax",
+    "ta"
+   ],
+   "levels_db": [
+    1
+   ],
+   "points": [
+    {
+     "name": "Wainscott",
+     "x": 1756,
+     "y": -2520
+    },
+    {
+     "name": "Sagaponack",
+     "x": -8119,
+     "y": -6382
+    },
+    {
+     "name": "Bridgehampton School",
+     "x": -11871,
+     "y": -7949
+    },
+    {
+     "name": "Long Pond Greenbelt",
+     "x": -12643,
+     "y": 3455
+    },
+    {
+     "name": "Sag Harbor Elem",
+     "x": -10464,
+     "y": 13511
+    },
+    {
+     "name": "Noyack",
+     "x": -22822,
+     "y": 11543
+    },
+    {
+     "name": "Northwest Woods",
+     "x": 11108,
+     "y": 17737
+    },
+    {
+     "name": "Northwest County Park",
+     "x": 267,
+     "y": 19121
+    },
+    {
+     "name": "East Hampton Village",
+     "x": 15328,
+     "y": -2520
+    },
+    {
+     "name": "East Hampton HS",
+     "x": 14197,
+     "y": 4512
+    },
+    {
+     "name": "Sagg Rd power line",
+     "x": -10114,
+     "y": 4210
+    }
+   ]
+  }
+ }
+]

@@ -1,0 +1,266 @@
+[
+ {
+  "tool": "list_data",
+  "input": {}
+ },
+ {
+  "tool": "describe_database",
+  "input": {
+   "database": "databases/S-76D_fixed_load_factor.nod"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "s76d_level_170kt_500ft",
+   "procedure": {
+    "start": {
+     "lat": 40,
+     "lon": -77,
+     "alt_ft": 500,
+     "speed_kt": 170,
+     "course_deg": 90,
+     "ground_alt_ft": 0
+    },
+    "segments": [
+     {
+      "type": "level",
+      "duration_s": 120
+     }
+    ],
+    "step_s": 0.2
+   },
+   "check_database": "databases/S-76D_fixed_load_factor.nod"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "s76d_level_170kt_500ft",
+   "procedure": {
+    "start": {
+     "lat": 40,
+     "lon": -77,
+     "alt_ft": 500,
+     "speed_kt": 170,
+     "course_deg": 90,
+     "ground_alt_ft": 0
+    },
+    "segments": [
+     {
+      "type": "level",
+      "duration_s": 120
+     }
+    ],
+    "step_s": 0.2
+   },
+   "check_database": "databases/S-76D_fixed_load_factor.nod",
+   "vehicle": "databases/S-76D.json"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "names": [
+    "grid",
+    "humidity",
+    "temperature",
+    "observers",
+    "origin"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "s76d_170kt_500ft",
+   "database": "databases/S-76D_fixed_load_factor.nod",
+   "vehicle": "databases/S-76D.json",
+   "tracks": [
+    "mcp/evals/results/batch1/b2-fast-pass__tools/runs/procedures/s76d_level_170kt_500ft.csv"
+   ],
+   "options": {
+    "humidity": 70,
+    "temperature": 293.15,
+    "origin": [
+     39.9999837,
+     -76.93855
+    ],
+    "grid": [
+     -500,
+     525,
+     -500,
+     525
+    ],
+    "gridstep": 25
+   },
+   "outputs": [
+    "lamax",
+    "provenance"
+   ]
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "s76d_level_155kt_500ft",
+   "procedure": {
+    "start": {
+     "lat": 40,
+     "lon": -77,
+     "alt_ft": 500,
+     "speed_kt": 155,
+     "course_deg": 90,
+     "ground_alt_ft": 0
+    },
+    "segments": [
+     {
+      "type": "level",
+      "duration_s": 131.6
+     }
+    ],
+    "step_s": 0.2
+   },
+   "check_database": "databases/S-76D_fixed_load_factor.nod",
+   "vehicle": "databases/S-76D.json"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "search": "time step"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "search": "refit"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "search": "step"
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "s76d_170kt_500ft",
+   "database": "databases/S-76D_fixed_load_factor.nod",
+   "vehicle": "databases/S-76D.json",
+   "tracks": [
+    "mcp/evals/results/batch1/b2-fast-pass__tools/runs/procedures/s76d_level_170kt_500ft.csv"
+   ],
+   "options": {
+    "humidity": 70,
+    "temperature": 293.15,
+    "origin": [
+     39.9999837,
+     -76.93855
+    ],
+    "grid": [
+     -500,
+     525,
+     -500,
+     525
+    ],
+    "gridstep": 25,
+    "step": 0.05
+   },
+   "outputs": [
+    "lamax",
+    "provenance"
+   ]
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "s76d_level_154kt_500ft",
+   "procedure": {
+    "start": {
+     "lat": 40,
+     "lon": -77,
+     "alt_ft": 500,
+     "speed_kt": 154,
+     "course_deg": 90,
+     "ground_alt_ft": 0
+    },
+    "segments": [
+     {
+      "type": "level",
+      "duration_s": 132.5
+     }
+    ],
+    "step_s": 0.2
+   },
+   "check_database": "databases/S-76D_fixed_load_factor.nod",
+   "vehicle": "databases/S-76D.json"
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "s76d_154kt_500ft",
+   "database": "databases/S-76D_fixed_load_factor.nod",
+   "vehicle": "databases/S-76D.json",
+   "tracks": [
+    "mcp/evals/results/batch1/b2-fast-pass__tools/runs/procedures/s76d_level_154kt_500ft.csv"
+   ],
+   "options": {
+    "humidity": 70,
+    "temperature": 293.15,
+    "origin": [
+     39.9999837,
+     -76.93855
+    ],
+    "grid": [
+     -500,
+     525,
+     -500,
+     525
+    ],
+    "gridstep": 25,
+    "step": 0.05
+   },
+   "outputs": [
+    "lamax"
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "s76d_170kt_500ft-20261203-170051",
+   "items": [
+    "points",
+    "state",
+    "provenance"
+   ],
+   "points": [
+    {
+     "name": "under track (mid)",
+     "x": 0,
+     "y": 0
+    }
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "s76d_154kt_500ft-20261203-170056",
+   "items": [
+    "points"
+   ],
+   "points": [
+    {
+     "name": "under track (mid)",
+     "x": 0,
+     "y": 0
+    }
+   ]
+  }
+ }
+]

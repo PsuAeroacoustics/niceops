@@ -52,3 +52,12 @@ wopwop2aam
 /build-*/
 /.claude/worktrees/
 __pycache__/
+
+# MCP prototype: the server's virtual environment and its run workspace
+/mcp/.venv/
+/mcp_runs/
+*.egg-info/
+/mcp/evals/reference/out/
+/mcp/evals/results/*/*/workdir/
+# Evaluation runs are large (NICEOPS grids and histories); transcripts, answers and grades are kept
+/mcp/evals/results/*/*/runs/

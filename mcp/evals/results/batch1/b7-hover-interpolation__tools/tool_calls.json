@@ -1,0 +1,591 @@
+[
+ {
+  "tool": "get_scenario",
+  "input": {
+   "name": "east-hampton"
+  }
+ },
+ {
+  "tool": "list_data",
+  "input": {}
+ },
+ {
+  "tool": "describe_database",
+  "input": {
+   "database": "databases/B407_fixed_load_factor.nod"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "search": "ground"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "names": [
+    "temperature",
+    "humidity",
+    "units",
+    "origin",
+    "heading"
+   ]
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "b407_hover_50ft_120s",
+   "procedure": {
+    "start": {
+     "lat": 40.959417,
+     "lon": -72.251667,
+     "alt_ft": 50,
+     "speed_kt": 0,
+     "course_deg": 207,
+     "ground_alt_ft": 0
+    },
+    "segments": [
+     {
+      "type": "hover",
+      "duration_s": 120
+     }
+    ],
+    "step_s": 0.5
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "b407_hover_50ft_120s",
+   "procedure": {
+    "start": {
+     "lat": 40.959417,
+     "lon": -72.251667,
+     "alt_ft": 50,
+     "speed_kt": 0,
+     "course_deg": 207,
+     "ground_alt_ft": 0
+    },
+    "segments": [
+     {
+      "type": "hover",
+      "duration_s": 120
+     }
+    ],
+    "step_s": 0.5
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "b407_hover_eh",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch1/b7-hover-interpolation__tools/runs/procedures/b407_hover_50ft_120s.csv"
+   ],
+   "options": {
+    "units": "m",
+    "temperature": 295.15,
+    "humidity": 73,
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "grid": [
+     -1300,
+     1300,
+     -1300,
+     1300
+    ],
+    "gridstep": 25
+   },
+   "outputs": [
+    "lamax",
+    "laeq",
+    "provenance",
+    "coverage"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "b407_hover_eh",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch1/b7-hover-interpolation__tools/runs/procedures/b407_hover_50ft_120s.csv"
+   ],
+   "options": {
+    "units": "m",
+    "temperature": 295.15,
+    "humidity": 73,
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "grid": [
+     -1300,
+     1300,
+     -1300,
+     1300
+    ],
+    "gridstep": 25
+   },
+   "outputs": [
+    "lamax",
+    "provenance",
+    "coverage"
+   ]
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "b407_hover_50ft_120s_m",
+   "procedure": {
+    "start": {
+     "lat": 40.959417,
+     "lon": -72.251667,
+     "alt_ft": 50,
+     "speed_kt": 0,
+     "course_deg": 207,
+     "ground_alt_ft": 0
+    },
+    "segments": [
+     {
+      "type": "hover",
+      "duration_s": 120
+     }
+    ],
+    "step_s": 0.5
+   },
+   "units": "m"
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "b407_hover_eh",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch1/b7-hover-interpolation__tools/runs/procedures/b407_hover_50ft_120s_m.csv"
+   ],
+   "options": {
+    "units": "m",
+    "temperature": 295.15,
+    "humidity": 73,
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "grid": [
+     -1300,
+     1300,
+     -1300,
+     1300
+    ],
+    "gridstep": 25
+   },
+   "outputs": [
+    "lamax",
+    "provenance",
+    "coverage"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "b407_hover_eh",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch1/b7-hover-interpolation__tools/runs/procedures/b407_hover_50ft_120s_m.csv"
+   ],
+   "options": {
+    "units": "m",
+    "temperature": 295.15,
+    "humidity": 73,
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "grid": [
+     -1300,
+     1300,
+     -1300,
+     1300
+    ],
+    "gridstep": 25,
+    "lamax_weighting": "slow"
+   },
+   "outputs": [
+    "lamax",
+    "provenance",
+    "coverage"
+   ]
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "search": "pressure"
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "b407_hover_eh_sl",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch1/b7-hover-interpolation__tools/runs/procedures/b407_hover_50ft_120s_m.csv"
+   ],
+   "options": {
+    "units": "m",
+    "temperature": 295.15,
+    "humidity": 73,
+    "pressure": 101.325,
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "grid": [
+     -1300,
+     1300,
+     -1300,
+     1300
+    ],
+    "gridstep": 25,
+    "lamax_weighting": "slow"
+   },
+   "outputs": [
+    "lamax",
+    "provenance",
+    "coverage"
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "b407_hover_eh_sl-20261203-170652",
+   "items": [
+    "points",
+    "provenance",
+    "coverage",
+    "state"
+   ],
+   "points": [
+    {
+     "name": "300m N",
+     "x": 0,
+     "y": 300
+    },
+    {
+     "name": "300m NE",
+     "x": 212,
+     "y": 212
+    },
+    {
+     "name": "300m E",
+     "x": 300,
+     "y": 0
+    },
+    {
+     "name": "300m SE",
+     "x": 212,
+     "y": -212
+    },
+    {
+     "name": "300m S",
+     "x": 0,
+     "y": -300
+    },
+    {
+     "name": "300m SW",
+     "x": -212,
+     "y": -212
+    },
+    {
+     "name": "300m W",
+     "x": -300,
+     "y": 0
+    },
+    {
+     "name": "300m NW",
+     "x": -212,
+     "y": 212
+    },
+    {
+     "name": "1km N",
+     "x": 0,
+     "y": 1000
+    },
+    {
+     "name": "1km NE",
+     "x": 707,
+     "y": 707
+    },
+    {
+     "name": "1km E",
+     "x": 1000,
+     "y": 0
+    },
+    {
+     "name": "1km SE",
+     "x": 707,
+     "y": -707
+    },
+    {
+     "name": "1km S",
+     "x": 0,
+     "y": -1000
+    },
+    {
+     "name": "1km SW",
+     "x": -707,
+     "y": -707
+    },
+    {
+     "name": "1km W",
+     "x": -1000,
+     "y": 0
+    },
+    {
+     "name": "1km NW",
+     "x": -707,
+     "y": 707
+    },
+    {
+     "name": "Wainscott",
+     "lat": 40.9525,
+     "lon": -72.2453
+    }
+   ]
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "b407_approach_hover120",
+   "procedure": {
+    "start": {
+     "lat": 40.97,
+     "lon": -72.29,
+     "alt_ft": 1000,
+     "speed_kt": 70,
+     "course_deg": 111,
+     "ground_alt_ft": 0
+    },
+    "segments": [
+     {
+      "type": "descent",
+      "angle_deg": 6,
+      "until_alt_ft": 483
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1,
+      "angle_deg": -6
+     },
+     {
+      "type": "hover",
+      "duration_s": 120
+     }
+    ],
+    "step_s": 0.5
+   },
+   "end_at": {
+    "lat": 40.959417,
+    "lon": -72.251667
+   },
+   "units": "m",
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "b407_approach_hover0",
+   "procedure": {
+    "start": {
+     "lat": 40.97,
+     "lon": -72.29,
+     "alt_ft": 1000,
+     "speed_kt": 70,
+     "course_deg": 111,
+     "ground_alt_ft": 0
+    },
+    "segments": [
+     {
+      "type": "descent",
+      "angle_deg": 6,
+      "until_alt_ft": 483
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1,
+      "angle_deg": -6
+     },
+     {
+      "type": "hover",
+      "duration_s": 1
+     }
+    ],
+    "step_s": 0.5
+   },
+   "end_at": {
+    "lat": 40.959417,
+    "lon": -72.251667
+   },
+   "units": "m"
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "b407_appr_hover120",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch1/b7-hover-interpolation__tools/runs/procedures/b407_approach_hover120.csv"
+   ],
+   "options": {
+    "units": "m",
+    "temperature": 295.15,
+    "humidity": 73,
+    "pressure": 101.325,
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "grid": [
+     -3200,
+     1300,
+     -1300,
+     1600
+    ],
+    "gridstep": 25,
+    "lamax_weighting": "slow"
+   },
+   "outputs": [
+    "lamax",
+    "provenance",
+    "coverage"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "b407_appr_hover0",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch1/b7-hover-interpolation__tools/runs/procedures/b407_approach_hover0.csv"
+   ],
+   "options": {
+    "units": "m",
+    "temperature": 295.15,
+    "humidity": 73,
+    "pressure": 101.325,
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "grid": [
+     -3200,
+     1300,
+     -1300,
+     1600
+    ],
+    "gridstep": 25,
+    "lamax_weighting": "slow"
+   },
+   "outputs": [
+    "lamax",
+    "provenance",
+    "coverage"
+   ]
+  }
+ },
+ {
+  "tool": "compare_runs",
+  "input": {
+   "base_run_id": "b407_appr_hover0-20261203-170726",
+   "alternative_run_id": "b407_appr_hover120-20261203-170724",
+   "metrics": [
+    "sel",
+    "lamax"
+   ],
+   "levels_db": [
+    60,
+    65,
+    70,
+    75,
+    80
+   ],
+   "points": [
+    {
+     "name": "300m N",
+     "x": 0,
+     "y": 300
+    },
+    {
+     "name": "300m E",
+     "x": 300,
+     "y": 0
+    },
+    {
+     "name": "300m S",
+     "x": 0,
+     "y": -300
+    },
+    {
+     "name": "300m W (under approach)",
+     "x": -280,
+     "y": 108
+    },
+    {
+     "name": "1km N",
+     "x": 0,
+     "y": 1000
+    },
+    {
+     "name": "1km E",
+     "x": 1000,
+     "y": 0
+    },
+    {
+     "name": "1km S",
+     "x": 0,
+     "y": -1000
+    },
+    {
+     "name": "1km W (under approach)",
+     "x": -933,
+     "y": 358
+    },
+    {
+     "name": "Wainscott",
+     "lat": 40.9525,
+     "lon": -72.2453
+    }
+   ]
+  }
+ }
+]

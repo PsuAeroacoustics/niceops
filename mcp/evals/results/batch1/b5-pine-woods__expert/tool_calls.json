@@ -1,0 +1,384 @@
+[
+ {
+  "tool": "list_data",
+  "input": {}
+ },
+ {
+  "tool": "list_knowledge",
+  "input": {}
+ },
+ {
+  "tool": "get_scenario",
+  "input": {
+   "name": "east-hampton"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "guide/analyst-guide"
+  }
+ },
+ {
+  "tool": "search_knowledge",
+  "input": {
+   "query": "foliage|forest|trees|woods|vegetation"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "expert/judgment-and-cost",
+   "section": "When not to give a number"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "THEORY",
+   "section": "11. What is not modeled"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "expert/source-data-and-procedures",
+   "section": "The levers to try"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "nov_arrival_s76_baseline",
+   "procedure": {
+    "start": {
+     "lat": 40.975,
+     "lon": -72.31,
+     "alt_ft": 2750,
+     "speed_kt": 120,
+     "course_deg": 111,
+     "ground_alt_ft": 55
+    },
+    "segments": [
+     {
+      "type": "level",
+      "duration_s": 30
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 67,
+      "rate_kt_per_s": 1,
+      "angle_deg": -13
+     },
+     {
+      "type": "descent",
+      "angle_deg": 13,
+      "until_alt_ft": 200
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": -3
+     },
+     {
+      "type": "hover",
+      "duration_s": 10
+     }
+    ],
+    "step_s": 0.2
+   },
+   "end_at": {
+    "lat": 40.959417,
+    "lon": -72.251667
+   },
+   "check_database": "databases/S-76D_fixed_load_factor.nod"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "nov_arrival_s76_baseline",
+   "procedure": {
+    "start": {
+     "lat": 40.975,
+     "lon": -72.31,
+     "alt_ft": 2750,
+     "speed_kt": 120,
+     "course_deg": 111,
+     "ground_alt_ft": 55
+    },
+    "segments": [
+     {
+      "type": "level",
+      "duration_s": 30
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 67,
+      "rate_kt_per_s": 1,
+      "angle_deg": -13
+     },
+     {
+      "type": "descent",
+      "angle_deg": 13,
+      "until_alt_ft": 260
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": -3
+     },
+     {
+      "type": "hover",
+      "duration_s": 10
+     }
+    ],
+    "step_s": 0.2
+   },
+   "end_at": {
+    "lat": 40.959417,
+    "lon": -72.251667
+   },
+   "check_database": "databases/S-76D_fixed_load_factor.nod"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "nov_arrival_s76_baseline",
+   "procedure": {
+    "start": {
+     "lat": 40.975,
+     "lon": -72.31,
+     "alt_ft": 2750,
+     "speed_kt": 120,
+     "course_deg": 111,
+     "ground_alt_ft": 55
+    },
+    "segments": [
+     {
+      "type": "level",
+      "duration_s": 30
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 67,
+      "rate_kt_per_s": 1,
+      "angle_deg": -13
+     },
+     {
+      "type": "descent",
+      "angle_deg": 13,
+      "until_alt_ft": 260
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": -3
+     },
+     {
+      "type": "hover",
+      "duration_s": 10
+     }
+    ],
+    "step_s": 0.2
+   },
+   "end_at": {
+    "lat": 40.959417,
+    "lon": -72.251667
+   },
+   "check_database": "databases/S-76D_fixed_load_factor.nod",
+   "vehicle": "databases/S-76D.json"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "names": [
+    "temperature",
+    "humidity",
+    "ground_elevation",
+    "flow_resistivity",
+    "grid",
+    "gridstep"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "nov_s76_baseline_grass",
+   "database": "databases/S-76D_fixed_load_factor.nod",
+   "vehicle": "databases/S-76D.json",
+   "tracks": [
+    "mcp/evals/results/batch1/b5-pine-woods__expert/runs/procedures/nov_arrival_s76_baseline.csv"
+   ],
+   "options": {
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "ground_elevation": 54.9,
+    "humidity": 73,
+    "temperature": 295.85,
+    "grid": [
+     -26000,
+     9000,
+     -6000,
+     10000
+    ],
+    "gridstep": 250
+   }
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "names": [
+    "pressure"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "nov_s76_baseline",
+   "database": "databases/S-76D_fixed_load_factor.nod",
+   "vehicle": "databases/S-76D.json",
+   "tracks": [
+    "mcp/evals/results/batch1/b5-pine-woods__expert/runs/procedures/nov_arrival_s76_baseline.csv"
+   ],
+   "options": {
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "ground_elevation": 54.9,
+    "humidity": 73,
+    "temperature": 295.85,
+    "pressure": 101.1,
+    "grid": [
+     -26000,
+     9000,
+     -6000,
+     10000
+    ],
+    "gridstep": 250
+   },
+   "outputs": [
+    "provenance",
+    "lamax"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "nov_s76_baseline",
+   "database": "databases/S-76D_fixed_load_factor.nod",
+   "vehicle": "databases/S-76D.json",
+   "tracks": [
+    "mcp/evals/results/batch1/b5-pine-woods__expert/runs/procedures/nov_arrival_s76_baseline.csv"
+   ],
+   "options": {
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "ground_elevation": 54.9,
+    "humidity": 73,
+    "temperature": 295.85,
+    "pressure": 101.1,
+    "grid": [
+     -26000,
+     9000,
+     -6000,
+     10000
+    ],
+    "gridstep": 250
+   },
+   "outputs": [
+    "provenance"
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "nov_s76_baseline-20261203-184439",
+   "items": [
+    "points",
+    "provenance",
+    "coverage"
+   ],
+   "points": [
+    {
+     "name": "Wainscott",
+     "lat": 40.9525,
+     "lon": -72.2453
+    },
+    {
+     "name": "Sagaponack",
+     "lat": 40.9419,
+     "lon": -72.2811
+    }
+   ]
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "search": "resist"
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "nov_s76_forestfloor",
+   "database": "databases/S-76D_fixed_load_factor.nod",
+   "vehicle": "databases/S-76D.json",
+   "tracks": [
+    "mcp/evals/results/batch1/b5-pine-woods__expert/runs/procedures/nov_arrival_s76_baseline.csv"
+   ],
+   "options": {
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "ground_elevation": 54.9,
+    "humidity": 73,
+    "temperature": 295.85,
+    "pressure": 101.1,
+    "grid": [
+     -26000,
+     9000,
+     -6000,
+     10000
+    ],
+    "gridstep": 250,
+    "flow_resistance": 40
+   }
+  }
+ },
+ {
+  "tool": "compare_runs",
+  "input": {
+   "base_run_id": "nov_s76_baseline-20261203-184439",
+   "alternative_run_id": "nov_s76_forestfloor-20261203-184454",
+   "points": [
+    {
+     "name": "Wainscott",
+     "lat": 40.9525,
+     "lon": -72.2453
+    }
+   ],
+   "levels_db": [
+    65,
+    70
+   ]
+  }
+ }
+]

@@ -1,0 +1,736 @@
+{
+ "cases": [
+  {
+   "name": "calm",
+   "from_deg": null,
+   "speed_kt": null,
+   "percent": 12.92
+  },
+  {
+   "name": "N 5.0kt",
+   "from_deg": 0,
+   "speed_kt": 5.0,
+   "percent": 4.37
+  },
+  {
+   "name": "N 9.0kt",
+   "from_deg": 0,
+   "speed_kt": 9.0,
+   "percent": 1.5
+  },
+  {
+   "name": "NE 5.1kt",
+   "from_deg": 45,
+   "speed_kt": 5.1,
+   "percent": 2.97
+  },
+  {
+   "name": "NE 9.2kt",
+   "from_deg": 45,
+   "speed_kt": 9.2,
+   "percent": 1.63
+  },
+  {
+   "name": "E 5.2kt",
+   "from_deg": 90,
+   "speed_kt": 5.2,
+   "percent": 4.15
+  },
+  {
+   "name": "E 9.6kt",
+   "from_deg": 90,
+   "speed_kt": 9.6,
+   "percent": 3.8
+  },
+  {
+   "name": "SE 5.2kt",
+   "from_deg": 135,
+   "speed_kt": 5.2,
+   "percent": 5.62
+  },
+  {
+   "name": "SE 9.2kt",
+   "from_deg": 135,
+   "speed_kt": 9.2,
+   "percent": 2.61
+  },
+  {
+   "name": "S 5.3kt",
+   "from_deg": 180,
+   "speed_kt": 5.3,
+   "percent": 11.98
+  },
+  {
+   "name": "S 9.0kt",
+   "from_deg": 180,
+   "speed_kt": 9.0,
+   "percent": 5.970000000000001
+  },
+  {
+   "name": "SW 5.5kt",
+   "from_deg": 225,
+   "speed_kt": 5.5,
+   "percent": 11.7
+  },
+  {
+   "name": "SW 9.6kt",
+   "from_deg": 225,
+   "speed_kt": 9.6,
+   "percent": 12.66
+  },
+  {
+   "name": "SW 13.9kt",
+   "from_deg": 225,
+   "speed_kt": 13.9,
+   "percent": 1.5
+  },
+  {
+   "name": "W 5.0kt",
+   "from_deg": 270,
+   "speed_kt": 5.0,
+   "percent": 6.11
+  },
+  {
+   "name": "W 9.4kt",
+   "from_deg": 270,
+   "speed_kt": 9.4,
+   "percent": 3.2800000000000002
+  },
+  {
+   "name": "NW 5.1kt",
+   "from_deg": 315,
+   "speed_kt": 5.1,
+   "percent": 4.72
+  },
+  {
+   "name": "NW 9.3kt",
+   "from_deg": 315,
+   "speed_kt": 9.3,
+   "percent": 2.5
+  }
+ ],
+ "ops": {
+  "november_arrival_S76D": {
+   "track_summary": {
+    "states": 1023,
+    "duration_s": 204.4,
+    "start": {
+     "lat": 40.9855149012,
+     "lon": -72.341231699,
+     "alt_ft": 2800.0
+    },
+    "end": {
+     "lat": 40.959417,
+     "lon": -72.251667,
+     "alt_ft": 149.9
+    },
+    "alt_ft_range": [
+     149.9,
+     2800.0
+    ],
+    "ground_speed_kt_range": [
+     0.0,
+     120.0
+    ],
+    "flight_path_angle_deg_range_while_moving": [
+     -13.0,
+     0.0
+    ],
+    "ground_distance_km": 8.06
+   },
+   "places": {
+    "Wainscott": {
+     "still_air_sel": 76.8,
+     "climatological_mean_sel": 72.7,
+     "mean_minus_still": -4.1,
+     "min": 57.5,
+     "max": 77.1,
+     "share_of_hours_within_1db_of_still": 0.18,
+     "by_case": {
+      "calm": 0.0,
+      "N 5.0kt": -2.0,
+      "N 9.0kt": -2.6,
+      "NE 5.1kt": 0.3,
+      "NE 9.2kt": 0.0,
+      "E 5.2kt": -12.5,
+      "E 9.6kt": -17.0,
+      "SE 5.2kt": -15.1,
+      "SE 9.2kt": -19.3,
+      "S 5.3kt": -13.4,
+      "S 9.0kt": -16.3,
+      "SW 5.5kt": -5.4,
+      "SW 9.6kt": -7.0,
+      "SW 13.9kt": -8.0,
+      "W 5.0kt": -1.3,
+      "W 9.4kt": -2.5,
+      "NW 5.1kt": -2.4,
+      "NW 9.3kt": -2.4
+     }
+    },
+    "Sagaponack": {
+     "still_air_sel": 60.6,
+     "climatological_mean_sel": 59.1,
+     "mean_minus_still": -1.5,
+     "min": 57.2,
+     "max": 60.6,
+     "share_of_hours_within_1db_of_still": 0.36,
+     "by_case": {
+      "calm": 0.0,
+      "N 5.0kt": -0.3,
+      "N 9.0kt": -0.7,
+      "NE 5.1kt": -0.6,
+      "NE 9.2kt": -3.4,
+      "E 5.2kt": -0.1,
+      "E 9.6kt": -2.0,
+      "SE 5.2kt": -0.6,
+      "SE 9.2kt": -1.4,
+      "S 5.3kt": -2.2,
+      "S 9.0kt": -3.4,
+      "SW 5.5kt": -2.1,
+      "SW 9.6kt": -2.7,
+      "SW 13.9kt": -3.2,
+      "W 5.0kt": -1.6,
+      "W 9.4kt": -2.1,
+      "NW 5.1kt": -1.0,
+      "NW 9.3kt": -1.3
+     }
+    },
+    "Bridgehampton School": {
+     "still_air_sel": 58.0,
+     "climatological_mean_sel": 57.2,
+     "mean_minus_still": -0.7,
+     "min": 55.6,
+     "max": 58.8,
+     "share_of_hours_within_1db_of_still": 0.62,
+     "by_case": {
+      "calm": 0.0,
+      "N 5.0kt": -0.3,
+      "N 9.0kt": -0.2,
+      "NE 5.1kt": -0.2,
+      "NE 9.2kt": 0.6,
+      "E 5.2kt": 0.9,
+      "E 9.6kt": 0.4,
+      "SE 5.2kt": -0.2,
+      "SE 9.2kt": -1.2,
+      "S 5.3kt": -1.4,
+      "S 9.0kt": -2.4,
+      "SW 5.5kt": -0.9,
+      "SW 9.6kt": -1.7,
+      "SW 13.9kt": -2.3,
+      "W 5.0kt": -0.8,
+      "W 9.4kt": -1.2,
+      "NW 5.1kt": -0.6,
+      "NW 9.3kt": -0.9
+     }
+    },
+    "Long Pond Greenbelt": {
+     "still_air_sel": 75.9,
+     "climatological_mean_sel": 76.0,
+     "mean_minus_still": 0.2,
+     "min": 75.9,
+     "max": 76.1,
+     "share_of_hours_within_1db_of_still": 1.0,
+     "by_case": {
+      "calm": 0.0,
+      "N 5.0kt": 0.2,
+      "N 9.0kt": 0.2,
+      "NE 5.1kt": 0.2,
+      "NE 9.2kt": 0.2,
+      "E 5.2kt": 0.2,
+      "E 9.6kt": 0.2,
+      "SE 5.2kt": 0.2,
+      "SE 9.2kt": 0.2,
+      "S 5.3kt": 0.2,
+      "S 9.0kt": 0.2,
+      "SW 5.5kt": 0.2,
+      "SW 9.6kt": 0.2,
+      "SW 13.9kt": 0.2,
+      "W 5.0kt": 0.2,
+      "W 9.4kt": 0.2,
+      "NW 5.1kt": 0.2,
+      "NW 9.3kt": 0.2
+     }
+    },
+    "Sag Harbor Elementary School": {
+     "still_air_sel": 62.8,
+     "climatological_mean_sel": 63.0,
+     "mean_minus_still": 0.2,
+     "min": 62.6,
+     "max": 63.5,
+     "share_of_hours_within_1db_of_still": 1.0,
+     "by_case": {
+      "calm": 0.0,
+      "N 5.0kt": 0.5,
+      "N 9.0kt": 0.5,
+      "NE 5.1kt": 0.6,
+      "NE 9.2kt": 0.6,
+      "E 5.2kt": 0.7,
+      "E 9.6kt": 0.3,
+      "SE 5.2kt": 0.4,
+      "SE 9.2kt": 0.2,
+      "S 5.3kt": 0.2,
+      "S 9.0kt": 0.1,
+      "SW 5.5kt": 0.1,
+      "SW 9.6kt": -0.0,
+      "SW 13.9kt": -0.1,
+      "W 5.0kt": 0.4,
+      "W 9.4kt": 0.3,
+      "NW 5.1kt": 0.4,
+      "NW 9.3kt": 0.3
+     }
+    },
+    "Noyack": {
+     "still_air_sel": 71.3,
+     "climatological_mean_sel": 71.7,
+     "mean_minus_still": 0.4,
+     "min": 71.3,
+     "max": 71.8,
+     "share_of_hours_within_1db_of_still": 1.0,
+     "by_case": {
+      "calm": 0.0,
+      "N 5.0kt": 0.5,
+      "N 9.0kt": 0.5,
+      "NE 5.1kt": 0.5,
+      "NE 9.2kt": 0.5,
+      "E 5.2kt": 0.5,
+      "E 9.6kt": 0.5,
+      "SE 5.2kt": 0.5,
+      "SE 9.2kt": 0.5,
+      "S 5.3kt": 0.5,
+      "S 9.0kt": 0.5,
+      "SW 5.5kt": 0.5,
+      "SW 9.6kt": 0.5,
+      "SW 13.9kt": 0.5,
+      "W 5.0kt": 0.5,
+      "W 9.4kt": 0.5,
+      "NW 5.1kt": 0.5,
+      "NW 9.3kt": 0.6
+     }
+    },
+    "Northwest Harbor (Northwest Woods)": {
+     "still_air_sel": 47.3,
+     "climatological_mean_sel": 43.8,
+     "mean_minus_still": -3.6,
+     "min": 25.0,
+     "max": 47.3,
+     "share_of_hours_within_1db_of_still": 0.13,
+     "by_case": {
+      "calm": 0.0,
+      "N 5.0kt": -16.1,
+      "N 9.0kt": -19.1,
+      "NE 5.1kt": -20.4,
+      "NE 9.2kt": -22.1,
+      "E 5.2kt": -20.1,
+      "E 9.6kt": -22.4,
+      "SE 5.2kt": -11.6,
+      "SE 9.2kt": -12.0,
+      "S 5.3kt": -2.6,
+      "S 9.0kt": -2.4,
+      "SW 5.5kt": -2.6,
+      "SW 9.6kt": -3.0,
+      "SW 13.9kt": -2.3,
+      "W 5.0kt": -4.6,
+      "W 9.4kt": -2.8,
+      "NW 5.1kt": -4.2,
+      "NW 9.3kt": -4.3
+     }
+    },
+    "Northwest County Park": {
+     "still_air_sel": 52.5,
+     "climatological_mean_sel": 50.6,
+     "mean_minus_still": -1.9,
+     "min": 38.0,
+     "max": 52.5,
+     "share_of_hours_within_1db_of_still": 0.16,
+     "by_case": {
+      "calm": 0.0,
+      "N 5.0kt": -5.4,
+      "N 9.0kt": -10.2,
+      "NE 5.1kt": -8.2,
+      "NE 9.2kt": -14.5,
+      "E 5.2kt": -5.3,
+      "E 9.6kt": -10.0,
+      "SE 5.2kt": -1.1,
+      "SE 9.2kt": -0.7,
+      "S 5.3kt": -1.2,
+      "S 9.0kt": -1.2,
+      "SW 5.5kt": -1.6,
+      "SW 9.6kt": -2.1,
+      "SW 13.9kt": -2.2,
+      "W 5.0kt": -1.6,
+      "W 9.4kt": -2.3,
+      "NW 5.1kt": -1.8,
+      "NW 9.3kt": -2.1
+     }
+    },
+    "East Hampton High School": {
+     "still_air_sel": 50.5,
+     "climatological_mean_sel": 47.7,
+     "mean_minus_still": -2.8,
+     "min": 28.8,
+     "max": 50.5,
+     "share_of_hours_within_1db_of_still": 0.16,
+     "by_case": {
+      "calm": 0.0,
+      "N 5.0kt": -5.4,
+      "N 9.0kt": -5.3,
+      "NE 5.1kt": -15.7,
+      "NE 9.2kt": -19.8,
+      "E 5.2kt": -18.0,
+      "E 9.6kt": -21.7,
+      "SE 5.2kt": -15.8,
+      "SE 9.2kt": -19.8,
+      "S 5.3kt": -3.8,
+      "S 9.0kt": -3.3,
+      "SW 5.5kt": -1.3,
+      "SW 9.6kt": -1.2,
+      "SW 13.9kt": -1.9,
+      "W 5.0kt": -1.7,
+      "W 9.4kt": -0.6,
+      "NW 5.1kt": -3.0,
+      "NW 9.3kt": -5.0
+     }
+    },
+    "Sagg Rd at the power line": {
+     "still_air_sel": 76.2,
+     "climatological_mean_sel": 76.4,
+     "mean_minus_still": 0.2,
+     "min": 76.2,
+     "max": 76.5,
+     "share_of_hours_within_1db_of_still": 1.0,
+     "by_case": {
+      "calm": 0.0,
+      "N 5.0kt": 0.2,
+      "N 9.0kt": 0.3,
+      "NE 5.1kt": 0.2,
+      "NE 9.2kt": 0.2,
+      "E 5.2kt": 0.2,
+      "E 9.6kt": 0.2,
+      "SE 5.2kt": 0.2,
+      "SE 9.2kt": 0.2,
+      "S 5.3kt": 0.2,
+      "S 9.0kt": 0.2,
+      "SW 5.5kt": 0.2,
+      "SW 9.6kt": 0.3,
+      "SW 13.9kt": 0.3,
+      "W 5.0kt": 0.3,
+      "W 9.4kt": 0.3,
+      "NW 5.1kt": 0.3,
+      "NW 9.3kt": 0.3
+     }
+    }
+   }
+  },
+  "echo_departure_B407": {
+   "track_summary": {
+    "states": 1306,
+    "duration_s": 261.0,
+    "start": {
+     "lat": 40.959417,
+     "lon": -72.251667,
+     "alt_ft": 60.0
+    },
+    "end": {
+     "lat": 41.0429340488,
+     "lon": -72.2726200576,
+     "alt_ft": 2538.2
+    },
+    "alt_ft_range": [
+     60.0,
+     2538.2
+    ],
+    "ground_speed_kt_range": [
+     0.0,
+     110.0
+    ],
+    "flight_path_angle_deg_range_while_moving": [
+     0.0,
+     15.0
+    ],
+    "ground_distance_km": 9.635
+   },
+   "places": {
+    "Wainscott": {
+     "still_air_sel": 57.6,
+     "climatological_mean_sel": 56.4,
+     "mean_minus_still": -1.2,
+     "min": 45.1,
+     "max": 62.6,
+     "share_of_hours_within_1db_of_still": 0.16,
+     "by_case": {
+      "calm": 0.0,
+      "N 5.0kt": 2.5,
+      "N 9.0kt": 3.8,
+      "NE 5.1kt": 0.4,
+      "NE 9.2kt": 2.1,
+      "E 5.2kt": -7.3,
+      "E 9.6kt": -9.3,
+      "SE 5.2kt": -9.2,
+      "SE 9.2kt": -12.5,
+      "S 5.3kt": -8.6,
+      "S 9.0kt": -11.3,
+      "SW 5.5kt": -3.9,
+      "SW 9.6kt": -5.4,
+      "SW 13.9kt": -6.6,
+      "W 5.0kt": 2.0,
+      "W 9.4kt": 2.6,
+      "NW 5.1kt": 2.6,
+      "NW 9.3kt": 4.9
+     }
+    },
+    "Sagaponack": {
+     "still_air_sel": 49.0,
+     "climatological_mean_sel": 45.8,
+     "mean_minus_still": -3.2,
+     "min": 31.3,
+     "max": 49.5,
+     "share_of_hours_within_1db_of_still": 0.31,
+     "by_case": {
+      "calm": 0.0,
+      "N 5.0kt": -0.3,
+      "N 9.0kt": -0.9,
+      "NE 5.1kt": 0.2,
+      "NE 9.2kt": 0.1,
+      "E 5.2kt": 0.3,
+      "E 9.6kt": 0.5,
+      "SE 5.2kt": -3.3,
+      "SE 9.2kt": -5.8,
+      "S 5.3kt": -9.2,
+      "S 9.0kt": -13.9,
+      "SW 5.5kt": -9.2,
+      "SW 9.6kt": -14.2,
+      "SW 13.9kt": -17.7,
+      "W 5.0kt": -4.1,
+      "W 9.4kt": -5.9,
+      "NW 5.1kt": -1.1,
+      "NW 9.3kt": -1.4
+     }
+    },
+    "Bridgehampton School": {
+     "still_air_sel": 46.5,
+     "climatological_mean_sel": 42.1,
+     "mean_minus_still": -4.5,
+     "min": 24.1,
+     "max": 46.5,
+     "share_of_hours_within_1db_of_still": 0.24,
+     "by_case": {
+      "calm": 0.0,
+      "N 5.0kt": -1.4,
+      "N 9.0kt": -1.1,
+      "NE 5.1kt": -0.8,
+      "NE 9.2kt": -1.5,
+      "E 5.2kt": -0.5,
+      "E 9.6kt": -1.0,
+      "SE 5.2kt": -5.2,
+      "SE 9.2kt": -6.4,
+      "S 5.3kt": -14.1,
+      "S 9.0kt": -19.1,
+      "SW 5.5kt": -15.3,
+      "SW 9.6kt": -20.1,
+      "SW 13.9kt": -22.4,
+      "W 5.0kt": -9.3,
+      "W 9.4kt": -13.6,
+      "NW 5.1kt": -2.4,
+      "NW 9.3kt": -2.4
+     }
+    },
+    "Long Pond Greenbelt": {
+     "still_air_sel": 55.2,
+     "climatological_mean_sel": 54.4,
+     "mean_minus_still": -0.8,
+     "min": 50.7,
+     "max": 55.5,
+     "share_of_hours_within_1db_of_still": 0.58,
+     "by_case": {
+      "calm": 0.0,
+      "N 5.0kt": -0.6,
+      "N 9.0kt": -0.7,
+      "NE 5.1kt": -0.5,
+      "NE 9.2kt": -0.9,
+      "E 5.2kt": -0.6,
+      "E 9.6kt": -0.9,
+      "SE 5.2kt": -0.2,
+      "SE 9.2kt": -0.5,
+      "S 5.3kt": 0.2,
+      "S 9.0kt": 0.3,
+      "SW 5.5kt": -1.5,
+      "SW 9.6kt": -2.6,
+      "SW 13.9kt": -4.5,
+      "W 5.0kt": -1.4,
+      "W 9.4kt": -2.9,
+      "NW 5.1kt": -1.0,
+      "NW 9.3kt": -1.7
+     }
+    },
+    "Sag Harbor Elementary School": {
+     "still_air_sel": 61.9,
+     "climatological_mean_sel": 62.2,
+     "mean_minus_still": 0.3,
+     "min": 61.9,
+     "max": 62.4,
+     "share_of_hours_within_1db_of_still": 1.0,
+     "by_case": {
+      "calm": 0.0,
+      "N 5.0kt": 0.3,
+      "N 9.0kt": 0.2,
+      "NE 5.1kt": 0.4,
+      "NE 9.2kt": 0.3,
+      "E 5.2kt": 0.2,
+      "E 9.6kt": 0.1,
+      "SE 5.2kt": 0.2,
+      "SE 9.2kt": 0.1,
+      "S 5.3kt": 0.3,
+      "S 9.0kt": 0.2,
+      "SW 5.5kt": 0.5,
+      "SW 9.6kt": 0.5,
+      "SW 13.9kt": 0.5,
+      "W 5.0kt": 0.4,
+      "W 9.4kt": 0.4,
+      "NW 5.1kt": 0.3,
+      "NW 9.3kt": 0.2
+     }
+    },
+    "Noyack": {
+     "still_air_sel": 48.6,
+     "climatological_mean_sel": 45.2,
+     "mean_minus_still": -3.5,
+     "min": 31.4,
+     "max": 48.6,
+     "share_of_hours_within_1db_of_still": 0.13,
+     "by_case": {
+      "calm": 0.0,
+      "N 5.0kt": -2.6,
+      "N 9.0kt": -3.3,
+      "NE 5.1kt": -2.1,
+      "NE 9.2kt": -2.8,
+      "E 5.2kt": -2.2,
+      "E 9.6kt": -3.0,
+      "SE 5.2kt": -1.7,
+      "SE 9.2kt": -2.1,
+      "S 5.3kt": -1.9,
+      "S 9.0kt": -2.4,
+      "SW 5.5kt": -8.3,
+      "SW 9.6kt": -13.0,
+      "SW 13.9kt": -17.2,
+      "W 5.0kt": -9.4,
+      "W 9.4kt": -15.8,
+      "NW 5.1kt": -4.1,
+      "NW 9.3kt": -7.7
+     }
+    },
+    "Northwest Harbor (Northwest Woods)": {
+     "still_air_sel": 51.0,
+     "climatological_mean_sel": 49.5,
+     "mean_minus_still": -1.5,
+     "min": 42.6,
+     "max": 51.0,
+     "share_of_hours_within_1db_of_still": 0.31,
+     "by_case": {
+      "calm": 0.0,
+      "N 5.0kt": -1.6,
+      "N 9.0kt": -2.1,
+      "NE 5.1kt": -2.2,
+      "NE 9.2kt": -4.7,
+      "E 5.2kt": -3.3,
+      "E 9.6kt": -8.4,
+      "SE 5.2kt": -1.4,
+      "SE 9.2kt": -3.0,
+      "S 5.3kt": -0.6,
+      "S 9.0kt": -1.0,
+      "SW 5.5kt": -1.3,
+      "SW 9.6kt": -2.1,
+      "SW 13.9kt": -2.5,
+      "W 5.0kt": -1.5,
+      "W 9.4kt": -2.3,
+      "NW 5.1kt": -1.4,
+      "NW 9.3kt": -1.9
+     }
+    },
+    "Northwest County Park": {
+     "still_air_sel": 64.2,
+     "climatological_mean_sel": 64.5,
+     "mean_minus_still": 0.4,
+     "min": 64.2,
+     "max": 64.8,
+     "share_of_hours_within_1db_of_still": 1.0,
+     "by_case": {
+      "calm": 0.0,
+      "N 5.0kt": 0.5,
+      "N 9.0kt": 0.5,
+      "NE 5.1kt": 0.6,
+      "NE 9.2kt": 0.5,
+      "E 5.2kt": 0.6,
+      "E 9.6kt": 0.6,
+      "SE 5.2kt": 0.4,
+      "SE 9.2kt": 0.4,
+      "S 5.3kt": 0.4,
+      "S 9.0kt": 0.3,
+      "SW 5.5kt": 0.3,
+      "SW 9.6kt": 0.3,
+      "SW 13.9kt": 0.3,
+      "W 5.0kt": 0.4,
+      "W 9.4kt": 0.3,
+      "NW 5.1kt": 0.5,
+      "NW 9.3kt": 0.5
+     }
+    },
+    "East Hampton High School": {
+     "still_air_sel": 45.2,
+     "climatological_mean_sel": 42.0,
+     "mean_minus_still": -3.2,
+     "min": 26.6,
+     "max": 45.2,
+     "share_of_hours_within_1db_of_still": 0.13,
+     "by_case": {
+      "calm": 0.0,
+      "N 5.0kt": -2.7,
+      "N 9.0kt": -3.2,
+      "NE 5.1kt": -7.0,
+      "NE 9.2kt": -10.0,
+      "E 5.2kt": -13.6,
+      "E 9.6kt": -18.6,
+      "SE 5.2kt": -13.0,
+      "SE 9.2kt": -17.8,
+      "S 5.3kt": -4.3,
+      "S 9.0kt": -5.5,
+      "SW 5.5kt": -2.0,
+      "SW 9.6kt": -2.8,
+      "SW 13.9kt": -2.1,
+      "W 5.0kt": -2.0,
+      "W 9.4kt": -2.9,
+      "NW 5.1kt": -3.1,
+      "NW 9.3kt": -2.3
+     }
+    },
+    "Sagg Rd at the power line": {
+     "still_air_sel": 59.8,
+     "climatological_mean_sel": 59.6,
+     "mean_minus_still": -0.2,
+     "min": 58.4,
+     "max": 60.1,
+     "share_of_hours_within_1db_of_still": 0.95,
+     "by_case": {
+      "calm": 0.0,
+      "N 5.0kt": -0.1,
+      "N 9.0kt": -0.3,
+      "NE 5.1kt": -0.3,
+      "NE 9.2kt": -0.5,
+      "E 5.2kt": -0.2,
+      "E 9.6kt": -0.4,
+      "SE 5.2kt": -0.0,
+      "SE 9.2kt": -0.2,
+      "S 5.3kt": 0.2,
+      "S 9.0kt": 0.3,
+      "SW 5.5kt": -0.1,
+      "SW 9.6kt": -0.6,
+      "SW 13.9kt": -1.4,
+      "W 5.0kt": -0.4,
+      "W 9.4kt": -1.1,
+      "NW 5.1kt": -0.3,
+      "NW 9.3kt": -0.7
+     }
+    }
+   }
+  }
+ }
+}

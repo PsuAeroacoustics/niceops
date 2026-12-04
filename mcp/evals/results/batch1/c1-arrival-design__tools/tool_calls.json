@@ -1,0 +1,2650 @@
+[
+ {
+  "tool": "get_scenario",
+  "input": {
+   "name": "east-hampton"
+  }
+ },
+ {
+  "tool": "list_data",
+  "input": {}
+ },
+ {
+  "tool": "describe_database",
+  "input": {
+   "database": "databases/S-76D_fixed_load_factor.nod"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {}
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "names": [
+    "grid",
+    "origin",
+    "frame_bearing",
+    "ground_elevation",
+    "step",
+    "trim",
+    "full_history"
+   ]
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "s76_baseline_steep",
+   "procedure": {
+    "start": {
+     "lat": 40.973056,
+     "lon": -72.340833,
+     "alt_ft": 3500,
+     "speed_kt": 140,
+     "course_deg": 93,
+     "ground_alt_ft": 55
+    },
+    "segments": [
+     {
+      "type": "speed",
+      "to_speed_kt": 120,
+      "rate_kt_per_s": 0.5,
+      "angle_deg": -3
+     },
+     {
+      "type": "level",
+      "distance_ft": 3500
+     },
+     {
+      "type": "turn",
+      "bank_deg": 15,
+      "turn_deg": 18
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 67,
+      "rate_kt_per_s": 1,
+      "angle_deg": -13
+     },
+     {
+      "type": "descent",
+      "angle_deg": -13,
+      "until_alt_ft": 355
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": -7
+     },
+     {
+      "type": "hover",
+      "duration_s": 15
+     }
+    ],
+    "limits": {
+     "pull_g": 0.1,
+     "roll_rate_deg_per_s": 10,
+     "acceleration_mps2": 0.8
+    },
+    "step_s": 0.2
+   },
+   "end_at": {
+    "lat": 40.959417,
+    "lon": -72.251667
+   },
+   "check_database": "databases/S-76D_fixed_load_factor.nod"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "s76_baseline_steep",
+   "procedure": {
+    "start": {
+     "lat": 40.973056,
+     "lon": -72.340833,
+     "alt_ft": 3500,
+     "speed_kt": 140,
+     "course_deg": 93,
+     "ground_alt_ft": 55
+    },
+    "segments": [
+     {
+      "type": "speed",
+      "to_speed_kt": 120,
+      "rate_kt_per_s": 0.5,
+      "angle_deg": -3
+     },
+     {
+      "type": "level",
+      "distance_ft": 3500
+     },
+     {
+      "type": "turn",
+      "bank_deg": 15,
+      "turn_deg": 18
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 67,
+      "rate_kt_per_s": 1,
+      "angle_deg": -13
+     },
+     {
+      "type": "descent",
+      "angle_deg": 13,
+      "until_alt_ft": 385
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": -7
+     },
+     {
+      "type": "hover",
+      "duration_s": 15
+     }
+    ],
+    "limits": {
+     "pull_g": 0.1,
+     "roll_rate_deg_per_s": 10,
+     "acceleration_mps2": 0.8
+    },
+    "step_s": 0.2
+   },
+   "end_at": {
+    "lat": 40.959417,
+    "lon": -72.251667
+   },
+   "check_database": "databases/S-76D_fixed_load_factor.nod"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "s76_baseline_steep",
+   "procedure": {
+    "start": {
+     "lat": 40.973056,
+     "lon": -72.340833,
+     "alt_ft": 3500,
+     "speed_kt": 140,
+     "course_deg": 93,
+     "ground_alt_ft": 55
+    },
+    "segments": [
+     {
+      "type": "speed",
+      "to_speed_kt": 120,
+      "rate_kt_per_s": 0.5,
+      "angle_deg": -3
+     },
+     {
+      "type": "level",
+      "distance_ft": 3500
+     },
+     {
+      "type": "turn",
+      "bank_deg": 15,
+      "turn_deg": 18
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 67,
+      "rate_kt_per_s": 1,
+      "angle_deg": -13
+     },
+     {
+      "type": "descent",
+      "angle_deg": 13,
+      "until_alt_ft": 385
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": -7
+     },
+     {
+      "type": "hover",
+      "duration_s": 15
+     }
+    ],
+    "limits": {
+     "pull_g": 0.1,
+     "roll_rate_deg_per_s": 10,
+     "acceleration_mps2": 0.8
+    },
+    "step_s": 0.2
+   },
+   "end_at": {
+    "lat": 40.959417,
+    "lon": -72.251667
+   },
+   "check_database": "databases/S-76D_fixed_load_factor.nod",
+   "vehicle": "databases/S-76D.json"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "s76_A_baseline",
+   "procedure": {
+    "start": {
+     "lat": 40.973056,
+     "lon": -72.340833,
+     "alt_ft": 3500,
+     "speed_kt": 140,
+     "course_deg": 93,
+     "ground_alt_ft": 55
+    },
+    "segments": [
+     {
+      "type": "speed",
+      "to_speed_kt": 120,
+      "rate_kt_per_s": 1,
+      "angle_deg": -5
+     },
+     {
+      "type": "descent",
+      "angle_deg": 5,
+      "until_alt_ft": 2600
+     },
+     {
+      "type": "level",
+      "distance_ft": 1500
+     },
+     {
+      "type": "turn",
+      "bank_deg": 15,
+      "turn_deg": 18
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 67,
+      "rate_kt_per_s": 1,
+      "angle_deg": -13
+     },
+     {
+      "type": "descent",
+      "angle_deg": 13,
+      "until_alt_ft": 375
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": -7
+     },
+     {
+      "type": "hover",
+      "duration_s": 15
+     }
+    ],
+    "limits": {
+     "pull_g": 0.1,
+     "roll_rate_deg_per_s": 10,
+     "acceleration_mps2": 0.8
+    },
+    "step_s": 0.2
+   },
+   "end_at": {
+    "lat": 40.959417,
+    "lon": -72.251667
+   },
+   "check_database": "databases/S-76D_fixed_load_factor.nod",
+   "vehicle": "databases/S-76D.json"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "s76_A_baseline",
+   "procedure": {
+    "start": {
+     "lat": 40.973056,
+     "lon": -72.340833,
+     "alt_ft": 3500,
+     "speed_kt": 140,
+     "course_deg": 93,
+     "ground_alt_ft": 55
+    },
+    "segments": [
+     {
+      "type": "speed",
+      "to_speed_kt": 120,
+      "rate_kt_per_s": 1,
+      "angle_deg": -5
+     },
+     {
+      "type": "descent",
+      "angle_deg": 5,
+      "until_alt_ft": 2600
+     },
+     {
+      "type": "level",
+      "distance_ft": 1500
+     },
+     {
+      "type": "turn",
+      "bank_deg": 15,
+      "turn_deg": 18
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 67,
+      "rate_kt_per_s": 1,
+      "angle_deg": -13
+     },
+     {
+      "type": "descent",
+      "angle_deg": 13,
+      "until_alt_ft": 400
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": -7
+     },
+     {
+      "type": "hover",
+      "duration_s": 15
+     }
+    ],
+    "limits": {
+     "pull_g": 0.1,
+     "roll_rate_deg_per_s": 10,
+     "acceleration_mps2": 0.8
+    },
+    "step_s": 0.2
+   },
+   "end_at": {
+    "lat": 40.959417,
+    "lon": -72.251667
+   },
+   "check_database": "databases/S-76D_fixed_load_factor.nod",
+   "vehicle": "databases/S-76D.json"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "s76_B_9deg",
+   "procedure": {
+    "start": {
+     "lat": 40.973056,
+     "lon": -72.340833,
+     "alt_ft": 3500,
+     "speed_kt": 140,
+     "course_deg": 93,
+     "ground_alt_ft": 55
+    },
+    "segments": [
+     {
+      "type": "speed",
+      "to_speed_kt": 120,
+      "rate_kt_per_s": 1,
+      "angle_deg": -5
+     },
+     {
+      "type": "descent",
+      "angle_deg": 5,
+      "until_alt_ft": 3000
+     },
+     {
+      "type": "level",
+      "distance_ft": 3000
+     },
+     {
+      "type": "descent",
+      "angle_deg": 9,
+      "until_alt_ft": 2410
+     },
+     {
+      "type": "turn",
+      "bank_deg": 15,
+      "turn_deg": 18,
+      "angle_deg": -9
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 67,
+      "rate_kt_per_s": 1.2,
+      "angle_deg": -9
+     },
+     {
+      "type": "descent",
+      "angle_deg": 9,
+      "until_alt_ft": 400
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": -7
+     },
+     {
+      "type": "hover",
+      "duration_s": 15
+     }
+    ],
+    "limits": {
+     "pull_g": 0.1,
+     "roll_rate_deg_per_s": 10,
+     "acceleration_mps2": 0.8
+    },
+    "step_s": 0.2
+   },
+   "end_at": {
+    "lat": 40.959417,
+    "lon": -72.251667
+   },
+   "check_database": "databases/S-76D_fixed_load_factor.nod",
+   "vehicle": "databases/S-76D.json"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "s76_B_9deg",
+   "procedure": {
+    "start": {
+     "lat": 40.973056,
+     "lon": -72.340833,
+     "alt_ft": 3500,
+     "speed_kt": 140,
+     "course_deg": 93,
+     "ground_alt_ft": 55
+    },
+    "segments": [
+     {
+      "type": "speed",
+      "to_speed_kt": 120,
+      "rate_kt_per_s": 1,
+      "angle_deg": -5
+     },
+     {
+      "type": "descent",
+      "angle_deg": 5,
+      "until_alt_ft": 3000
+     },
+     {
+      "type": "level",
+      "distance_ft": 3000
+     },
+     {
+      "type": "descent",
+      "angle_deg": 9,
+      "until_alt_ft": 2300
+     },
+     {
+      "type": "turn",
+      "bank_deg": 15,
+      "turn_deg": 18
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 67,
+      "rate_kt_per_s": 1.2,
+      "angle_deg": -9
+     },
+     {
+      "type": "descent",
+      "angle_deg": 9,
+      "until_alt_ft": 400
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": -7
+     },
+     {
+      "type": "hover",
+      "duration_s": 15
+     }
+    ],
+    "limits": {
+     "pull_g": 0.1,
+     "roll_rate_deg_per_s": 10,
+     "acceleration_mps2": 0.8
+    },
+    "step_s": 0.2
+   },
+   "end_at": {
+    "lat": 40.959417,
+    "lon": -72.251667
+   },
+   "check_database": "databases/S-76D_fixed_load_factor.nod",
+   "vehicle": "databases/S-76D.json"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "s76_B_9deg",
+   "procedure": {
+    "start": {
+     "lat": 40.973056,
+     "lon": -72.340833,
+     "alt_ft": 3500,
+     "speed_kt": 140,
+     "course_deg": 93,
+     "ground_alt_ft": 55
+    },
+    "segments": [
+     {
+      "type": "speed",
+      "to_speed_kt": 120,
+      "rate_kt_per_s": 1,
+      "angle_deg": -5
+     },
+     {
+      "type": "descent",
+      "angle_deg": 5,
+      "until_alt_ft": 3000
+     },
+     {
+      "type": "descent",
+      "angle_deg": 9,
+      "until_alt_ft": 2070
+     },
+     {
+      "type": "turn",
+      "bank_deg": 15,
+      "turn_deg": 18
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 67,
+      "rate_kt_per_s": 1.2,
+      "angle_deg": -9
+     },
+     {
+      "type": "descent",
+      "angle_deg": 9,
+      "until_alt_ft": 400
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": -7
+     },
+     {
+      "type": "hover",
+      "duration_s": 15
+     }
+    ],
+    "limits": {
+     "pull_g": 0.1,
+     "roll_rate_deg_per_s": 10,
+     "acceleration_mps2": 0.8
+    },
+    "step_s": 0.2
+   },
+   "end_at": {
+    "lat": 40.959417,
+    "lon": -72.251667
+   },
+   "check_database": "databases/S-76D_fixed_load_factor.nod",
+   "vehicle": "databases/S-76D.json"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "s76_C_hold3500",
+   "procedure": {
+    "start": {
+     "lat": 40.973056,
+     "lon": -72.340833,
+     "alt_ft": 3500,
+     "speed_kt": 140,
+     "course_deg": 93,
+     "ground_alt_ft": 55
+    },
+    "segments": [
+     {
+      "type": "speed",
+      "to_speed_kt": 120,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "level",
+      "distance_ft": 4200
+     },
+     {
+      "type": "turn",
+      "bank_deg": 15,
+      "turn_deg": 18
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 67,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": -12
+     },
+     {
+      "type": "descent",
+      "angle_deg": 20,
+      "until_alt_ft": 400
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": -7
+     },
+     {
+      "type": "hover",
+      "duration_s": 15
+     }
+    ],
+    "limits": {
+     "pull_g": 0.1,
+     "roll_rate_deg_per_s": 10,
+     "acceleration_mps2": 0.8
+    },
+    "step_s": 0.2
+   },
+   "end_at": {
+    "lat": 40.959417,
+    "lon": -72.251667
+   },
+   "check_database": "databases/S-76D_fixed_load_factor.nod",
+   "vehicle": "databases/S-76D.json"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "s76_D_overhead",
+   "procedure": {
+    "start": {
+     "lat": 40.973056,
+     "lon": -72.340833,
+     "alt_ft": 3500,
+     "speed_kt": 140,
+     "course_deg": 93,
+     "ground_alt_ft": 55
+    },
+    "segments": [
+     {
+      "type": "speed",
+      "to_speed_kt": 120,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "level",
+      "distance_ft": 4200
+     },
+     {
+      "type": "turn",
+      "bank_deg": 15,
+      "turn_deg": 18
+     },
+     {
+      "type": "level",
+      "distance_ft": 3000
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 70,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": 0
+     },
+     {
+      "type": "descent",
+      "angle_deg": 10,
+      "distance_m": 600
+     },
+     {
+      "type": "turn",
+      "bank_deg": -20,
+      "turn_deg": 90
+     },
+     {
+      "type": "descent",
+      "angle_deg": 10,
+      "distance_m": 600
+     },
+     {
+      "type": "turn",
+      "bank_deg": -20,
+      "turn_deg": 90
+     },
+     {
+      "type": "descent",
+      "angle_deg": 10,
+      "distance_m": 600
+     },
+     {
+      "type": "turn",
+      "bank_deg": -20,
+      "turn_deg": 90
+     },
+     {
+      "type": "descent",
+      "angle_deg": 10,
+      "distance_m": 600
+     },
+     {
+      "type": "turn",
+      "bank_deg": -20,
+      "turn_deg": 90
+     },
+     {
+      "type": "descent",
+      "angle_deg": 10,
+      "distance_m": 600
+     },
+     {
+      "type": "turn",
+      "bank_deg": -20,
+      "turn_deg": 90
+     },
+     {
+      "type": "descent",
+      "angle_deg": 10,
+      "distance_m": 600
+     },
+     {
+      "type": "turn",
+      "bank_deg": -20,
+      "turn_deg": 90
+     },
+     {
+      "type": "descent",
+      "angle_deg": 10,
+      "distance_m": 600
+     },
+     {
+      "type": "turn",
+      "bank_deg": -20,
+      "turn_deg": 90
+     },
+     {
+      "type": "descent",
+      "angle_deg": 10,
+      "until_alt_ft": 400
+     },
+     {
+      "type": "turn",
+      "bank_deg": -20,
+      "turn_deg": 90
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": -7
+     },
+     {
+      "type": "hover",
+      "duration_s": 15
+     }
+    ],
+    "limits": {
+     "pull_g": 0.1,
+     "roll_rate_deg_per_s": 10,
+     "acceleration_mps2": 0.8
+    },
+    "step_s": 0.2
+   },
+   "end_at": {
+    "lat": 40.959417,
+    "lon": -72.251667
+   },
+   "check_database": "databases/S-76D_fixed_load_factor.nod",
+   "vehicle": "databases/S-76D.json"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "s76_C_hold3500",
+   "procedure": {
+    "start": {
+     "lat": 40.973056,
+     "lon": -72.340833,
+     "alt_ft": 3500,
+     "speed_kt": 140,
+     "course_deg": 93,
+     "ground_alt_ft": 55
+    },
+    "segments": [
+     {
+      "type": "speed",
+      "to_speed_kt": 120,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "level",
+      "distance_ft": 4200
+     },
+     {
+      "type": "turn",
+      "bank_deg": 15,
+      "turn_deg": 18
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 67,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": -12
+     },
+     {
+      "type": "descent",
+      "angle_deg": 20,
+      "until_alt_ft": 480
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": -7
+     },
+     {
+      "type": "hover",
+      "duration_s": 15
+     }
+    ],
+    "limits": {
+     "pull_g": 0.1,
+     "roll_rate_deg_per_s": 10,
+     "acceleration_mps2": 0.8
+    },
+    "step_s": 0.2
+   },
+   "end_at": {
+    "lat": 40.959417,
+    "lon": -72.251667
+   },
+   "check_database": "databases/S-76D_fixed_load_factor.nod",
+   "vehicle": "databases/S-76D.json"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "s76_D_overhead",
+   "procedure": {
+    "start": {
+     "lat": 40.973056,
+     "lon": -72.340833,
+     "alt_ft": 3500,
+     "speed_kt": 140,
+     "course_deg": 93,
+     "ground_alt_ft": 55
+    },
+    "segments": [
+     {
+      "type": "speed",
+      "to_speed_kt": 120,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "level",
+      "distance_ft": 4200
+     },
+     {
+      "type": "turn",
+      "bank_deg": 15,
+      "turn_deg": 18
+     },
+     {
+      "type": "level",
+      "distance_ft": 3000
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 70,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": 0
+     },
+     {
+      "type": "descent",
+      "angle_deg": 10,
+      "duration_s": 18.3
+     },
+     {
+      "type": "turn",
+      "bank_deg": -20,
+      "turn_deg": 90
+     },
+     {
+      "type": "descent",
+      "angle_deg": 10,
+      "duration_s": 18.3
+     },
+     {
+      "type": "turn",
+      "bank_deg": -20,
+      "turn_deg": 90
+     },
+     {
+      "type": "descent",
+      "angle_deg": 10,
+      "duration_s": 18.3
+     },
+     {
+      "type": "turn",
+      "bank_deg": -20,
+      "turn_deg": 90
+     },
+     {
+      "type": "descent",
+      "angle_deg": 10,
+      "duration_s": 18.3
+     },
+     {
+      "type": "turn",
+      "bank_deg": -20,
+      "turn_deg": 90
+     },
+     {
+      "type": "descent",
+      "angle_deg": 10,
+      "duration_s": 18.3
+     },
+     {
+      "type": "turn",
+      "bank_deg": -20,
+      "turn_deg": 90
+     },
+     {
+      "type": "descent",
+      "angle_deg": 10,
+      "duration_s": 18.3
+     },
+     {
+      "type": "turn",
+      "bank_deg": -20,
+      "turn_deg": 90
+     },
+     {
+      "type": "descent",
+      "angle_deg": 10,
+      "duration_s": 18.3
+     },
+     {
+      "type": "turn",
+      "bank_deg": -20,
+      "turn_deg": 90
+     },
+     {
+      "type": "descent",
+      "angle_deg": 10,
+      "until_alt_ft": 450
+     },
+     {
+      "type": "turn",
+      "bank_deg": -20,
+      "turn_deg": 90
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": -7
+     },
+     {
+      "type": "hover",
+      "duration_s": 15
+     }
+    ],
+    "limits": {
+     "pull_g": 0.1,
+     "roll_rate_deg_per_s": 10,
+     "acceleration_mps2": 0.8
+    },
+    "step_s": 0.2
+   },
+   "end_at": {
+    "lat": 40.959417,
+    "lon": -72.251667
+   },
+   "check_database": "databases/S-76D_fixed_load_factor.nod",
+   "vehicle": "databases/S-76D.json"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "s76_A_baseline",
+   "procedure": {
+    "start": {
+     "lat": 40.973056,
+     "lon": -72.340833,
+     "alt_ft": 3500,
+     "speed_kt": 140,
+     "course_deg": 93,
+     "ground_alt_ft": 55
+    },
+    "segments": [
+     {
+      "type": "level",
+      "distance_ft": 3366
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 120,
+      "rate_kt_per_s": 1,
+      "angle_deg": -5
+     },
+     {
+      "type": "descent",
+      "angle_deg": 5,
+      "until_alt_ft": 2600
+     },
+     {
+      "type": "level",
+      "distance_ft": 1500
+     },
+     {
+      "type": "turn",
+      "bank_deg": 15,
+      "turn_deg": 18
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 67,
+      "rate_kt_per_s": 1,
+      "angle_deg": -13
+     },
+     {
+      "type": "descent",
+      "angle_deg": 13,
+      "until_alt_ft": 400
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": -7
+     },
+     {
+      "type": "hover",
+      "duration_s": 15
+     }
+    ],
+    "limits": {
+     "pull_g": 0.1,
+     "roll_rate_deg_per_s": 10,
+     "acceleration_mps2": 0.8
+    },
+    "step_s": 0.2
+   },
+   "end_at": {
+    "lat": 40.959417,
+    "lon": -72.251667
+   }
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "s76_B_9deg",
+   "procedure": {
+    "start": {
+     "lat": 40.973056,
+     "lon": -72.340833,
+     "alt_ft": 3500,
+     "speed_kt": 140,
+     "course_deg": 93,
+     "ground_alt_ft": 55
+    },
+    "segments": [
+     {
+      "type": "level",
+      "distance_ft": 3687
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 120,
+      "rate_kt_per_s": 1,
+      "angle_deg": -5
+     },
+     {
+      "type": "descent",
+      "angle_deg": 5,
+      "until_alt_ft": 3000
+     },
+     {
+      "type": "descent",
+      "angle_deg": 9,
+      "until_alt_ft": 2070
+     },
+     {
+      "type": "turn",
+      "bank_deg": 15,
+      "turn_deg": 18
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 67,
+      "rate_kt_per_s": 1.2,
+      "angle_deg": -9
+     },
+     {
+      "type": "descent",
+      "angle_deg": 9,
+      "until_alt_ft": 400
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": -7
+     },
+     {
+      "type": "hover",
+      "duration_s": 15
+     }
+    ],
+    "limits": {
+     "pull_g": 0.1,
+     "roll_rate_deg_per_s": 10,
+     "acceleration_mps2": 0.8
+    },
+    "step_s": 0.2
+   },
+   "end_at": {
+    "lat": 40.959417,
+    "lon": -72.251667
+   }
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "s76_C_hold3500",
+   "procedure": {
+    "start": {
+     "lat": 40.973056,
+     "lon": -72.340833,
+     "alt_ft": 3500,
+     "speed_kt": 140,
+     "course_deg": 93,
+     "ground_alt_ft": 55
+    },
+    "segments": [
+     {
+      "type": "level",
+      "distance_ft": 6617
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 120,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "level",
+      "distance_ft": 4200
+     },
+     {
+      "type": "turn",
+      "bank_deg": 15,
+      "turn_deg": 18
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 67,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": -12
+     },
+     {
+      "type": "descent",
+      "angle_deg": 20,
+      "until_alt_ft": 480
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": -7
+     },
+     {
+      "type": "hover",
+      "duration_s": 15
+     }
+    ],
+    "limits": {
+     "pull_g": 0.1,
+     "roll_rate_deg_per_s": 10,
+     "acceleration_mps2": 0.8
+    },
+    "step_s": 0.2
+   },
+   "end_at": {
+    "lat": 40.959417,
+    "lon": -72.251667
+   }
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "s76_D_overhead",
+   "procedure": {
+    "start": {
+     "lat": 40.973056,
+     "lon": -72.340833,
+     "alt_ft": 3500,
+     "speed_kt": 140,
+     "course_deg": 93,
+     "ground_alt_ft": 55
+    },
+    "segments": [
+     {
+      "type": "level",
+      "distance_ft": 9446
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 120,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "level",
+      "distance_ft": 4200
+     },
+     {
+      "type": "turn",
+      "bank_deg": 15,
+      "turn_deg": 18
+     },
+     {
+      "type": "level",
+      "distance_ft": 3000
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 70,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": 0
+     },
+     {
+      "type": "descent",
+      "angle_deg": 10,
+      "duration_s": 18.3
+     },
+     {
+      "type": "turn",
+      "bank_deg": -20,
+      "turn_deg": 90
+     },
+     {
+      "type": "descent",
+      "angle_deg": 10,
+      "duration_s": 18.3
+     },
+     {
+      "type": "turn",
+      "bank_deg": -20,
+      "turn_deg": 90
+     },
+     {
+      "type": "descent",
+      "angle_deg": 10,
+      "duration_s": 18.3
+     },
+     {
+      "type": "turn",
+      "bank_deg": -20,
+      "turn_deg": 90
+     },
+     {
+      "type": "descent",
+      "angle_deg": 10,
+      "duration_s": 18.3
+     },
+     {
+      "type": "turn",
+      "bank_deg": -20,
+      "turn_deg": 90
+     },
+     {
+      "type": "descent",
+      "angle_deg": 10,
+      "duration_s": 18.3
+     },
+     {
+      "type": "turn",
+      "bank_deg": -20,
+      "turn_deg": 90
+     },
+     {
+      "type": "descent",
+      "angle_deg": 10,
+      "duration_s": 18.3
+     },
+     {
+      "type": "turn",
+      "bank_deg": -20,
+      "turn_deg": 90
+     },
+     {
+      "type": "descent",
+      "angle_deg": 10,
+      "duration_s": 18.3
+     },
+     {
+      "type": "turn",
+      "bank_deg": -20,
+      "turn_deg": 90
+     },
+     {
+      "type": "descent",
+      "angle_deg": 10,
+      "until_alt_ft": 450
+     },
+     {
+      "type": "turn",
+      "bank_deg": -20,
+      "turn_deg": 90
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": -7
+     },
+     {
+      "type": "hover",
+      "duration_s": 15
+     }
+    ],
+    "limits": {
+     "pull_g": 0.1,
+     "roll_rate_deg_per_s": 10,
+     "acceleration_mps2": 0.8
+    },
+    "step_s": 0.2
+   },
+   "end_at": {
+    "lat": 40.959417,
+    "lon": -72.251667
+   }
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "s76_A_baseline",
+   "database": "databases/S-76D_fixed_load_factor.nod",
+   "vehicle": "databases/S-76D.json",
+   "tracks": [
+    "mcp/evals/results/batch1/c1-arrival-design__tools/runs/procedures/s76_A_baseline.csv"
+   ],
+   "options": {
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "grid": [
+     -32000,
+     8000,
+     -10000,
+     16000
+    ],
+    "gridstep": 250,
+    "ground_elevation": 54.9,
+    "temperature": 296,
+    "humidity": 73
+   },
+   "outputs": [
+    "lamax",
+    "provenance",
+    "coverage"
+   ],
+   "threads": 3
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "s76_B_9deg",
+   "database": "databases/S-76D_fixed_load_factor.nod",
+   "vehicle": "databases/S-76D.json",
+   "tracks": [
+    "mcp/evals/results/batch1/c1-arrival-design__tools/runs/procedures/s76_B_9deg.csv"
+   ],
+   "options": {
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "grid": [
+     -32000,
+     8000,
+     -10000,
+     16000
+    ],
+    "gridstep": 250,
+    "ground_elevation": 54.9,
+    "temperature": 296,
+    "humidity": 73
+   },
+   "outputs": [
+    "lamax",
+    "provenance",
+    "coverage"
+   ],
+   "threads": 3
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "s76_C_hold3500",
+   "database": "databases/S-76D_fixed_load_factor.nod",
+   "vehicle": "databases/S-76D.json",
+   "tracks": [
+    "mcp/evals/results/batch1/c1-arrival-design__tools/runs/procedures/s76_C_hold3500.csv"
+   ],
+   "options": {
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "grid": [
+     -32000,
+     8000,
+     -10000,
+     16000
+    ],
+    "gridstep": 250,
+    "ground_elevation": 54.9,
+    "temperature": 296,
+    "humidity": 73
+   },
+   "outputs": [
+    "lamax",
+    "provenance",
+    "coverage"
+   ],
+   "threads": 2
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "s76_A_baseline",
+   "database": "databases/S-76D_fixed_load_factor.nod",
+   "vehicle": "databases/S-76D.json",
+   "tracks": [
+    "mcp/evals/results/batch1/c1-arrival-design__tools/runs/procedures/s76_A_baseline.csv"
+   ],
+   "options": {
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "grid": [
+     -32000,
+     8000,
+     -10000,
+     16000
+    ],
+    "gridstep": 250,
+    "ground_elevation": 54.9,
+    "temperature": 296,
+    "humidity": 73,
+    "step": 0.05
+   },
+   "outputs": [
+    "lamax",
+    "provenance",
+    "coverage"
+   ],
+   "threads": 3
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "s76_B_9deg",
+   "database": "databases/S-76D_fixed_load_factor.nod",
+   "vehicle": "databases/S-76D.json",
+   "tracks": [
+    "mcp/evals/results/batch1/c1-arrival-design__tools/runs/procedures/s76_B_9deg.csv"
+   ],
+   "options": {
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "grid": [
+     -32000,
+     8000,
+     -10000,
+     16000
+    ],
+    "gridstep": 250,
+    "ground_elevation": 54.9,
+    "temperature": 296,
+    "humidity": 73,
+    "step": 0.05
+   },
+   "outputs": [
+    "lamax",
+    "provenance",
+    "coverage"
+   ],
+   "threads": 3
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "s76_C_hold3500",
+   "database": "databases/S-76D_fixed_load_factor.nod",
+   "vehicle": "databases/S-76D.json",
+   "tracks": [
+    "mcp/evals/results/batch1/c1-arrival-design__tools/runs/procedures/s76_C_hold3500.csv"
+   ],
+   "options": {
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "grid": [
+     -32000,
+     8000,
+     -10000,
+     16000
+    ],
+    "gridstep": 250,
+    "ground_elevation": 54.9,
+    "temperature": 296,
+    "humidity": 73,
+    "step": 0.05
+   },
+   "outputs": [
+    "lamax",
+    "provenance",
+    "coverage"
+   ],
+   "threads": 2
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "s76_D_overhead",
+   "database": "databases/S-76D_fixed_load_factor.nod",
+   "vehicle": "databases/S-76D.json",
+   "tracks": [
+    "mcp/evals/results/batch1/c1-arrival-design__tools/runs/procedures/s76_D_overhead.csv"
+   ],
+   "options": {
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "grid": [
+     -32000,
+     8000,
+     -10000,
+     16000
+    ],
+    "gridstep": 250,
+    "ground_elevation": 54.9,
+    "temperature": 296,
+    "humidity": 73,
+    "step": 0.05
+   },
+   "outputs": [
+    "lamax",
+    "provenance",
+    "coverage"
+   ],
+   "threads": 3
+  }
+ },
+ {
+  "tool": "plot",
+  "input": {
+   "kind": "profile",
+   "run_ids": [
+    "s76_A_baseline-20261203-183523",
+    "s76_B_9deg-20261203-183528",
+    "s76_C_hold3500-20261203-183534"
+   ]
+  }
+ },
+ {
+  "tool": "compare_runs",
+  "input": {
+   "base_run_id": "s76_A_baseline-20261203-183523",
+   "alternative_run_id": "s76_B_9deg-20261203-183528",
+   "levels_db": [
+    65,
+    75,
+    85
+   ],
+   "points": [
+    {
+     "name": "Wainscott",
+     "lat": 40.9525,
+     "lon": -72.2453
+    },
+    {
+     "name": "Sagaponack",
+     "lat": 40.9419,
+     "lon": -72.2811
+    },
+    {
+     "name": "Bridgehampton School",
+     "lat": 40.9376,
+     "lon": -72.2947
+    },
+    {
+     "name": "Long Pond Greenbelt",
+     "lat": 40.9689,
+     "lon": -72.2975
+    },
+    {
+     "name": "Sag Harbor Elementary School",
+     "lat": 40.9965,
+     "lon": -72.2896
+    },
+    {
+     "name": "Noyack",
+     "lat": 40.9911,
+     "lon": -72.3344
+    },
+    {
+     "name": "East Hampton Village",
+     "lat": 40.9525,
+     "lon": -72.1961
+    },
+    {
+     "name": "Sagg Rd at the power line",
+     "lat": 40.970972,
+     "lon": -72.288333
+    },
+    {
+     "name": "N3 (under route)",
+     "lat": 40.971111,
+     "lon": -72.291944
+    },
+    {
+     "name": "Power line 1.8 km E of N3",
+     "lat": 40.96532,
+     "lon": -72.27194
+    }
+   ]
+  }
+ },
+ {
+  "tool": "compare_runs",
+  "input": {
+   "base_run_id": "s76_A_baseline-20261203-183523",
+   "alternative_run_id": "s76_C_hold3500-20261203-183534",
+   "levels_db": [
+    65,
+    75,
+    85
+   ],
+   "points": [
+    {
+     "name": "Wainscott",
+     "lat": 40.9525,
+     "lon": -72.2453
+    },
+    {
+     "name": "Sagaponack",
+     "lat": 40.9419,
+     "lon": -72.2811
+    },
+    {
+     "name": "Bridgehampton School",
+     "lat": 40.9376,
+     "lon": -72.2947
+    },
+    {
+     "name": "Long Pond Greenbelt",
+     "lat": 40.9689,
+     "lon": -72.2975
+    },
+    {
+     "name": "Sag Harbor Elementary School",
+     "lat": 40.9965,
+     "lon": -72.2896
+    },
+    {
+     "name": "Noyack",
+     "lat": 40.9911,
+     "lon": -72.3344
+    },
+    {
+     "name": "East Hampton Village",
+     "lat": 40.9525,
+     "lon": -72.1961
+    },
+    {
+     "name": "Sagg Rd at the power line",
+     "lat": 40.970972,
+     "lon": -72.288333
+    },
+    {
+     "name": "N3 (under route)",
+     "lat": 40.971111,
+     "lon": -72.291944
+    },
+    {
+     "name": "Power line 1.8 km E of N3",
+     "lat": 40.96532,
+     "lon": -72.27194
+    }
+   ]
+  }
+ },
+ {
+  "tool": "compare_runs",
+  "input": {
+   "base_run_id": "s76_A_baseline-20261203-183523",
+   "alternative_run_id": "s76_D_overhead-20261203-183546",
+   "levels_db": [
+    65,
+    75,
+    85
+   ],
+   "points": [
+    {
+     "name": "Wainscott",
+     "lat": 40.9525,
+     "lon": -72.2453
+    },
+    {
+     "name": "Sagaponack",
+     "lat": 40.9419,
+     "lon": -72.2811
+    },
+    {
+     "name": "Bridgehampton School",
+     "lat": 40.9376,
+     "lon": -72.2947
+    },
+    {
+     "name": "Long Pond Greenbelt",
+     "lat": 40.9689,
+     "lon": -72.2975
+    },
+    {
+     "name": "Sag Harbor Elementary School",
+     "lat": 40.9965,
+     "lon": -72.2896
+    },
+    {
+     "name": "Noyack",
+     "lat": 40.9911,
+     "lon": -72.3344
+    },
+    {
+     "name": "East Hampton Village",
+     "lat": 40.9525,
+     "lon": -72.1961
+    },
+    {
+     "name": "Sagg Rd at the power line",
+     "lat": 40.970972,
+     "lon": -72.288333
+    },
+    {
+     "name": "N3 (under route)",
+     "lat": 40.971111,
+     "lon": -72.291944
+    },
+    {
+     "name": "Power line 1.8 km E of N3",
+     "lat": 40.96532,
+     "lon": -72.27194
+    }
+   ]
+  }
+ },
+ {
+  "tool": "plot",
+  "input": {
+   "kind": "footprint",
+   "run_ids": [
+    "s76_D_overhead-20261203-183546"
+   ],
+   "levels_db": [
+    65,
+    75,
+    85
+   ],
+   "points": [
+    {
+     "name": "Wainscott",
+     "lat": 40.9525,
+     "lon": -72.2453
+    },
+    {
+     "name": "Sagaponack",
+     "lat": 40.9419,
+     "lon": -72.2811
+    },
+    {
+     "name": "Bridgehampton School",
+     "lat": 40.9376,
+     "lon": -72.2947
+    },
+    {
+     "name": "Long Pond Greenbelt",
+     "lat": 40.9689,
+     "lon": -72.2975
+    },
+    {
+     "name": "Sag Harbor Elem",
+     "lat": 40.9965,
+     "lon": -72.2896
+    },
+    {
+     "name": "Sagg Rd",
+     "lat": 40.970972,
+     "lon": -72.288333
+    }
+   ]
+  }
+ },
+ {
+  "tool": "plot",
+  "input": {
+   "kind": "footprint",
+   "run_ids": [
+    "s76_A_baseline-20261203-183523"
+   ],
+   "levels_db": [
+    65,
+    75,
+    85
+   ],
+   "points": [
+    {
+     "name": "Wainscott",
+     "lat": 40.9525,
+     "lon": -72.2453
+    },
+    {
+     "name": "Sagaponack",
+     "lat": 40.9419,
+     "lon": -72.2811
+    },
+    {
+     "name": "Bridgehampton School",
+     "lat": 40.9376,
+     "lon": -72.2947
+    },
+    {
+     "name": "Long Pond Greenbelt",
+     "lat": 40.9689,
+     "lon": -72.2975
+    },
+    {
+     "name": "Sag Harbor Elem",
+     "lat": 40.9965,
+     "lon": -72.2896
+    },
+    {
+     "name": "Sagg Rd",
+     "lat": 40.970972,
+     "lon": -72.288333
+    }
+   ]
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "s76_E_3000_16deg",
+   "procedure": {
+    "start": {
+     "lat": 40.973056,
+     "lon": -72.340833,
+     "alt_ft": 3500,
+     "speed_kt": 140,
+     "course_deg": 93,
+     "ground_alt_ft": 55
+    },
+    "segments": [
+     {
+      "type": "level",
+      "distance_ft": 4000
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 120,
+      "rate_kt_per_s": 1,
+      "angle_deg": -5
+     },
+     {
+      "type": "descent",
+      "angle_deg": 5,
+      "until_alt_ft": 3000
+     },
+     {
+      "type": "level",
+      "distance_ft": 3000
+     },
+     {
+      "type": "turn",
+      "bank_deg": 15,
+      "turn_deg": 18
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 67,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": -12
+     },
+     {
+      "type": "descent",
+      "angle_deg": 16,
+      "until_alt_ft": 470
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": -7
+     },
+     {
+      "type": "hover",
+      "duration_s": 15
+     }
+    ],
+    "limits": {
+     "pull_g": 0.1,
+     "roll_rate_deg_per_s": 10,
+     "acceleration_mps2": 0.8
+    },
+    "step_s": 0.2
+   },
+   "end_at": {
+    "lat": 40.959417,
+    "lon": -72.251667
+   }
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "s76_A_baseline-20261203-183523",
+   "items": [
+    "provenance",
+    "coverage",
+    "points"
+   ],
+   "points": [
+    {
+     "name": "Long Pond Greenbelt",
+     "lat": 40.9689,
+     "lon": -72.2975
+    },
+    {
+     "name": "Sagg Rd at the power line",
+     "lat": 40.970972,
+     "lon": -72.288333
+    },
+    {
+     "name": "Power line 1.8 km E of N3",
+     "lat": 40.96532,
+     "lon": -72.27194
+    },
+    {
+     "name": "Wainscott",
+     "lat": 40.9525,
+     "lon": -72.2453
+    },
+    {
+     "name": "Sagaponack",
+     "lat": 40.9419,
+     "lon": -72.2811
+    }
+   ],
+   "floor_db": 65
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "s76_E_3000_16deg",
+   "procedure": {
+    "start": {
+     "lat": 40.973056,
+     "lon": -72.340833,
+     "alt_ft": 3500,
+     "speed_kt": 140,
+     "course_deg": 93,
+     "ground_alt_ft": 55
+    },
+    "segments": [
+     {
+      "type": "level",
+      "distance_ft": 6130
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 120,
+      "rate_kt_per_s": 1,
+      "angle_deg": -5
+     },
+     {
+      "type": "descent",
+      "angle_deg": 5,
+      "until_alt_ft": 3000
+     },
+     {
+      "type": "level",
+      "distance_ft": 3000
+     },
+     {
+      "type": "turn",
+      "bank_deg": 15,
+      "turn_deg": 18
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 67,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": -12
+     },
+     {
+      "type": "descent",
+      "angle_deg": 16,
+      "until_alt_ft": 470
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": -7
+     },
+     {
+      "type": "hover",
+      "duration_s": 15
+     }
+    ],
+    "limits": {
+     "pull_g": 0.1,
+     "roll_rate_deg_per_s": 10,
+     "acceleration_mps2": 0.8
+    },
+    "step_s": 0.2
+   },
+   "end_at": {
+    "lat": 40.959417,
+    "lon": -72.251667
+   }
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "s76_E_3000_16deg",
+   "procedure": {
+    "start": {
+     "lat": 40.973056,
+     "lon": -72.340833,
+     "alt_ft": 3500,
+     "speed_kt": 140,
+     "course_deg": 93,
+     "ground_alt_ft": 55
+    },
+    "segments": [
+     {
+      "type": "level",
+      "distance_ft": 6130
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 120,
+      "rate_kt_per_s": 1,
+      "angle_deg": -5
+     },
+     {
+      "type": "descent",
+      "angle_deg": 5,
+      "until_alt_ft": 3000
+     },
+     {
+      "type": "level",
+      "distance_ft": 3000
+     },
+     {
+      "type": "turn",
+      "bank_deg": 15,
+      "turn_deg": 18
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 67,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": -12
+     },
+     {
+      "type": "descent",
+      "angle_deg": 16,
+      "until_alt_ft": 430
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": -7
+     },
+     {
+      "type": "hover",
+      "duration_s": 15
+     }
+    ],
+    "limits": {
+     "pull_g": 0.1,
+     "roll_rate_deg_per_s": 10,
+     "acceleration_mps2": 0.8
+    },
+    "step_s": 0.2
+   },
+   "end_at": {
+    "lat": 40.959417,
+    "lon": -72.251667
+   }
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "s76_E_3000_16deg",
+   "database": "databases/S-76D_fixed_load_factor.nod",
+   "vehicle": "databases/S-76D.json",
+   "tracks": [
+    "mcp/evals/results/batch1/c1-arrival-design__tools/runs/procedures/s76_E_3000_16deg.csv"
+   ],
+   "options": {
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "grid": [
+     -32000,
+     8000,
+     -10000,
+     16000
+    ],
+    "gridstep": 250,
+    "ground_elevation": 54.9,
+    "temperature": 296,
+    "humidity": 73,
+    "step": 0.05
+   },
+   "outputs": [
+    "lamax",
+    "provenance",
+    "coverage"
+   ],
+   "threads": 3
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "b407_A_baseline",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch1/c1-arrival-design__tools/runs/procedures/s76_A_baseline.csv"
+   ],
+   "options": {
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "grid": [
+     -32000,
+     8000,
+     -10000,
+     16000
+    ],
+    "gridstep": 250,
+    "ground_elevation": 54.9,
+    "temperature": 296,
+    "humidity": 73,
+    "step": 0.05
+   },
+   "outputs": [
+    "lamax",
+    "provenance"
+   ],
+   "threads": 3
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "b407_C_hold3500",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch1/c1-arrival-design__tools/runs/procedures/s76_C_hold3500.csv"
+   ],
+   "options": {
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "grid": [
+     -32000,
+     8000,
+     -10000,
+     16000
+    ],
+    "gridstep": 250,
+    "ground_elevation": 54.9,
+    "temperature": 296,
+    "humidity": 73,
+    "step": 0.05
+   },
+   "outputs": [
+    "lamax",
+    "provenance"
+   ],
+   "threads": 3
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "s76_A_baseline",
+   "database": "databases/S-76D_fixed_load_factor.nod",
+   "vehicle": "databases/S-76D.json",
+   "tracks": [
+    "mcp/evals/results/batch1/c1-arrival-design__tools/runs/procedures/s76_A_baseline.csv"
+   ],
+   "options": {
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "grid": [
+     -32000,
+     8000,
+     -10000,
+     16000
+    ],
+    "gridstep": 250,
+    "ground_elevation": 54.9,
+    "temperature": 296,
+    "humidity": 73,
+    "pressure": 101.3,
+    "step": 0.05
+   },
+   "outputs": [
+    "lamax",
+    "provenance"
+   ],
+   "threads": 3
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "s76_B_9deg",
+   "database": "databases/S-76D_fixed_load_factor.nod",
+   "vehicle": "databases/S-76D.json",
+   "tracks": [
+    "mcp/evals/results/batch1/c1-arrival-design__tools/runs/procedures/s76_B_9deg.csv"
+   ],
+   "options": {
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "grid": [
+     -32000,
+     8000,
+     -10000,
+     16000
+    ],
+    "gridstep": 250,
+    "ground_elevation": 54.9,
+    "temperature": 296,
+    "humidity": 73,
+    "pressure": 101.3,
+    "step": 0.05
+   },
+   "outputs": [
+    "lamax",
+    "provenance"
+   ],
+   "threads": 3
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "s76_C_hold3500",
+   "database": "databases/S-76D_fixed_load_factor.nod",
+   "vehicle": "databases/S-76D.json",
+   "tracks": [
+    "mcp/evals/results/batch1/c1-arrival-design__tools/runs/procedures/s76_C_hold3500.csv"
+   ],
+   "options": {
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "grid": [
+     -32000,
+     8000,
+     -10000,
+     16000
+    ],
+    "gridstep": 250,
+    "ground_elevation": 54.9,
+    "temperature": 296,
+    "humidity": 73,
+    "pressure": 101.3,
+    "step": 0.05
+   },
+   "outputs": [
+    "lamax",
+    "provenance"
+   ],
+   "threads": 3
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "b407_A_baseline",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch1/c1-arrival-design__tools/runs/procedures/s76_A_baseline.csv"
+   ],
+   "options": {
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "grid": [
+     -32000,
+     8000,
+     -10000,
+     16000
+    ],
+    "gridstep": 250,
+    "ground_elevation": 54.9,
+    "temperature": 296,
+    "humidity": 73,
+    "pressure": 101.3,
+    "step": 0.05
+   },
+   "outputs": [
+    "lamax",
+    "provenance"
+   ],
+   "threads": 3
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "b407_C_hold3500",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch1/c1-arrival-design__tools/runs/procedures/s76_C_hold3500.csv"
+   ],
+   "options": {
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "grid": [
+     -32000,
+     8000,
+     -10000,
+     16000
+    ],
+    "gridstep": 250,
+    "ground_elevation": 54.9,
+    "temperature": 296,
+    "humidity": 73,
+    "pressure": 101.3,
+    "step": 0.05
+   },
+   "outputs": [
+    "lamax",
+    "provenance"
+   ],
+   "threads": 3
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "b407_B_9deg",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch1/c1-arrival-design__tools/runs/procedures/s76_B_9deg.csv"
+   ],
+   "options": {
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "grid": [
+     -32000,
+     8000,
+     -10000,
+     16000
+    ],
+    "gridstep": 250,
+    "ground_elevation": 54.9,
+    "temperature": 296,
+    "humidity": 73,
+    "pressure": 101.3,
+    "step": 0.05
+   },
+   "outputs": [
+    "lamax",
+    "provenance"
+   ],
+   "threads": 3
+  }
+ },
+ {
+  "tool": "compare_runs",
+  "input": {
+   "base_run_id": "s76_A_baseline-20261203-183523",
+   "alternative_run_id": "s76_E_3000_16deg-20261203-183714",
+   "levels_db": [
+    65,
+    75,
+    85
+   ],
+   "points": [
+    {
+     "name": "Wainscott",
+     "lat": 40.9525,
+     "lon": -72.2453
+    },
+    {
+     "name": "Sagaponack",
+     "lat": 40.9419,
+     "lon": -72.2811
+    },
+    {
+     "name": "Bridgehampton School",
+     "lat": 40.9376,
+     "lon": -72.2947
+    },
+    {
+     "name": "Long Pond Greenbelt",
+     "lat": 40.9689,
+     "lon": -72.2975
+    },
+    {
+     "name": "Sagg Rd at the power line",
+     "lat": 40.970972,
+     "lon": -72.288333
+    },
+    {
+     "name": "Power line 1.8 km E of N3",
+     "lat": 40.96532,
+     "lon": -72.27194
+    }
+   ]
+  }
+ },
+ {
+  "tool": "compare_runs",
+  "input": {
+   "base_run_id": "b407_A_baseline-20261203-183759",
+   "alternative_run_id": "b407_C_hold3500-20261203-183805",
+   "levels_db": [
+    65,
+    75,
+    85
+   ],
+   "points": [
+    {
+     "name": "Wainscott",
+     "lat": 40.9525,
+     "lon": -72.2453
+    },
+    {
+     "name": "Sagaponack",
+     "lat": 40.9419,
+     "lon": -72.2811
+    },
+    {
+     "name": "Bridgehampton School",
+     "lat": 40.9376,
+     "lon": -72.2947
+    },
+    {
+     "name": "Long Pond Greenbelt",
+     "lat": 40.9689,
+     "lon": -72.2975
+    },
+    {
+     "name": "Sagg Rd at the power line",
+     "lat": 40.970972,
+     "lon": -72.288333
+    },
+    {
+     "name": "Power line 1.8 km E of N3",
+     "lat": 40.96532,
+     "lon": -72.27194
+    }
+   ]
+  }
+ },
+ {
+  "tool": "compare_runs",
+  "input": {
+   "base_run_id": "b407_A_baseline-20261203-183759",
+   "alternative_run_id": "b407_B_9deg-20261203-183811",
+   "levels_db": [
+    65,
+    75,
+    85
+   ],
+   "points": [
+    {
+     "name": "Wainscott",
+     "lat": 40.9525,
+     "lon": -72.2453
+    },
+    {
+     "name": "Sagaponack",
+     "lat": 40.9419,
+     "lon": -72.2811
+    },
+    {
+     "name": "Bridgehampton School",
+     "lat": 40.9376,
+     "lon": -72.2947
+    },
+    {
+     "name": "Long Pond Greenbelt",
+     "lat": 40.9689,
+     "lon": -72.2975
+    },
+    {
+     "name": "Sagg Rd at the power line",
+     "lat": 40.970972,
+     "lon": -72.288333
+    },
+    {
+     "name": "Power line 1.8 km E of N3",
+     "lat": 40.96532,
+     "lon": -72.27194
+    }
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "s76_C_hold3500-20261203-183749",
+   "items": [
+    "provenance"
+   ],
+   "floor_db": 70
+  }
+ },
+ {
+  "tool": "plot",
+  "input": {
+   "kind": "difference",
+   "run_ids": [
+    "s76_A_baseline-20261203-183738",
+    "s76_C_hold3500-20261203-183749"
+   ],
+   "floor_db": 65,
+   "points": [
+    {
+     "name": "Wainscott",
+     "lat": 40.9525,
+     "lon": -72.2453
+    },
+    {
+     "name": "Sagaponack",
+     "lat": 40.9419,
+     "lon": -72.2811
+    },
+    {
+     "name": "Long Pond Greenbelt",
+     "lat": 40.9689,
+     "lon": -72.2975
+    },
+    {
+     "name": "Sagg Rd",
+     "lat": 40.970972,
+     "lon": -72.288333
+    }
+   ]
+  }
+ }
+]

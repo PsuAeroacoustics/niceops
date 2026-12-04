@@ -1,0 +1,136 @@
+{
+ "november_arrival_S76D": {
+  "flat_sel": {
+   "Wainscott": 76.8,
+   "Sagaponack": 60.6,
+   "Bridgehampton School": 58.0,
+   "Long Pond Greenbelt": 75.9,
+   "Sag Harbor Elementary School": 62.8,
+   "Noyack": 71.3,
+   "Northwest Harbor (Northwest Woods)": 47.3,
+   "Northwest County Park": 52.5,
+   "East Hampton Village": null,
+   "East Hampton High School": 50.5,
+   "Sagg Rd at the power line": 76.2
+  },
+  "change_from_flat": {
+   "terrain": {
+    "Wainscott": 2.1,
+    "Sagaponack": 1.8,
+    "Bridgehampton School": 1.5,
+    "Long Pond Greenbelt": 1.0,
+    "Sag Harbor Elementary School": 0.5,
+    "Noyack": 2.0,
+    "Northwest Harbor (Northwest Woods)": -0.0,
+    "Northwest County Park": 0.6,
+    "East Hampton Village": null,
+    "East Hampton High School": 0.2,
+    "Sagg Rd at the power line": 1.2
+   },
+   "terrain + kirchhoff": {
+    "Wainscott": 2.1,
+    "Sagaponack": 1.5,
+    "Bridgehampton School": 1.5,
+    "Long Pond Greenbelt": 1.0,
+    "Sag Harbor Elementary School": 0.5,
+    "Noyack": 2.0,
+    "Northwest Harbor (Northwest Woods)": -0.0,
+    "Northwest County Park": 0.6,
+    "East Hampton Village": null,
+    "East Hampton High School": 0.2,
+    "Sagg Rd at the power line": 1.2
+   },
+   "terrain + cnossos": {
+    "Wainscott": 2.1,
+    "Sagaponack": 1.6,
+    "Bridgehampton School": 1.5,
+    "Long Pond Greenbelt": 1.0,
+    "Sag Harbor Elementary School": 0.5,
+    "Noyack": 2.0,
+    "Northwest Harbor (Northwest Woods)": 0.1,
+    "Northwest County Park": 0.6,
+    "East Hampton Village": null,
+    "East Hampton High School": 0.2,
+    "Sagg Rd at the power line": 1.2
+   }
+  },
+  "runs": {
+   "flat": "november_arrival_S76D-flat-20261203-183002",
+   "terrain": "november_arrival_S76D-terrain-20261203-183003",
+   "terrain + kirchhoff": "november_arrival_S76D-terrain_plus_kirchhoff-20261203-183008",
+   "terrain + cnossos": "november_arrival_S76D-terrain_plus_cnossos-20261203-183014"
+  },
+  "area_change": {
+   "base": 74.36,
+   "alternative": 74.48,
+   "change": 0.12
+  }
+ },
+ "echo_departure_B407": {
+  "flat_sel": {
+   "Wainscott": 57.6,
+   "Sagaponack": 49.0,
+   "Bridgehampton School": 46.5,
+   "Long Pond Greenbelt": 55.2,
+   "Sag Harbor Elementary School": 61.9,
+   "Noyack": 48.6,
+   "Northwest Harbor (Northwest Woods)": 51.0,
+   "Northwest County Park": 64.2,
+   "East Hampton Village": null,
+   "East Hampton High School": 45.2,
+   "Sagg Rd at the power line": 59.8
+  },
+  "change_from_flat": {
+   "terrain": {
+    "Wainscott": 2.6,
+    "Sagaponack": 1.4,
+    "Bridgehampton School": 0.9,
+    "Long Pond Greenbelt": 0.6,
+    "Sag Harbor Elementary School": 1.4,
+    "Noyack": 0.9,
+    "Northwest Harbor (Northwest Woods)": 2.8,
+    "Northwest County Park": 1.9,
+    "East Hampton Village": null,
+    "East Hampton High School": 1.8,
+    "Sagg Rd at the power line": 1.9
+   },
+   "terrain + kirchhoff": {
+    "Wainscott": 2.6,
+    "Sagaponack": 1.4,
+    "Bridgehampton School": 0.9,
+    "Long Pond Greenbelt": 0.6,
+    "Sag Harbor Elementary School": 1.4,
+    "Noyack": 0.9,
+    "Northwest Harbor (Northwest Woods)": 2.8,
+    "Northwest County Park": 1.9,
+    "East Hampton Village": null,
+    "East Hampton High School": 1.8,
+    "Sagg Rd at the power line": 1.9
+   },
+   "terrain + cnossos": {
+    "Wainscott": 2.6,
+    "Sagaponack": 1.4,
+    "Bridgehampton School": 0.9,
+    "Long Pond Greenbelt": 0.6,
+    "Sag Harbor Elementary School": 1.4,
+    "Noyack": 0.9,
+    "Northwest Harbor (Northwest Woods)": 2.8,
+    "Northwest County Park": 1.9,
+    "East Hampton Village": null,
+    "East Hampton High School": 1.8,
+    "Sagg Rd at the power line": 1.9
+   }
+  },
+  "runs": {
+   "flat": "echo_departure_B407-flat-20261203-183021",
+   "terrain": "echo_departure_B407-terrain-20261203-183022",
+   "terrain + kirchhoff": "echo_departure_B407-terrain_plus_kirchhoff-20261203-183028",
+   "terrain + cnossos": "echo_departure_B407-terrain_plus_cnossos-20261203-183036"
+  },
+  "area_change": {
+   "base": 70.87,
+   "alternative": 72.02,
+   "change": 1.15
+  }
+ }
+}

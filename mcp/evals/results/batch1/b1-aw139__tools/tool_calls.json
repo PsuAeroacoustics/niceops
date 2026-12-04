@@ -1,0 +1,242 @@
+[
+ {
+  "tool": "get_scenario",
+  "input": {
+   "name": "east-hampton"
+  }
+ },
+ {
+  "tool": "list_data",
+  "input": {}
+ },
+ {
+  "tool": "describe_database",
+  "input": {
+   "database": "databases/S-76D_fixed_load_factor.nod"
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "aw139-probe",
+   "database": "databases/S-76D_fixed_load_factor.nod",
+   "vehicle": "databases/AW139.json",
+   "tracks": [
+    "tracks/AW139/192201AC.csv"
+   ],
+   "options": {
+    "gridstep": 500
+   }
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "echo-departure-s76d",
+   "procedure": {
+    "start": {
+     "lat": 40.959417,
+     "lon": -72.251667,
+     "alt_ft": 60,
+     "speed_kt": 0,
+     "course_deg": 325,
+     "ground_alt_ft": 55
+    },
+    "segments": [
+     {
+      "type": "hover",
+      "duration_s": 5
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 30,
+      "rate_kt_per_s": 1.5,
+      "angle_deg": 5
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 65,
+      "rate_kt_per_s": 1,
+      "angle_deg": 10
+     },
+     {
+      "type": "climb",
+      "angle_deg": 15,
+      "until_alt_ft": 2500
+     },
+     {
+      "type": "level",
+      "distance_m": 290
+     },
+     {
+      "type": "turn",
+      "bank_deg": 20,
+      "turn_deg": 49
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 110,
+      "rate_kt_per_s": 1,
+      "angle_deg": 0
+     },
+     {
+      "type": "level",
+      "distance_m": 7000
+     }
+    ],
+    "limits": {
+     "pull_g": 0.1,
+     "roll_rate_deg_per_s": 10,
+     "acceleration_mps2": 0.5
+    },
+    "step_s": 0.2
+   },
+   "check_database": "databases/S-76D_fixed_load_factor.nod",
+   "vehicle": "databases/S-76D.json"
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "echo-departure-s76d",
+   "database": "databases/S-76D_fixed_load_factor.nod",
+   "vehicle": "databases/S-76D.json",
+   "tracks": [
+    "mcp/evals/results/batch1/b1-aw139__tools/runs/procedures/echo-departure-s76d.csv"
+   ],
+   "options": {
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "grid": [
+     -12000,
+     12000,
+     -6000,
+     44000
+    ],
+    "gridstep": 250,
+    "ground_elevation": 55,
+    "temperature": 22.7,
+    "humidity": 73
+   },
+   "outputs": [
+    "contours"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "echo-departure-s76d",
+   "database": "databases/S-76D_fixed_load_factor.nod",
+   "vehicle": "databases/S-76D.json",
+   "tracks": [
+    "mcp/evals/results/batch1/b1-aw139__tools/runs/procedures/echo-departure-s76d.csv"
+   ],
+   "options": {
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "grid": [
+     -12000,
+     12000,
+     -6000,
+     44000
+    ],
+    "gridstep": 250,
+    "ground_elevation": 55,
+    "temperature": 295.85,
+    "humidity": 73
+   },
+   "outputs": [
+    "contours"
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "echo-departure-s76d-20261203-165950",
+   "items": [
+    "points",
+    "levels",
+    "state"
+   ],
+   "points": [
+    {
+     "name": "Northwest County Park",
+     "lat": 41.0119,
+     "lon": -72.2507
+    },
+    {
+     "name": "Northwest Harbor (Northwest Woods)",
+     "lat": 41.0081,
+     "lon": -72.2114
+    },
+    {
+     "name": "Sag Harbor Elementary School",
+     "lat": 40.9965,
+     "lon": -72.2896
+    },
+    {
+     "name": "E1",
+     "lat": 40.98639,
+     "lon": -72.27639
+    },
+    {
+     "name": "E2",
+     "lat": 41.04111,
+     "lon": -72.25861
+    }
+   ],
+   "levels_db": [
+    65,
+    70,
+    75,
+    80,
+    85,
+    90
+   ]
+  }
+ },
+ {
+  "tool": "plot",
+  "input": {
+   "kind": "footprint",
+   "run_ids": [
+    "echo-departure-s76d-20261203-165950"
+   ],
+   "levels_db": [
+    70,
+    75,
+    80,
+    85,
+    90
+   ],
+   "points": [
+    {
+     "name": "Northwest County Park",
+     "lat": 41.0119,
+     "lon": -72.2507
+    },
+    {
+     "name": "E1",
+     "lat": 40.98639,
+     "lon": -72.27639
+    },
+    {
+     "name": "E2",
+     "lat": 41.04111,
+     "lon": -72.25861
+    },
+    {
+     "name": "KJPX",
+     "lat": 40.959417,
+     "lon": -72.251667
+    }
+   ]
+  }
+ }
+]

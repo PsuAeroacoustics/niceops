@@ -1,0 +1,314 @@
+[
+ {
+  "tool": "list_data",
+  "input": {}
+ },
+ {
+  "tool": "list_knowledge",
+  "input": {}
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "expert/judgment-and-cost"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "guide/source-databases"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "s76d_170kt_500ft_level",
+   "procedure": {
+    "start": {
+     "lat": 40,
+     "lon": -75,
+     "alt_ft": 500,
+     "speed_kt": 170,
+     "course_deg": 90,
+     "ground_alt_ft": 0
+    },
+    "segments": [
+     {
+      "type": "level",
+      "distance_ft": 20000
+     }
+    ],
+    "step_s": 0.1
+   },
+   "check_database": "databases/S-76D_fixed_load_factor.nod"
+  }
+ },
+ {
+  "tool": "describe_database",
+  "input": {
+   "database": "databases/S-76D_fixed_load_factor.nod"
+  }
+ },
+ {
+  "tool": "search_knowledge",
+  "input": {
+   "query": "observer file",
+   "doc": "MANUAL"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "MANUAL",
+   "section": "Observers"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "search": "temperature"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "s76d_155kt_500ft_level",
+   "procedure": {
+    "start": {
+     "lat": 40,
+     "lon": -75,
+     "alt_ft": 500,
+     "speed_kt": 154.7,
+     "course_deg": 90,
+     "ground_alt_ft": 0
+    },
+    "segments": [
+     {
+      "type": "level",
+      "distance_ft": 20000
+     }
+    ],
+    "step_s": 0.1
+   },
+   "check_database": "databases/S-76D_fixed_load_factor.nod",
+   "vehicle": "databases/S-76D.json"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "s76d_170kt_500ft_level",
+   "procedure": {
+    "start": {
+     "lat": 40,
+     "lon": -75,
+     "alt_ft": 500,
+     "speed_kt": 170,
+     "course_deg": 90,
+     "ground_alt_ft": 0
+    },
+    "segments": [
+     {
+      "type": "level",
+      "distance_ft": 20000
+     }
+    ],
+    "step_s": 0.1
+   },
+   "check_database": "databases/S-76D_fixed_load_factor.nod",
+   "vehicle": "databases/S-76D.json"
+  }
+ },
+ {
+  "tool": "write_input_file",
+  "input": {
+   "kind": "observers",
+   "name": "below_track",
+   "content": "id,x_ft,y_ft,z_ft\n1,0,0,0\n2,0,-3.6,0\n"
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "s76d_170kt_500ft",
+   "database": "databases/S-76D_fixed_load_factor.nod",
+   "vehicle": "databases/S-76D.json",
+   "tracks": [
+    "mcp/evals/results/batch1/b2-fast-pass__expert/runs/procedures/s76d_170kt_500ft_level.csv"
+   ],
+   "observers": "mcp/evals/results/batch1/b2-fast-pass__expert/runs/inputs/below_track.csv",
+   "options": {
+    "humidity": 70,
+    "temperature": 293.15,
+    "origin": [
+     40,
+     -74.9643
+    ],
+    "frame_bearing": 90
+   },
+   "outputs": [
+    "lamax",
+    "provenance"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "s76d_155kt_500ft",
+   "database": "databases/S-76D_fixed_load_factor.nod",
+   "vehicle": "databases/S-76D.json",
+   "tracks": [
+    "mcp/evals/results/batch1/b2-fast-pass__expert/runs/procedures/s76d_155kt_500ft_level.csv"
+   ],
+   "observers": "mcp/evals/results/batch1/b2-fast-pass__expert/runs/inputs/below_track.csv",
+   "options": {
+    "humidity": 70,
+    "temperature": 293.15,
+    "origin": [
+     40,
+     -74.9643
+    ],
+    "frame_bearing": 90
+   },
+   "outputs": [
+    "lamax",
+    "provenance"
+   ]
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "search": "refitted"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "search": "time step"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "s76d_170kt_500ft_level_fine",
+   "procedure": {
+    "start": {
+     "lat": 40,
+     "lon": -75,
+     "alt_ft": 500,
+     "speed_kt": 170,
+     "course_deg": 90,
+     "ground_alt_ft": 0
+    },
+    "segments": [
+     {
+      "type": "level",
+      "distance_ft": 20000
+     }
+    ],
+    "step_s": 0.05
+   },
+   "check_database": "databases/S-76D_fixed_load_factor.nod",
+   "vehicle": "databases/S-76D.json"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "s76d_154kt_500ft_level_fine",
+   "procedure": {
+    "start": {
+     "lat": 40,
+     "lon": -75,
+     "alt_ft": 500,
+     "speed_kt": 154,
+     "course_deg": 90,
+     "ground_alt_ft": 0
+    },
+    "segments": [
+     {
+      "type": "level",
+      "distance_ft": 20000
+     }
+    ],
+    "step_s": 0.05
+   },
+   "check_database": "databases/S-76D_fixed_load_factor.nod",
+   "vehicle": "databases/S-76D.json"
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "s76d_170kt_500ft",
+   "database": "databases/S-76D_fixed_load_factor.nod",
+   "vehicle": "databases/S-76D.json",
+   "tracks": [
+    "mcp/evals/results/batch1/b2-fast-pass__expert/runs/procedures/s76d_170kt_500ft_level_fine.csv"
+   ],
+   "observers": "mcp/evals/results/batch1/b2-fast-pass__expert/runs/inputs/below_track.csv",
+   "options": {
+    "humidity": 70,
+    "temperature": 293.15,
+    "origin": [
+     40,
+     -74.9643
+    ],
+    "frame_bearing": 90
+   },
+   "outputs": [
+    "lamax",
+    "provenance"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "s76d_154kt_500ft",
+   "database": "databases/S-76D_fixed_load_factor.nod",
+   "vehicle": "databases/S-76D.json",
+   "tracks": [
+    "mcp/evals/results/batch1/b2-fast-pass__expert/runs/procedures/s76d_154kt_500ft_level_fine.csv"
+   ],
+   "observers": "mcp/evals/results/batch1/b2-fast-pass__expert/runs/inputs/below_track.csv",
+   "options": {
+    "humidity": 70,
+    "temperature": 293.15,
+    "origin": [
+     40,
+     -74.9643
+    ],
+    "frame_bearing": 90
+   },
+   "outputs": [
+    "lamax",
+    "provenance"
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "s76d_170kt_500ft-20261203-184029",
+   "items": [
+    "levels",
+    "provenance",
+    "observers"
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "s76d_154kt_500ft-20261203-184031",
+   "items": [
+    "levels",
+    "provenance",
+    "observers"
+   ]
+  }
+ }
+]

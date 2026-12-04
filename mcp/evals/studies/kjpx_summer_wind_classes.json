@@ -1,0 +1,105 @@
+{
+ "hours": 15097,
+ "classes": {
+  "N 3-7": {
+   "percent": 4.37,
+   "mean_kt": 5.0
+  },
+  "N 8-12": {
+   "percent": 1.4,
+   "mean_kt": 9.0
+  },
+  "N 13+": {
+   "percent": 0.1,
+   "mean_kt": 13.6
+  },
+  "NE 3-7": {
+   "percent": 2.97,
+   "mean_kt": 5.1
+  },
+  "NE 8-12": {
+   "percent": 1.46,
+   "mean_kt": 9.2
+  },
+  "NE 13+": {
+   "percent": 0.17,
+   "mean_kt": 14.2
+  },
+  "E 3-7": {
+   "percent": 4.15,
+   "mean_kt": 5.2
+  },
+  "E 8-12": {
+   "percent": 3.38,
+   "mean_kt": 9.6
+  },
+  "E 13+": {
+   "percent": 0.42,
+   "mean_kt": 13.9
+  },
+  "SE 3-7": {
+   "percent": 5.62,
+   "mean_kt": 5.2
+  },
+  "SE 8-12": {
+   "percent": 2.46,
+   "mean_kt": 9.2
+  },
+  "SE 13+": {
+   "percent": 0.15,
+   "mean_kt": 14.2
+  },
+  "S 3-7": {
+   "percent": 11.98,
+   "mean_kt": 5.3
+  },
+  "S 8-12": {
+   "percent": 5.74,
+   "mean_kt": 9.0
+  },
+  "S 13+": {
+   "percent": 0.23,
+   "mean_kt": 15.0
+  },
+  "SW 3-7": {
+   "percent": 11.7,
+   "mean_kt": 5.5
+  },
+  "SW 8-12": {
+   "percent": 12.66,
+   "mean_kt": 9.6
+  },
+  "SW 13+": {
+   "percent": 1.5,
+   "mean_kt": 13.9
+  },
+  "W 3-7": {
+   "percent": 6.11,
+   "mean_kt": 5.0
+  },
+  "W 8-12": {
+   "percent": 2.89,
+   "mean_kt": 9.4
+  },
+  "W 13+": {
+   "percent": 0.39,
+   "mean_kt": 14.4
+  },
+  "NW 3-7": {
+   "percent": 4.72,
+   "mean_kt": 5.1
+  },
+  "NW 8-12": {
+   "percent": 2.36,
+   "mean_kt": 9.3
+  },
+  "NW 13+": {
+   "percent": 0.14,
+   "mean_kt": 13.6
+  },
+  "calm": {
+   "percent": 12.92
+  }
+ },
+ "period": "June-August 2016-2025, 07:00-22:00 EDT, first report each hour, KJPX (IEM ASOS archive)"
+}

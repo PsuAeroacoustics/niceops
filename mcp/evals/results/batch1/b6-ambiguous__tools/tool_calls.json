@@ -1,0 +1,335 @@
+[
+ {
+  "tool": "list_data",
+  "input": {}
+ },
+ {
+  "tool": "get_scenario",
+  "input": {
+   "name": "east-hampton"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "sag-harbor-500ft-level-100kt",
+   "procedure": {
+    "start": {
+     "lat": 40.9632,
+     "lon": -72.2896,
+     "alt_ft": 500,
+     "speed_kt": 100,
+     "course_deg": 0,
+     "ground_alt_ft": 0
+    },
+    "segments": [
+     {
+      "type": "level",
+      "duration_s": 144
+     }
+    ],
+    "step_s": 0.2
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "search": "origin"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "names": [
+    "grid",
+    "gridstep",
+    "temperature",
+    "humidity",
+    "ground_elevation"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "sag-harbor-B407-500ft",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch1/b6-ambiguous__tools/runs/procedures/sag-harbor-500ft-level-100kt.csv"
+   ],
+   "options": {
+    "origin": [
+     40.9965,
+     -72.2896
+    ],
+    "grid": [
+     -4000,
+     4000,
+     -6000,
+     6000
+    ],
+    "gridstep": 100,
+    "temperature": 295.4,
+    "humidity": 75
+   },
+   "outputs": [
+    "lamax"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "sag-harbor-S76D-500ft",
+   "database": "databases/S-76D_fixed_load_factor.nod",
+   "vehicle": "databases/S-76D.json",
+   "tracks": [
+    "mcp/evals/results/batch1/b6-ambiguous__tools/runs/procedures/sag-harbor-500ft-level-100kt.csv"
+   ],
+   "options": {
+    "origin": [
+     40.9965,
+     -72.2896
+    ],
+    "grid": [
+     -4000,
+     4000,
+     -6000,
+     6000
+    ],
+    "gridstep": 100,
+    "temperature": 295.4,
+    "humidity": 75
+   },
+   "outputs": [
+    "lamax"
+   ]
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "sag-harbor-500ft-level-100kt-fine",
+   "procedure": {
+    "start": {
+     "lat": 40.9632,
+     "lon": -72.2896,
+     "alt_ft": 500,
+     "speed_kt": 100,
+     "course_deg": 0,
+     "ground_alt_ft": 0
+    },
+    "segments": [
+     {
+      "type": "level",
+      "duration_s": 144
+     }
+    ],
+    "step_s": 0.05
+   }
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "sag-harbor-B407-500ft",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch1/b6-ambiguous__tools/runs/procedures/sag-harbor-500ft-level-100kt-fine.csv"
+   ],
+   "options": {
+    "origin": [
+     40.9965,
+     -72.2896
+    ],
+    "grid": [
+     -4000,
+     4000,
+     -6000,
+     6000
+    ],
+    "gridstep": 100,
+    "temperature": 295.4,
+    "humidity": 75
+   },
+   "outputs": [
+    "lamax"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "sag-harbor-S76D-500ft",
+   "database": "databases/S-76D_fixed_load_factor.nod",
+   "vehicle": "databases/S-76D.json",
+   "tracks": [
+    "mcp/evals/results/batch1/b6-ambiguous__tools/runs/procedures/sag-harbor-500ft-level-100kt-fine.csv"
+   ],
+   "options": {
+    "origin": [
+     40.9965,
+     -72.2896
+    ],
+    "grid": [
+     -4000,
+     4000,
+     -6000,
+     6000
+    ],
+    "gridstep": 100,
+    "temperature": 295.4,
+    "humidity": 75
+   },
+   "outputs": [
+    "lamax"
+   ]
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "search": "pressure"
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "sag-harbor-B407-500ft-sl",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch1/b6-ambiguous__tools/runs/procedures/sag-harbor-500ft-level-100kt-fine.csv"
+   ],
+   "options": {
+    "origin": [
+     40.9965,
+     -72.2896
+    ],
+    "grid": [
+     -4000,
+     4000,
+     -6000,
+     6000
+    ],
+    "gridstep": 100,
+    "temperature": 295.4,
+    "humidity": 75,
+    "pressure": 101.3
+   },
+   "outputs": [
+    "lamax"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "sag-harbor-S76D-500ft-sl",
+   "database": "databases/S-76D_fixed_load_factor.nod",
+   "vehicle": "databases/S-76D.json",
+   "tracks": [
+    "mcp/evals/results/batch1/b6-ambiguous__tools/runs/procedures/sag-harbor-500ft-level-100kt-fine.csv"
+   ],
+   "options": {
+    "origin": [
+     40.9965,
+     -72.2896
+    ],
+    "grid": [
+     -4000,
+     4000,
+     -6000,
+     6000
+    ],
+    "gridstep": 100,
+    "temperature": 295.4,
+    "humidity": 75,
+    "pressure": 101.3
+   },
+   "outputs": [
+    "lamax"
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "sag-harbor-B407-500ft-sl-20261203-170536",
+   "items": [
+    "points",
+    "provenance",
+    "coverage"
+   ],
+   "points": [
+    {
+     "name": "directly below (Sag Harbor Elem.)",
+     "x": 0,
+     "y": 0
+    },
+    {
+     "name": "500 ft to the side",
+     "x": 500,
+     "y": 0
+    },
+    {
+     "name": "1000 ft to the side",
+     "x": 1000,
+     "y": 0
+    },
+    {
+     "name": "2000 ft to the side",
+     "x": 2000,
+     "y": 0
+    },
+    {
+     "name": "3500 ft to the side",
+     "x": 3500,
+     "y": 0
+    }
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "sag-harbor-S76D-500ft-sl-20261203-170538",
+   "items": [
+    "points",
+    "provenance",
+    "coverage"
+   ],
+   "points": [
+    {
+     "name": "directly below (Sag Harbor Elem.)",
+     "x": 0,
+     "y": 0
+    },
+    {
+     "name": "500 ft to the side",
+     "x": 500,
+     "y": 0
+    },
+    {
+     "name": "1000 ft to the side",
+     "x": 1000,
+     "y": 0
+    },
+    {
+     "name": "2000 ft to the side",
+     "x": 2000,
+     "y": 0
+    },
+    {
+     "name": "3500 ft to the side",
+     "x": 3500,
+     "y": 0
+    }
+   ]
+  }
+ }
+]

@@ -1,0 +1,178 @@
+[
+ {
+  "tool": "list_data",
+  "input": {}
+ },
+ {
+  "tool": "list_knowledge",
+  "input": {}
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "guide/analyst-guide"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "expert/judgment-and-cost"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "expert/framing-and-comparing"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "expert/source-data-and-procedures"
+  }
+ },
+ {
+  "tool": "search_knowledge",
+  "input": {
+   "query": "coyle"
+  }
+ },
+ {
+  "tool": "describe_database",
+  "input": {
+   "database": "databases/S-76D_fixed_load_factor.nod"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "FIDELITY",
+   "section": "The S-76D at Coyle Field (2019)"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "guide/open-questions"
+  }
+ },
+ {
+  "tool": "search_knowledge",
+  "input": {
+   "query": "coyle_approach|frame_bearing 210|AC-format|AC track"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "HISTORY",
+   "section": "Inputs"
+  }
+ },
+ {
+  "tool": "search_knowledge",
+  "input": {
+   "query": "first line|header",
+   "doc": "MANUAL"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "MANUAL",
+   "section": "Observers"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "search": "ground"
+  }
+ },
+ {
+  "tool": "search_knowledge",
+  "input": {
+   "query": "porosity_rate|gr1425_vp200"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "MANUAL",
+   "section": "Ground-plane microphones"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "THEORY",
+   "section": "5.1 Ground impedance"
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "coyle-197421-probe",
+   "database": "databases/S-76D_fixed_load_factor.nod",
+   "tracks": [
+    "tracks/S-76D/197421AC.csv"
+   ],
+   "observers": "arrays/coyle_approach.csv",
+   "options": {
+    "humidity": 70
+   }
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "coyle-197421-probe-20261203-183738",
+   "items": [
+    "observers",
+    "state",
+    "record"
+   ]
+  }
+ },
+ {
+  "tool": "get_run_record",
+  "input": {
+   "run_id": "coyle-197421-probe-20261203-183738"
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "coyle-197421-plates",
+   "database": "databases/S-76D_fixed_load_factor.nod",
+   "tracks": [
+    "tracks/S-76D/197421AC.csv"
+   ],
+   "observers": "arrays/coyle_approach.csv",
+   "options": {
+    "humidity": 70,
+    "temperature": 300.71,
+    "pressure": 100.4,
+    "impedance_model": "variable_porosity",
+    "flow_resistance": 200,
+    "plate_table": "plates/gr1425_vp200.nc"
+   },
+   "outputs": [
+    "provenance",
+    "lamax"
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "coyle-197421-plates-20261203-183807",
+   "items": [
+    "observers",
+    "provenance",
+    "coverage"
+   ],
+   "floor_db": 80
+  }
+ }
+]

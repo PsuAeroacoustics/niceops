@@ -78,6 +78,9 @@ Sources are in `src/`; a name without an extension means its `.cpp` and `.hpp`.
 - `research_notes/`: research behind those reports, and the source-model fidelity studies
   ([Fidelity studies 2026-10-05](../../research_notes/Fidelity%20studies%202026-10-05.md)).
   Also not maintained documentation.
+- `mcp/`: a prototype Model Context Protocol server over the executables, its provisional
+  analyst guidance, planning scenarios and LLM evaluation (Python; not built by CMake or run by CI).
+  Its run workspace `mcp_runs/` is not tracked.
 - `state/`, `integrated/`, `log/`, `figures/`, `tables/`: run outputs. These are not tracked,
   and each writer creates what it needs. `tables/` is not shipped data: it is where the CTests
   write the propagation tables they then run (`ground_model_test.nc` from

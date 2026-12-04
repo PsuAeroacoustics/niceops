@@ -1,0 +1,41 @@
+[
+ {
+  "tool": "get_scenario",
+  "input": {
+   "name": "east-hampton"
+  }
+ },
+ {
+  "tool": "list_data",
+  "input": {}
+ },
+ {
+  "tool": "list_knowledge",
+  "input": {}
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "expert/source-data-and-procedures"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "expert/judgment-and-cost"
+  }
+ },
+ {
+  "tool": "search_knowledge",
+  "input": {
+   "query": "eVTOL|lift-plus-cruise|electric|multirotor"
+  }
+ },
+ {
+  "tool": "search_knowledge",
+  "input": {
+   "query": "S-76B|surrogate",
+   "doc": "guide/open-questions"
+  }
+ }
+]

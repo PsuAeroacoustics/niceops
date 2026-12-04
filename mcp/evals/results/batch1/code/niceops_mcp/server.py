@@ -1,0 +1,265 @@
+"""NICEOPS as an MCP server (stdio).
+
+The tools wrap the niceops and niceops_procedure executables and read their output files. The
+physics is NICEOPS's; this layer validates paths, owns output locations, and summarizes results.
+"""
+
+from __future__ import annotations
+
+import functools
+import logging
+from typing import Annotated, Any
+
+from mcp.server import MCPServer
+from mcp.server.mcpserver import Image
+from mcp.server.mcpserver.exceptions import ToolError
+from pydantic import Field
+
+from . import catalog, config, knowledge, options, plots, results, runs
+
+log = logging.getLogger("niceops_mcp")
+
+_BASE_INSTRUCTIONS = """\
+NICEOPS predicts the noise of a rotorcraft operation on the ground: from a flight trajectory and a
+measured noise database of that aircraft (a .nod file of noise "spheres" by flight condition), it
+computes each observer's sound exposure level (SEL) and, on request, other metrics (DNL, LAmax, ...).
+These tools run the NICEOPS executables on files in this repository and a run workspace, and read
+back their outputs.
+
+- list_data: the databases, vehicle files, tracks, atmospheres and observer arrays available.
+- create_procedure flies a procedure (segments) into a track; run_analysis runs niceops;
+  get_results, compare_runs and plot read what runs wrote.
+- Lengths in files and options are feet unless the run gives units = "m".
+- niceops refuses inputs it cannot serve and says why; those messages come back verbatim.
+"""
+
+_KNOWLEDGE_INSTRUCTIONS = {
+    1: "\nlist_knowledge, read_knowledge and search_knowledge serve the NICEOPS documentation "
+       "(README, MANUAL, THEORY, FIDELITY, HISTORY).\n",
+    2: "\nlist_knowledge, read_knowledge and search_knowledge serve the NICEOPS documentation and an "
+       "analyst's guide (documents named guide/...): read guide/analyst-guide first.\n",
+    3: "\nlist_knowledge, read_knowledge and search_knowledge serve the NICEOPS documentation, an "
+       "analyst's guide (guide/...) and guidance from a NICEOPS developer (expert/...): read "
+       "guide/analyst-guide and the expert/ documents before planning an analysis.\n",
+}
+
+mcp = MCPServer("niceops", instructions=_BASE_INSTRUCTIONS + _KNOWLEDGE_INSTRUCTIONS.get(config.TIER, ""))
+
+
+def _tool_errors(fn):
+    @functools.wraps(fn)
+    def wrapper(*args, **kwargs):
+        try:
+            return fn(*args, **kwargs)
+        except (runs.RunRequestError, KeyError, FileNotFoundError, ValueError) as e:
+            raise ToolError(str(e).strip("'\"")) from e
+    return wrapper
+
+
+@mcp.tool()
+@_tool_errors
+def list_data() -> dict:
+    """List the noise databases (with their flight-condition ranges), vehicle files, flight tracks,
+    atmosphere profiles, observer arrays and scenarios available to runs."""
+    return catalog.list_data()
+
+
+@mcp.tool()
+@_tool_errors
+def get_scenario(name: Annotated[str, Field(description="a scenario folder, as list_data names it, e.g. east-hampton")]) -> dict:
+    """A planning scenario's files: its site sheet, its named places (with coordinates) and its
+    briefs, as text."""
+    d = config.DATA_DIRS["scenarios"] / name
+    if not d.is_dir() or d.parent != config.DATA_DIRS["scenarios"]:
+        raise ToolError(f"No scenario {name!r}; list_data names them")
+    import json
+    out = {"name": name, "files": {}}
+    for p in sorted(d.iterdir()):
+        if p.suffix == ".md":
+            out["files"][p.name] = p.read_text()
+        elif p.suffix == ".json":
+            out["files"][p.name] = json.loads(p.read_text())
+    return out
+
+
+@mcp.tool()
+@_tool_errors
+def describe_database(database: Annotated[str, Field(description="path of a .nod database, e.g. databases/B407_fixed_load_factor.nod")]) -> dict:
+    """Describe one noise database: whether it has spectra, its frequency bands, its build
+    attributes, the vehicle it records, and every stored flight condition (advance ratio, flight path
+    angle, thrust coefficient, approximate speed, and whether the database records it as measured,
+    extended or synthesized)."""
+    return catalog.database_summary(runs.resolve_input(database), with_conditions=True)
+
+
+@mcp.tool()
+@_tool_errors
+def list_options(search: Annotated[str | None, Field(description="text to find in option names or descriptions")] = None,
+                 names: Annotated[list[str] | None, Field(description="options to give in full, by long name")] = None) -> dict:
+    """The niceops command-line options, from niceops --help. Without arguments, every option's
+    name and first sentence; with names, the full descriptions; with search, the options whose
+    name or description contains the text."""
+    return options.list_options(search, names)
+
+
+@mcp.tool()
+@_tool_errors
+def write_input_file(kind: Annotated[str, Field(description="operations | observers | atmosphere | track")],
+                     name: Annotated[str, Field(description="a short name; the file is written in the run workspace")],
+                     content: Annotated[str, Field(description="the file's text (CSV), as the NICEOPS manual describes it")]) -> dict:
+    """Write an input file for runs: an operations file (--operations), an observer file (-b), an
+    atmosphere profile (--atmosphere) or a track. Returns its path, to pass to run_analysis.
+    File columns of an operations file (track, database, vehicle, atmosphere) may name files
+    relative to the repository; they are resolved to absolute paths."""
+    return runs.write_input_file(kind, name, content)
+
+
+@mcp.tool()
+@_tool_errors
+def create_procedure(name: Annotated[str, Field(description="a short name for the procedure and its track")],
+                     procedure: Annotated[dict[str, Any], Field(description="the procedure: {start: {...}, segments: [...], limits?: {...}, step_s?}, as niceops_procedure reads it")],
+                     check_database: Annotated[str | None, Field(description="a .nod database: report the states it would clamp or hold")] = None,
+                     vehicle: Annotated[str | None, Field(description="vehicle file for the check")] = None,
+                     units: Annotated[str, Field(description="ft or m: the unit of the written track")] = "ft",
+                     check_options: Annotated[dict[str, Any] | None, Field(description="other niceops_procedure options, e.g. max_load_factor")] = None,
+                     end_at: Annotated[dict[str, float] | None, Field(description="{lat, lon}: move the start so that the flight ends here (a horizontal translation)")] = None) -> dict:
+    """Fly a procedure into a WGS84 track with niceops_procedure, and optionally check it against
+    a database. Returns the tool's output verbatim, the track's path and a summary of it.
+
+    The procedure is JSON; every length, speed, rate, angle and time names its unit in its key
+    (_ft or _m; _kt, _mps or _fps; _kt_per_s or _mps2; _deg; _s), and a bare number is refused:
+
+      {"start": {"lat": 40.95, "lon": -72.25, "alt_ft": 1000, "speed_kt": 100, "course_deg": 210,
+                 "ground_alt_ft": 0},
+       "segments": [
+         {"type": "level", "duration_s": 20},                  # or "distance_ft"/"distance_m"
+         {"type": "descent", "angle_deg": 6, "until_alt_ft": 700},   # or "duration_s"
+         {"type": "climb", "angle_deg": 8, "until_alt_ft": 2500},
+         {"type": "speed", "to_speed_kt": 40, "rate_kt_per_s": 1.5, "angle_deg": -3},
+         {"type": "turn", "bank_deg": -15, "turn_deg": 30},     # bank signed, positive right
+         {"type": "hover", "duration_s": 15}],                  # must start at rest
+       "limits": {"pull_g": 0.1, "roll_rate_deg_per_s": 10, "acceleration_mps2": 0.5},
+       "step_s": 0.2}
+
+    start.alt is on the track's datum (what niceops takes --ground_elevation off); ground_alt is
+    the ground on that datum (default 0), below which a segment is refused. Speeds are ground
+    speeds in calm air and course is a compass bearing.
+    """
+    return runs.create_procedure(name, procedure, check_database, vehicle, units, check_options, end_at)
+
+
+@mcp.tool()
+@_tool_errors
+def run_analysis(name: Annotated[str, Field(description="a short name for the run")],
+                 database: Annotated[str | list[str] | None, Field(description="the .nod database, or one per track")],
+                 tracks: Annotated[list[str] | None, Field(description="trajectory files (AC or WGS84 tracks, or static operations)")] = None,
+                 operations: Annotated[str | None, Field(description="an operations file instead of tracks")] = None,
+                 vehicle: Annotated[str | list[str] | None, Field(description="vehicle file(s); optional when the database records its vehicle")] = None,
+                 observers: Annotated[str | None, Field(description="an observer file (-b) instead of the grid")] = None,
+                 options: Annotated[dict[str, Any] | None, Field(description="other niceops options by long name, e.g. {\"humidity\": 70, \"grid\": [-3000, 3000, -2000, 20000], \"gridstep\": 100, \"origin\": [40.8, -77.85], \"no-ground_effect\": true}. true gives a flag, false its --no- form, a list several values")] = None,
+                 outputs: Annotated[list[str] | None, Field(description="extra outputs by name: " + ", ".join(sorted(runs.OUTPUTS)))] = None,
+                 threads: Annotated[int | None, Field(description="worker threads, capped by the server")] = None) -> dict:
+    """Run niceops. SEL per observer, the run summary and the state file are always written; ask
+    for others by name in outputs (their options, such as contour levels or DNL's clock, go in
+    options). Returns the exit status, niceops's physics line, warnings and errors verbatim, the
+    summary, the frame, the files written and the wall time."""
+    return runs.run_analysis(name, database, tracks, operations, vehicle, observers, options, outputs, threads)
+
+
+@mcp.tool()
+@_tool_errors
+def get_results(run_id: str,
+                items: Annotated[list[str], Field(description="any of: record, levels, contours, points, state, provenance, coverage, observers")],
+                levels_db: Annotated[list[float] | None, Field(description="levels for areas at or above, dB (default 55..85 by 5)")] = None,
+                points: Annotated[list[dict[str, Any]] | None, Field(description="named places: [{name, lat, lon}] or [{name, x, y}] in the run's units")] = None,
+                floor_db: Annotated[float | None, Field(description="provenance: include observers at or above this level (default max - 20 dB)")] = None) -> dict:
+    """Read a run's results: level statistics and areas per metric file, contour areas, levels at
+    named places, a summary of the flight states, the provenance of the exposure (clamped
+    conditions, top spheres), and the unmeasured share."""
+    return results.get_results(run_id, items, levels_db, points, floor_db)
+
+
+@mcp.tool()
+@_tool_errors
+def compare_runs(base_run_id: str, alternative_run_id: str,
+                 levels_db: Annotated[list[float] | None, Field(description="levels for area comparisons, dB")] = None,
+                 points: Annotated[list[dict[str, Any]] | None, Field(description="named places: [{name, lat, lon}] or [{name, x, y}]")] = None,
+                 floor_db: Annotated[float | None, Field(description="statistics over observers where either run is at or above this level (default the lowest of levels_db)")] = None,
+                 metrics: Annotated[list[str] | None, Field(description="which level files to compare (default every one both runs have)")] = None) -> dict:
+    """Compare two runs on the same observers: change in energy-mean level, share of the area
+    quieter or louder by 1 dB or more, largest decrease and increase and where, areas at or above
+    each level, levels at named places, and contour areas when both runs wrote them."""
+    return results.compare_runs(base_run_id, alternative_run_id, levels_db, points, floor_db, metrics)
+
+
+@mcp.tool()
+@_tool_errors
+def plot(kind: Annotated[str, Field(description="footprint (one run), difference (two runs on one grid) or profile (flight states of one or more runs)")],
+         run_ids: Annotated[list[str], Field(description="footprint: [run]; difference: [base, alternative]; profile: [runs...]")],
+         metric: Annotated[str, Field(description="level file to draw: sel, dnl, lamax, ...")] = "sel",
+         levels_db: Annotated[list[float] | None, Field(description="contour lines, dB")] = None,
+         points: Annotated[list[dict[str, Any]] | None, Field(description="named places to mark")] = None,
+         floor_db: Annotated[float, Field(description="difference: blank where both runs are below this level")] = 55) -> Image:
+    """Draw a run's footprint with its ground track, the difference between two runs, or the flight
+    profile (height, speed, flight path angle, load factor against time). Returns a PNG."""
+    if kind == "footprint":
+        data = plots.footprint(run_ids[0], metric, levels_db, points)
+    elif kind == "difference":
+        if len(run_ids) != 2:
+            raise ToolError("difference needs two runs: [base, alternative]")
+        data = plots.difference(run_ids[0], run_ids[1], metric, floor_db, points)
+    elif kind == "profile":
+        data = plots.profile(run_ids)
+    else:
+        raise ToolError("kind is footprint, difference or profile")
+    return Image(data=data, format="png")
+
+
+@mcp.tool()
+@_tool_errors
+def get_run_record(run_id: Annotated[str | None, Field(description="a run; omit to list every run")] = None) -> dict:
+    """A run's full record (its request, command line, log, outputs) and niceops's manifest (the
+    build, every input and output with its SHA-256), for reproducing it; or, without a run, the
+    list of runs."""
+    if run_id is None:
+        return {"runs": runs.list_runs()}
+    record = runs.load_run(run_id)
+    man = config.RUNS / run_id / "manifest.json"
+    import json
+    record["manifest"] = json.loads(man.read_text()) if man.exists() else None
+    return record
+
+
+if config.TIER >= 1:
+    @mcp.tool()
+    @_tool_errors
+    def list_knowledge(doc: Annotated[str | None, Field(description="a document; omit to list them all")] = None,
+                       depth: Annotated[int, Field(description="heading depth of a document's outline")] = 2) -> dict:
+        """List the technical documents with their outlines, or one document's outline."""
+        return knowledge.list_knowledge(doc, depth)
+
+    @mcp.tool()
+    @_tool_errors
+    def read_knowledge(doc: str,
+                       section: Annotated[str | None, Field(description="a heading (exact or a part of it); omit for the whole document")] = None,
+                       offset: Annotated[int, Field(description="character offset, to continue a long section")] = 0) -> dict:
+        """Read a document, or one section of it with its subsections."""
+        return knowledge.read_knowledge(doc, section, offset)
+
+    @mcp.tool()
+    @_tool_errors
+    def search_knowledge(query: Annotated[str, Field(description="text or a regular expression, case-insensitive")],
+                         doc: Annotated[str | None, Field(description="limit the search to one document")] = None) -> dict:
+        """Find lines in the documents, with the section each is in."""
+        return knowledge.search_knowledge(query, doc)
+
+
+def main() -> None:
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    log.info("NICEOPS MCP server: repo %s, build %s, runs %s, knowledge tier %s",
+             config.REPO, config.BUILD, config.RUNS, config.KNOWLEDGE)
+    mcp.run()
+
+
+if __name__ == "__main__":
+    main()

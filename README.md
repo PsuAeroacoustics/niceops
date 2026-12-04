@@ -89,7 +89,7 @@ sphere databases and four vehicle files; see [Shipped databases](docs/MANUAL.md#
 - [`docs/FIDELITY.md`](docs/FIDELITY.md): how accurate each model is, and the evidence.
 - [`docs/HISTORY.md`](docs/HISTORY.md): the D original, the port, and the
   [changes that affect results](docs/HISTORY.md#changes-that-affect-results).
-- [`docs/internals/README.md`](docs/internals/README.md): developer documentation.
+- [`docs/internals/README.md`](docs/internals/README.md): developer documentation; [`mcp/`](mcp/README.md): an MCP server (prototype).
 - [`CLAUDE.md`](CLAUDE.md): rules for AI coding agents working in this repository.
 - [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md): the notices of the fetched dependencies.
 

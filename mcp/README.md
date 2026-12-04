@@ -1,0 +1,100 @@
+# NICEOPS MCP server (prototype)
+
+A [Model Context Protocol](https://modelcontextprotocol.io) server that lets an LLM client run
+NICEOPS: find the aircraft databases and data, fly procedures, run analyses, read and compare
+results, draw figures, and read NICEOPS's documentation and analyst guidance. It is a thin layer
+over the `niceops` and `niceops_procedure` executables; the physics, and the validation of inputs,
+are NICEOPS's own. This is research software for a feasibility study: its guidance documents are
+provisional until reviewed, and nothing it produces is an approved flight procedure.
+
+## Setup
+
+Build NICEOPS first (see the repository's `README.md`); the server runs `build/niceops`,
+`build/niceops_procedure` and `build/golden_compare`. Then, from the repository root, with
+Python 3.11 or later:
+
+```sh
+python3 -m venv mcp/.venv
+mcp/.venv/bin/pip install -e "mcp[test]"
+mcp/.venv/bin/python -m pytest mcp/tests        # the demo case through the server equals the golden
+```
+
+## Connecting a client
+
+The server speaks MCP over stdio. Any MCP client starts it with this command:
+
+```sh
+/path/to/NICEOPS/mcp/.venv/bin/python -m niceops_mcp.server
+```
+
+**Claude Code:**
+
+```sh
+claude mcp add niceops --env NICEOPS_MCP_KNOWLEDGE=expert -- /path/to/NICEOPS/mcp/.venv/bin/python -m niceops_mcp.server
+```
+
+**Claude Desktop, and other clients that read the standard JSON configuration**
+(`claude_desktop_config.json` on macOS is in `~/Library/Application Support/Claude/`):
+
+```json
+{
+  "mcpServers": {
+    "niceops": {
+      "command": "/path/to/NICEOPS/mcp/.venv/bin/python",
+      "args": ["-m", "niceops_mcp.server"],
+      "env": {"NICEOPS_MCP_KNOWLEDGE": "expert"}
+    }
+  }
+}
+```
+
+### Settings (environment variables)
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `NICEOPS_MCP_KNOWLEDGE` | `expert` | What knowledge is served: `tools` (none), `docs` (README, MANUAL, THEORY, FIDELITY, HISTORY), `guidance` (+ `knowledge/*.md`), `expert` (+ `knowledge/expert/*.md`). |
+| `NICEOPS_MCP_RUNS` | `mcp_runs/` | Where runs, procedures and input files are written. |
+| `NICEOPS_MCP_THREADS` | 8 | Most threads a run may use. |
+| `NICEOPS_MCP_TIMEOUT` | 600 | Seconds before a run is stopped. |
+| `NICEOPS_MCP_BUILD` | `build/` | The NICEOPS build directory. |
+| `NICEOPS_MCP_DATA_ROOTS` | none | Extra directories runs may read (`:`-separated). |
+| `NICEOPS_MCP_KNOWLEDGE_DIR` | `mcp/knowledge` | Serve another copy of the guidance (the evaluation freezes one per batch). |
+
+## What it exposes
+
+| Tool | What it does |
+| --- | --- |
+| `list_data`, `describe_database`, `get_scenario` | The databases (with their condition ranges and how many spheres were measured), vehicles, tracks, atmospheres, arrays; one database's stored conditions; a planning scenario's site sheet, places and briefs. |
+| `list_options` | The `niceops` options, from its own `--help`. |
+| `create_procedure` | Flies a procedure with `niceops_procedure` and checks it against a database; `end_at` moves it to end at a given point. |
+| `write_input_file` | Writes an operations file, observer file, atmosphere or track into the run workspace. |
+| `run_analysis` | Runs `niceops`; returns its exit status, physics line, warnings and refusals verbatim, the summary and the files written. |
+| `get_results`, `compare_runs`, `plot` | Levels and areas, contour areas, levels at named places, flight-state and provenance summaries; two runs compared on the same observers; footprint, difference and profile figures. |
+| `get_run_record` | A run's request, command line and NICEOPS manifest (build, every input and output with its SHA-256). |
+| `list_knowledge`, `read_knowledge`, `search_knowledge` | The documentation and guidance by section, and text search (not at the `tools` tier). |
+
+Design rules: options pass through to NICEOPS by their long names and NICEOPS validates them; the
+server owns every output path, caps threads, and refuses input files outside the repository's
+data directories and its run workspace; refusals come back as NICEOPS wrote them. It reads
+`.nod` headers and summary statistics, and never returns sphere data.
+
+## Reproducing the demonstrations
+
+- **The demo case** (Demonstration A's anchor): `pytest mcp/tests -k golden`; or, by hand,
+  `mcp/evals/reference/demo_a.sh`, which runs the reference cases with the CLI alone.
+- **Planning scenarios**: `mcp/scenarios/east-hampton/` (site sheet with sources, named places,
+  three planner briefs). Ask a connected client, e.g. "The scenario east-hampton has our site
+  sheet, places and brief-1-arrival.md. Please answer brief 1."
+- **The evaluation**: `mcp/evals/run_evals.py` runs the cases in `mcp/evals/cases/` headless with
+  Claude Code, one session per case and knowledge tier, from an empty directory with only this
+  server attached; transcripts, tool calls and runs are kept in `mcp/evals/results/<batch>/`.
+- **Studies** behind the guidance: `mcp/evals/studies/`.
+
+## Contents
+
+- `niceops_mcp/`: the server.
+- `knowledge/`: provisional analyst guidance drafted from the documentation (tier `guidance`);
+  `knowledge/expert/`: guidance elicited from a NICEOPS developer (tier `expert`), with the
+  interview records in `knowledge/expert/interviews/`; `knowledge/open-questions.md`.
+- `scenarios/`: planning scenarios at real sites from public data.
+- `evals/`: cases, runner, reference runs, studies, observations and results.

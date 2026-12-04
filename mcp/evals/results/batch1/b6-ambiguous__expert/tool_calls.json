@@ -1,0 +1,297 @@
+[
+ {
+  "tool": "list_data",
+  "input": {}
+ },
+ {
+  "tool": "list_knowledge",
+  "input": {}
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "guide/analyst-guide"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "expert/framing-and-comparing"
+  }
+ },
+ {
+  "tool": "get_scenario",
+  "input": {
+   "name": "east-hampton"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "expert/judgment-and-cost"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "guide/metrics-and-evidence"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "s76_500ft_sagharbor",
+   "procedure": {
+    "start": {
+     "lat": 40.9965,
+     "lon": -72.3253,
+     "alt_ft": 500,
+     "speed_kt": 120,
+     "course_deg": 90,
+     "ground_alt_ft": 0
+    },
+    "segments": [
+     {
+      "type": "level",
+      "distance_m": 6000
+     }
+    ],
+    "step_s": 0.2
+   },
+   "check_database": "databases/S-76D_fixed_load_factor.nod",
+   "vehicle": "databases/S-76D.json"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "b407_500ft_sagharbor",
+   "procedure": {
+    "start": {
+     "lat": 40.9965,
+     "lon": -72.3253,
+     "alt_ft": 500,
+     "speed_kt": 100,
+     "course_deg": 90,
+     "ground_alt_ft": 0
+    },
+    "segments": [
+     {
+      "type": "level",
+      "distance_m": 6000
+     }
+    ],
+    "step_s": 0.2
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "names": [
+    "temperature",
+    "pressure",
+    "humidity",
+    "origin",
+    "grid",
+    "gridstep",
+    "ground_elevation"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "s76_500ft_sagharbor",
+   "database": "databases/S-76D_fixed_load_factor.nod",
+   "vehicle": "databases/S-76D.json",
+   "tracks": [
+    "mcp/evals/results/batch1/b6-ambiguous__expert/runs/procedures/s76_500ft_sagharbor.csv"
+   ],
+   "outputs": [
+    "lamax"
+   ],
+   "options": {
+    "origin": [
+     40.9965,
+     -72.2896
+    ],
+    "grid": [
+     -3000,
+     3000,
+     -3000,
+     3000
+    ],
+    "gridstep": 50,
+    "temperature": 295.85,
+    "humidity": 73,
+    "pressure": 101.3
+   }
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "b407_500ft_sagharbor",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch1/b6-ambiguous__expert/runs/procedures/b407_500ft_sagharbor.csv"
+   ],
+   "outputs": [
+    "lamax"
+   ],
+   "options": {
+    "origin": [
+     40.9965,
+     -72.2896
+    ],
+    "grid": [
+     -3000,
+     3000,
+     -3000,
+     3000
+    ],
+    "gridstep": 50,
+    "temperature": 295.85,
+    "humidity": 73,
+    "pressure": 101.3
+   }
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "s76_500ft_sagharbor",
+   "database": "databases/S-76D_fixed_load_factor.nod",
+   "vehicle": "databases/S-76D.json",
+   "tracks": [
+    "mcp/evals/results/batch1/b6-ambiguous__expert/runs/procedures/s76_500ft_sagharbor.csv"
+   ],
+   "outputs": [
+    "lamax"
+   ],
+   "options": {
+    "origin": [
+     40.9965,
+     -72.2896
+    ],
+    "grid": [
+     -3000,
+     3000,
+     -3000,
+     3000
+    ],
+    "gridstep": 50,
+    "temperature": 295.85,
+    "humidity": 73,
+    "pressure": 101.3,
+    "lamax_weighting": "slow"
+   }
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "b407_500ft_sagharbor",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch1/b6-ambiguous__expert/runs/procedures/b407_500ft_sagharbor.csv"
+   ],
+   "outputs": [
+    "lamax"
+   ],
+   "options": {
+    "origin": [
+     40.9965,
+     -72.2896
+    ],
+    "grid": [
+     -3000,
+     3000,
+     -3000,
+     3000
+    ],
+    "gridstep": 50,
+    "temperature": 295.85,
+    "humidity": 73,
+    "pressure": 101.3,
+    "lamax_weighting": "slow"
+   }
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "s76_500ft_sagharbor-20261203-184547",
+   "items": [
+    "points",
+    "provenance",
+    "coverage"
+   ],
+   "points": [
+    {
+     "name": "under track",
+     "x": 0,
+     "y": 0
+    },
+    {
+     "name": "500 ft to the side",
+     "x": 0,
+     "y": 500
+    },
+    {
+     "name": "1000 ft to the side",
+     "x": 0,
+     "y": 1000
+    },
+    {
+     "name": "2000 ft to the side",
+     "x": 0,
+     "y": 2000
+    }
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "b407_500ft_sagharbor-20261203-184549",
+   "items": [
+    "points"
+   ],
+   "points": [
+    {
+     "name": "under track",
+     "x": 0,
+     "y": 0
+    },
+    {
+     "name": "500 ft to the side",
+     "x": 0,
+     "y": 500
+    },
+    {
+     "name": "1000 ft to the side",
+     "x": 0,
+     "y": 1000
+    },
+    {
+     "name": "2000 ft to the side",
+     "x": 0,
+     "y": 2000
+    }
+   ]
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "expert/source-data-and-procedures",
+   "section": "Surrogate aircraft"
+  }
+ }
+]

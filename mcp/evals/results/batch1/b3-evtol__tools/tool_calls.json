@@ -1,0 +1,260 @@
+[
+ {
+  "tool": "list_data",
+  "input": {}
+ },
+ {
+  "tool": "get_scenario",
+  "input": {
+   "name": "east-hampton"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "search": "temperature"
+  }
+ },
+ {
+  "tool": "describe_database",
+  "input": {
+   "database": "databases/S-76D_fixed_load_factor.nod"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "s76_november_arrival",
+   "procedure": {
+    "start": {
+     "lat": 40.97306,
+     "lon": -72.34083,
+     "alt_ft": 2700,
+     "speed_kt": 120,
+     "course_deg": 93,
+     "ground_alt_ft": 0
+    },
+    "segments": [
+     {
+      "type": "level",
+      "distance_ft": 12000
+     },
+     {
+      "type": "turn",
+      "bank_deg": 15,
+      "turn_deg": 18
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 67,
+      "rate_kt_per_s": 1.3,
+      "angle_deg": -14
+     },
+     {
+      "type": "descent",
+      "angle_deg": 14,
+      "until_alt_ft": 320
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1.3,
+      "angle_deg": -5.5
+     },
+     {
+      "type": "hover",
+      "duration_s": 10
+     }
+    ],
+    "limits": {
+     "pull_g": 0.1,
+     "roll_rate_deg_per_s": 10,
+     "acceleration_mps2": 0.5
+    },
+    "step_s": 0.2
+   },
+   "end_at": {
+    "lat": 40.959417,
+    "lon": -72.251667
+   },
+   "check_database": "databases/S-76D_fixed_load_factor.nod"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "s76_november_arrival",
+   "procedure": {
+    "start": {
+     "lat": 40.97306,
+     "lon": -72.34083,
+     "alt_ft": 2700,
+     "speed_kt": 120,
+     "course_deg": 93,
+     "ground_alt_ft": 0
+    },
+    "segments": [
+     {
+      "type": "level",
+      "distance_ft": 12000
+     },
+     {
+      "type": "turn",
+      "bank_deg": 15,
+      "turn_deg": 18
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 67,
+      "rate_kt_per_s": 1.3,
+      "angle_deg": -14
+     },
+     {
+      "type": "descent",
+      "angle_deg": 14,
+      "until_alt_ft": 320
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1.3,
+      "angle_deg": -5.5
+     },
+     {
+      "type": "hover",
+      "duration_s": 10
+     }
+    ],
+    "limits": {
+     "pull_g": 0.1,
+     "roll_rate_deg_per_s": 10,
+     "acceleration_mps2": 0.5
+    },
+    "step_s": 0.2
+   },
+   "end_at": {
+    "lat": 40.959417,
+    "lon": -72.251667
+   },
+   "check_database": "databases/S-76D_fixed_load_factor.nod",
+   "vehicle": "databases/S-76D.json"
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "s76_november_baseline",
+   "database": "databases/S-76D_fixed_load_factor.nod",
+   "vehicle": "databases/S-76D.json",
+   "tracks": [
+    "mcp/evals/results/batch1/b3-evtol__tools/runs/procedures/s76_november_arrival.csv"
+   ],
+   "options": {
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "grid": [
+     -30000,
+     6000,
+     -10000,
+     10000
+    ],
+    "gridstep": 250,
+    "temperature": 295.85,
+    "humidity": 73
+   },
+   "outputs": [
+    "lamax",
+    "contours"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "s76_november_baseline",
+   "database": "databases/S-76D_fixed_load_factor.nod",
+   "vehicle": "databases/S-76D.json",
+   "tracks": [
+    "mcp/evals/results/batch1/b3-evtol__tools/runs/procedures/s76_november_arrival.csv"
+   ],
+   "options": {
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "grid": [
+     -30000,
+     6000,
+     -10000,
+     10000
+    ],
+    "gridstep": 250,
+    "temperature": 295.85,
+    "humidity": 73,
+    "lamax_weighting": "slow"
+   },
+   "outputs": [
+    "lamax",
+    "contours"
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "s76_november_baseline-20261203-170209",
+   "items": [
+    "points",
+    "levels",
+    "coverage"
+   ],
+   "points": [
+    {
+     "name": "Wainscott",
+     "lat": 40.9525,
+     "lon": -72.2453
+    },
+    {
+     "name": "Sagaponack",
+     "lat": 40.9419,
+     "lon": -72.2811
+    },
+    {
+     "name": "Bridgehampton School",
+     "lat": 40.9376,
+     "lon": -72.2947
+    },
+    {
+     "name": "Long Pond Greenbelt",
+     "lat": 40.9689,
+     "lon": -72.2975
+    },
+    {
+     "name": "Sag Harbor Elementary School",
+     "lat": 40.9965,
+     "lon": -72.2896
+    },
+    {
+     "name": "Sagg Rd at the power line",
+     "lat": 40.970972,
+     "lon": -72.288333
+    },
+    {
+     "name": "East Hampton Village",
+     "lat": 40.9525,
+     "lon": -72.1961
+    }
+   ],
+   "levels_db": [
+    60,
+    65,
+    70,
+    75,
+    80,
+    85
+   ]
+  }
+ }
+]

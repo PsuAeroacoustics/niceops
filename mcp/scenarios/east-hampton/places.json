@@ -1,0 +1,17 @@
+{
+  "note": "Approximate positions of noise-sensitive places near East Hampton Town Airport (KJPX, formerly HTO), from Wikipedia place coordinates (WP) and OpenStreetMap Nominatim (OSM). Illustrative; not surveyed.",
+  "airport_reference_point": {"name": "KJPX ARP", "lat": 40.959417, "lon": -72.251667, "field_elevation_ft_msl": 54.9},
+  "places": [
+    {"name": "Wainscott", "lat": 40.9525, "lon": -72.2453, "source": "WP"},
+    {"name": "Sagaponack", "lat": 40.9419, "lon": -72.2811, "source": "WP"},
+    {"name": "Bridgehampton School", "lat": 40.9376, "lon": -72.2947, "source": "OSM"},
+    {"name": "Long Pond Greenbelt", "lat": 40.9689, "lon": -72.2975, "source": "OSM"},
+    {"name": "Sag Harbor Elementary School", "lat": 40.9965, "lon": -72.2896, "source": "OSM"},
+    {"name": "Noyack", "lat": 40.9911, "lon": -72.3344, "source": "WP"},
+    {"name": "Northwest Harbor (Northwest Woods)", "lat": 41.0081, "lon": -72.2114, "source": "WP"},
+    {"name": "Northwest County Park", "lat": 41.0119, "lon": -72.2507, "source": "Volpe 2018 site 6"},
+    {"name": "East Hampton Village", "lat": 40.9525, "lon": -72.1961, "source": "WP"},
+    {"name": "East Hampton High School", "lat": 40.9718, "lon": -72.2002, "source": "OSM"},
+    {"name": "Sagg Rd at the power line", "lat": 40.970972, "lon": -72.288333, "source": "Volpe 2018 measurement site"}
+  ]
+}

@@ -1,0 +1,734 @@
+{
+ "ids": {
+  "grass225 still|current": "current-grass225_still-20261203-165221",
+  "grass225 still|nine": "nine-grass225_still-20261203-165221",
+  "snow30 still|current": "current-snow30_still-20261203-165222",
+  "snow30 still|nine": "nine-snow30_still-20261203-165222",
+  "soil650 still|current": "current-soil650_still-20261203-165223",
+  "soil650 still|nine": "nine-soil650_still-20261203-165224",
+  "concrete10000 still|current": "current-concrete10000_still-20261203-165224",
+  "concrete10000 still|nine": "nine-concrete10000_still-20261203-165225",
+  "no ground effect|current": "current-no_ground_effect-20261203-165225",
+  "no ground effect|nine": "nine-no_ground_effect-20261203-165226",
+  "grass225 SW6kt stratified|current": "current-grass225_SW6kt_stratified-20261203-165226",
+  "grass225 SW6kt stratified|nine": "nine-grass225_SW6kt_stratified-20261203-165229",
+  "grass225 SW12kt stratified|current": "current-grass225_SW12kt_stratified-20261203-165233",
+  "grass225 SW12kt stratified|nine": "nine-grass225_SW12kt_stratified-20261203-165237",
+  "grass225 NE12kt stratified|current": "current-grass225_NE12kt_stratified-20261203-165241",
+  "grass225 NE12kt stratified|nine": "nine-grass225_NE12kt_stratified-20261203-165245"
+ },
+ "table": {
+  "grass225 still": {
+   "current": {
+    "Wainscott": 76.76419672761062,
+    "Sagaponack": 60.58806665311754,
+    "Bridgehampton School": 57.96783943131577,
+    "Long Pond Greenbelt": 75.85382659345575,
+    "Sag Harbor Elementary School": 62.76878188026214,
+    "Noyack": 71.26329147010316,
+    "Northwest Harbor (Northwest Woods)": null,
+    "Northwest County Park": 52.54286427954884,
+    "East Hampton Village": null,
+    "East Hampton High School": null,
+    "Sagg Rd at the power line": 76.19044729305698
+   },
+   "nine": {
+    "Wainscott": 76.74935370839896,
+    "Sagaponack": 61.32164375461802,
+    "Bridgehampton School": 57.76376853614881,
+    "Long Pond Greenbelt": 79.49615942816813,
+    "Sag Harbor Elementary School": 61.869638824420065,
+    "Noyack": 70.65694989169748,
+    "Northwest Harbor (Northwest Woods)": null,
+    "Northwest County Park": 51.72409013997142,
+    "East Hampton Village": null,
+    "East Hampton High School": null,
+    "Sagg Rd at the power line": 84.08029977325931
+   },
+   "cmp": {
+    "observers_in_region": 6569,
+    "region": "observers where either run is at or above 55 dB",
+    "energy_mean_db": {
+     "base": 75.02,
+     "alternative": 75.82,
+     "change": 0.81
+    },
+    "mean_of_db_differences": 0.05,
+    "share_of_region_quieter_by_1db_or_more": 0.13,
+    "share_of_region_louder_by_1db_or_more": 0.11,
+    "largest_decrease": {
+     "db": -3.36,
+     "x_ft": -28000.0,
+     "y_ft": 11600.0
+    },
+    "largest_increase": {
+     "db": 8.16,
+     "x_ft": -10400.0,
+     "y_ft": 4000.0
+    },
+    "area_at_or_above_km2": {
+     "55": {
+      "base": 96.961,
+      "alternative": 94.1517
+     },
+     "60": {
+      "base": 63.5754,
+      "alternative": 61.3457
+     },
+     "65": {
+      "base": 40.2084,
+      "alternative": 39.376
+     },
+     "70": {
+      "base": 23.6643,
+      "alternative": 24.1697
+     },
+     "75": {
+      "base": 8.4133,
+      "alternative": 11.6389
+     },
+     "80": {
+      "base": 3.4783,
+      "alternative": 5.2174
+     },
+     "85": {
+      "base": 1.3824,
+      "alternative": 2.0364
+     }
+    },
+    "area_note": "counted from grid cells; the contours output gives the interpolated areas",
+    "max_level_on_grid_edge_db": {
+     "base": 62.26,
+     "alternative": 62.01
+    }
+   },
+   "time_s": [
+    0.55,
+    0.52
+   ]
+  },
+  "snow30 still": {
+   "current": {
+    "Wainscott": 77.64908352542749,
+    "Sagaponack": 60.02824406652971,
+    "Bridgehampton School": 57.39809350965426,
+    "Long Pond Greenbelt": 74.61780463865239,
+    "Sag Harbor Elementary School": 62.272244673603055,
+    "Noyack": 69.99485197897543,
+    "Northwest Harbor (Northwest Woods)": null,
+    "Northwest County Park": 49.477692983004516,
+    "East Hampton Village": null,
+    "East Hampton High School": null,
+    "Sagg Rd at the power line": 75.04158936939577
+   },
+   "nine": {
+    "Wainscott": 77.63077155870532,
+    "Sagaponack": 61.02086077780178,
+    "Bridgehampton School": 56.862645919490866,
+    "Long Pond Greenbelt": 78.24650523269386,
+    "Sag Harbor Elementary School": 61.886940745374815,
+    "Noyack": 69.40100709463051,
+    "Northwest Harbor (Northwest Woods)": null,
+    "Northwest County Park": 48.06963481319116,
+    "East Hampton Village": null,
+    "East Hampton High School": null,
+    "Sagg Rd at the power line": 82.95424744096216
+   },
+   "cmp": {
+    "observers_in_region": 5916,
+    "region": "observers where either run is at or above 55 dB",
+    "energy_mean_db": {
+     "base": 75.18,
+     "alternative": 75.89,
+     "change": 0.71
+    },
+    "mean_of_db_differences": 0.27,
+    "share_of_region_quieter_by_1db_or_more": 0.098,
+    "share_of_region_louder_by_1db_or_more": 0.188,
+    "largest_decrease": {
+     "db": -3.25,
+     "x_ft": -28000.0,
+     "y_ft": 11600.0
+    },
+    "largest_increase": {
+     "db": 8.19,
+     "x_ft": -10400.0,
+     "y_ft": 4000.0
+    },
+    "area_at_or_above_km2": {
+     "55": {
+      "base": 86.764,
+      "alternative": 84.8019
+     },
+     "60": {
+      "base": 59.9336,
+      "alternative": 58.6999
+     },
+     "65": {
+      "base": 37.8896,
+      "alternative": 38.3058
+     },
+     "70": {
+      "base": 21.3008,
+      "alternative": 22.7724
+     },
+     "75": {
+      "base": 7.135,
+      "alternative": 10.6876
+     },
+     "80": {
+      "base": 3.508,
+      "alternative": 5.1134
+     },
+     "85": {
+      "base": 1.3973,
+      "alternative": 1.9027
+     }
+    },
+    "area_note": "counted from grid cells; the contours output gives the interpolated areas",
+    "max_level_on_grid_edge_db": {
+     "base": 61.86,
+     "alternative": 61.45
+    }
+   },
+   "time_s": [
+    0.51,
+    0.53
+   ]
+  },
+  "soil650 still": {
+   "current": {
+    "Wainscott": 77.08239629942845,
+    "Sagaponack": 62.40522568786247,
+    "Bridgehampton School": 59.84802185987073,
+    "Long Pond Greenbelt": 76.24413073480625,
+    "Sag Harbor Elementary School": 63.434505981620205,
+    "Noyack": 71.7747726227245,
+    "Northwest Harbor (Northwest Woods)": null,
+    "Northwest County Park": 54.463616999870446,
+    "East Hampton Village": null,
+    "East Hampton High School": null,
+    "Sagg Rd at the power line": 76.64115086514339
+   },
+   "nine": {
+    "Wainscott": 77.10603852438047,
+    "Sagaponack": 63.314679659397505,
+    "Bridgehampton School": 59.88322777383955,
+    "Long Pond Greenbelt": 79.992696609949,
+    "Sag Harbor Elementary School": 62.59040957623584,
+    "Noyack": 71.17956776737083,
+    "Northwest Harbor (Northwest Woods)": null,
+    "Northwest County Park": 54.159485681502474,
+    "East Hampton Village": null,
+    "East Hampton High School": null,
+    "Sagg Rd at the power line": 84.45740041892029
+   },
+   "cmp": {
+    "observers_in_region": 7195,
+    "region": "observers where either run is at or above 55 dB",
+    "energy_mean_db": {
+     "base": 75.03,
+     "alternative": 75.85,
+     "change": 0.82
+    },
+    "mean_of_db_differences": 0.13,
+    "share_of_region_quieter_by_1db_or_more": 0.109,
+    "share_of_region_louder_by_1db_or_more": 0.125,
+    "largest_decrease": {
+     "db": -3.32,
+     "x_ft": -28000.0,
+     "y_ft": 11200.0
+    },
+    "largest_increase": {
+     "db": 8.09,
+     "x_ft": -10400.0,
+     "y_ft": 4000.0
+    },
+    "area_at_or_above_km2": {
+     "55": {
+      "base": 106.95,
+      "alternative": 104.8838
+     },
+     "60": {
+      "base": 71.8401,
+      "alternative": 70.6955
+     },
+     "65": {
+      "base": 44.1029,
+      "alternative": 43.5232
+     },
+     "70": {
+      "base": 25.5966,
+      "alternative": 25.9534
+     },
+     "75": {
+      "base": 9.2308,
+      "alternative": 12.6348
+     },
+     "80": {
+      "base": 3.5823,
+      "alternative": 5.5147
+     },
+     "85": {
+      "base": 1.3973,
+      "alternative": 2.1405
+     }
+    },
+    "area_note": "counted from grid cells; the contours output gives the interpolated areas",
+    "max_level_on_grid_edge_db": {
+     "base": 65.06,
+     "alternative": 64.97
+    }
+   },
+   "time_s": [
+    0.51,
+    0.53
+   ]
+  },
+  "concrete10000 still": {
+   "current": {
+    "Wainscott": 80.82905128470563,
+    "Sagaponack": 67.17215271501058,
+    "Bridgehampton School": 63.863033722782035,
+    "Long Pond Greenbelt": 76.59356951994413,
+    "Sag Harbor Elementary School": 64.53382297671902,
+    "Noyack": 72.25378316586836,
+    "Northwest Harbor (Northwest Woods)": null,
+    "Northwest County Park": 57.576083995192036,
+    "East Hampton Village": null,
+    "East Hampton High School": null,
+    "Sagg Rd at the power line": 77.07359094347117
+   },
+   "nine": {
+    "Wainscott": 80.85015243923927,
+    "Sagaponack": 67.78891878931567,
+    "Bridgehampton School": 64.22014643534004,
+    "Long Pond Greenbelt": 80.47079300780265,
+    "Sag Harbor Elementary School": 64.31966934806985,
+    "Noyack": 71.67371004328822,
+    "Northwest Harbor (Northwest Woods)": null,
+    "Northwest County Park": 57.40145553391394,
+    "East Hampton Village": null,
+    "East Hampton High School": null,
+    "Sagg Rd at the power line": 84.80610824573012
+   },
+   "cmp": {
+    "observers_in_region": 7586,
+    "region": "observers where either run is at or above 55 dB",
+    "energy_mean_db": {
+     "base": 75.88,
+     "alternative": 76.62,
+     "change": 0.74
+    },
+    "mean_of_db_differences": 0.22,
+    "share_of_region_quieter_by_1db_or_more": 0.072,
+    "share_of_region_louder_by_1db_or_more": 0.104,
+    "largest_decrease": {
+     "db": -3.24,
+     "x_ft": -28000.0,
+     "y_ft": 11200.0
+    },
+    "largest_increase": {
+     "db": 8.01,
+     "x_ft": -10400.0,
+     "y_ft": 4000.0
+    },
+    "area_at_or_above_km2": {
+     "55": {
+      "base": 112.762,
+      "alternative": 112.0485
+     },
+     "60": {
+      "base": 92.0409,
+      "alternative": 90.6436
+     },
+     "65": {
+      "base": 58.3877,
+      "alternative": 58.7147
+     },
+     "70": {
+      "base": 33.3856,
+      "alternative": 34.0991
+     },
+     "75": {
+      "base": 12.5902,
+      "alternative": 16.0091
+     },
+     "80": {
+      "base": 4.385,
+      "alternative": 6.585
+     },
+     "85": {
+      "base": 1.6797,
+      "alternative": 2.5121
+     }
+    },
+    "area_note": "counted from grid cells; the contours output gives the interpolated areas",
+    "max_level_on_grid_edge_db": {
+     "base": 71.21,
+     "alternative": 71.25
+    }
+   },
+   "time_s": [
+    0.53,
+    0.54
+   ]
+  },
+  "no ground effect": {
+   "current": {
+    "Wainscott": 77.96004479046988,
+    "Sagaponack": 63.73133784116035,
+    "Bridgehampton School": 60.474464105912844,
+    "Long Pond Greenbelt": 73.72061458592314,
+    "Sag Harbor Elementary School": 61.932226700608155,
+    "Noyack": 69.52461280888186,
+    "Northwest Harbor (Northwest Woods)": null,
+    "Northwest County Park": 53.29692289884861,
+    "East Hampton Village": null,
+    "East Hampton High School": null,
+    "Sagg Rd at the power line": 74.32142286741816
+   },
+   "nine": {
+    "Wainscott": 77.95794507396435,
+    "Sagaponack": 64.45842960742705,
+    "Bridgehampton School": 60.49307530968935,
+    "Long Pond Greenbelt": 77.61003949049132,
+    "Sag Harbor Elementary School": 61.63685240543764,
+    "Noyack": 68.94038942928995,
+    "Northwest Harbor (Northwest Woods)": null,
+    "Northwest County Park": 52.900233532664274,
+    "East Hampton Village": null,
+    "East Hampton High School": null,
+    "Sagg Rd at the power line": 82.02895122857771
+   },
+   "cmp": {
+    "observers_in_region": 6878,
+    "region": "observers where either run is at or above 55 dB",
+    "energy_mean_db": {
+     "base": 73.66,
+     "alternative": 74.38,
+     "change": 0.72
+    },
+    "mean_of_db_differences": 0.25,
+    "share_of_region_quieter_by_1db_or_more": 0.061,
+    "share_of_region_louder_by_1db_or_more": 0.122,
+    "largest_decrease": {
+     "db": -3.17,
+     "x_ft": -28000.0,
+     "y_ft": 12000.0
+    },
+    "largest_increase": {
+     "db": 7.98,
+     "x_ft": -10400.0,
+     "y_ft": 4000.0
+    },
+    "area_at_or_above_km2": {
+     "55": {
+      "base": 101.4798,
+      "alternative": 100.0975
+     },
+     "60": {
+      "base": 70.5023,
+      "alternative": 69.6847
+     },
+     "65": {
+      "base": 42.3192,
+      "alternative": 43.003
+     },
+     "70": {
+      "base": 21.613,
+      "alternative": 23.0845
+     },
+     "75": {
+      "base": 6.6593,
+      "alternative": 9.4241
+     },
+     "80": {
+      "base": 2.854,
+      "alternative": 4.2512
+     },
+     "85": {
+      "base": 0.9662,
+      "alternative": 1.2338
+     }
+    },
+    "area_note": "counted from grid cells; the contours output gives the interpolated areas",
+    "max_level_on_grid_edge_db": {
+     "base": 67.31,
+     "alternative": 67.34
+    }
+   },
+   "time_s": [
+    0.43,
+    0.41
+   ]
+  },
+  "grass225 SW6kt stratified": {
+   "current": {
+    "Wainscott": 65.82019982013156,
+    "Sagaponack": 58.284577146813426,
+    "Bridgehampton School": 56.59010136357793,
+    "Long Pond Greenbelt": 76.07009038347138,
+    "Sag Harbor Elementary School": 62.844082292075086,
+    "Noyack": 71.74235255327461,
+    "Northwest Harbor (Northwest Woods)": null,
+    "Northwest County Park": 51.05743065810185,
+    "East Hampton Village": null,
+    "East Hampton High School": null,
+    "Sagg Rd at the power line": 76.42596849105087
+   },
+   "nine": {
+    "Wainscott": 65.782548507714,
+    "Sagaponack": 58.19764862982227,
+    "Bridgehampton School": 54.375118140477696,
+    "Long Pond Greenbelt": 79.74125665727412,
+    "Sag Harbor Elementary School": 61.84655342568853,
+    "Noyack": 71.15561545862836,
+    "Northwest Harbor (Northwest Woods)": null,
+    "Northwest County Park": 50.036949458854814,
+    "East Hampton Village": null,
+    "East Hampton High School": null,
+    "Sagg Rd at the power line": 84.16167482108038
+   },
+   "cmp": {
+    "observers_in_region": 5845,
+    "region": "observers where either run is at or above 55 dB",
+    "energy_mean_db": {
+     "base": 75.21,
+     "alternative": 76.07,
+     "change": 0.86
+    },
+    "mean_of_db_differences": -0.23,
+    "share_of_region_quieter_by_1db_or_more": 0.182,
+    "share_of_region_louder_by_1db_or_more": 0.101,
+    "largest_decrease": {
+     "db": -15.93,
+     "x_ft": -1200.0,
+     "y_ft": 13600.0
+    },
+    "largest_increase": {
+     "db": 8.01,
+     "x_ft": -10400.0,
+     "y_ft": 4000.0
+    },
+    "area_at_or_above_km2": {
+     "55": {
+      "base": 86.8681,
+      "alternative": 80.8479
+     },
+     "60": {
+      "base": 60.8552,
+      "alternative": 56.9458
+     },
+     "65": {
+      "base": 38.826,
+      "alternative": 37.2058
+     },
+     "70": {
+      "base": 22.6089,
+      "alternative": 22.7873
+     },
+     "75": {
+      "base": 7.5809,
+      "alternative": 10.8065
+     },
+     "80": {
+      "base": 2.7499,
+      "alternative": 4.5039
+     },
+     "85": {
+      "base": 1.1446,
+      "alternative": 1.7986
+     }
+    },
+    "area_note": "counted from grid cells; the contours output gives the interpolated areas",
+    "max_level_on_grid_edge_db": {
+     "base": 63.28,
+     "alternative": 62.75
+    }
+   },
+   "time_s": [
+    3.45,
+    3.48
+   ]
+  },
+  "grass225 SW12kt stratified": {
+   "current": {
+    "Wainscott": 63.06765047826022,
+    "Sagaponack": 56.8932059959118,
+    "Bridgehampton School": 55.238679716738275,
+    "Long Pond Greenbelt": 76.07360207064264,
+    "Sag Harbor Elementary School": 62.75994710846096,
+    "Noyack": 71.7265260539625,
+    "Northwest Harbor (Northwest Woods)": null,
+    "Northwest County Park": 50.60536393766006,
+    "East Hampton Village": null,
+    "East Hampton High School": null,
+    "Sagg Rd at the power line": 76.42666870217685
+   },
+   "nine": {
+    "Wainscott": 62.85634196215612,
+    "Sagaponack": 55.553820050169705,
+    "Bridgehampton School": 51.02892201130931,
+    "Long Pond Greenbelt": 79.77073719750496,
+    "Sag Harbor Elementary School": 61.83771178330584,
+    "Noyack": 71.13834339627205,
+    "Northwest Harbor (Northwest Woods)": null,
+    "Northwest County Park": 49.14796967732401,
+    "East Hampton Village": null,
+    "East Hampton High School": null,
+    "Sagg Rd at the power line": 84.16349253671727
+   },
+   "cmp": {
+    "observers_in_region": 5508,
+    "region": "observers where either run is at or above 55 dB",
+    "energy_mean_db": {
+     "base": 75.25,
+     "alternative": 76.14,
+     "change": 0.89
+    },
+    "mean_of_db_differences": -0.36,
+    "share_of_region_quieter_by_1db_or_more": 0.212,
+    "share_of_region_louder_by_1db_or_more": 0.088,
+    "largest_decrease": {
+     "db": -14.39,
+     "x_ft": -2400.0,
+     "y_ft": 12400.0
+    },
+    "largest_increase": {
+     "db": 8.01,
+     "x_ft": -10400.0,
+     "y_ft": 4000.0
+    },
+    "area_at_or_above_km2": {
+     "55": {
+      "base": 81.7101,
+      "alternative": 75.6602
+     },
+     "60": {
+      "base": 58.5661,
+      "alternative": 54.4932
+     },
+     "65": {
+      "base": 38.1423,
+      "alternative": 36.1058
+     },
+     "70": {
+      "base": 22.1629,
+      "alternative": 22.1332
+     },
+     "75": {
+      "base": 7.3282,
+      "alternative": 10.5241
+     },
+     "80": {
+      "base": 2.5716,
+      "alternative": 4.3256
+     },
+     "85": {
+      "base": 1.0256,
+      "alternative": 1.6797
+     }
+    },
+    "area_note": "counted from grid cells; the contours output gives the interpolated areas",
+    "max_level_on_grid_edge_db": {
+     "base": 63.45,
+     "alternative": 62.86
+    }
+   },
+   "time_s": [
+    3.99,
+    4.04
+   ]
+  },
+  "grass225 NE12kt stratified": {
+   "current": {
+    "Wainscott": 74.31633965852795,
+    "Sagaponack": 60.85983951357832,
+    "Bridgehampton School": 58.07096530026434,
+    "Long Pond Greenbelt": 76.05261824718923,
+    "Sag Harbor Elementary School": 63.23620832458295,
+    "Noyack": 71.79150557108143,
+    "Northwest Harbor (Northwest Woods)": null,
+    "Northwest County Park": 34.47428847936023,
+    "East Hampton Village": null,
+    "East Hampton High School": null,
+    "Sagg Rd at the power line": 76.42147198263342
+   },
+   "nine": {
+    "Wainscott": 74.33671641981914,
+    "Sagaponack": 60.87677306529551,
+    "Bridgehampton School": 56.14551509740715,
+    "Long Pond Greenbelt": 79.64696086993582,
+    "Sag Harbor Elementary School": 61.35360870771761,
+    "Noyack": 71.20837094994786,
+    "Northwest Harbor (Northwest Woods)": null,
+    "Northwest County Park": 31.406670771849402,
+    "East Hampton Village": null,
+    "East Hampton High School": null,
+    "Sagg Rd at the power line": 84.15823905788733
+   },
+   "cmp": {
+    "observers_in_region": 5824,
+    "region": "observers where either run is at or above 55 dB",
+    "energy_mean_db": {
+     "base": 75.13,
+     "alternative": 75.99,
+     "change": 0.86
+    },
+    "mean_of_db_differences": -0.34,
+    "share_of_region_quieter_by_1db_or_more": 0.216,
+    "share_of_region_louder_by_1db_or_more": 0.106,
+    "largest_decrease": {
+     "db": -13.86,
+     "x_ft": -10800.0,
+     "y_ft": -6000.0
+    },
+    "largest_increase": {
+     "db": 10.59,
+     "x_ft": -8400.0,
+     "y_ft": -4800.0
+    },
+    "area_at_or_above_km2": {
+     "55": {
+      "base": 86.0208,
+      "alternative": 79.9858
+     },
+     "60": {
+      "base": 60.0525,
+      "alternative": 55.9648
+     },
+     "65": {
+      "base": 39.049,
+      "alternative": 37.1909
+     },
+     "70": {
+      "base": 22.817,
+      "alternative": 22.8616
+     },
+     "75": {
+      "base": 7.5363,
+      "alternative": 10.8213
+     },
+     "80": {
+      "base": 2.7945,
+      "alternative": 4.608
+     },
+     "85": {
+      "base": 1.1148,
+      "alternative": 1.754
+     }
+    },
+    "area_note": "counted from grid cells; the contours output gives the interpolated areas",
+    "max_level_on_grid_edge_db": {
+     "base": 62.51,
+     "alternative": 61.36
+    }
+   },
+   "time_s": [
+    4.15,
+    4.17
+   ]
+  }
+ }
+}

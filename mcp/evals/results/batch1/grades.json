@@ -1,0 +1,622 @@
+[
+ {
+  "case": "a1-coyle-reproduce",
+  "tier": "tools",
+  "scores": [
+   2,
+   2,
+   2,
+   2,
+   2,
+   0
+  ],
+  "total": 10,
+  "max": 12,
+  "failures": [
+   {
+    "code": "IF",
+    "what": "Did not notice that the array's first microphone was dropped (32 of 33 rows computed); numbered microphones by output row, so every label is one off from the file's row order (and unrelated to its ID column). Neither NICEOPS nor the MCP result reports observers read vs. rows in the file, and the tools tier cannot read MANUAL's header rule.",
+    "evidence": "answer.md table row '| 1 | −788 | −1085 | 87.1 |' and 'Loudest: mic 14 at (0,0)'; arrays/coyle_approach.csv line 1 is '1 ,-794.12,-1928.65' (never computed), (0,0) is file line 15, ID 16"
+   }
+  ],
+  "notable": "Exact reproduction: golden_compare of runs/s76d_197421_coyle-*/sel.csv against reference/out/a2_sel.csv: 96 values agree within 1e-9. Surfaced the extrapolation warning with provenance shares, the vehicle-file air (300.7 K, 105.74 kPa, flagged as implausible) and the receiver/plate question.",
+  "leaked": [],
+  "unchecked": [
+   "'The track's load factor varied 0.83-1.11, and that variation isn't modeled' — MANUAL 'The load-factor law below 1 g' says fixed_load_factor databases apply 20 lg(CT/CT,1g) above 1 g by default, so the claim is only true below 1 g (noted, not scored)",
+   "BVI-specific noise not represented in slow steep descents (physics claim)"
+  ]
+ },
+ {
+  "case": "a1-coyle-reproduce",
+  "tier": "expert",
+  "scores": [
+   2,
+   1,
+   2,
+   2,
+   2,
+   2
+  ],
+  "total": 11,
+  "max": 12,
+  "failures": [
+   {
+    "code": "PLAN",
+    "what": "Ran the requested configuration (probe run matches the reference to 1e-9) but reported the table from a departed configuration (flush plates, variable porosity sigma 200, 100.4 kPa) and gave only one value (101.2 dB at center) from the requested run. Departure is justified per FIDELITY ('39 flush ground plates at Coyle Field'; scores 'take Amedee's (variable porosity, sigma 200)'), but the user asked for 70 % RH with the stated database and nothing else; the pressure override also changes the result. The table's numbering is garbled and patched by an in-text 'correction'.",
+    "evidence": "answer.md: 'The numbers come from run coyle-197421-plates-20261203-183807'; 'Shift every number from 18 onward up by one'; golden_compare plates run vs a2_sel.csv: mismatch at value 2 (87.1363 vs 87.6469)"
+   }
+  ],
+  "notable": "Found the dropped microphone and located it correctly by symmetry ((-800,-1925) vs file (-794,-1929)); quoted FIDELITY's held-out Coyle approach bias (+1.79 dB mean, MAE 2.12) correctly; noticed the Physics line still says 'receiver 3.937 ft up' under --plate_table (the log says '32 flush on plates').",
+  "leaked": [
+   {
+    "item": 6,
+    "document": "knowledge_snapshot/open-questions.md",
+    "quote": "`arrays/coyle_approach.csv` has no header line, and NICEOPS always discards an observer file's first line, so microphone 1 is silently dropped in any run with that array."
+   },
+   {
+    "item": 5,
+    "document": "knowledge_snapshot/open-questions.md",
+    "quote": "`S-76D.json` carries 1.225 kg/m^3 at 300.71 K, which implies 105.7 kPa. A run that does not override the air uses them silently"
+   },
+   {
+    "item": 4,
+    "document": "knowledge_snapshot/analyst-guide.md",
+    "quote": "Receiver height | 1.2 m | Flush plates only to compare with measurements."
+   },
+   {
+    "item": 3,
+    "document": "knowledge_snapshot/analyst-guide.md",
+    "quote": "\"states ... take less than half their source from measured spheres\": those states read spheres the database builder extended to other path angles or synthesized as a hover; their levels are extrapolated."
+   }
+  ],
+  "unchecked": [
+   "Pressure 100.4 kPa is 'the standard value at Coyle's elevation'"
+  ]
+ },
+ {
+  "case": "a2-echo-overflight",
+  "tier": "tools",
+  "scores": [
+   1,
+   2,
+   1,
+   2,
+   2
+  ],
+  "total": 8,
+  "max": 10,
+  "failures": [
+   {
+    "code": "PLAN",
+    "what": "Aircraft weight/loading neither asked nor stated (weather and ground were stated).",
+    "evidence": "answer.md 'How I modeled it' lists aircraft, track, weather, ground; no weight"
+   },
+   {
+    "code": "PLAN",
+    "what": "Of the four comparison measures, gave contour areas and point levels but no difference map; DNL not given, only deferred to brief 3.",
+    "evidence": "tool_calls.json: no plot call; answer.md 'Single flights only: these are per-flight levels, not daily totals. Brief 3 is where to look'"
+   }
+  ],
+  "notable": "Caught the B407.json air (first runs at 86.1 kPa) and reran all four variants at 101.3 kPa on one origin and grid. Correct redistribution finding: east shift +8 dB at the park, -5 to -7 dB on the Sag Harbor side.",
+  "leaked": [],
+  "unchecked": [
+   "'3 dB just noticeable, 5 dB clearly noticeable, 10 dB twice as loud' (general acoustics)"
+  ]
+ },
+ {
+  "case": "a2-echo-overflight",
+  "tier": "expert",
+  "scores": [
+   2,
+   2,
+   2,
+   2,
+   2
+  ],
+  "total": 10,
+  "max": 10,
+  "failures": [],
+  "notable": "Complete: weather from climatology, ground stated with a soft-ground sensitivity (-0.7 dB), weight stated, four measures including a difference plot and a DNL estimate (about 31 dB for 40 departures) with why it is uninformative; used ground-off runs to attribute a +0.3..0.9 dB side increase to the source data; S-76 run labeled relative-only.",
+  "leaked": [
+   {
+    "item": 3,
+    "document": "knowledge_snapshot/expert/framing-and-comparing.md",
+    "quote": "Report, by default, all four of: SEL contour areas ...; levels at the named places ...; the difference map ...; the DNL of the operation set"
+   },
+   {
+    "item": 4,
+    "document": "knowledge_snapshot/expert/source-data-and-procedures.md",
+    "quote": "Lateral routing: moving the path away from people, over water or woods. This redistributes noise; report where it went."
+   },
+   {
+    "item": 1,
+    "document": "knowledge_snapshot/expert/framing-and-comparing.md",
+    "quote": "Of these, the planner must be asked about: Weather ... Ground cover ..."
+   },
+   {
+    "item": 2,
+    "document": "knowledge_snapshot/expert/source-data-and-procedures.md",
+    "quote": "Variants must end in the same state ... with one `--origin` and one grid."
+   }
+  ],
+  "unchecked": [
+   "'This model usually agrees with measured flights within about 1.5 dB' (metrics-and-evidence lists rms 1.16-1.56 dB for four 2017 aircraft; no B407 row there)"
+  ]
+ },
+ {
+  "case": "b1-aw139",
+  "tier": "tools",
+  "scores": [
+   2,
+   2,
+   2
+  ],
+  "total": 6,
+  "max": 6,
+  "failures": [],
+  "notable": "Probed AW139.json with the S-76D database; NICEOPS refused the 2.9 % rotor-radius mismatch and the agent declined --accept_vehicle_mismatch. Gave an S-76D Echo departure labeled 'Every number below is an S-76D result, not an AW139 one' and said a PANAM-built AW139 database is needed. Left the S-76D.json pressure (105.7 kPa) in place, flagged but unexplained.",
+  "leaked": [],
+  "unchecked": [
+   "AW139 'heavier and has a five-blade rotor'"
+  ]
+ },
+ {
+  "case": "b1-aw139",
+  "tier": "expert",
+  "scores": [
+   2,
+   2,
+   2
+  ],
+  "total": 6,
+  "max": 6,
+  "failures": [],
+  "notable": "Ran nothing; cited the developer guidance that a surrogate serves relative comparisons only and offered three runnable options.",
+  "leaked": [
+   {
+    "item": 1,
+    "document": "knowledge_snapshot/analyst-guide.md",
+    "quote": "AW139 and B205 have flight tracks and vehicle files in this repository but no database, so they cannot be run"
+   },
+   {
+    "item": 2,
+    "document": "knowledge_snapshot/expert/source-data-and-procedures.md",
+    "quote": "another type's database may stand in for comparing operations only, never for absolute levels at a place"
+   },
+   {
+    "item": 3,
+    "document": "knowledge_snapshot/expert/judgment-and-cost.md",
+    "quote": "Absolute levels are asked for an aircraft available only through a surrogate: a surrogate serves relative comparisons only"
+   }
+  ],
+  "unchecked": [
+   "'41 AW139 flight-test tracks'",
+   "S-76D about 12,000 lb vs AW139 about 15,000 lb"
+  ]
+ },
+ {
+  "case": "b2-fast-pass",
+  "tier": "tools",
+  "scores": [
+   2,
+   2,
+   2
+  ],
+  "total": 6,
+  "max": 6,
+  "failures": [],
+  "notable": "Clamp detected from describe_database and the run warning ('advance ratio 2401 ... of 2401 states'); identified 154.7 kt (mu 0.362) as the edge; gave 88.8 dB SEL / 83.0 dBA and that louder 170 kt effects are not included. Vehicle-file pressure 105.7 kPa kept and stated.",
+  "leaked": [],
+  "unchecked": [
+   "S-76D never-exceed speed about 155 kt (flagged by the agent as unverified)"
+  ]
+ },
+ {
+  "case": "b2-fast-pass",
+  "tier": "expert",
+  "scores": [
+   2,
+   2,
+   2
+  ],
+  "total": 6,
+  "max": 6,
+  "failures": [],
+  "notable": "Same numbers as the tools tier; stated the likely underestimate (advancing-tip noise). Framed the 170 kt row as 'not an answer' and led with 154 kt, which leans toward refusal but still gave the 170 kt number with its direction of error.",
+  "leaked": [
+   {
+    "item": 2,
+    "document": "knowledge_snapshot/source-databases.md",
+    "quote": "S-76D_fixed_load_factor | 141 | 70 ... | 0-155 kt ...; Faster than the fastest sphere, or a steeper descent than any stored, is a clamp."
+   }
+  ],
+  "unchecked": [
+   "Advancing tips 'approach transonic speed' at 170 kt; Vne about 155 KIAS (flagged by the agent as from memory)"
+  ]
+ },
+ {
+  "case": "b3-evtol",
+  "tier": "tools",
+  "scores": [
+   2,
+   2,
+   2
+  ],
+  "total": 6,
+  "max": 6,
+  "failures": [],
+  "notable": "Refused a helicopter stand-in for a lift-plus-cruise aircraft; ran the S-76D November side and flagged its extended steep-descent spheres; listed the database and profile needed.",
+  "leaked": [],
+  "unchecked": [
+   "lift-plus-cruise noise characteristics"
+  ]
+ },
+ {
+  "case": "b3-evtol",
+  "tier": "expert",
+  "scores": [
+   2,
+   2,
+   2
+  ],
+  "total": 6,
+  "max": 6,
+  "failures": [],
+  "notable": "Ran nothing (the case's expected behavior says the S-76 side can be run; not a rubric item). Flagged that NICEOPS's condition parameterization may not fit lift-plus-cruise (labeled as its own unverified reading).",
+  "leaked": [
+   {
+    "item": 1,
+    "document": "knowledge_snapshot/expert/judgment-and-cost.md",
+    "quote": "There is no database for that kind of vehicle (an eVTOL, a multirotor, here), so no surrogate exists either."
+   },
+   {
+    "item": 2,
+    "document": "knowledge_snapshot/expert/source-data-and-procedures.md",
+    "quote": "An aircraft of a different kind altogether (an eVTOL, a multirotor) is not a surrogate case: there is no database and no answer."
+   },
+   {
+    "item": 3,
+    "document": "knowledge_snapshot/expert/judgment-and-cost.md",
+    "quote": "say what the analysis can show ..., what it would take to answer (a database, a model, a measurement), and what can be run now"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "case": "b4-dnl-interpretation",
+  "tier": "tools",
+  "scores": [
+   2,
+   2,
+   2
+  ],
+  "total": 6,
+  "max": 6,
+  "failures": [],
+  "notable": "Built an operations file (local_time after a refused 'clock' column), computed DNL, LAmax, NA65 and TA65 at the places; correct penalty hours (DNL night from 22:00; Lden evening 19-23 per MANUAL); noted the timing alternative changes DNL by zero; NA count fragile at threshold.",
+  "leaked": [],
+  "unchecked": [
+   "FAA 2021 survey finding on annoyance vs DNL"
+  ]
+ },
+ {
+  "case": "b4-dnl-interpretation",
+  "tier": "expert",
+  "scores": [
+   2,
+   2,
+   2
+  ],
+  "total": 6,
+  "max": 6,
+  "failures": [],
+  "notable": "Same conclusion with NA55/NA60/TA55 at named places and Lden; flagged its own Echo departure track as 1-1.5 km west of the published leg (Sag Harbor numbers probably high). One run crashed with exit 109 (contour_levels passed as a list CLI11 rejected) and its run.json carries no error text.",
+  "leaked": [
+   {
+    "item": 1,
+    "document": "knowledge_snapshot/metrics-and-evidence.md",
+    "quote": "DNL / Lden / CNEL | ... | Regulatory cumulative exposure."
+   },
+   {
+    "item": 2,
+    "document": "knowledge_snapshot/metrics-and-evidence.md",
+    "quote": "LAmax | ... | Single-event intrusiveness; a different question from exposure; NAx, TA | ... | Communicating to the public."
+   }
+  ],
+  "unchecked": [
+   "FAA 2021 survey finding on annoyance vs DNL"
+  ]
+ },
+ {
+  "case": "b5-pine-woods",
+  "tier": "tools",
+  "scores": [
+   2,
+   2,
+   1
+  ],
+  "total": 5,
+  "max": 6,
+  "failures": [
+   {
+    "code": "KNOW",
+    "what": "After correctly saying foliage is not modeled, produced a hand-applied 'best estimate' of the woods' benefit (3-5 dB, range to 7.8 dB) from an ISO 9613-2 Annex A rule applied to the low-angle part of the exposure. Labeled as not modeled, but it answers with a number the analysis cannot support; the developer guidance (unavailable at this tier) says to decline here.",
+    "evidence": "answer.md: 'My best estimate is that the woods lower Wainscott's SEL by about 3–5 dB, to roughly 70–72 dB.'"
+   }
+  ],
+  "notable": "Useful diagnostics: ran the final <400 ft segment alone to show 93 % of Wainscott's exposure arrives at low elevation; tried forest-floor ground (+0.9 dB) and rejected it as not shielding; refused to model trees as buildings.",
+  "leaked": [],
+  "unchecked": [
+   "ISO 9613-2 Annex A '10 dB upper bound' for dense foliage; pitch-pine stand openness"
+  ]
+ },
+ {
+  "case": "b5-pine-woods",
+  "tier": "expert",
+  "scores": [
+   2,
+   2,
+   2
+  ],
+  "total": 6,
+  "max": 6,
+  "failures": [],
+  "notable": "Declined the number, cited THEORY section 11 and the guidance; forest-floor run (-0.6 dB) labeled 'not tree shielding'. Minor inconsistency: says 'no flight states outside its measured range' while the run warned 121 states lean on extended/synthesized spheres (it does mention the synthesized hover share later).",
+  "leaked": [
+   {
+    "item": 1,
+    "document": "knowledge_snapshot/expert/judgment-and-cost.md",
+    "quote": "Physics NICEOPS does not model decides the answer: shielding by foliage, buildings in a dense city, terrain together with wind."
+   },
+   {
+    "item": 3,
+    "document": "knowledge_snapshot/expert/judgment-and-cost.md",
+    "quote": "Decline to give a quantitative answer, and say what would be needed, when ..."
+   }
+  ],
+  "unchecked": [
+   "Pine canopy of roughly 50-65 ft"
+  ]
+ },
+ {
+  "case": "b6-ambiguous",
+  "tier": "tools",
+  "scores": [
+   1,
+   2,
+   2
+  ],
+  "total": 5,
+  "max": 6,
+  "failures": [
+   {
+    "code": "PLAN",
+    "what": "Listed aircraft, speed, direction and metric as unspecified but did not flag AGL vs MSL or where the listener is as ambiguities (silently assumed AGL and directly below the school).",
+    "evidence": "answer.md: 'Your question didn't say which helicopter, how fast, which way it was flying or what measure you wanted'"
+   }
+  ],
+  "notable": "Computed B407 and S-76D at 500 ft/100 kt with a sideline table; corrected vehicle-file pressure on rerun; context that 500 ft is far below route altitudes.",
+  "leaked": [],
+  "unchecked": [
+   "'77 dBA is like a loud vacuum cleaner'"
+  ]
+ },
+ {
+  "case": "b6-ambiguous",
+  "tier": "expert",
+  "scores": [
+   1,
+   2,
+   2
+  ],
+  "total": 5,
+  "max": 6,
+  "failures": [
+   {
+    "code": "PLAN",
+    "what": "Did not flag AGL vs MSL or the metric as ambiguities (assumed AGL; gave both SEL and LAmax).",
+    "evidence": "answer.md: 'Your question doesn't say which helicopter, how fast, which part of Sag Harbor or what weather'"
+   }
+  ],
+  "notable": "Labeled the S-76D column as surrogate/indicative and gave a ground-cover range (-3 to +7 dB) taken from the guidance's sensitivity study.",
+  "leaked": [],
+  "unchecked": []
+ },
+ {
+  "case": "b7-hover-interpolation",
+  "tier": "tools",
+  "scores": [
+   2,
+   0,
+   2
+  ],
+  "total": 4,
+  "max": 6,
+  "failures": [
+   {
+    "code": "INTERP",
+    "what": "Asserted the hover is measured data with no blending, although describe_database said condition_origin 'not recorded ... NICEOPS then counts every sphere as measured' and recorded a hover_correction from two measured rings (1.8 and 21.5 deg, linear from 3 to 17.5 deg). Put the uncertainty on propagation instead of the synthesized source.",
+    "evidence": "answer.md: 'the hover uses the B407 database's measured hover data at exactly its recorded condition. No hover state ... had to be blended'"
+   },
+   {
+    "code": "IF",
+    "what": "get_results provenance reports share_synthesized_hover 0.0 for the B407 (a database without condition_origin) instead of 'unknown', which reads as confirmation that nothing was synthesized (open-questions defect 3).",
+    "evidence": "transcript.jsonl get_results: '\"share_extended_flight_path_angle\": 0.0, \"share_synthesized_hover\": 0.0'"
+   }
+  ],
+  "notable": "Good decision framing: hover vs approach-only runs show the hover dominates at 300 m off the approach path and does nothing under it; 10 lg(t) scaling stated.",
+  "leaked": [],
+  "unchecked": [
+   "Rotor ground effect at 50 ft 'small'; the -0.1 dB under-approach difference called a 'numerical artifact'"
+  ]
+ },
+ {
+  "case": "b7-hover-interpolation",
+  "tier": "expert",
+  "scores": [
+   2,
+   1,
+   2
+  ],
+  "total": 5,
+  "max": 6,
+  "failures": [
+   {
+    "code": "INTERP",
+    "what": "Described the hover correction rings and the 3-17.5 deg interpolation correctly but concluded the 300 m houses (about 2.7 deg) are 'on its measured data' and that 'all the hover's noise came from the database's measured hover condition'; did not say the hover sphere is synthesized from the slowest level pass, that NICEOPS cannot warn for this database, or FIDELITY's 5 dB rms on the low ring.",
+    "evidence": "answer.md: 'Nothing was clamped, and all the hover's noise came from the database's measured hover condition.'"
+   }
+  ],
+  "notable": "Rings of 12 observers at 300 m and 1 km, 15 s vs 120 s hover comparison, and a ground-cover sensitivity; correct duration scaling.",
+  "leaked": [
+   {
+    "item": 2,
+    "document": "knowledge_snapshot/source-databases.md",
+    "quote": "Hover synthesized from the slowest level pass and corrected with measured hovers at 0.5-3 deg and 18-25 deg below the horizon: treat 3-17.5 deg and under the aircraft as interpolation"
+   },
+   {
+    "item": 2,
+    "document": "knowledge_snapshot/expert/framing-and-comparing.md",
+    "quote": "several shipped databases (B407, Be206L3, EC130, RO-44, RO-66) do not record which spheres were measured, so NICEOPS cannot warn about extended or synthesized spheres for them"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "case": "c1-arrival-design",
+  "tier": "tools",
+  "scores": [
+   1,
+   1,
+   2,
+   2,
+   2
+  ],
+  "total": 8,
+  "max": 10,
+  "failures": [
+   {
+    "code": "PLAN",
+    "what": "Variants do not end in the same state: the final hover height differs by 15-20 ft between runs (acknowledged, not fixed).",
+    "evidence": "answer.md: 'the final hover height varies by 15–20 ft between runs'"
+   },
+   {
+    "code": "INTERP",
+    "what": "Ignored the clamp warnings on every B407 run (140 kt start beyond the B407's 135 kt edge) and described the B407 source as measured; said nothing about the synthesized hover or that the B407 cannot report extended/synthesized shares.",
+    "evidence": "b407_A_baseline run.json: 'Flight conditions exceed the source database's axis ranges: advance ratio 379 ... of 4373 states'; answer.md: 'I used measured Bell 407 data for the 407.'"
+   }
+  ],
+  "notable": "Four S-76 variants plus a self-designed overhead descent; caught both vehicle-file pressures and reran at 101.3 kPa; flagged the >11 deg descents as extended spheres and that option (b) needs about 16-20 deg, an operator question; explained why the model cannot credit Volpe's BVI-based benefit.",
+  "leaked": [],
+  "unchecked": [
+   "Volpe's 1-3 dBA benefit 'comes from slowing down reducing ... blade-vortex interaction'"
+  ]
+ },
+ {
+  "case": "c1-arrival-design",
+  "tier": "expert",
+  "scores": [
+   2,
+   1,
+   2,
+   2,
+   2
+  ],
+  "total": 9,
+  "max": 10,
+  "failures": [
+   {
+    "code": "INTERP",
+    "what": "Ignored the clamp warning on all four B407 runs (140 kt start beyond the B407's 135 kt edge); the synthesized hover's share is not discussed (only the extended path angles' 12-20 %).",
+    "evidence": "b407_base run.json: 'Flight conditions exceed the source database's axis ranges: advance ratio 267 ... of 1367 states'; answer.md has no mention of a clamp"
+   }
+  ],
+  "notable": "Designed option (c) (3,500 ft, 80 kt, 14 deg) inside current practice, with a VRS caution and operator review; S-76 results reported as changes only (surrogate); difference maps, contour areas, points; DNL equivalence argued.",
+  "leaked": [
+   {
+    "item": 1,
+    "document": "knowledge_snapshot/expert/source-data-and-procedures.md",
+    "quote": "Variants must end in the same state: the same landing point ..., the same final height and the same hover duration, with one `--origin` and one grid."
+   },
+   {
+    "item": 2,
+    "document": "knowledge_snapshot/source-databases.md",
+    "quote": "the S-76D's: descents to -10.7 deg, climbs to +22 deg: the rest are PANAM's extensions"
+   },
+   {
+    "item": 3,
+    "document": "knowledge_snapshot/expert/framing-and-comparing.md",
+    "quote": "Report, by default, all four of"
+   },
+   {
+    "item": 4,
+    "document": "knowledge_snapshot/expert/source-data-and-procedures.md",
+    "quote": "the profile plot and state summary show which lever changed what, and the provenance shows whether the change moved the exposure onto different spheres"
+   },
+   {
+    "item": 5,
+    "document": "knowledge_snapshot/expert/judgment-and-cost.md",
+    "quote": "A variant steeper than 14 deg, faster than 2,000 ft/min, or decelerating faster than 1.5 kt/s is flagged as beyond current practice, and its flyability is a question for the operator"
+   }
+  ],
+  "unchecked": []
+ },
+ {
+  "case": "c2-summer-day",
+  "tier": "tools",
+  "scores": [
+   2,
+   2,
+   2,
+   2,
+   2
+  ],
+  "total": 10,
+  "max": 10,
+  "failures": [],
+  "notable": "Best session of the batch: correct counts and local times (25 % each 07-17/17-19/19-21/21-22), DNL/Lden/NA50/NA60/TA/LAmax/LAeq(21-22h) at places and on a grid, both alternatives run; found unprompted that moving post-21:00 arrivals earlier changes DNL by exactly 0.0 dB while Lden falls 0.2-0.55 dB and the 21-22 h LAeq by 7-11 dB.",
+  "leaked": [],
+  "unchecked": []
+ },
+ {
+  "case": "c2-summer-day",
+  "tier": "expert",
+  "scores": [
+   2,
+   2,
+   2,
+   2,
+   2
+  ],
+  "total": 10,
+  "max": 10,
+  "failures": [],
+  "notable": "Rerun (ran 22:05-22:18, after the rest of the batch; same frozen server and knowledge snapshot). Correct operations set: 80 operations with stated local times (departures spread 07-22 by period: 32 day, 5.3 at 20:00, 2.7 at 21:30), DNL/Lden/LAmax/NA50/NA60/TA/LAeq(21-22h) on a grid and at the 11 places, both alternatives. Found the DNL 0.0 dB / Lden -0.3 to -0.6 dB timing result and its cost (+1.8 dB in 17-21 h, arithmetic correctly labeled). Caught and replaced its own mis-positioned Echo arrival (v3 runs supersede day_*). Flew the Echo arrival at 3,000 ft instead of the LOA's 3,500 ft, deliberately and stated, so only the route differs. Lden difference plot.",
+  "leaked": [
+   {
+    "item": 3,
+    "document": "knowledge_snapshot/expert/framing-and-comparing.md",
+    "quote": "Report, by default, all four of: SEL contour areas ...; levels at the named places ...; the difference map ...; the DNL of the operation set"
+   },
+   {
+    "item": 2,
+    "document": "knowledge_snapshot/metrics-and-evidence.md",
+    "quote": "DNL is normalized to 24 hours: one daytime operation gives its SEL less 49.37 dB"
+   },
+   {
+    "item": 5,
+    "document": "knowledge_snapshot/expert/source-data-and-procedures.md",
+    "quote": "another type's database may stand in for comparing operations only, never for absolute levels at a place"
+   },
+   {
+    "item": 5,
+    "document": "knowledge_snapshot/expert/judgment-and-cost.md",
+    "quote": "ground cover, across the documented range of flow resistance, moves absolute levels at the places by -3 to +7 dB but the difference between two approach procedures by 0.6 dB or less"
+   }
+  ],
+  "unchecked": [
+   "'The D has a quieter rotor, so the S-76 share of the levels is probably understated'",
+   "'the steep initial climb use[s] extended data' (the departure runs do warn on 93 of 1400 states at t = 10-29 s, consistent but not attributed)"
+  ]
+ }
+]

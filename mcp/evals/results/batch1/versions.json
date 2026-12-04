@@ -1,0 +1,29 @@
+{
+ "niceops": "5f7f2d3",
+ "files_sha256": {
+  "knowledge/analyst-guide.md": "69238faa1e3a07c5",
+  "knowledge/expert/framing-and-comparing.md": "854249e4b0a7f482",
+  "knowledge/expert/interviews/round-00-01.md": "ff0bb0702272ed29",
+  "knowledge/expert/interviews/round-02-06a.md": "81f5e69e2cee6907",
+  "knowledge/expert/interviews/round-03-04-07.md": "cff16b337f37a2b6",
+  "knowledge/expert/judgment-and-cost.md": "65a1333b307c4cb2",
+  "knowledge/expert/source-data-and-procedures.md": "465034effe56a32a",
+  "knowledge/metrics-and-evidence.md": "8fa7436636bbbc1d",
+  "knowledge/open-questions.md": "c41c7e6c43e34177",
+  "knowledge/source-databases.md": "632be9979449a1cd",
+  "niceops_mcp/__init__.py": "9551b8ce08ec9308",
+  "niceops_mcp/catalog.py": "5514c2a4e92de894",
+  "niceops_mcp/config.py": "7a33c51f57e17cdd",
+  "niceops_mcp/knowledge.py": "56adb6816add86b2",
+  "niceops_mcp/options.py": "2f3451528933d156",
+  "niceops_mcp/plots.py": "ae2679d522f6f05b",
+  "niceops_mcp/results.py": "d990e72ce9f1b406",
+  "niceops_mcp/runs.py": "80316d2aa3ff00fb",
+  "niceops_mcp/server.py": "c6ffa71e000a5428"
+ },
+ "model": "claude-opus-5-5",
+ "tiers": [
+  "expert"
+ ],
+ "started": "2026-12-03T22:02:10"
+}

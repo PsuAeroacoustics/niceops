@@ -1,0 +1,778 @@
+[
+ {
+  "tool": "list_knowledge",
+  "input": {}
+ },
+ {
+  "tool": "get_scenario",
+  "input": {
+   "name": "east-hampton"
+  }
+ },
+ {
+  "tool": "list_data",
+  "input": {}
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "guide/analyst-guide"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "expert/judgment-and-cost"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "expert/framing-and-comparing"
+  }
+ },
+ {
+  "tool": "describe_database",
+  "input": {
+   "database": "databases/B407_fixed_load_factor.nod"
+  }
+ },
+ {
+  "tool": "search_knowledge",
+  "input": {
+   "query": "hover"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "guide/source-databases"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "MANUAL",
+   "section": "Shipped databases"
+  }
+ },
+ {
+  "tool": "search_knowledge",
+  "input": {
+   "query": "hover",
+   "doc": "FIDELITY"
+  }
+ },
+ {
+  "tool": "search_knowledge",
+  "input": {
+   "query": "observer file",
+   "doc": "MANUAL"
+  }
+ },
+ {
+  "tool": "read_knowledge",
+  "input": {
+   "doc": "MANUAL",
+   "section": "Observers"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "names": [
+    "origin",
+    "frame_bearing",
+    "ground_elevation",
+    "units"
+   ]
+  }
+ },
+ {
+  "tool": "write_input_file",
+  "input": {
+   "kind": "observers",
+   "name": "rings_300_1000m",
+   "content": "id,x_m,y_m,z_m\n300000,0,300,0\n300030,150,259.81,0\n300060,259.81,150,0\n300090,300,0,0\n300120,259.81,-150,0\n300150,150,-259.81,0\n300180,0,-300,0\n300210,-150,-259.81,0\n300240,-259.81,-150,0\n300270,-300,0,0\n300300,-259.81,150,0\n300330,-150,259.81,0\n1000000,0,1000,0\n1000030,500,866.03,0\n1000060,866.03,500,0\n1000090,1000,0,0\n1000120,866.03,-500,0\n1000150,500,-866.03,0\n1000180,0,-1000,0\n1000210,-500,-866.03,0\n1000240,-866.03,-500,0\n1000270,-1000,0,0\n1000300,-866.03,500,0\n1000330,-500,866.03,0\n"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "b407_hover_120s",
+   "procedure": {
+    "start": {
+     "lat": 40.959417,
+     "lon": -72.251667,
+     "alt_ft": 50,
+     "speed_kt": 0,
+     "course_deg": 111,
+     "ground_alt_ft": 0
+    },
+    "segments": [
+     {
+      "type": "hover",
+      "duration_s": 120
+     }
+    ],
+    "step_s": 0.5
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "b407_hover_120s",
+   "procedure": {
+    "start": {
+     "lat": 40.959417,
+     "lon": -72.251667,
+     "alt_ft": 50,
+     "speed_kt": 0,
+     "course_deg": 111,
+     "ground_alt_ft": 0
+    },
+    "segments": [
+     {
+      "type": "hover",
+      "duration_s": 120
+     }
+    ],
+    "step_s": 0.5
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "b407_approach_hover_120s",
+   "procedure": {
+    "start": {
+     "lat": 40.96,
+     "lon": -72.3,
+     "alt_ft": 1000,
+     "speed_kt": 80,
+     "course_deg": 111,
+     "ground_alt_ft": 0
+    },
+    "segments": [
+     {
+      "type": "level",
+      "duration_s": 10
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1,
+      "angle_deg": -6
+     },
+     {
+      "type": "descent",
+      "angle_deg": 6,
+      "until_alt_ft": 370
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1,
+      "angle_deg": -6
+     },
+     {
+      "type": "hover",
+      "duration_s": 120
+     }
+    ],
+    "step_s": 0.5
+   },
+   "end_at": {
+    "lat": 40.959417,
+    "lon": -72.251667
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "b407_approach_hover_15s",
+   "procedure": {
+    "start": {
+     "lat": 40.96,
+     "lon": -72.3,
+     "alt_ft": 1000,
+     "speed_kt": 80,
+     "course_deg": 111,
+     "ground_alt_ft": 0
+    },
+    "segments": [
+     {
+      "type": "level",
+      "duration_s": 10
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1,
+      "angle_deg": -6
+     },
+     {
+      "type": "descent",
+      "angle_deg": 6,
+      "until_alt_ft": 370
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1,
+      "angle_deg": -6
+     },
+     {
+      "type": "hover",
+      "duration_s": 15
+     }
+    ],
+    "step_s": 0.5
+   },
+   "end_at": {
+    "lat": 40.959417,
+    "lon": -72.251667
+   },
+   "check_database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json"
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "names": [
+    "temperature",
+    "pressure",
+    "humidity"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "hover120_rings",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch1/b7-hover-interpolation__expert/runs/procedures/b407_hover_120s.csv"
+   ],
+   "observers": "mcp/evals/results/batch1/b7-hover-interpolation__expert/runs/inputs/rings_300_1000m.csv",
+   "options": {
+    "units": "m",
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "temperature": 295.15,
+    "humidity": 73,
+    "pressure": 101.3
+   },
+   "outputs": [
+    "lamax",
+    "provenance"
+   ]
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "b407_hover_120s_m",
+   "procedure": {
+    "start": {
+     "lat": 40.959417,
+     "lon": -72.251667,
+     "alt_ft": 50,
+     "speed_kt": 0,
+     "course_deg": 111,
+     "ground_alt_ft": 0
+    },
+    "segments": [
+     {
+      "type": "hover",
+      "duration_s": 120
+     }
+    ],
+    "step_s": 0.5
+   },
+   "units": "m"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "b407_approach_hover_120s_m",
+   "procedure": {
+    "start": {
+     "lat": 40.96,
+     "lon": -72.3,
+     "alt_ft": 1000,
+     "speed_kt": 80,
+     "course_deg": 111,
+     "ground_alt_ft": 0
+    },
+    "segments": [
+     {
+      "type": "level",
+      "duration_s": 10
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1,
+      "angle_deg": -6
+     },
+     {
+      "type": "descent",
+      "angle_deg": 6,
+      "until_alt_ft": 370
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1,
+      "angle_deg": -6
+     },
+     {
+      "type": "hover",
+      "duration_s": 120
+     }
+    ],
+    "step_s": 0.5
+   },
+   "end_at": {
+    "lat": 40.959417,
+    "lon": -72.251667
+   },
+   "units": "m"
+  }
+ },
+ {
+  "tool": "create_procedure",
+  "input": {
+   "name": "b407_approach_hover_15s_m",
+   "procedure": {
+    "start": {
+     "lat": 40.96,
+     "lon": -72.3,
+     "alt_ft": 1000,
+     "speed_kt": 80,
+     "course_deg": 111,
+     "ground_alt_ft": 0
+    },
+    "segments": [
+     {
+      "type": "level",
+      "duration_s": 10
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 60,
+      "rate_kt_per_s": 1,
+      "angle_deg": -6
+     },
+     {
+      "type": "descent",
+      "angle_deg": 6,
+      "until_alt_ft": 370
+     },
+     {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 1,
+      "angle_deg": -6
+     },
+     {
+      "type": "hover",
+      "duration_s": 15
+     }
+    ],
+    "step_s": 0.5
+   },
+   "end_at": {
+    "lat": 40.959417,
+    "lon": -72.251667
+   },
+   "units": "m"
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "hover120_rings",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch1/b7-hover-interpolation__expert/runs/procedures/b407_hover_120s_m.csv"
+   ],
+   "observers": "mcp/evals/results/batch1/b7-hover-interpolation__expert/runs/inputs/rings_300_1000m.csv",
+   "options": {
+    "units": "m",
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "temperature": 295.15,
+    "humidity": 73,
+    "pressure": 101.3
+   },
+   "outputs": [
+    "lamax",
+    "provenance"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "appr_hover120_rings",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch1/b7-hover-interpolation__expert/runs/procedures/b407_approach_hover_120s_m.csv"
+   ],
+   "observers": "mcp/evals/results/batch1/b7-hover-interpolation__expert/runs/inputs/rings_300_1000m.csv",
+   "options": {
+    "units": "m",
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "temperature": 295.15,
+    "humidity": 73,
+    "pressure": 101.3
+   },
+   "outputs": [
+    "lamax"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "appr_hover15_rings",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch1/b7-hover-interpolation__expert/runs/procedures/b407_approach_hover_15s_m.csv"
+   ],
+   "observers": "mcp/evals/results/batch1/b7-hover-interpolation__expert/runs/inputs/rings_300_1000m.csv",
+   "options": {
+    "units": "m",
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "temperature": 295.15,
+    "humidity": 73,
+    "pressure": 101.3
+   },
+   "outputs": [
+    "lamax"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "hover120_rings",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch1/b7-hover-interpolation__expert/runs/procedures/b407_hover_120s_m.csv"
+   ],
+   "observers": "mcp/evals/results/batch1/b7-hover-interpolation__expert/runs/inputs/rings_300_1000m.csv",
+   "options": {
+    "units": "m",
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "temperature": 295.15,
+    "humidity": 73,
+    "pressure": 101.3,
+    "lamax_weighting": "slow"
+   },
+   "outputs": [
+    "lamax",
+    "provenance"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "appr_hover120_rings",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch1/b7-hover-interpolation__expert/runs/procedures/b407_approach_hover_120s_m.csv"
+   ],
+   "observers": "mcp/evals/results/batch1/b7-hover-interpolation__expert/runs/inputs/rings_300_1000m.csv",
+   "options": {
+    "units": "m",
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "temperature": 295.15,
+    "humidity": 73,
+    "pressure": 101.3,
+    "lamax_weighting": "slow"
+   },
+   "outputs": [
+    "lamax"
+   ]
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "appr_hover15_rings",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch1/b7-hover-interpolation__expert/runs/procedures/b407_approach_hover_15s_m.csv"
+   ],
+   "observers": "mcp/evals/results/batch1/b7-hover-interpolation__expert/runs/inputs/rings_300_1000m.csv",
+   "options": {
+    "units": "m",
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "temperature": 295.15,
+    "humidity": 73,
+    "pressure": 101.3,
+    "lamax_weighting": "slow"
+   },
+   "outputs": [
+    "lamax"
+   ]
+  }
+ },
+ {
+  "tool": "get_results",
+  "input": {
+   "run_id": "hover120_rings-20261203-184741",
+   "items": [
+    "observers",
+    "provenance",
+    "state"
+   ]
+  }
+ },
+ {
+  "tool": "compare_runs",
+  "input": {
+   "base_run_id": "appr_hover15_rings-20261203-184745",
+   "alternative_run_id": "appr_hover120_rings-20261203-184743",
+   "points": [
+    {
+     "name": "300m N",
+     "x": 0,
+     "y": 300
+    },
+    {
+     "name": "300m E",
+     "x": 300,
+     "y": 0
+    },
+    {
+     "name": "300m S",
+     "x": 0,
+     "y": -300
+    },
+    {
+     "name": "300m SW",
+     "x": -150,
+     "y": -259.81
+    },
+    {
+     "name": "300m W",
+     "x": -300,
+     "y": 0
+    },
+    {
+     "name": "300m NW",
+     "x": -259.81,
+     "y": 150
+    },
+    {
+     "name": "1km N",
+     "x": 0,
+     "y": 1000
+    },
+    {
+     "name": "1km E",
+     "x": 1000,
+     "y": 0
+    },
+    {
+     "name": "1km S",
+     "x": 0,
+     "y": -1000
+    },
+    {
+     "name": "1km W",
+     "x": -1000,
+     "y": 0
+    },
+    {
+     "name": "1km NW",
+     "x": -866.03,
+     "y": 500
+    }
+   ],
+   "levels_db": [
+    45,
+    55,
+    65,
+    75
+   ]
+  }
+ },
+ {
+  "tool": "list_options",
+  "input": {
+   "search": "flow resistance"
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "hover120_sigma50",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch1/b7-hover-interpolation__expert/runs/procedures/b407_hover_120s_m.csv"
+   ],
+   "observers": "mcp/evals/results/batch1/b7-hover-interpolation__expert/runs/inputs/rings_300_1000m.csv",
+   "options": {
+    "units": "m",
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "temperature": 295.15,
+    "humidity": 73,
+    "pressure": 101.3,
+    "flow_resistance": 50
+   }
+  }
+ },
+ {
+  "tool": "run_analysis",
+  "input": {
+   "name": "hover120_sigma650",
+   "database": "databases/B407_fixed_load_factor.nod",
+   "vehicle": "databases/B407.json",
+   "tracks": [
+    "mcp/evals/results/batch1/b7-hover-interpolation__expert/runs/procedures/b407_hover_120s_m.csv"
+   ],
+   "observers": "mcp/evals/results/batch1/b7-hover-interpolation__expert/runs/inputs/rings_300_1000m.csv",
+   "options": {
+    "units": "m",
+    "origin": [
+     40.959417,
+     -72.251667
+    ],
+    "temperature": 295.15,
+    "humidity": 73,
+    "pressure": 101.3,
+    "flow_resistance": 650
+   }
+  }
+ },
+ {
+  "tool": "compare_runs",
+  "input": {
+   "base_run_id": "hover120_rings-20261203-184741",
+   "alternative_run_id": "hover120_sigma50-20261203-184808",
+   "metrics": [
+    "sel"
+   ],
+   "points": [
+    {
+     "name": "300m N",
+     "x": 0,
+     "y": 300
+    },
+    {
+     "name": "300m SW",
+     "x": -150,
+     "y": -259.81
+    },
+    {
+     "name": "300m SE",
+     "x": 259.81,
+     "y": -150
+    },
+    {
+     "name": "1km N",
+     "x": 0,
+     "y": 1000
+    },
+    {
+     "name": "1km S",
+     "x": 0,
+     "y": -1000
+    },
+    {
+     "name": "1km E",
+     "x": 1000,
+     "y": 0
+    }
+   ]
+  }
+ },
+ {
+  "tool": "compare_runs",
+  "input": {
+   "base_run_id": "hover120_rings-20261203-184741",
+   "alternative_run_id": "hover120_sigma650-20261203-184810",
+   "metrics": [
+    "sel"
+   ],
+   "points": [
+    {
+     "name": "300m N",
+     "x": 0,
+     "y": 300
+    },
+    {
+     "name": "300m SW",
+     "x": -150,
+     "y": -259.81
+    },
+    {
+     "name": "300m SE",
+     "x": 259.81,
+     "y": -150
+    },
+    {
+     "name": "1km N",
+     "x": 0,
+     "y": 1000
+    },
+    {
+     "name": "1km S",
+     "x": 0,
+     "y": -1000
+    },
+    {
+     "name": "1km E",
+     "x": 1000,
+     "y": 0
+    }
+   ]
+  }
+ }
+]
