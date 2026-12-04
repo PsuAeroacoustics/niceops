@@ -2764,26 +2764,28 @@ field at the plates (predicted less measured, mean / rms dB, over segments and p
 ### Effective flat-plate drag area
 
 The vehicle files' `drag` is fitted from each aircraft's level runs: the mean fuselage pitch
-attitude over the array against μ²/2C<sub>W</sub>, θ = θ<sub>s</sub> − (f/A) μ²/2C<sub>W</sub>
-(Greenwood, Sim and Boyd, AHS Forum 72, 2016; panam's `fit_flat_plate_drag`), with μ on true
-airspeed (the LIDAR wind at the aircraft's height, or the ground stations' where the LIDAR was
-dead) and C<sub>W</sub> at each run's recorded weight and air.
+attitude over the array, corrected for the run's mean along-track acceleration, against
+μ²/2C<sub>W</sub>, θ = θ<sub>s</sub> − (f/A) μ²/2C<sub>W</sub> (Greenwood, Sim and Boyd, AHS Forum
+72, 2016; panam's `fit_flat_plate_drag`), with μ on true airspeed (the LIDAR wind at the aircraft's
+height, or the ground stations' where the LIDAR was dead) and C<sub>W</sub> at each run's recorded
+weight and air.
 
 | Aircraft | f, m² (95 %) | Level runs | Pitch residual |
 | --- | --- | --- | --- |
-| RO-44 | 0.35 (0.28–0.41) | 17 | 0.45° |
-| RO-66 | 0.36 (0.33–0.39) | 31 | 0.34° |
-| Be206L3 | 0.69 (0.62–0.76) | 29 | 0.43° |
-| B407 | 0.66 (0.60–0.71) | 28 | 0.38° |
-| EC130 | 0.68 (0.55–0.82) | 31 | 0.79° |
-| AS350 B3, with an external cargo basket | 1.09 (0.92–1.26) | 25 | 0.71° |
-| S-76D, gear up | 2.34 (1.85–2.82) | 25 | 1.2° |
-| S-76D, gear down | 2.85 (1.96–3.73) | 11 | 1.45° |
+| RO-44 | 0.40 (0.36–0.45); 0.27 with its one outlying run kept | 17 | 0.32° |
+| RO-66 | 0.38 (0.36–0.41) | 31 | 0.31° |
+| Be206L3 | 0.69 (0.62–0.76) | 29 | 0.42° |
+| B407 | 0.67 (0.60–0.74) | 28 | 0.48° |
+| EC130 | 0.75 (0.62–0.87) | 31 | 0.74° |
+| AS350 B3, with an external cargo basket | 1.05 (0.88–1.22) | 25 | 0.70° |
+| S-76D, gear up | 2.44 (2.06–2.81) | 25 | 0.93° |
 
-The S-76D's is the weakest fit: its 40–60 kt runs lie above the line, and without them gear up
-gives 1.88 m². The AS350 B3's basket makes it a different airframe from the AS350 SD1 of the
-altitude-variation test, whose fit was 0.67 m². Descents do not follow the level-flight relation
-(their pitch scatters 1.7–4° about it), so they are not fitted.
+f is an attitude-fit parameter: anything else in the pitch balance that scales with
+μ²/C<sub>W</sub>, such as a stabilizer's moment or hub stiffness, is folded into it. The S-76D's
+fit, which moves to 1.98 m² without its runs below 55 kt, is not used, and its vehicle file keeps
+the placeholder. The AS350 B3's basket makes it a different airframe from the AS350 SD1 of the
+altitude-variation test, whose fit was 0.67 m². Steady descents follow the relation with as little
+scatter but sit 0.5–1.4° nose-down of the level fit with a steeper slope, so they are not fitted.
 
 ### Speed reference
 
