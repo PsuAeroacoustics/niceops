@@ -250,7 +250,9 @@ For NICEOPS (reported, not changed here):
 
 6. Model the S-76D's slow flight (below 45 kt) from measured data rather than a copy of a 45 kt level pass:
    below 10 deg elevation the Coyle over-prediction grows with the share drawn from that copy (harness
-   `coyle2019/slow_share.md`). Fix the `Physics:` line under `--plate_table`; record `condition_origin` in the five 2017
+   `coyle2019/slow_share.md`). Check observer-file headers against `--units`, as MANUAL says they are
+   (they are discarded unread); take a database's recorded vehicle, or refuse, rather than the demo's
+   `S-76D.json` when `-v` is absent. Fix the `Physics:` line under `--plate_table`; record `condition_origin` in the five 2017
    databases that lack it; add a header line to `arrays/coyle_approach.csv`; warn when the vehicle
    file's air is used; add a database envelope summary to the CLI.
 

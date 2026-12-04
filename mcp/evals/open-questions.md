@@ -55,3 +55,14 @@
    says "Receivers: 32 flush on plates" (batch 1, a1 at the expert tier, run
    `coyle-197421-plates`). The summary line an agent reads first misstates the receiver. Found by
    the agent, confirmed from the log.
+7. Observer files' headers are never checked for units: `read_observer_file` discards the first
+   line unread (`skip_first_record=true`), so `id,x_m,y_m,z_m` runs under `--units ft` silently,
+   although MANUAL "Units" says a header naming its unit is checked. (Found writing held-out case
+   B2-08; confirmed in src/niceops.cpp.)
+8. Without `-v`, niceops takes the demo case's `S-76D.json`, not the vehicle a database records;
+   only the vehicle-mismatch check stops an EC130 run. The MCP server's `list_data` note ("vehicle
+   files are optional when the database records its own") is therefore wrong, and the server, which
+   closes the demo defaults for tracks and databases, does not close this one; `write_input_file`
+   has no vehicle kind. (Found writing held-out case B2-11; confirmed.)
+9. With B407.json and no humidity, the `Physics:` line says "20 % RH (default, not given)" just
+   before the run is refused for having no humidity.

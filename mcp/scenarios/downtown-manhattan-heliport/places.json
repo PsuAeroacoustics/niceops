@@ -1,0 +1,21 @@
+{
+  "note": "Named places around the Downtown Manhattan Heliport (KJRB). Coordinates are the infobox point of each Wikipedia article (one point for a whole park, island or neighborhood; not necessarily its part nearest the heliport), except the pad's, which is AirNav's helipad H1. Heights above the water are not given.",
+  "airport_reference_point": {
+    "name": "Downtown Manhattan Heliport (KJRB), helipad H1",
+    "lat": 40.7012136,
+    "lon": -74.0090283,
+    "field_elevation_ft_msl": 7
+  },
+  "places": [
+    {"name": "Brooklyn Heights Promenade", "lat": 40.6975, "lon": -73.9973, "source": "https://en.wikipedia.org/wiki/Brooklyn_Heights_Promenade"},
+    {"name": "Brooklyn Bridge Park", "lat": 40.69778, "lon": -73.99833, "source": "https://en.wikipedia.org/wiki/Brooklyn_Bridge_Park"},
+    {"name": "Cobble Hill", "lat": 40.688194, "lon": -73.995944, "source": "https://en.wikipedia.org/wiki/Cobble_Hill,_Brooklyn"},
+    {"name": "Red Hook", "lat": 40.677, "lon": -74.011, "source": "https://en.wikipedia.org/wiki/Red_Hook,_Brooklyn"},
+    {"name": "Governors Island", "lat": 40.69139, "lon": -74.01611, "source": "https://en.wikipedia.org/wiki/Governors_Island"},
+    {"name": "New York Harbor School (Governors Island)", "lat": 40.69083, "lon": -74.02056, "source": "https://en.wikipedia.org/wiki/New_York_Harbor_School"},
+    {"name": "The Battery", "lat": 40.70361, "lon": -74.01611, "source": "https://en.wikipedia.org/wiki/The_Battery_(Manhattan)"},
+    {"name": "Battery Park City", "lat": 40.71111, "lon": -74.01694, "source": "https://en.wikipedia.org/wiki/Battery_Park_City"},
+    {"name": "Paulus Hook (Jersey City)", "lat": 40.71685, "lon": -74.03789, "source": "https://en.wikipedia.org/wiki/Paulus_Hook,_Jersey_City"},
+    {"name": "Statue of Liberty (Liberty Island)", "lat": 40.68917, "lon": -74.04444, "source": "https://en.wikipedia.org/wiki/Statue_of_Liberty"}
+  ]
+}
