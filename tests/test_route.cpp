@@ -613,3 +613,27 @@ TEST_CASE("a curved final flies its arc onto the final course, and late descents
         "observers": "../tests/data/route_points.csv"})");
     REQUIRE_THROWS_WITH(read_route_problem(bad), Catch::Matchers::ContainsSubstring("final_radius is the curved final's"));
 }
+
+TEST_CASE("the overspeed margin a route keeps is the problem's", "[route]")
+{
+    auto p = read_route_problem(problem_file);
+    REQUIRE(p.overspeed_margin == 0.0);
+    const auto d = decode_route(p, std::vector<double>(route_dimension(p), 0.5));
+    std::size_t final_segment = 0;
+    const auto states = fly_design(p, d, final_segment);
+    const auto value = [&](const RouteProblem& q) {
+        for (const auto& m : flown_margins(q, states, final_segment, b407(), std::numeric_limits<double>::quiet_NaN()))
+            if (m.name.rfind("rotor overspeed in calm air", 0) == 0)
+                return m.value;
+        return std::numeric_limits<double>::quiet_NaN();
+    };
+    const double strict = value(p);
+    REQUIRE(std::isfinite(strict));
+    p.overspeed_margin = -1.5;
+    CHECK(value(p) == Catch::Approx(strict + 1.5));
+    const auto bad = write_problem("route_bad_overspeed.json", R"({"start": {"lat": 40, "lon": -75.1, "alt_ft": 2500,
+        "speed_kt": 110, "course_deg": 90}, "landing": {"lat": 40, "lon": -75, "alt_ft": 0, "course_deg": 90},
+        "limits": {"overspeed_margin": 2}, "metric": {"kind": "energy_mean", "level": "sel"},
+        "observers": "../tests/data/route_points.csv"})");
+    REQUIRE_THROWS_WITH(read_route_problem(bad), Catch::Matchers::ContainsSubstring("overspeed_margin is the least share"));
+}

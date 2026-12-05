@@ -418,7 +418,7 @@ async def plan_route(name: Annotated[str, Field(description="a short name for th
                   "approach_angle_deg": [3, 12], "final_nm": [1, 3], "intercept_nm": [1, 2.5],
                   "deceleration_kt_per_s": [0.5, 1.5], "final_radius_nm": [0.5, 1.5]},
        "limits": {"bank_deg": 20, "min_height_ft": 1000, "max_path_angle_deg": 12, "max_descent_fpm": 1000,
-                  "max_added_time_s": 90, "late_descent": true,
+                  "max_added_time_s": 90, "late_descent": true, "overspeed_margin": 0,
                   "areas": [{"name": "village", "polygon": [[lat, lon], ...], "min_alt_ft": 2000,
                              "max_alt_ft": 3000, "no_overflight": false}]},
        "check_winds": ["10kt,210"],

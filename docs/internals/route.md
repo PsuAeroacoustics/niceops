@@ -21,7 +21,9 @@ ranking are in [THEORY §12.2](../THEORY.md#122-margins-for-a-route-search).
 - **Overspeed is a hard constraint here** (the user's choice), though `niceops_procedure` only warns
   of it. The power estimate reads low in descents, so this errs toward refusing flyable routes, never
   toward accepting unflyable ones. The Volpe-style S-76 approach of the KJPX brief, as flown in 2018,
-  trips it.
+  trips it. `limits.overspeed_margin` (default 0) lets a problem allow some, against the flown runs'
+  margins in [FIDELITY](../FIDELITY.md#operational-checks) (`flight/overspeed_margins.py` in the
+  harness); the default stays strict until the user decides otherwise.
 - **Speed changes are flown on guided fix legs** (`direct_to`/`track_to` with `to_speed`). A speed
   segment between legs flies straight on the old course: on the first brief 1 runs it cost the
   distance the next leg needed to descend, and "misses a fix's altitude" and "misses the final

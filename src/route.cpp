@@ -302,7 +302,7 @@ RouteProblem niceops::read_route_problem(const std::string& path)
     {
         const auto& l = doc["limits"];
         const std::string wl2 = w + ", limits";
-        refuse_unknown(l, wl2, {"areas", "late_descent"},
+        refuse_unknown(l, wl2, {"areas", "late_descent", "overspeed_margin"},
                 {{"bank", &angles}, {"min_height", &lengths}, {"max_path_angle", &angles}, {"max_descent", &rates},
                         {"max_added_time", &times}, {"max_time", &times}});
         const double bank = quantity(l, wl2, "bank", angles, false);
@@ -315,6 +315,13 @@ RouteProblem niceops::read_route_problem(const std::string& path)
         p.max_descent_rate = quantity(l, wl2, "max_descent", rates, false);
         p.max_added_time = quantity(l, wl2, "max_added_time", times, false);
         p.max_time = quantity(l, wl2, "max_time", times, false);
+        if (l.contains("overspeed_margin"))
+        {
+            if (!l["overspeed_margin"].is_number() || !(l["overspeed_margin"].get<double>() <= 1.0))
+                input_error(wl2, ": overspeed_margin is the least share of the rotor's energy margin a route keeps, at "
+                        "most 1 (0, the default, refuses any overspeed; negative values allow some).");
+            p.overspeed_margin = l["overspeed_margin"].get<double>();
+        }
         if (l.contains("late_descent"))
         {
             if (!l["late_descent"].is_boolean())
@@ -912,7 +919,7 @@ std::vector<RouteMargin> niceops::flown_margins(const RouteProblem& p, const std
         const auto m = margins(check_flight(states, v, wind));
         out.push_back({"vortex ring state in " + wind.label, m.vortex_ring, 1.0});
         if (!std::isnan(m.rotor_energy))
-            out.push_back({"rotor overspeed in " + wind.label, m.rotor_energy, 1.0});
+            out.push_back({"rotor overspeed in " + wind.label, m.rotor_energy - p.overspeed_margin, 1.0});
     }
     const LocalFrame frame(p.start);
     std::vector<Ring> rings;

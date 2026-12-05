@@ -2055,7 +2055,7 @@ procedure; files are found beside the problem file):
 | `landing` | `lat`, `lon`, `alt` (the site's surface), `course` (the final course), `hover_height` (default 50 ft), `hover` (default 10 s), `curved_final` (`"left"` or `"right"`) |
 | `fixes` | `count` (0 to 6, default 1), `corridor` (either side, default 3000 m), `allowed` (`name`, `lat`, `lon`) |
 | `ranges` | `[low, high]` each: `alt`, `speed`, `approach_speed`, `approach_angle` (a descent, under 28°), `final`, `intercept`, `deceleration`, and with a curved final `final_radius` (default 800 to 2,500 m) |
-| `limits` | `bank` (default 20°), `min_height` (above ground, before the final approach fix), `max_path_angle`, `max_descent` (for example `max_descent_fpm`), `max_time`, `max_added_time` (over the baseline), `late_descent` (true or false), `areas` |
+| `limits` | `bank` (default 20°), `min_height` (above ground, before the final approach fix), `max_path_angle`, `max_descent` (for example `max_descent_fpm`), `max_time`, `max_added_time` (over the baseline), `late_descent` (true or false), `overspeed_margin` (default 0), `areas` |
 | `limits.areas` | each a `polygon` of `[lat, lon]` corners and any of `min_alt` (a floor over it), `max_alt` (a ceiling over it, such as airspace above) and `"no_overflight": true`, with an optional `name` |
 | `check_winds`, `check_tailwind` | the flight checks' winds, as `niceops_procedure`'s `--check_wind` and `--check_tailwind` (default 10 kt) |
 | `metric` | `kind`: `energy_mean` (the weighted energy mean, people-weighted for a population), `above` (the weight at or above `threshold_db`), `max` (the loudest point) or `energy_sum`; `level`: `sel` (default) or `lamax` |
@@ -2147,7 +2147,10 @@ before it is flown.
 - The search finds good routes, not the best one. Rerun with other seeds, more restarts or more
   generations to see how much the answer moves.
 - The overspeed constraint inherits the power estimate's low reading in descents, so it refuses
-  some routes that can be flown (see `niceops_procedure`, `--flight_check`).
+  some routes that can be flown (see `niceops_procedure`, `--flight_check`). `limits.overspeed_margin`
+  sets how much of it a route may use: 0, the default, refuses any predicted overspeed; a negative
+  value allows that multiple of the rotor's energy margin past the limit
+  ([FIDELITY](FIDELITY.md#operational-checks) gives how far flown approaches went).
 - A route is flown in calm air over the ground; the checks' winds change the airspeed, not the track,
   and a weather day's wind changes the sound's path, not the track.
 - What the limits cost is measured one limit at a time, from the best route; two eased together may

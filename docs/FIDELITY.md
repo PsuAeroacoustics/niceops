@@ -3186,6 +3186,15 @@ about 0.09 of hover power on the R44, and the runs that read most negative are t
 flown in sinking air, so part of the gap may not be the model's. An overspeed is warned of, not
 refused.
 
+**How far past it the flown runs go**, as the route search's overspeed margin m<sub>Ω</sub>
+([THEORY §12.2](THEORY.md#122-margins-for-a-route-search); 0 at the limit, negative past it), over the
+same 1658 runs in their measured wind: 72 below 0; the 1st, 2nd and 5th percentiles -3.13, -1.08 and
+0.38; the least -11.9 (EC130B4, a steep descent). By type, the share below 0 and the least margin: R44
+10 of 221 (-3.3), R66 8 of 220 (-2.4), B206L3 21 of 208 (-7.3), B407 8 of 219 (-1.4), EC130B4 17 of 262
+(-11.9), AS350B3 8 of 230 (-3.5), S-76D none of 298 (least +0.27). In calm air the counts are nearly the
+same (71); in the 10 kt tailwind 102 go below 0. The runs below 0 are descents (D cards, 36) and
+decelerating approaches (A cards, 35).
+
 ## Sensitivity studies
 
 **Terrain slope.** A 1–3° slope along the path changes the grazing angle by the slope. Through
