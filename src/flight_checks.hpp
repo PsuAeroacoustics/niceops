@@ -100,7 +100,7 @@ FlightCheckResult check_flight(const std::vector<ProcedureState>& states, const 
         const CheckWind& wind);
 
 // The report of one result, lines ending in newlines, and the reasons the procedure is refused
-// (entering the vortex ring state; a rotor speed past the power-off limit): empty when it is not.
+// (entering the vortex ring state): empty when it is not.  An overspeed is reported, not refused.
 std::string describe(const FlightCheckResult& result, const FlightCheckOptions& options);
 std::vector<std::string> refusals(const FlightCheckResult& result);
 

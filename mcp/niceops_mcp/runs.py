@@ -893,7 +893,7 @@ def create_procedure(name: str, procedure: dict, check_database: str | None = No
     track ends there: a horizontal translation of the whole flight, nothing else changed.
 
     flight_check (default: on whenever a vehicle is given) runs niceops_procedure --flight_check:
-    vortex ring state, engine power and rotor overspeed, in calm air and a tailwind on the final
+    vortex ring state (refused), engine power and rotor overspeed (warned), in calm air and a tailwind on the final
     course (check_tailwind, default 10kt) and each of check_winds ("SPEED,DIRECTION")."""
     import copy
     import math

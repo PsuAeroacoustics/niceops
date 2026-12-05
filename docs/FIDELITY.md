@@ -3157,6 +3157,23 @@ and steep descents: above about 90 kt a torque margin reads optimistic and negat
 early. Over the 2017 test runs the same build-up puts the climbs at 74–99 % of takeoff power and the
 approaches and descents under 70 %, and no run within 1.5 times the vortex-ring boundary.
 
+**Replayed through the check.** The 2017 runs' card segments (1658 runs over seven types, track glitches
+left out), written as tracks and checked at each run's weight, air density and measured wind:
+
+| | Attitude-fit drag | Drag doubled (a test, not adopted) |
+| --- | --- | --- |
+| Closest approach to the vortex-ring boundary | 1.56 times it | 1.56 times it |
+| Runs whose negative power would overspeed the rotor | 83 (5 %) | 11 (0.7 %) |
+| Lowest engine power, fraction of hover power | -0.24 | -0.22 |
+
+The vortex-ring refusal refuses no flown run. The overspeed check would have refused 83, all with the
+rotor in fact inside its limits, so the power estimate reads low by up to a quarter of hover power, at
+63-95 kt (median 78 kt) in descents and mild decelerations, where parasite power dominates. Steady
+descents also pitch 0.5-1.4 degrees further nose-down than the level-flight drag fit predicts, for every
+type, which that fit's model (the path angle cancelling out of the attitude) does not allow: the fit
+leaves out a pitching moment that depends on the airframe's angle of attack, and so misreads drag. Until
+the drag is estimated with that moment, an overspeed is warned of, not refused.
+
 ## Sensitivity studies
 
 **Terrain slope.** A 1–3° slope along the path changes the grazing angle by the slope. Through

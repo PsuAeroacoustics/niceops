@@ -17,8 +17,8 @@
 // --flight_check --vehicle VEHICLE checks the flown states in calm air and in
 // each --check_wind and --check_tailwind (src/flight_checks.hpp): how close they
 // come to the vortex ring state, the engine power they need, and whether negative
-// power would overspeed the rotor.  A procedure that enters the vortex ring state,
-// or would overspeed the rotor, is refused and no track is written.
+// power would overspeed the rotor.  A procedure that enters the vortex ring state
+// is refused and no track is written; an overspeed is warned of.
 
 #include <CLI/CLI.hpp>
 
@@ -188,8 +188,8 @@ int main(int argc, char* argv[])
     FlightCheckOptions flight_options;
     app.add_flag("--flight_check", flight_check,
             "Check the flown states for the vortex ring state, engine power and rotor overspeed, in calm air "
-            "and in each --check_wind and --check_tailwind; a procedure that enters the vortex ring state or "
-            "would overspeed the rotor is refused. Needs --vehicle.");
+            "and in each --check_wind and --check_tailwind; a procedure that enters the vortex ring state is "
+            "refused, and an overspeed is warned of. Needs --vehicle.");
     app.add_option("--check_wind", check_wind,
             "For --flight_check: a uniform wind, SPEED,DIRECTION (12kt or 6.2mps, and the bearing it blows "
             "from). May be repeated.");

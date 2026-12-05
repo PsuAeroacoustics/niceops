@@ -355,8 +355,9 @@ std::string describe(const FlightCheckResult& r, const FlightCheckOptions& optio
         const auto [over, start] = overspeed(s, r.max_rotor_speed);
         if (over < s.size())
             std::snprintf(line, sizeof line,
-                    "  rotor speed, with the surplus power going into the rotor: reaches the %.0f %% power-off limit at "
-                    "t = %.1f s, %.1f s after the surplus began\n",
+                    "  rotor speed, with the surplus power going into the rotor: WARNING, reaches the %.0f %% power-off "
+                    "limit at t = %.1f s, %.1f s after the surplus began (not refused: the power estimate reads low in "
+                    "descents)\n",
                     100.0 * r.max_rotor_speed, s[over].t, s[over].t - s[start].t);
         else
         {
@@ -387,19 +388,8 @@ std::vector<std::string> refusals(const FlightCheckResult& r)
     const auto inside_spans = spans(s, inside);
     if (!inside_spans.empty())
         reasons.push_back("in " + r.wind.label + " it enters the vortex ring state (" + inside_spans + ")");
-    if (r.rotor_speed_known)
-    {
-        const auto [over, start] = overspeed(s, r.max_rotor_speed);
-        if (over < s.size())
-        {
-            char text[200];
-            std::snprintf(text, sizeof text,
-                    " its negative engine power would overspeed the rotor past the %.0f %% power-off limit at t = %.1f s, "
-                    "%.1f s after the surplus began at t = %.1f s",
-                    100.0 * r.max_rotor_speed, s[over].t, s[over].t - s[start].t, s[start].t);
-            reasons.push_back("in " + r.wind.label + text);
-        }
-    }
+    // An overspeed warns but does not refuse: the power estimate reads low in descents at 60-95 kt, and refused
+    // about 5 % of the 2017 test flights, which were flown (FIDELITY, "Operational checks").
     return reasons;
 }
 

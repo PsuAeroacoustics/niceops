@@ -829,9 +829,9 @@ foreach(aircraft AS350 Be206L3 EC130 RO-44 RO-66)
   set_tests_properties(vehicle_file_${aircraft} PROPERTIES PASS_REGULAR_EXPRESSION "engine power: lowest.*of takeoff power.*Envelope of databases/${aircraft}_fixed_load_factor\\.nod" FAIL_REGULAR_EXPRESSION "disagrees|refused")
 endforeach()
 # A 12-degree descent at 110 kt into a 3 kt/s deceleration needs negative engine power for 35 s: B407's rotor
-# (950 kg m^2) reaches its 107 % power-off limit 4.4 s in, and the procedure is refused.
-add_test(NAME procedure_flight_check_refuses_overspeed COMMAND niceops_procedure tests/data/procedure_overspeed.json -o integrated/procedure_overspeed.csv --flight_check --vehicle databases/B407.json WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
-set_tests_properties(procedure_flight_check_refuses_overspeed PROPERTIES PASS_REGULAR_EXPRESSION "The procedure is refused: in calm air its negative engine power would overspeed the rotor past the 107 % power-off limit at t = 14\\.4 s, 4\\.4 s after the surplus began")
+# (950 kg m^2) reaches its 107 % power-off limit 4.4 s in, which is warned of (not refused) and the track written.
+add_test(NAME procedure_flight_check_warns_overspeed COMMAND niceops_procedure tests/data/procedure_overspeed.json -o integrated/procedure_overspeed.csv --flight_check --vehicle databases/B407.json WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(procedure_flight_check_warns_overspeed PROPERTIES PASS_REGULAR_EXPRESSION "WARNING, reaches the 107 % power-off limit at t = 14\\.4 s, 4\\.4 s after the surplus began.*Wrote integrated/procedure_overspeed\\.csv")
 # A database that records its whole vehicle at the root supplies it to a run given no -v
 # (choose_vehicle): the S-76D's own numbers give the -v run's footprint to the bit (at one
 # --temperature, since the database's air is its own), a lighter

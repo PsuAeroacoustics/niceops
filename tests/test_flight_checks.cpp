@@ -105,11 +105,12 @@ TEST_CASE("negative power goes into the rotor's kinetic energy", "[flight_checks
     CHECK(r.samples.back().rotor_speed
             == Catch::Approx(std::sqrt(1.0 + 2.0 * surplus / (v.rotor_inertia * omega * omega))).epsilon(1e-12));
     CHECK(refusals(r).empty());
-    // At the light single's own inertia the same descent overspeeds it, and is refused.
+    // At the light single's own inertia the same descent overspeeds it: warned of in the report, not refused.
     v.rotor_inertia = 1500.0;
     const auto fast = check_flight(states, v, CheckWind {"calm air", 0.0, 0.0});
     REQUIRE(fast.samples.back().rotor_speed > v.max_rotor_speed);
-    CHECK(refusals(fast).size() == 1);
+    CHECK(refusals(fast).empty());
+    CHECK(describe(fast, FlightCheckOptions {}).find("WARNING, reaches the 107 % power-off limit") != std::string::npos);
 }
 
 TEST_CASE("a vertical descent at v_h is refused for the vortex ring state", "[flight_checks]")

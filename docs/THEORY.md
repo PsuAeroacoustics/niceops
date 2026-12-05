@@ -3309,7 +3309,8 @@ $$E_{n} = \max\big(0,\ E_{n-1} - P_{e,n}\,\Delta t\big), \qquad \frac{\Omega}{\O
 
 with $I$ the main rotor's polar moment of inertia (`Main Rotor.inertia`): once power is needed again,
 the surplus pays for it before the engine does. A rotor speed past the power-off (autorotation) limit
-(`Main Rotor.maximum rotor speed`) refuses the procedure: with the engine at idle the rotor is in the
+(`Main Rotor.maximum rotor speed`) is warned of, not refused (the power reads low in descents; FIDELITY,
+"Operational checks"). The limit is the power-off one: with the engine at idle the rotor is in the
 power-off regime, and the 206L, 407 and UH-1 govern at the top of their power-on range, so a power-on
 limit would refuse any negative power at all. A steady deficit $P$ reaches it in
 

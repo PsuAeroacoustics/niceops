@@ -184,7 +184,12 @@ left of travel; converted at the `--units` seam). The equations are in
   - Transmission losses take |P|: a rotor driving the gearboxes backward loses to them as well, so
     negative power is absorbed slightly faster, not slower.
   - It checks the procedure as designed. A pilot holds rotor speed by raising collective, which
-    changes the path flown; that is why overspeed refuses rather than warns.
+    changes the path flown, so an overspeed was meant to refuse. It warns instead: replaying the 2017
+    test runs through `--track` (harness `flight/replay_checks.py`) refused 83 of 1658 flown runs for
+    overspeed with the attitude-fit drag, the power reading low by up to 0.25 of hover power at
+    60-95 kt. Doubling the drag removed most of them, but a factor is not a fix: the drag fit itself
+    is the suspect (FIDELITY, "Operational checks"). Restore the refusal only with a power model that
+    refuses no flown run.
   - The track is not written when a check refuses: a refused procedure must not reach a footprint.
 
 ## Trajectory class

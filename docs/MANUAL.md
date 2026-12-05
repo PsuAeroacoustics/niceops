@@ -1965,10 +1965,13 @@ refused:
   multiple of it, the stretches within `--vortex_ring_margin` (default 1.3) of it, the lowest and
   highest engine power as fractions of hover power and of `Vehicle.takeoff power`, the stretches at
   or below zero power, and the highest rotor speed.
-  - **Refused**, with no track written (exit 2): a procedure that enters the vortex ring state, or
-    whose negative power would drive the rotor past `Main Rotor.maximum rotor speed`, in any of the
-    winds checked. How long negative power may last is not fixed: it is the rotor's kinetic energy
-    to the limit over the power to be absorbed: under a second to a few seconds, depending on the rotor and the deficit.
+  - **Refused**, with no track written (exit 2): a procedure that enters the vortex ring state in any
+    of the winds checked.
+  - **Warned of**: negative power that would drive the rotor past `Main Rotor.maximum rotor speed`.
+    How long negative power may last is not fixed: it is the rotor's kinetic energy to the limit over
+    the power to be absorbed, under a second to a few seconds depending on the rotor and the deficit.
+    It does not refuse, because the power estimate reads low in descents at moderate speed
+    ([FIDELITY](FIDELITY.md#operational-checks)).
   - **Skipped**, and said so: the power without `Main Rotor.solidity` and `Vehicle.drag`, the rotor
     speed without `Main Rotor.inertia` and `Main Rotor.maximum rotor speed`, and the tail rotor
     without its radius, tip speed and solidity.

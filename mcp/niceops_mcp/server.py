@@ -190,10 +190,11 @@ def create_procedure(name: Annotated[str, Field(description="a short name for th
     speeds in calm air and course is a compass bearing.
 
     With a vehicle, the flight check runs in calm air and in a 10 kt tailwind on the final course:
-    a procedure that enters the vortex ring state, or whose negative engine power would overspeed
-    the rotor, is refused ("refused": true, no track). Steep or slow descents and hard
-    decelerations are what it catches; report its warnings (near the vortex ring state, power
-    near zero or near takeoff power) with the result.
+    a procedure that enters the vortex ring state is refused ("refused": true, no track). Report
+    its warnings with the result: near the vortex ring state, power near zero or near takeoff
+    power, and a WARNING that negative power would overspeed the rotor (not refused, because the
+    power estimate reads low in descents at moderate speed; treat it as a sign the descent or
+    deceleration is aggressive).
     """
     return runs.create_procedure(name, procedure, check_database, vehicle, units, check_options, end_at,
                                  flight_check, check_tailwind, check_winds)
