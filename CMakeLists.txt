@@ -830,6 +830,11 @@ foreach(aircraft AS350 Be206L3 EC130 RO-44 RO-66)
 endforeach()
 # A 12-degree descent at 110 kt into a 3 kt/s deceleration needs negative engine power for 35 s: B407's rotor
 # (950 kg m^2) reaches its 107 % power-off limit 4.4 s in, which is warned of (not refused) and the track written.
+# --wind reports each segment's airspeed and tail or headwind, and warns of a descent with a tailwind.
+add_test(NAME procedure_wind_report COMMAND niceops_procedure tests/data/procedure_approach.json -o integrated/procedure_wind.csv --wind 15kt,0 WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(procedure_wind_report PROPERTIES PASS_REGULAR_EXPRESSION "In a 15 kt wind from 000 deg.*segment 2, t = 20\\.2-39\\.6 s: ground speed 99-100 kt, airspeed 87-87 kt, 13 kt tail, crosswind up to 8 kt.*WARNING, descends at 6\\.0 deg over the ground with a 13 kt tailwind: 6\\.9 deg through the air.*segment 6, t = [0-9.]+-140\\.4 s: ground speed 0-0 kt, airspeed 15-15 kt")
+add_test(NAME procedure_fix_legs COMMAND niceops_procedure tests/data/procedure_fix_legs.json -o integrated/procedure_fix_legs.csv --wind 20kt,270 WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(procedure_fix_legs PROPERTIES PASS_REGULAR_EXPRESSION "segment 4, .*Wrote integrated/procedure_fix_legs\\.csv")
 add_test(NAME procedure_flight_check_warns_overspeed COMMAND niceops_procedure tests/data/procedure_overspeed.json -o integrated/procedure_overspeed.csv --flight_check --vehicle databases/B407.json WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(procedure_flight_check_warns_overspeed PROPERTIES PASS_REGULAR_EXPRESSION "WARNING, reaches the 107 % power-off limit at t = 14\\.4 s, 4\\.4 s after the surplus began.*Wrote integrated/procedure_overspeed\\.csv")
 # A database that records its whole vehicle at the root supplies it to a run given no -v

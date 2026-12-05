@@ -1931,8 +1931,10 @@ refused:
 | `level` | `duration_s` or `distance` |
 | `climb`, `descent` | `angle` (a descent's is taken downward) and `duration_s` or `until_alt` |
 | `speed` | `to_speed`, optional `rate` (default `limits.acceleration`) and `angle` (default level) |
-| `turn` | `bank` (signed, positive right, under 60°) and `turn`, the course change |
+| `turn` | `bank` (signed, positive right, under 60°), `turn`, the course change, and optional `angle` (signed, default level) |
 | `hover` | `duration_s`; it must start at rest |
+| `direct_to` | the fix's `lat` and `lon`, optional `alt` there (default level) and `bank`, the most it banks (default 20°) |
+| `track_to` | as `direct_to`; it flies the leg from the previous segment's fix, or from where it starts |
 
 - **The start** is a position, `alt` on the track's datum (what `niceops` takes
   `--ground_elevation` off), a ground speed and a compass course. An optional `ground_alt` (default
@@ -1943,7 +1945,16 @@ refused:
   default 0.5 m/s²), so a join puts no spike in the load factor. A climb overshoots its altitude
   by the leveling-off. A turn rolls in, holds and rolls out within itself, ending level-winged on
   the asked course to within a degree; one too short to reach full bank banks only as far as it
-  needs. A target altitude already passed, and any key the format does not know, are refused.
+  needs. A turn with an `angle` climbs or descends through it (negative descends), and the next
+  segment pulls out of that angle. A target altitude already passed, and any key the format does
+  not know, are refused.
+- **Legs to a fix** end where the fix is passed. `direct_to` turns toward the fix at once and flies
+  straight at it; `track_to` intercepts its leg (at 45° one turn radius off it) and follows it.
+  Each overflies its fix rather than turning short of it, so a sharp change of course at a fix
+  overshoots the next leg before it is captured. With an `alt`, the path angle is steered so that
+  the fix is reached at that altitude. A fix inside the turn circle, a leg too short to capture
+  (passed more than 30 m off), and an altitude the pull limit cannot reach (missed by more than
+  3 m) are refused, each with what to change.
 - **The end** is flown on to the next written step, so the last state is written.
 - **Calm air**: the heading is the course and the ground speed the airspeed. `step_s` (default
   0.2) is the spacing of the written states.
@@ -1956,6 +1967,13 @@ refused:
   niceops refuses it, and `--accept_vehicle_mismatch` maps the states anyway. The procedure is calm, so the database's speed reference makes
   no difference. How much of the footprint those states carry is what `--provenance_file`
   reports.
+- **`--wind SPEED,DIRECTION`** (for example `15kt,270`, the bearing it blows from, uniform) reports,
+  segment by segment, the ground speed, airspeed, tailwind or headwind along the ground track,
+  crosswind and crab, and warns of a descent steeper than 3° flown with more than 5 kt of tailwind,
+  giving its angle through the air: the same sink at a lower airspeed, nearer the vortex ring
+  state. The track is still flown over the ground as written, and the database still reads ground
+  speed. With `--flight_check` the wind is checked as well. Not with `--track`, which takes
+  `--check_wind`.
 - **`--flight_check --vehicle VEHICLE`** checks the flown states before the track is written: how
   close they come to the vortex ring state, the engine power they need and, where it goes negative,
   the rotor speed it drives with the engine unable to absorb it ([THEORY §12](THEORY.md#12-operational-checks-of-a-procedure)).

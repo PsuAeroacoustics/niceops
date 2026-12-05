@@ -888,7 +888,8 @@ def _last_position(track: Path) -> tuple[float, float]:
 def create_procedure(name: str, procedure: dict, check_database: str | None = None,
                      vehicle: str | None = None, units: str = "ft", check_options: dict | None = None,
                      end_at: dict | None = None, flight_check: bool | None = None,
-                     check_tailwind: str | None = None, check_winds: list[str] | None = None) -> dict:
+                     check_tailwind: str | None = None, check_winds: list[str] | None = None,
+                     wind: str | None = None) -> dict:
     """With end_at = {lat, lon}, the procedure is flown once, then its start is moved so that the
     track ends there: a horizontal translation of the whole flight, nothing else changed.
 
@@ -935,6 +936,8 @@ def create_procedure(name: str, procedure: dict, check_database: str | None = No
             argv += ["--check_tailwind", str(check_tailwind)]
         for w in check_winds or []:
             argv += ["--check_wind", str(w)]
+    if wind:
+        argv += ["--wind", str(wind)]
     proc = subprocess.run(argv, cwd=config.REPO, capture_output=True, text=True, timeout=120)
     text = proc.stdout + proc.stderr
     lines = [_TIMESTAMP.sub("", l) for l in text.splitlines() if l.strip()]

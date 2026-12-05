@@ -159,6 +159,18 @@ left of travel; converted at the `--units` seam). The equations are in
   previous turn's roll-out as its own (an S-turn ended 44° off), skipped a turn shorter than the
   full-bank roll-out, and left a final turn banked and short. The tests fly an S-turn, a 20° turn
   under the full-bank roll-out, a final turn and a left turn through north to within 1°.
+- **A turn's path angle is flown as a speed segment's**, and the turn rate stays g tan φ / V:
+  in a steady climbing or descending turn the cos γ of the horizontal speed and of the lift's
+  vertical share cancel.
+- **Fix legs steer, they do not plan.** Each step banks for the turn rate that closes the course
+  error in 4 s, at most the segment's bank, and aims the path angle at the fix's altitude over the
+  distance to go (along the leg for `track_to`), within ±0.5 rad, so the pull limit does the
+  smoothing and the retargeting removes the error a turn's arc adds. `track_to` intercepts at
+  atan(cross-track / R): with 2R the 90° course change at a fix left a 2 km leg 98 m off at its
+  end. Legs overfly (no fly-by anticipation): turning short would put the aircraft off the fix
+  the next leg starts from. A leg ends when the fix is behind (`direct_to`, within 2 V h) or its
+  square line is crossed (`track_to`); misses beyond 30 m, altitudes beyond 3 m and more than 1.5
+  circles are refused, not flown into a plausible track.
 - **At rest the path angle and bank are zero**, so a descending deceleration to rest can hover.
 - **Time counts internal steps** (`t = n h`, h dividing `step_s` exactly), so the written states are
   evenly spaced and niceops keeps them rather than resampling.

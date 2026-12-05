@@ -158,7 +158,8 @@ def test_grid_fit_grows_until_the_contour_closes():
     lv = results.read_levels(config.REPO / r["outputs"]["sel"])
     assert results.level_stats(lv, [65])["max_level_on_grid_edge_db"] < 65
     # superseded rounds are removed; only the final run and no probe remain
-    assert not (config.RUNS / g["rounds"][0]["run_id"].split(" ")[0]).exists() or g["rounds"][0]["run_id"] == r["run_id"]
+    first = g["rounds"][0]["run_id"].split(" ")[0]
+    assert not (config.RUNS / first).exists() or first == r["run_id"]  # two rounds in one second share an id
     capped = runs.run_analysis("fit-capped", tracks=[track], options={"humidity": 70, "gridstep": 800, "origin": list(ARP)},
                                grid_fit={"contour_db": 40, "margin_ft": 1000, "max_rounds": 2, "max_observers": 400}, **COMMON)
     assert capped["grid_fit"]["closed"] is False and "lower bounds" in capped["grid_fit"]["meaning"]

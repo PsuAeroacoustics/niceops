@@ -1,4 +1,5 @@
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/catch_approx.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <cmath>
@@ -7,6 +8,7 @@
 #include <fstream>
 #include <string>
 
+#include "geodetic.hpp"
 #include "procedure.hpp"
 #include "trajectory.hpp"
 
@@ -221,4 +223,78 @@ TEST_CASE("a descending deceleration to rest can hover", "[procedure]")
     const auto states = fly(p);
     CHECK(states.back().up == 0.0);
     CHECK(states.back().east == 0.0);
+}
+
+TEST_CASE("a descending turn holds its path angle and still ends on its course", "[procedure]")
+{
+    // A 6 degree descent through a 90 degree right turn at 60 kt: the sink is V sin(gamma) once the pull
+    // has reached the angle, the turn ends level-winged on its course, and the level segment after it
+    // pulls out.
+    ProcedureSegment level;
+    level.duration = 10.0;
+    auto p = start_at(60.0, 0.0, 1500.0);
+    auto turn = turn_of(20.0, 90.0);
+    turn.path_angle = -6.0 * deg_to_rad;
+    p.segments = {level, turn, level};
+    const auto states = fly(p);
+    CHECK(std::fabs(final_heading_change(p) - 90.0) < 1.0);
+    double steepest = 0.0;
+    for (const auto& s : states)
+        steepest = std::min(steepest, s.up);
+    CHECK(steepest == Catch::Approx(-60.0 * knot * std::sin(6.0 * deg_to_rad)).epsilon(1e-9));
+    CHECK(states.back().up == Catch::Approx(0.0).margin(1e-9));
+    CHECK(states.back().altitude < 1500.0 * ft2m - 30.0);
+    // Read from JSON, signed; a level turn is unchanged.
+    const auto json = write_text("niceops_procedure_descending_turn.json",
+            R"({"start": {"lat": 39.8, "lon": -74.4, "alt_ft": 1500, "speed_kt": 60, "course_deg": 0},
+                "segments": [{"type": "turn", "bank_deg": 20, "turn_deg": 90, "angle_deg": -6}]})");
+    CHECK(read_procedure(json).segments.front().path_angle == Catch::Approx(-6.0 * deg_to_rad));
+    std::filesystem::remove(json);
+}
+
+TEST_CASE("legs to a fix pass over it at its altitude, and refuse one they cannot reach", "[procedure]")
+{
+    const auto distance_to = [](const std::vector<ProcedureState>& states, double lat, double lon) {
+        const LocalFrame frame(Geodetic {lat, lon, 0.0});
+        double closest = 1e30;
+        for (const auto& s : states)
+        {
+            const Vec3 r = frame.to_local(s.position);
+            closest = std::min(closest, std::hypot(r.x, r.y));
+        }
+        return closest;
+    };
+    // North at 80 kt, then direct to a fix to the northeast, descending to 1000 ft there, then a track leg
+    // to the southeast (from that fix) down to 700 ft, then a level leg to the southwest.
+    const auto path = write_text("niceops_procedure_fixes.json",
+            R"({"start": {"lat": 40.95, "lon": -72.25, "alt_ft": 1500, "speed_kt": 80, "course_deg": 0},
+                "segments": [{"type": "level", "duration_s": 10},
+                             {"type": "direct_to", "lat": 40.96, "lon": -72.23, "alt_ft": 1000},
+                             {"type": "track_to", "lat": 40.94, "lon": -72.21, "alt_ft": 700, "bank_deg": 25},
+                             {"type": "track_to", "lat": 40.93, "lon": -72.23}]})");
+    const auto p = read_procedure(path);
+    REQUIRE(p.segments[1].kind == ProcedureSegment::Kind::direct_to);
+    CHECK(p.segments[1].bank == Catch::Approx(20.0 * deg_to_rad)); // the default
+    const auto states = fly(p);
+    CHECK(distance_to(states, 40.96, -72.23) < 2.0);
+    CHECK(distance_to(states, 40.94, -72.21) < 2.0);
+    CHECK(distance_to(states, 40.93, -72.23) < 30.0);
+    CHECK(std::fabs(states.back().altitude - 700.0 * ft2m) < 3.0);
+    // A fix inside the turn circle (abeam, 100 m to the right at 80 kt and 20 degrees: radius 470 m) is circled.
+    const auto inside = write_text("niceops_procedure_inside.json",
+            R"({"start": {"lat": 40.95, "lon": -72.25, "alt_ft": 1500, "speed_kt": 80, "course_deg": 0},
+                "segments": [{"type": "direct_to", "lat": 40.95, "lon": -72.2488}]})");
+    REQUIRE_THROWS_WITH(fly(read_procedure(inside)), Catch::Matchers::ContainsSubstring("the fix is inside the turn"));
+    // A track leg too short to intercept from a reversal.
+    const auto short_leg = write_text("niceops_procedure_short_leg.json",
+            R"({"start": {"lat": 40.95, "lon": -72.25, "alt_ft": 1500, "speed_kt": 80, "course_deg": 0},
+                "segments": [{"type": "track_to", "lat": 40.951, "lon": -72.26}]})");
+    REQUIRE_THROWS_WITH(fly(read_procedure(short_leg)), Catch::Matchers::ContainsSubstring("off the leg"));
+    // A fix needs both coordinates.
+    const auto no_lon = write_text("niceops_procedure_no_lon.json",
+            R"({"start": {"lat": 40.95, "lon": -72.25, "alt_ft": 1500, "speed_kt": 80, "course_deg": 0},
+                "segments": [{"type": "direct_to", "lat": 40.96}]})");
+    REQUIRE_THROWS_WITH(read_procedure(no_lon), Catch::Matchers::ContainsSubstring("needs the fix's lon"));
+    for (const auto& f : {path, inside, short_leg, no_lon})
+        std::filesystem::remove(f);
 }

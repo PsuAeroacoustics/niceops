@@ -2,7 +2,7 @@
 
 // Flight procedures flown into tracks (niceops_procedure): a start state and a
 // list of segments -- level, climb or descent at a path angle, a change of
-// speed, a coordinated turn, a hover -- integrated into a WGS84 track with
+// speed, a coordinated turn, a hover, a leg to a fix -- integrated into a WGS84 track with
 // velocity and heading columns, which niceops reads as it is.  Sparse
 // waypoints make the load factor an artifact of the interpolant (FIDELITY,
 // "Trajectory smoothing"); a flown procedure carries its own.
@@ -12,6 +12,7 @@
 // acceleration, so joining segments puts no spike in the load factor.  Calm
 // air: the heading is the course, and the ground speed the airspeed.
 
+#include <cstddef>
 #include <limits>
 #include <string>
 #include <vector>
@@ -30,6 +31,8 @@ struct ProcedureSegment
         speed,  // accelerate or decelerate to target_speed
         turn,   // coordinated, at bank, through turn
         hover,  // stationary for duration
+        direct_to, // turn toward fix and fly straight to it
+        track_to,  // intercept and fly the leg to fix from the previous fix (or the segment's start)
     };
     Kind kind = Kind::level;
     double duration = std::numeric_limits<double>::quiet_NaN();       // s
@@ -40,6 +43,8 @@ struct ProcedureSegment
     double acceleration = std::numeric_limits<double>::quiet_NaN();   // m/s^2, magnitude
     double bank = std::numeric_limits<double>::quiet_NaN();           // rad, positive turns right
     double turn = std::numeric_limits<double>::quiet_NaN();           // rad, magnitude
+    Geodetic fix {0.0, 0.0, 0.0};                                     // direct_to, track_to
+    double fix_altitude = std::numeric_limits<double>::quiet_NaN();   // m, at the fix; NaN holds level
 };
 
 struct Procedure
@@ -68,6 +73,7 @@ struct ProcedureState
     double altitude = 0.0;       // m, the track's datum
     double east = 0.0, north = 0.0, up = 0.0; // velocity, m/s
     double heading = 0.0;        // deg, compass
+    std::size_t segment = 0;     // the segment flying it, from 1; 0 at the start and in a track read back
 };
 
 // Reads a procedure (JSON, see the manual's Companion tools).  Every length
@@ -78,8 +84,8 @@ Procedure read_procedure(const std::string& path);
 
 // Flies the procedure, returning a state every `step` seconds.  Throws
 // input_error for a segment that cannot be flown (a hover not at rest, a turn
-// at no speed, a climb that never reaches its altitude, a segment that takes
-// the aircraft below the ground).
+// at no speed, a climb that never reaches its altitude, a fix inside the turn
+// circle or missed, a segment that takes the aircraft below the ground).
 std::vector<ProcedureState> fly(const Procedure& procedure);
 
 // Writes the WGS84 track niceops reads: time, lat, lon, alt, vE, vN, vUp,

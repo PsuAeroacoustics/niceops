@@ -1,0 +1,6 @@
+{"start": {"lat": 40.95, "lon": -72.25, "alt_ft": 1500, "speed_kt": 80, "course_deg": 0},
+ "segments": [
+   {"type": "level", "duration_s": 10},
+   {"type": "direct_to", "lat": 40.96, "lon": -72.23, "alt_ft": 1000},
+   {"type": "track_to", "lat": 40.94, "lon": -72.21, "alt_ft": 700, "bank_deg": 25},
+   {"type": "track_to", "lat": 40.93, "lon": -72.23}]}

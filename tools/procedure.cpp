@@ -150,6 +150,85 @@ std::vector<CheckWind> check_winds(const std::vector<ProcedureState>& states, co
     return result;
 }
 
+// --wind: the procedure is flown over the ground, so a uniform wind changes the airspeed and heading
+// each segment needs, not the track.  Reports each segment's ground speed, airspeed, tailwind (along
+// the ground track, negative a headwind), crosswind and crab, and warns of a descent flown with a
+// tailwind, which steepens the descent through the air at the same sink rate.
+void report_wind(const std::vector<ProcedureState>& states, const SurfaceWind& wind)
+{
+    const double toward = (wind.direction + 180.0) * deg_to_rad;
+    const double we = wind.speed * std::sin(toward), wn = wind.speed * std::cos(toward);
+    std::printf("In a %.0f kt wind from %03.0f deg (uniform; the track is flown over the ground as written):\n",
+            wind.speed / knot, wind.direction);
+    std::size_t k = 0;
+    while (k < states.size())
+    {
+        // The start state is the first segment's.
+        const auto segment_of = [](const ProcedureState& s) { return std::max<std::size_t>(s.segment, 1); };
+        const std::size_t segment = segment_of(states[k]);
+        double gs_lo = 1e30, gs_hi = -1e30, as_lo = 1e30, as_hi = -1e30;
+        double tail_lo = 1e30, tail_hi = -1e30, cross_max = 0.0, crab_max = 0.0;
+        double steepest_ground = 0.0, steepest_air = 0.0, tail_at_steepest = 0.0, air_at_steepest = 0.0;
+        const double t0 = states[k].t;
+        double t1 = t0;
+        for (; k < states.size() && segment_of(states[k]) == segment; k++)
+        {
+            const auto& s = states[k];
+            t1 = s.t;
+            const double gs = std::hypot(s.east, s.north);
+            const double ae = s.east - we, an = s.north - wn;
+            const double as = std::hypot(ae, an);
+            gs_lo = std::min(gs_lo, gs);
+            gs_hi = std::max(gs_hi, gs);
+            as_lo = std::min(as_lo, as);
+            as_hi = std::max(as_hi, as);
+            if (gs > 1.0)
+            {
+                // Along and across the ground track, the crosswind positive from the left.
+                const double tail = (we * s.east + wn * s.north) / gs;
+                const double cross = (we * s.north - wn * s.east) / gs;
+                tail_lo = std::min(tail_lo, tail);
+                tail_hi = std::max(tail_hi, tail);
+                cross_max = std::max(cross_max, std::fabs(cross));
+                // Crab means something only while flying: slow over the ground, the nose goes into the wind.
+                if (gs > 10.0 * knot && as > 10.0 * knot)
+                    crab_max = std::max(crab_max,
+                            std::fabs(std::remainder(std::atan2(ae, an) - std::atan2(s.east, s.north), 2.0 * pi)));
+                const double ground_angle = std::atan2(-s.up, gs), air_angle = std::atan2(-s.up, as);
+                if (s.up < 0.0 && ground_angle > steepest_ground)
+                {
+                    steepest_ground = ground_angle;
+                    steepest_air = air_angle;
+                    tail_at_steepest = tail;
+                    air_at_steepest = as;
+                }
+            }
+        }
+        std::printf("  segment %zu, t = %.1f-%.1f s: ground speed %.0f-%.0f kt, airspeed %.0f-%.0f kt", segment, t0, t1, gs_lo / knot, gs_hi / knot,
+                as_lo / knot, as_hi / knot);
+        if (tail_hi >= tail_lo)
+        {
+            const auto component = [](double v) {
+                char text[48];
+                std::snprintf(text, sizeof text, "%.0f kt %s", std::fabs(v) / knot, v >= 0.0 ? "tail" : "head");
+                return std::string(text);
+            };
+            const bool one = std::fabs(tail_hi - tail_lo) < 0.5 * knot;
+            std::printf(", %s%s%s, crosswind up to %.0f kt, crab up to %.0f deg", component(tail_lo).c_str(),
+                    one ? "" : " to ", one ? "" : component(tail_hi).c_str(), cross_max / knot, crab_max * rad_to_deg);
+        }
+        std::printf("\n");
+        // A descent with a tailwind: the same sink at a lower airspeed is a steeper descent through the air,
+        // nearer the vortex ring state.  Pilots fly approaches into the wind where they can.
+        if (steepest_ground > 3.0 * deg_to_rad && tail_at_steepest > 5.0 * knot)
+            std::printf("    WARNING, descends at %.1f deg over the ground with a %.0f kt tailwind: %.1f deg through the "
+                        "air at %.0f kt airspeed. An into-wind or shallower descent is usual; --flight_check measures "
+                        "the vortex ring margin in this wind.\n",
+                    steepest_ground * rad_to_deg, tail_at_steepest / knot, steepest_air * rad_to_deg,
+                    air_at_steepest / knot);
+    }
+}
+
 } // namespace
 
 int main(int argc, char* argv[])
@@ -196,6 +275,11 @@ int main(int argc, char* argv[])
     auto* tailwind_option = app.add_option("--check_tailwind", check_tailwind,
             "For --flight_check: a tailwind on the final course, SPEED (default 10kt; 0kt checks calm air "
             "and the --check_wind winds only).");
+    std::string wind_text;
+    app.add_option("--wind", wind_text,
+            "SPEED,DIRECTION: a uniform wind (e.g. 15kt,270, the bearing it blows from). Reports each segment's "
+            "airspeed, tailwind or headwind and crosswind, warns of a descent with a tailwind, and adds the wind "
+            "to --flight_check's. The track is flown over the ground as written either way.");
     app.add_option("--vortex_ring_margin", flight_options.vortex_ring_margin,
             "For --flight_check: report states within this multiple of Johnson's vortex-ring boundary "
             "(default 1.3; 1 is the boundary).")
@@ -210,9 +294,16 @@ int main(int argc, char* argv[])
             input_error("Give a procedure and -o OUTPUT, or --track TRACK with --flight_check.");
         if (!track_input.empty() && (!flight_check || !check_database.empty()))
             input_error("--track is checked with --flight_check only (not --check, which reads a written track).");
+        if (!track_input.empty() && !wind_text.empty())
+            input_error("--wind reports a procedure's segments; check a track in a wind with --check_wind.");
         const auto states = track_input.empty() ? fly(read_procedure(input)) : read_procedure_track(track_input);
+        if (!wind_text.empty())
+        {
+            report_wind(states, parse_surface_wind(wind_text, meters));
+            check_wind.push_back(wind_text);
+        }
         const LengthUnit unit = unit_name == "m" ? meters : feet;
-        if (!flight_check && (!check_wind.empty() || tailwind_option->count() > 0))
+        if (!flight_check && (check_wind.size() > (wind_text.empty() ? 0U : 1U) || tailwind_option->count() > 0))
             input_error("--check_wind and --check_tailwind shape --flight_check, which is not given.");
         if (flight_check)
         {

@@ -166,7 +166,8 @@ def create_procedure(name: Annotated[str, Field(description="a short name for th
                      end_at: Annotated[dict[str, float] | None, Field(description="{lat, lon}: move the start so that the flight ends here (a horizontal translation)")] = None,
                      flight_check: Annotated[bool | None, Field(description="check the vortex ring state, engine power and rotor overspeed (default: on when a vehicle is given)")] = None,
                      check_tailwind: Annotated[str | None, Field(description="tailwind on the final course for the flight check, e.g. '10kt' (the default) or '0kt'")] = None,
-                     check_winds: Annotated[list[str] | None, Field(description="other winds for the flight check, each 'SPEED,DIRECTION' (e.g. '15kt,270', the bearing it blows from)")] = None) -> dict:
+                     check_winds: Annotated[list[str] | None, Field(description="other winds for the flight check, each 'SPEED,DIRECTION' (e.g. '15kt,270', the bearing it blows from)")] = None,
+                     wind: Annotated[str | None, Field(description="'SPEED,DIRECTION' (e.g. '15kt,270'): report each segment's airspeed, ground speed, tailwind or headwind and crosswind, warn of a descent with a tailwind, and add it to the flight check. The track is still flown over the ground")] = None) -> dict:
     """Fly a procedure into a WGS84 track with niceops_procedure, and optionally check it against
     a database. Returns the tool's output verbatim, the track's path and a summary of it.
 
@@ -181,13 +182,18 @@ def create_procedure(name: Annotated[str, Field(description="a short name for th
          {"type": "climb", "angle_deg": 8, "until_alt_ft": 2500},
          {"type": "speed", "to_speed_kt": 40, "rate_kt_per_s": 1.5, "angle_deg": -3},
          {"type": "turn", "bank_deg": -15, "turn_deg": 30},     # bank signed, positive right
+         {"type": "turn", "bank_deg": 20, "turn_deg": 90, "angle_deg": -6},  # a descending turn
+         {"type": "direct_to", "lat": 40.96, "lon": -72.23, "alt_ft": 800},  # turn to a fix, fly at it
+         {"type": "track_to", "lat": 40.94, "lon": -72.21, "bank_deg": 25},  # the leg from the last fix
          {"type": "hover", "duration_s": 15}],                  # must start at rest
        "limits": {"pull_g": 0.1, "roll_rate_deg_per_s": 10, "acceleration_mps2": 0.5},
        "step_s": 0.2}
 
     start.alt is on the track's datum (what niceops takes --ground_elevation off); ground_alt is
     the ground on that datum (default 0), below which a segment is refused. Speeds are ground
-    speeds in calm air and course is a compass bearing.
+    speeds in calm air and course is a compass bearing. Fix legs overfly their fix; alt (optional)
+    is the altitude at the fix, bank (default 20) the most they bank. A fix inside the turn circle,
+    a track leg too short to capture, or an altitude too steep to reach is refused.
 
     With a vehicle, the flight check runs in calm air and in a 10 kt tailwind on the final course:
     a procedure that enters the vortex ring state is refused ("refused": true, no track). Report
@@ -197,7 +203,7 @@ def create_procedure(name: Annotated[str, Field(description="a short name for th
     deceleration is aggressive).
     """
     return runs.create_procedure(name, procedure, check_database, vehicle, units, check_options, end_at,
-                                 flight_check, check_tailwind, check_winds)
+                                 flight_check, check_tailwind, check_winds, wind)
 
 
 @mcp.tool()
