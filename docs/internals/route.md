@@ -48,12 +48,57 @@ ranking are in [THEORY §12.2](../THEORY.md#122-margins-for-a-route-search).
 - **The final approach fix's altitude is set by the path angle and the final length**, not searched:
   the hover height plus the final length times tan γ. The intercept fix's altitude is searched from
   there up.
-- **CMA-ES is written here**, with Jacobi's method for the covariance's eigenvectors (a route has
+- **CMA-ES is written here** (and the other optimizers, `route_search`), with Jacobi's method for the covariance's eigenvectors (a route has
   fewer than 30 coordinates), so the tool adds no dependency. It is seeded, so a search repeats.
 - **Restarts start from each side of the line**, the free fixes' cross-track coordinates at
   (r + ½)/R, so the restarts explore distinct lateral options.
 - **niceops's stdout** (its per-trajectory physics line) and its log are quieted after the
   baseline's evaluation, which is made at the run's own log level so its warnings are seen once.
+
+## Optimizers
+
+`src/route_search.{hpp,cpp}`: every method behind `RouteOptimizer` (ask, tell, converged), driven by
+the tool to `evaluations`, restarting where it converges. CMA-ES stays the default, and its path is
+byte for byte the one before the interface (each restart runs `generations` or until its step falls
+under 1e-3). `history.csv` gives each run's anytime curve.
+
+Benchmark on KJPX brief 1 (S-76D, 1,060 Census blocks, 11 coordinates), five seeds per method, one run
+at a time at 8 threads. "Gap" is the final best's energy mean above the quietest feasible route any
+run found (61.70 dB, -3.14 dB from the Volpe-style baseline):
+
+| Method | Budget | Median gap | Range of gaps | Runs within 0.25 dB | Wall time | Feasible share |
+| --- | --- | --- | --- | --- | --- | --- |
+| CMA-ES (default) | 1,920 | 0.57 dB | 0.39-0.60 | 0 of 5 | 256 s | 0.56 |
+| CMA-ES, clipped point told, no penalty | 1,920 | 0.46 dB | 0.30-0.60 | 0 of 5 | 262 s | 0.56 |
+| CMA-ES on 80 %, then MADS (`cmaes_mads`) | 1,920 | 0.39 dB | 0.00-0.52 | 1 of 5 | 250 s | 0.52 |
+| MADS | 1,920 | 0.24 dB | 0.01-0.59 | 3 of 5 (median 112 s) | 251 s | 0.51 |
+| Differential evolution | 1,920 | 0.57 dB | 0.55-0.94 | 0 of 5 | 206 s | 0.42 |
+| Bayesian optimization | 800 | 0.78 dB | 0.39-2.20 | 0 of 5 | 60 s | 0.08 |
+| Random | 1,920 | 1.76 dB | 1.48-1.91 | 0 of 5 | 65 s | 0.07 |
+
+- **Every method but random finds the same family of routes** (the fix north of the line near
+  1,700-2,900 ft, about 3,500 ft to the intercept, an 11-12 deg final at 74-80 kt). The differences
+  are in how closely they settle against the bounds and the limits.
+- **The best routes lie on three bounds**: the approach speed's top (80 kt), the intercept altitude's
+  (3,500 ft) and the deceleration's (1.5 kt/s), and on the time limit. MADS evaluates points on a
+  bound exactly; CMA-ES's clipped candidates pay a penalty that keeps them off it, and differential
+  evolution's repair only halves the way to it. Telling CMA-ES the clipped point with no penalty
+  closes about a fifth of its gap to MADS: the bounds are part of the difference, not all of it.
+- **Five seeds do not separate MADS from repaired CMA-ES**: their gaps interleave (rank-sum p 0.42;
+  0.15 against the default CMA-ES).
+- **The MADS polish always pays, but not for the CMA-ES it displaces.** In `cmaes_mads` the polish
+  lowered every seed's best, by 0.22 to 0.55 dB; but CMA-ES cut to 32 generations a restart ended
+  0.1-0.3 dB worse than at 40, so the net is 0.18 dB of median gain over CMA-ES, and MADS from the
+  start is as good or better (rank-sum p 1.0 between them; 0.10 against CMA-ES). The polish is what
+  reaches the bounds and the limits; MADS alone polishes from its first steps. MADS is the better median and best, and the wider spread.
+- **Bayesian optimization spends few seconds and few feasible points**: 92 % of its candidates
+  failed a check (prescreened or flown, so cheap), its model never learned the narrow feasible
+  region well, and its seeds ranged over 1.8 dB. Its own cost (two Gaussian processes of up to 300
+  points, refitted every tenth) stayed under the evaluations'.
+- **Seconds per evaluation follow the feasible share**: an infeasible candidate costs milliseconds, a
+  scored one about 0.25 s.
+
+The data and scripts are in the MCP prototype's scenario (`mcp/scenarios/east-hampton/route/benchmark`).
 
 ## Rejected
 
@@ -78,6 +123,9 @@ ranking are in [THEORY §12.2](../THEORY.md#122-margins-for-a-route-search).
   holding its path angle; the vortex-ring margin before flying (a steep final in a tailwind) and
   after (a flown descent the flight check refuses); a no-overflight area; allowed fixes; the scores;
   CMA-ES on a quadratic in the cube; `route_distance`.
+- `[route]` for the optimizers: each on an 11-coordinate quadratic with one minimum on a bound; each
+  but random on the feasible side of a linear constraint, at its constrained minimum; the Gaussian
+  process interpolating its data and widening away from it; the reader's `method` and `evaluations`.
 - `[run_library]`: the evaluator against a plain run.
 - `route_end_to_end` (`tests/check_route.cmake`): a short search, then the finalist re-flown and
   rescored, byte for byte.

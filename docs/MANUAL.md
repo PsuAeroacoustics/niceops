@@ -2046,7 +2046,7 @@ procedure; files are found beside the problem file):
 | `metric` | `kind`: `energy_mean` (the weighted energy mean, people-weighted for a population), `above` (the weight at or above `threshold_db`), `max` (the loudest point) or `energy_sum`; `level`: `sel` (default) or `lamax` |
 | `observers` | the points: a CSV with a header naming `name`, `lat`, `lon` and `weight` (or `population`) |
 | `baseline` | a procedure to compare against (optional): scored and reported, and the reference for `max_added_time` |
-| `search` | `seed`, `population` (per generation, default 16), `generations` (default 40), `restarts` (default 3), `finalists` (default 4), `separation` (default 500 m) |
+| `search` | `method` (`cmaes`, the default; `mads`, `cmaes_mads`, `de`, `bo` or `random`), `evaluations` (the budget; default restarts x generations x population, 1,920), `seed`, `population` (per generation, default 16), `generations` (per restart, CMA-ES, default 40), `restarts` (default 3), `finalists` (default 4), `separation` (default 500 m) |
 
 **Constraints.** A candidate is kept only if all of these hold:
 - the flight checks pass in calm air, in the tailwind on the final course and in each `check_winds`
@@ -2061,10 +2061,22 @@ each fix, the steady vortex ring state on each leg and on the final approach (ca
 path angle and descent rate limits, and the braking fitting the final approach. The search ranks the
 infeasible ones by how far they miss, so it is drawn toward the feasible region.
 
-**The search** is an evolution strategy, restarted from each side of the straight line, with each
-generation scored in one niceops setup. The finalists are the best feasible candidates that differ
-by at least `separation`, as the mean of their tracks' horizontal and vertical separation along the
-way.
+**The search** is an evolution strategy (CMA-ES) by default, restarted from each side of the straight
+line, all candidates scored in one niceops setup, until `evaluations` are spent. The other methods
+take the same budget:
+- `mads`, a direct search that polls around the best route so far. It settles routes that press
+  against a range's end or a limit more closely than CMA-ES, and found the quietest routes on the
+  study it was compared on, but varied more between seeds.
+- `cmaes_mads`, CMA-ES on most of the budget and MADS polishing its best route with the rest:
+  better than CMA-ES alone, not better than MADS.
+- `de`, differential evolution: robust, slower to close in.
+- `bo`, Bayesian optimization: models the noise and the margins, and spends few evaluations, but
+  most of the ones it spends are infeasible; for a budget of a few hundred.
+- `random`, uniform: only as a reference.
+
+Whatever the method, run two or three seeds and keep the best: the seeds' best routes can differ by
+tenths of a decibel ([internals](internals/route.md#optimizers)). The finalists are the best feasible candidates that differ by at least
+`separation`, as the mean of their tracks' horizontal and vertical separation along the way.
 
 **Output**, in the `-o` folder:
 - `report.json`: the baseline's and each finalist's scores under every metric, time, distance,
@@ -2073,6 +2085,8 @@ way.
 - `route_<n>.json`, `route_<n>.csv`, `route_<n>_points.csv` and `route_<n>_LAE.csv` (or `_LAmax.csv`):
   each finalist's procedure, track, levels at the points and levels as niceops writes them.
 - `baseline.*`: the same for the baseline.
+- `history.csv`: every candidate evaluated, in order: the seconds since the search began, the restart,
+  the rank key, whether it was feasible, its objective and energy mean, and the best so far.
 
 **Limits.**
 - The search finds good routes, not the best one. Rerun with other seeds, more restarts or more

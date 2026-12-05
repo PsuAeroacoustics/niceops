@@ -36,6 +36,7 @@
 #include "niceops.hpp"
 #include "procedure.hpp"
 #include "route.hpp"
+#include "route_search.hpp"
 #include "util/constants.hpp"
 #include "util/logger.hpp"
 #include "util/paths.hpp"
@@ -62,6 +63,26 @@ struct Candidate
     bool feasible = false;
     double key = 0.0;
 };
+
+const char* method_name(RouteSearch::Method m)
+{
+    switch (m)
+    {
+    case RouteSearch::Method::cmaes:
+        return "cmaes";
+    case RouteSearch::Method::random:
+        return "random";
+    case RouteSearch::Method::de:
+        return "de";
+    case RouteSearch::Method::mads:
+        return "mads";
+    case RouteSearch::Method::bo:
+        return "bo";
+    case RouteSearch::Method::cmaes_mads:
+        return "cmaes_mads";
+    }
+    return "?";
+}
 
 std::string value_after(const std::vector<std::string>& args, std::initializer_list<const char*> names)
 {
@@ -284,6 +305,15 @@ int main(int argc, char* argv[])
         nlohmann::json report;
         std::size_t evaluated = 0, screened = 0, unflyable = 0, infeasible = 0, scored = 0;
         std::vector<Candidate> archive;
+        struct Evaluation
+        {
+            double seconds;
+            std::size_t restart;
+            double key;
+            bool feasible;
+            double objective, energy_mean, best;
+        };
+        std::vector<Evaluation> history;
         std::map<std::string, std::size_t> rejected_by; // the constraint furthest from met, per rejected candidate
         int status = 0;
 
@@ -396,36 +426,58 @@ int main(int argc, char* argv[])
             };
 
             const auto& s = problem.search;
-            for (std::size_t r = 0; r < s.restarts; r++)
+            const std::size_t budget = route_budget(problem);
+            std::size_t restart = 0, generation = 0, asks = 0;
+            auto optimizer = make_route_optimizer(problem, n, restart);
+            double best = std::numeric_limits<double>::infinity();
+            while (evaluated < budget)
             {
-                // Each restart starts its fixes on its own side of the line.
-                std::vector<double> mean(n, 0.5);
-                for (std::size_t k = 0; k < problem.fixes; k++)
-                    mean[4 * k + 1] = (static_cast<double>(r) + 0.5) / static_cast<double>(s.restarts);
-                RouteCmaes cmaes(n, mean, 0.25, s.population, s.seed + static_cast<std::uint32_t>(r));
-                double best = std::numeric_limits<double>::infinity();
-                for (std::size_t g = 0; g < s.generations; g++)
+                auto asked = optimizer->ask();
+                const bool last = evaluated + asked.size() >= budget;
+                if (evaluated + asked.size() > budget)
+                    asked.resize(budget - evaluated);
+                std::vector<RouteOutcome> outcomes;
+                std::size_t ok = 0;
+                for (const auto& x : asked)
                 {
-                    const auto asked = cmaes.ask();
-                    std::vector<double> keys;
-                    std::size_t ok = 0;
-                    for (const auto& x : asked)
+                    auto c = evaluate(x);
+                    RouteOutcome o;
+                    o.key = c.key;
+                    o.feasible = c.feasible;
+                    o.objective = c.feasible ? c.score.objective : 0.0;
+                    o.margin = std::numeric_limits<double>::quiet_NaN();
+                    for (const auto& m : c.margins)
+                        if (!std::isnan(m.value))
+                            o.margin = std::isnan(o.margin) ? m.value / m.scale : std::min(o.margin, m.value / m.scale);
+                    outcomes.push_back(o);
+                    if (c.feasible)
+                        best = std::min(best, c.score.objective);
+                    history.push_back({std::chrono::duration<double>(std::chrono::steady_clock::now() - start_time).count(),
+                            restart, c.key, c.feasible, c.feasible ? c.score.objective : std::nan(""),
+                            c.feasible ? c.score.energy_mean : std::nan(""), best});
+                    if (c.feasible)
                     {
-                        auto c = evaluate(x);
-                        keys.push_back(c.key);
-                        if (c.feasible)
-                        {
-                            ok++;
-                            best = std::min(best, c.score.objective);
-                            archive.push_back(std::move(c));
-                        }
+                        ok++;
+                        archive.push_back(std::move(c));
                     }
-                    cmaes.tell(asked, keys);
+                }
+                asks++;
+                generation++;
+                if (asked.size() > 1 || asks % 20 == 0 || last)
+                {
                     const double elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - start_time).count();
-                    std::fprintf(stderr, "restart %zu/%zu, generation %zu/%zu: %zu of %zu feasible, best %.3f, step %.3f, %.0f s\n",
-                            r + 1, s.restarts, g + 1, s.generations, ok, asked.size(), best, cmaes.sigma(), elapsed);
-                    if (cmaes.sigma() < 1e-3)
-                        break;
+                    std::fprintf(stderr, "restart %zu, generation %zu: %zu of %zu feasible, best %.3f, %s, %zu of %zu evaluated, %.0f s\n",
+                            restart + 1, generation, ok, asked.size(), best, optimizer->state().c_str(), evaluated, budget,
+                            elapsed);
+                }
+                if (last)
+                    break;
+                optimizer->tell(asked, outcomes);
+                if (optimizer->converged())
+                {
+                    restart++;
+                    generation = 0;
+                    optimizer = make_route_optimizer(problem, n, restart);
                 }
             }
             Logger::instance().set_level(saved);
@@ -484,6 +536,19 @@ int main(int argc, char* argv[])
                     {"unflyable", unflyable}, {"infeasible_when_flown", infeasible}, {"scored", scored},
                     {"rejected_by", rejected_by}};
             report["seconds"] = std::chrono::duration<double>(std::chrono::steady_clock::now() - start_time).count();
+            report["search"] = {{"method", method_name(s.method)}, {"seed", s.seed}, {"evaluations", budget},
+                    {"restarts_used", restart + 1}};
+            {
+                std::ofstream h(out / "history.csv");
+                h.precision(10);
+                h << "evaluation,seconds,restart,key,feasible,objective,energy_mean_db,best_objective\n";
+                for (std::size_t i = 0; i < history.size(); i++)
+                {
+                    const auto& e = history[i];
+                    h << i + 1 << ',' << e.seconds << ',' << e.restart + 1 << ',' << e.key << ',' << (e.feasible ? 1 : 0)
+                      << ',' << e.objective << ',' << e.energy_mean << ',' << e.best << '\n';
+                }
+            }
             if (finalists.empty())
             {
                 warn("No feasible route found among ", evaluated, " candidates (", screened, " screened out, ", unflyable,

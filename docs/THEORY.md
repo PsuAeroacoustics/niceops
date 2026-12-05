@@ -3421,6 +3421,30 @@ the search ranks by; the report gives the exact ones.
 the cube and its key raised by $10^2$ (feasible) or $10^3$ (infeasible) times the squared distance
 clipped, restarted from starting points on either side of the straight line.
 
+The other methods take the same budget of evaluations and the same keys, and restart where they
+converge:
+
+- **Differential evolution** [91] (DE/rand/1/bin): each target $x_i$ of a population of
+  $\max(\lambda, 3n)$ is challenged by the trial that takes $v = x_{r_1} + F (x_{r_2} - x_{r_3})$ in
+  each coordinate with probability 0.9 (and in one coordinate surely), $F$ drawn in $[0.5, 1]$ each
+  generation; the trial replaces the target where its key is no larger. A coordinate leaving the cube
+  is put halfway between the target's and the bound.
+- **Mesh adaptive direct search** [92, 93]: the poll is $x_0 \pm \Delta_m\,\mathrm{round}(h_j \Delta_p /
+  (\Delta_m \max_i |h_{ij}|))$ for the columns $h_j$ of a Householder matrix $I - 2 u u^T$, $u$ a random
+  unit vector, with mesh size $\Delta_m = \Delta_p^2$; a poll that improves the key moves $x_0$ and
+  doubles $\Delta_p$ (to 0.5), one that does not halves it, and a success is followed one step further
+  along its direction.
+- **Bayesian optimization** [94, 95]: Gaussian processes with the Matérn 5/2 kernel and a length per
+  coordinate, their hyperparameters at the marginal likelihood's maximum, model the objective $f$ over
+  the feasible points and the smallest scaled margin $c = \min_j m_j / s_j$ (clipped to $\pm 2$; an
+  unflyable candidate $-1$) over all of them. Each next point maximizes
+  $\mathrm{EI}(x)\,P(c(x) > 0)$, with $\mathrm{EI} = \sigma (z \Phi(z) + \phi(z))$,
+  $z = (f^* - \mu)/\sigma$, $f^*$ the best feasible objective; before any feasible point, $P(c > 0)$
+  alone. The first $2(n + 1)$ points are a Latin hypercube.
+- **CMA-ES, then MADS**: CMA-ES's restarts share 80 % of the budget, in whole generations; MADS then
+  starts from the candidate with the lowest key of them all, at $\Delta_p = 1/16$, with the rest.
+- **Random search**, uniform in the cube, is the reference the others must beat.
+
 ## References
 
 1. Greenwood, E., "Fundamental Rotorcraft Acoustic Modeling from Experiments (FRAME)," Ph.D. Dissertation, Dept. of Aerospace Engineering, University of Maryland, College Park, MD, 2011. http://hdl.handle.net/1903/11518
@@ -3513,3 +3537,8 @@ clipped, restarted from starting points on either side of the straight line.
 88. Prouty, R. W., *Helicopter Performance, Stability, and Control*, Krieger, 1995.
 89. Johnson, W., *Helicopter Theory*, Princeton University Press, 1980.
 90. Hansen, N., "The CMA Evolution Strategy: A Tutorial," arXiv:1604.00772, 2016.
+91. Storn, R., and Price, K., "Differential Evolution – A Simple and Efficient Heuristic for Global Optimization over Continuous Spaces," *Journal of Global Optimization*, Vol. 11, No. 4, 1997, pp. 341–359. https://doi.org/10.1023/A:1008202821328
+92. Audet, C., and Dennis, J. E., Jr., "Mesh Adaptive Direct Search Algorithms for Constrained Optimization," *SIAM Journal on Optimization*, Vol. 17, No. 1, 2006, pp. 188–217. https://doi.org/10.1137/040603371
+93. Abramson, M. A., Audet, C., Dennis, J. E., Jr., and Le Digabel, S., "OrthoMADS: A Deterministic MADS Instance with Orthogonal Directions," *SIAM Journal on Optimization*, Vol. 20, No. 2, 2009, pp. 948–966. https://doi.org/10.1137/080716980
+94. Jones, D. R., Schonlau, M., and Welch, W. J., "Efficient Global Optimization of Expensive Black-Box Functions," *Journal of Global Optimization*, Vol. 13, No. 4, 1998, pp. 455–492. https://doi.org/10.1023/A:1008306431147
+95. Gardner, J. R., Kusner, M. J., Xu, Z., Weinberger, K. Q., and Cunningham, J. P., "Bayesian Optimization with Inequality Constraints," *Proceedings of the 31st International Conference on Machine Learning*, PMLR 32(2), 2014, pp. 937–945.

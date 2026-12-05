@@ -74,10 +74,21 @@ struct RouteMetric
 
 struct RouteSearch
 {
+    enum class Method
+    {
+        cmaes,  // the default
+        random,
+        de,
+        mads,
+        bo,
+        cmaes_mads, // CMA-ES, then MADS from its best
+    };
+    Method method = Method::cmaes; // route_search.hpp
     std::uint32_t seed = 1;
     std::size_t population = 16;   // candidates per generation
-    std::size_t generations = 40;  // per restart
+    std::size_t generations = 40;  // per restart (CMA-ES)
     std::size_t restarts = 3;      // each from its own lateral start
+    std::size_t evaluations = 0;   // the budget: restarts x generations x population where 0
     std::size_t finalists = 4;
     double separation = 500.0;     // m: finalists differ by at least this (RouteDesign distance)
 };

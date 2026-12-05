@@ -294,6 +294,7 @@ add_library(niceops_core STATIC
   src/procedure.cpp
   src/flight_checks.cpp
   src/route.cpp
+  src/route_search.cpp
   src/operations.cpp
   # The niceops program itself (run_main); its executable is src/niceops_main.cpp.
   src/niceops.cpp

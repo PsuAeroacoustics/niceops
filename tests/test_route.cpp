@@ -4,6 +4,7 @@
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <cmath>
 #include <filesystem>
@@ -15,6 +16,7 @@
 #include "flight_checks.hpp"
 #include "procedure.hpp"
 #include "route.hpp"
+#include "route_search.hpp"
 #include "util/constants.hpp"
 #include "util/logger.hpp"
 
@@ -254,4 +256,146 @@ TEST_CASE("route distance is zero between a track and itself", "[route]")
     const auto b = fly_design(p, decode_route(p, x), final_segment);
     CHECK(route_distance(a, a) == Catch::Approx(0.0).margin(1e-6));
     CHECK(route_distance(a, b) > 200.0);
+}
+
+namespace {
+
+// Drives an optimizer on f over the cube, its key the value plus a penalty on any distance clipped;
+// where `feasible` refuses a point its key is the infeasible tier's, by the margin it misses by.
+template <class F, class G>
+double drive(RouteOptimizer& opt, std::size_t budget, F f, G margin)
+{
+    double best = 1e300;
+    std::size_t used = 0;
+    while (used < budget)
+    {
+        const auto asked = opt.ask();
+        std::vector<RouteOutcome> outcomes;
+        for (const auto& raw : asked)
+        {
+            double moved = 0.0;
+            const auto x = clip(raw, moved);
+            RouteOutcome o;
+            o.margin = margin(x);
+            o.feasible = o.margin > 0.0;
+            o.objective = f(x);
+            o.key = o.feasible ? o.objective + 1e2 * moved : 1e6 - 1e3 * o.margin + 1e3 * moved;
+            if (o.feasible)
+                best = std::min(best, o.objective);
+            outcomes.push_back(o);
+        }
+        used += asked.size();
+        opt.tell(asked, outcomes);
+        if (opt.converged())
+            break;
+    }
+    return best;
+}
+
+RouteProblem search_problem(RouteSearch::Method method, std::size_t fixes)
+{
+    RouteProblem p;
+    p.fixes = fixes;
+    p.search.method = method;
+    p.search.seed = 3;
+    return p;
+}
+
+} // namespace
+
+TEST_CASE("each route optimizer finds a quadratic's minimum in the cube", "[route]")
+{
+    // n = 11, as a route with one free fix; the minimum on a face of the cube for one coordinate.
+    const std::vector<double> target = {0.2, 0.7, 0.4, 0.9, 0.55, 0.3, 0.6, 0.1, 0.8, 0.45, 1.0};
+    const auto f = [&](const std::vector<double>& x) {
+        double v = 0.0;
+        for (std::size_t i = 0; i < x.size(); i++)
+            v += (1.0 + 0.3 * i) * (x[i] - target[i]) * (x[i] - target[i]);
+        return v;
+    };
+    const auto always = [](const std::vector<double>&) { return 1.0; };
+    struct Case
+    {
+        RouteSearch::Method method;
+        std::size_t budget;
+        double tolerance;
+    };
+    for (const Case c : {Case {RouteSearch::Method::cmaes, 3000, 1e-4}, Case {RouteSearch::Method::de, 6000, 1e-4},
+                 Case {RouteSearch::Method::mads, 3000, 1e-4}, Case {RouteSearch::Method::cmaes_mads, 3000, 1e-4}, Case {RouteSearch::Method::bo, 150, 2e-2},
+                 Case {RouteSearch::Method::random, 1000, 1.5}})
+    {
+        RouteProblem p = search_problem(c.method, 1);
+        p.search.generations = 1000;
+        auto opt = make_route_optimizer(p, target.size(), 0);
+        const double best = drive(*opt, c.budget, f, always);
+        INFO("method " << static_cast<int>(c.method) << ": best " << best);
+        CHECK(best < c.tolerance);
+    }
+}
+
+TEST_CASE("the route optimizers keep to the feasible side of a constraint", "[route]")
+{
+    // The unconstrained minimum at the center; feasible where x0 + x1 >= 1.3, so the constrained one is
+    // on the plane, at x0 = x1 = 0.65, f = 2 (0.15)^2 = 0.045.
+    const auto f = [](const std::vector<double>& x) {
+        double v = 0.0;
+        for (const double xi : x)
+            v += (xi - 0.5) * (xi - 0.5);
+        return v;
+    };
+    const auto margin = [](const std::vector<double>& x) { return x[0] + x[1] - 1.3; };
+    for (const auto m : {RouteSearch::Method::cmaes, RouteSearch::Method::de, RouteSearch::Method::mads,
+                 RouteSearch::Method::bo, RouteSearch::Method::cmaes_mads})
+    {
+        RouteProblem p = search_problem(m, 0);
+        p.search.generations = 1000;
+        auto opt = make_route_optimizer(p, 4, 0);
+        const double best = drive(*opt, m == RouteSearch::Method::bo ? 80 : 3000, f, margin);
+        INFO("method " << static_cast<int>(m) << ": best " << best);
+        CHECK(best >= 0.045 - 1e-12);
+        CHECK(best < 0.045 + 5e-3);
+    }
+}
+
+TEST_CASE("the Bayesian optimizer's process interpolates what it was fitted to", "[route]")
+{
+    std::vector<std::vector<double>> x;
+    std::vector<double> y;
+    for (int i = 0; i < 30; i++)
+    {
+        const double a = (i % 6) / 5.0, b = (i / 6) / 4.0;
+        x.push_back({a, b});
+        y.push_back(std::sin(3.0 * a) + b * b);
+    }
+    RouteGp gp;
+    gp.fit(x, y, 30, 1);
+    double worst = 0.0;
+    for (std::size_t i = 0; i < x.size(); i++)
+    {
+        double m, s;
+        gp.predict(x[i], m, s);
+        worst = std::max(worst, std::fabs(m - y[i]));
+    }
+    CHECK(worst < 1e-2);
+    // Far from the data the uncertainty grows, and between points the mean is close.
+    double m_near, s_near, m_far, s_far;
+    gp.predict({0.5, 0.375}, m_near, s_near);
+    gp.predict({0.5, 3.0}, m_far, s_far);
+    CHECK(std::fabs(m_near - (std::sin(1.5) + 0.375 * 0.375)) < 0.05);
+    CHECK(s_far > 10.0 * s_near);
+}
+
+TEST_CASE("a route problem names its search method and its budget", "[route]")
+{
+    const std::string base = R"({"start": {"lat": 40, "lon": -75.1, "alt_ft": 2000, "speed_kt": 100, "course_deg": 90},
+        "landing": {"lat": 40, "lon": -75, "alt_ft": 0, "course_deg": 90}, "observers": "../tests/data/route_points.csv",
+        "metric": {"kind": "energy_mean", "level": "sel"},)";
+    const auto p = read_route_problem(write_problem("route_method.json",
+            base + R"("search": {"method": "mads", "evaluations": 500}})"));
+    CHECK(p.search.method == RouteSearch::Method::mads);
+    CHECK(p.search.evaluations == 500);
+    CHECK(read_route_problem(write_problem("route_method_default.json", base + R"("search": {}})")).search.method
+            == RouteSearch::Method::cmaes);
+    CHECK_THROWS_WITH(read_route_problem(write_problem("route_method_bad.json", base + R"("search": {"method": "astar"}})")),
+            Catch::Matchers::ContainsSubstring("method must be one of"));
 }

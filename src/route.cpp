@@ -395,7 +395,27 @@ RouteProblem niceops::read_route_problem(const std::string& path)
     {
         const auto& s = doc["search"];
         const std::string wsr = w + ", search";
-        refuse_unknown(s, wsr, {"seed", "population", "generations", "restarts", "finalists"}, {{"separation", &lengths}});
+        refuse_unknown(s, wsr, {"method", "seed", "population", "generations", "restarts", "evaluations", "finalists"},
+                {{"separation", &lengths}});
+        if (s.contains("method"))
+        {
+            const std::string m = s["method"].is_string() ? s["method"].get<std::string>() : "";
+            if (m == "cmaes")
+                p.search.method = RouteSearch::Method::cmaes;
+            else if (m == "random")
+                p.search.method = RouteSearch::Method::random;
+            else if (m == "de")
+                p.search.method = RouteSearch::Method::de;
+            else if (m == "mads")
+                p.search.method = RouteSearch::Method::mads;
+            else if (m == "bo")
+                p.search.method = RouteSearch::Method::bo;
+            else if (m == "cmaes_mads")
+                p.search.method = RouteSearch::Method::cmaes_mads;
+            else
+                input_error(wsr, ": method must be one of cmaes, cmaes_mads, mads, de, bo and random.");
+        }
+        p.search.evaluations = whole(s, wsr, "evaluations", 0, 1, 10000000);
         p.search.seed = static_cast<std::uint32_t>(whole(s, wsr, "seed", p.search.seed, 0, 4294967295ULL));
         p.search.population = whole(s, wsr, "population", p.search.population, 4, 256);
         p.search.generations = whole(s, wsr, "generations", p.search.generations, 1, 10000);
