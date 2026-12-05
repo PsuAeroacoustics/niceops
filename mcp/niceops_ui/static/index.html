@@ -34,8 +34,15 @@
       </div>
       <div id="bottom">
         <section id="results-card" class="card">
+          <div class="tabs" role="tablist">
+            <button data-tab="results" class="active">Results</button>
+            <button data-tab="weather">Weather</button>
+            <button data-tab="limits">Aircraft limits</button>
+            <button data-tab="gis">Site data</button>
+          </div>
           <h2 id="results-title">Results</h2>
           <div id="results-body"><p class="hint">Results appear here when the assistant runs an analysis.</p></div>
+          <div id="tab-body" hidden></div>
         </section>
         <section id="profile-card" class="card">
           <h2>Flight profile <span class="hint" id="profile-hint"></span></h2>
@@ -48,9 +55,14 @@
         <table id="run-table"><thead><tr><th></th><th>Run</th><th>Status</th><th>Aircraft</th><th></th></tr></thead><tbody></tbody></table>
         <div id="editor" hidden>
           <h3>Edit procedure and rerun <span id="editor-run"></span></h3>
-          <p class="hint">Flown to end at the same point as the original, with the same database, air, grid, places and outputs. The assistant is told.</p>
-          <textarea id="editor-json" rows="16" spellcheck="false"></textarea>
-          <div><button id="rerun-btn">Fly and run</button> <button id="editor-close">Close</button> <span id="editor-status"></span></div>
+          <p class="hint">Run with the same database, air, grid, places and outputs. A procedure without fixes is shifted to end where the original did; one with fixes is flown where its fixes are. The assistant is told.</p>
+          <div class="seg" role="group" aria-label="Editor view"><button id="ed-form-btn" class="active">Form</button><button id="ed-json-btn">JSON</button></div>
+          <div id="ed-form"></div>
+          <textarea id="editor-json" rows="16" spellcheck="false" hidden></textarea>
+          <div class="ed-row"><label>Check in a wind <input id="ed-wind" placeholder="e.g. 15kt,270 (blowing from)" size="22"></label>
+            <span class="hint">The procedure is still flown over the ground; the wind sets the airspeeds the check reports.</span></div>
+          <div class="ed-actions"><button id="check-btn">Check only</button> <button id="rerun-btn">Fly and run</button> <button id="editor-close">Close</button> <span id="editor-status"></span></div>
+          <pre id="ed-check" hidden></pre>
         </div>
       </aside>
     </section>

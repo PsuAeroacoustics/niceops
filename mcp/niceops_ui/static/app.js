@@ -151,16 +151,59 @@ $("#close-runs").onclick = () => { $("#drawer").hidden = true; };
 
 // ---------- map ----------
 const map = L.map("map", { zoomControl: true }).setView([40.96, -72.25], 12);
-L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18, attribution: "&copy; OpenStreetMap contributors" }).addTo(map);
+const BASE = {
+  "Streets (OpenStreetMap)": L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18, attribution: "&copy; OpenStreetMap contributors" }),
+  "Topographic (USGS)": L.tileLayer("https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/{z}/{y}/{x}", { maxZoom: 16, attribution: "USGS The National Map" }),
+};
+BASE["Streets (OpenStreetMap)"].addTo(map);
+// Site data the planner can switch on. Population and the run's terrain are what NICEOPS reads; the
+// relief and land cover are reference layers (NICEOPS uses terrain only when a run is given --terrain,
+// and one ground class per run or per microphone, not a land-cover map).
+const OVER = {
+  population: L.geoJSON(null, { style: (f) => ({ weight: 0.3, color: "#333", opacity: 0.4, fillColor: popColor(f.properties.density_per_km2), fillOpacity: 0.55 }),
+    onEachFeature: (f, l) => l.bindTooltip(`${f.properties.population} people, ${f.properties.housing_units ?? "?"} homes<br>${fmt(f.properties.density_per_km2, 0)} per km² (2020 Census block)`) }),
+  relief: L.tileLayer("https://basemap.nationalmap.gov/arcgis/rest/services/USGSShadedReliefOnly/MapServer/tile/{z}/{y}/{x}", { maxZoom: 16, opacity: 0.45, attribution: "USGS 3DEP shaded relief" }),
+  landcover: L.tileLayer.wms("https://www.mrlc.gov/geoserver/mrlc_display/wms", { layers: "NLCD_2021_Land_Cover_L48", format: "image/png", transparent: true, opacity: 0.5, attribution: "MRLC NLCD 2021" }),
+  terrain: L.layerGroup(),
+  fixes: L.layerGroup().addTo(map),
+};
+const OVER_NAMES = { population: "Population (2020 Census blocks)", relief: "Elevation: shaded relief (USGS 3DEP, reference)",
+  landcover: "Land cover (NLCD 2021, reference)", terrain: "Terrain used by the run (--terrain)", fixes: "Procedure fixes" };
+const layerControl = L.control.layers(BASE, Object.fromEntries(Object.entries(OVER).map(([k, l]) => [OVER_NAMES[k], l])), { collapsed: true }).addTo(map);
+const POP_EDGES = [50, 200, 500, 1000, 2000];
+const POP_COLORS = ["#edf8e9", "#bae4b3", "#74c476", "#31a354", "#006d2c", "#00441b"];
+function popColor(d) { let i = 0; while (i < POP_EDGES.length && d >= POP_EDGES[i]) i++; return POP_COLORS[i]; }
+state.popLoaded = null;
+async function loadPopulation() {
+  if (!state.scenario || state.popLoaded === state.scenario) return;
+  OVER.population.clearLayers();
+  try { OVER.population.addData(await api(`/api/scenarios/${encodeURIComponent(state.scenario)}/population`)); state.popLoaded = state.scenario; }
+  catch (e) { addMsg("note", `No population layer for this site: ${esc(e.message)}`); }
+}
+async function loadTerrain(id) {
+  OVER.terrain.clearLayers();
+  state.terrainInfo = null;
+  if (!id) return;
+  try {
+    const t = await api(`/api/runs/${id}/terrain`);
+    L.imageOverlay(`data:image/png;base64,${t.png}`, t.bounds, { opacity: 0.6 }).addTo(OVER.terrain);
+    state.terrainInfo = t;
+  } catch (e) { /* the run used no --terrain */ }
+}
+map.on("overlayadd", (e) => { if (e.layer === OVER.population) loadPopulation(); syncLayerBoxes(); });
+map.on("overlayremove", () => syncLayerBoxes());
+function syncLayerBoxes() { document.querySelectorAll("input[data-layer]").forEach((b) => { b.checked = map.hasLayer(OVER[b.dataset.layer]); }); }
 const legend = L.control({ position: "bottomright" });
 legend.onAdd = () => { const d = L.DomUtil.create("div", "legend"); d.id = "legend"; return d; };
 legend.addTo(map);
-function clearMap() { state.mapLayers.forEach((l) => map.removeLayer(l)); state.mapLayers = []; $("#legend").innerHTML = ""; $("#legend").style.display = "none"; }
+function clearMap() { state.mapLayers.forEach((l) => map.removeLayer(l)); state.mapLayers = []; if (typeof OVER !== "undefined") OVER.fixes.clearLayers(); $("#legend").innerHTML = ""; $("#legend").style.display = "none"; }
 function addLayer(l) { l.addTo(map); state.mapLayers.push(l); return l; }
 function mapMessage(text) { const e = $("#map-empty"); e.hidden = !text; e.innerHTML = text ? `<span>${text}</span>` : ""; }
 
 async function loadScenario(name) {
   state.scenario = name || null;
+  state.popLoaded = null;
+  if (map.hasLayer(OVER.population)) loadPopulation();
   state.scenarioPlaces = name ? await api(`/api/scenarios/${encodeURIComponent(name)}/places`) : null;
   render();
 }
@@ -180,6 +223,22 @@ function drawPlaces(values, kind) {
       .bindTooltip(label, { permanent: true, direction: "right", className: "place-label", offset: [6, 0] }).addTo(group);
   }
   return addLayer(group);
+}
+
+async function drawFixes(id) {
+  OVER.fixes.clearLayers();
+  state.fixes = null;
+  try {
+    const f = await api(`/api/runs/${id}/fixes`);
+    state.fixes = f;
+    for (const x of f.fixes) {
+      const alt = x.alt !== null ? `, ${fmt(x.alt, 0)} ${x.alt_unit}` : "";
+      const miss = x.passed_m !== null ? `; passed ${fmt(x.passed_m, 0)} m off` : "";
+      L.marker([x.lat, x.lon], { icon: L.divIcon({ className: "", html: "&#9650;", iconSize: [14, 14] }) })
+        .bindTooltip(`Fix ${x.segment} (${x.type}${alt})${miss}`, { permanent: true, direction: "top", className: "fix-label", offset: [0, -6] })
+        .addTo(OVER.fixes);
+    }
+  } catch (e) { /* not a procedure */ }
 }
 
 async function drawTrack(id, color, dashed) {
@@ -206,6 +265,7 @@ async function render() {
     return;
   }
   if (v.mode === "single") await renderSingle(v.a, seq); else await renderCompare(v.b, v.a, seq);
+  if (state.tab !== "results") renderTab();
 }
 
 async function renderSingle(id, seq) {
@@ -237,6 +297,8 @@ async function renderSingle(id, seq) {
   for (const p of ov.places || []) values[p.name] = { value: p[`${metric}_db`] ?? p.sel_db, lat: p.lat, lon: p.lon };
   const pl = drawPlaces(values, "level");
   await drawTrack(id, "#00b7c7", false);
+  await drawFixes(id);
+  loadTerrain(id);
   if (seq !== state.renderSeq) return;
   map.invalidateSize();
   if (bounds) map.fitBounds(bounds.pad(0.03), { animate: false });
@@ -349,6 +411,138 @@ function setMetricOptions(ms) {
   $("#metric").value = state.view.metric;
 }
 
+// ---------- tabs: weather, aircraft limits, site data ----------
+state.tab = "results";
+state.tabSeq = 0;
+document.querySelectorAll(".tabs button").forEach((b) => { b.onclick = () => showTab(b.dataset.tab); });
+function tabRun() { return state.view.a; }  // in compare mode, the alternative
+function showTab(tab) {
+  state.tab = tab;
+  document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
+  $("#results-body").hidden = tab !== "results";
+  $("#tab-body").hidden = tab === "results";
+  if (tab !== "results") renderTab();
+}
+async function renderTab() {
+  const id = tabRun(), seq = ++state.tabSeq;
+  const body = $("#tab-body");
+  if (state.tab === "gis") { body.innerHTML = await gisHtml(id); bindLayerBoxes(); return; }
+  if (!id) { body.innerHTML = `<p class="hint">Choose a run to see its ${state.tab === "weather" ? "weather" : "aircraft limits"}.</p>`; return; }
+  body.innerHTML = `<p class="hint">Loading…</p>`;
+  try {
+    if (state.tab === "weather") {
+      const w = await api(`/api/runs/${id}/weather${state.scenario ? "?scenario=" + encodeURIComponent(state.scenario) : ""}`);
+      if (seq !== state.tabSeq) return;
+      body.innerHTML = weatherHtml(w);
+      if (w.profile) plotWeather(w.profile);
+    } else if (state.tab === "limits") {
+      body.innerHTML = `<p class="hint">Loading the vehicle, the database and the flight check of this run's track…</p>`;
+      const lim = await api(`/api/runs/${id}/limits`);
+      if (seq !== state.tabSeq) return;
+      body.innerHTML = limitsHtml(lim);
+      plotEnvelope(lim, id);
+    }
+  } catch (e) { body.innerHTML = `<p class="msg error">${esc(e.message)}</p>`; }
+}
+const kv = (rows) => `<table class="kv">${rows.filter((r) => r[1] !== null && r[1] !== undefined && r[1] !== "").map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join("")}</table>`;
+
+function weatherHtml(w) {
+  const s = w.surface || {}, g = w.ground || {}, wd = w.wind;
+  const arrow = wd ? `<span class="wind-arrow" style="transform: rotate(${wd.from_deg + 180}deg)" title="blowing toward ${(wd.from_deg + 180) % 360}°">&#8593;</span>` : "";
+  let h = `<div class="panel-grid"><div><h2>Air used by the run</h2>` + kv([
+    ["Temperature", s.temperature_C !== null ? `${fmt(s.temperature_C)} °C` : null], ["Relative humidity", s.humidity_percent !== null ? `${fmt(s.humidity_percent, 0)} %` : null],
+    ["Pressure", s.pressure_kPa !== null ? `${fmt(s.pressure_kPa, 2)} kPa` : null], ["From", esc(s.source)],
+    ["Wind", wd ? `${arrow} ${fmt(wd.speed_kt, 0)} kt from ${fmt(wd.from_deg, 0)}° at ${fmt(wd.height_m, 0)} m` : "calm"],
+    ["Refraction (sound bending)", wd ? esc(wd.refraction) : "none"], ["Stability", wd ? esc(wd.stability) : null]]);
+  h += `<h2>Ground</h2>` + kv([["Ground effect", g.ground_effect ? "on" : "off"], ["Flow resistivity", g.ground_effect ? `${g.flow_resistance_kPa_s_m2} kPa s/m²` : null],
+    ["Roughness", g.roughness ? `${g.roughness} ${g.units}` : null], ["Terrain", g.terrain ? esc(g.terrain) : "flat (no --terrain)"],
+    ["Ground elevation", `${fmt(g.ground_elevation, 1)} ${g.units} MSL`]]);
+  h += (w.notes || []).map((n) => `<p class="hint">${esc(n)}</p>`).join("") + `</div><div>`;
+  h += w.profile ? `<h2>Profile with height</h2><div id="wx-plot" class="small-plot"></div>` : `<p class="hint">No profile with height: the air is uniform.</p>`;
+  h += `</div></div>`;
+  if (w.climatology) h += `<details class="more" open><summary>Site climatology (site sheet)</summary><div class="md-block">${md(w.climatology.replace(/^## .*\n/, ""))}</div></details>`;
+  return h;
+}
+function plotWeather(p) {
+  if (typeof Plotly === "undefined") return;
+  const zft = p.height_m.map((z) => z / 0.3048);
+  const traces = [];
+  if (p.wind_kt) traces.push({ x: p.wind_kt, y: zft, name: "wind, kt", mode: "lines", line: { color: "#2f5fb3" } });
+  if (p.temperature_C) traces.push({ x: p.temperature_C, y: zft, name: "temperature, °C", mode: "lines", xaxis: "x2", line: { color: "#cf4446" } });
+  const dark = window.matchMedia("(prefers-color-scheme: dark)").matches, grid = dark ? "#313744" : "#e3e6ec";
+  Plotly.react("wx-plot", traces, { margin: { l: 50, r: 10, t: 30, b: 34 }, paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(0,0,0,0)",
+    font: { size: 10, color: dark ? "#e6e9ef" : "#1d2330" }, legend: { orientation: "h", y: -0.25 },
+    yaxis: { title: { text: "height, ft" }, type: "log", gridcolor: grid }, xaxis: { title: { text: "wind, kt" }, gridcolor: grid },
+    xaxis2: { overlaying: "x", side: "top", title: { text: "°C", standoff: 2 }, showgrid: false } },
+    { displaylogo: false, responsive: true, modeBarButtonsToRemove: ["lasso2d", "select2d"] });
+}
+
+function limitsHtml(lim) {
+  const v = lim.vehicle, db = lim.database, fc = lim.flight_check;
+  let h = `<div class="panel-grid"><div><h2>Aircraft (${esc(lim.vehicle_file || "no vehicle file")})</h2>`;
+  if (v) h += kv([["Mass", `${fmt(v.mass_kg, 0)} kg`], ["Main rotor", `${fmt(v.main_rotor_radius_m, 2)} m radius, ${v.rotor_rpm} rpm`],
+    ["Disc loading", `${fmt(v.disc_loading_N_m2, 0)} N/m²`], ["Takeoff power", v.takeoff_power_kW ? `${fmt(v.takeoff_power_kW, 0)} kW` : "not given"],
+    ["Power-off rotor speed limit", v.power_off_rotor_limit_percent ? `${fmt(v.power_off_rotor_limit_percent, 0)} %` : "not given"],
+    ["Rotor inertia", v.rotor_inertia_kg_m2 ? `${fmt(v.rotor_inertia_kg_m2, 0)} kg m² (estimate)` : "not given"],
+    ["Vortex ring state, vertical descent", v.vortex_ring_sink_fpm ? `${v.vortex_ring_sink_fpm[0]}–${v.vortex_ring_sink_fpm[1]} ft/min sink near zero airspeed` : null]]);
+  else h += `<p class="hint">The run gives no vehicle file, so the aircraft's limits are unknown.</p>`;
+  h += `<h2>Flight check of this track</h2>`;
+  if (!fc) h += `<p class="hint">Not checked: the run needs one WGS84 track and a vehicle file.</p>`;
+  else if (fc.error) h += `<p class="msg error">${esc(fc.error)}</p>`;
+  else {
+    h += (fc.refused || []).map((l) => `<div class="refuse-line">${esc(l)}</div>`).join("");
+    h += fc.cases.map((c) => `<div class="check-case"><b>In ${esc(c.wind)}</b>${c.lines.map((l) => `<div class="${/WARNING|near/.test(l) ? "warn-line" : ""}">${esc(l)}</div>`).join("")}</div>`).join("");
+    h += `<p class="hint">Vortex ring margin: 1 is the boundary (refused inside it). Power and rotor speed are a low-order estimate that reads low in descents; an overspeed is a warning, not a refusal. Guidance: ${esc(lim.guidance)}.</p>`;
+  }
+  h += `</div><div><h2>Noise model envelope (${esc(db ? db.path.split("/").pop() : "no database")})</h2>`;
+  if (db && db.ranges) {
+    h += `<div id="env-plot" class="small-plot"></div>` + kv([["Stored conditions", `${db.spheres}`],
+      ["Speed", `${fmt(db.ranges.approx_speed_kt[0], 0)}–${fmt(db.ranges.approx_speed_kt[1], 0)} kt`],
+      ["Flight path angle", `${fmt(db.ranges.flight_path_angle_deg[0], 0)}° to ${fmt(db.ranges.flight_path_angle_deg[1], 0)}°`],
+      ["Which are measured", esc(Object.entries(db.origin_counts || {}).map(([k, n]) => `${n} ${k}`).join(", "))]]);
+    h += `<div class="watch">${esc(typeof lim.source_envelope === "string" ? lim.source_envelope : (lim.source_envelope || []).join(" "))}</div>`;
+  } else if (db && db.error) h += `<p class="msg error">${esc(db.error)}</p>`;
+  return h + `</div></div>`;
+}
+async function plotEnvelope(lim, id) {
+  const db = lim.database;
+  if (!db || !db.conditions || typeof Plotly === "undefined" || !$("#env-plot")) return;
+  const traces = [{ x: db.conditions.map((c) => c.kt), y: db.conditions.map((c) => c.fpa), mode: "markers", name: "stored spheres",
+    marker: { size: 6, color: "#888", symbol: "circle-open" } }];
+  const p = await api(`/api/runs/${id}/profile`).catch(() => null);
+  if (p) for (const s of p.series) traces.push({ x: s.speed_kt, y: s.flight_path_angle_deg, mode: "lines", name: "this run", line: { color: "#00b7c7", width: 2 } });
+  const dark = window.matchMedia("(prefers-color-scheme: dark)").matches, grid = dark ? "#313744" : "#e3e6ec";
+  Plotly.react("env-plot", traces, { margin: { l: 50, r: 10, t: 6, b: 34 }, paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(0,0,0,0)",
+    font: { size: 10, color: dark ? "#e6e9ef" : "#1d2330" }, legend: { orientation: "h", y: -0.3 },
+    xaxis: { title: { text: "speed, kt (approximate)" }, gridcolor: grid }, yaxis: { title: { text: "path angle, °" }, gridcolor: grid } },
+    { displaylogo: false, responsive: true, modeBarButtonsToRemove: ["lasso2d", "select2d"] });
+}
+
+async function gisHtml(id) {
+  const q = new URLSearchParams();
+  if (state.scenario) q.set("scenario", state.scenario);
+  if (id) q.set("run", id);
+  const lay = await api(`/api/layers?${q}`).catch((e) => ({ notes: [e.message] }));
+  const box = (k, extra = "") => `<label><input type="checkbox" data-layer="${k}" ${map.hasLayer(OVER[k]) ? "checked" : ""}> ${OVER_NAMES[k]}${extra}</label>`;
+  let h = `<div class="panel-grid"><div><h2>Map layers</h2><div class="layer-list">`;
+  h += lay.population ? box("population") : `<p class="hint">No population layer for ${esc(state.scenario || "this site")}.</p>`;
+  h += box("relief") + box("landcover");
+  h += lay.terrain ? box("terrain", ` <span class="hint">${esc(lay.terrain.file)}</span>`) : `<p class="hint">The run used no --terrain grid: the ground is a plane at the field elevation.</p>`;
+  h += box("fixes") + `</div>`;
+  h += `<p class="hint">Population and the run's terrain are what NICEOPS reads (population_exposure counts people inside each contour). The relief and land-cover layers are references: NICEOPS takes terrain only from a --terrain grid, and the ground's acoustic type as one flow resistivity per run, or per microphone with --ground_classes.</p>`;
+  if (lay.ground_model) h += `<h2>Ground model in this run</h2>` + kv([["Ground effect", lay.ground_model.ground_effect ? "on" : "off"],
+    ["Flow resistivity", `${lay.ground_model.flow_resistance_kPa_s_m2} kPa s/m² (225 grass, 650 soil, 10000 concrete)`],
+    ["Ground classes", lay.ground_model.ground_classes ? esc(lay.ground_model.ground_classes) : "none"]]);
+  h += `<h2>Population density, per km²</h2>` + POP_COLORS.map((c, i) => `<i style="display:inline-block;width:14px;height:10px;background:${c};border:1px solid #999"></i> ${i ? POP_EDGES[i - 1] : 0}${i < POP_EDGES.length ? "–" + POP_EDGES[i] : "+"}`).join("&nbsp; ");
+  h += `</div><div>${lay.ground ? `<div class="md-block">${md(lay.ground)}</div>` : ""}</div></div>`;
+  return h;
+}
+function bindLayerBoxes() {
+  document.querySelectorAll("input[data-layer]").forEach((b) => {
+    b.onchange = () => { const l = OVER[b.dataset.layer]; if (b.checked) { l.addTo(map); if (l === OVER.population) loadPopulation(); } else map.removeLayer(l); };
+  });
+}
+
 // ---------- flight profile ----------
 async function drawProfile(ids) {
   const panels = [["height_ft", "height<br>ft AGL"], ["speed_kt", "speed<br>kt"], ["flight_path_angle_deg", "path<br>angle °"], ["sink_rate_fpm", "sink<br>ft/min"]];
@@ -379,24 +573,129 @@ async function drawProfile(ids) {
 }
 
 // ---------- editor ----------
+// The procedure as a form: the start and one row per segment, each with the keys its type takes. Keys are
+// written with their unit in the name, as the procedure format requires; keys the form does not list
+// (another unit, say) are kept as they are.
+const START_KEYS = [["lat", "lat"], ["lon", "lon"], ["alt_ft", "alt ft"], ["speed_kt", "speed kt"], ["course_deg", "course °"], ["ground_alt_ft", "ground ft"]];
+const SEG_KEYS = {
+  level: [["duration_s", "for s"], ["distance_ft", "or ft"]],
+  climb: [["angle_deg", "angle °"], ["until_alt_ft", "to alt ft"], ["duration_s", "or for s"]],
+  descent: [["angle_deg", "angle °"], ["until_alt_ft", "to alt ft"], ["duration_s", "or for s"]],
+  speed: [["to_speed_kt", "to kt"], ["rate_kt_per_s", "kt/s"], ["angle_deg", "angle °"]],
+  turn: [["bank_deg", "bank ° (+right)"], ["turn_deg", "turn °"], ["angle_deg", "angle °"]],
+  hover: [["duration_s", "for s"]],
+  direct_to: [["lat", "lat"], ["lon", "lon"], ["alt_ft", "alt ft"], ["bank_deg", "max bank °"]],
+  track_to: [["lat", "lat"], ["lon", "lon"], ["alt_ft", "alt ft"], ["bank_deg", "max bank °"]],
+};
+const ed = { proc: null, mode: "form" };
+function numOrText(v) { const n = Number(v); return v === "" ? undefined : Number.isFinite(n) ? n : v; }
+function field(key, label, value, path) {
+  return `<label>${esc(label)} <input data-path="${path}" data-key="${key}" value="${value ?? ""}"></label>`;
+}
+function renderForm() {
+  const p = ed.proc;
+  let h = `<h4>Start</h4><div class="seg-row">` + START_KEYS.map(([k, l]) => field(k, l, p.start[k], "start")).join("") +
+    `<button data-pick="start" title="Click the map to place the start">pick on map</button></div><h4>Segments</h4>`;
+  p.segments.forEach((sg, i) => {
+    const keys = SEG_KEYS[sg.type] || [];
+    const extra = Object.keys(sg).filter((k) => k !== "type" && !keys.some(([kk]) => kk === k));
+    h += `<div class="seg-row"><span class="num">${i + 1}</span><select data-type="${i}">` +
+      Object.keys(SEG_KEYS).map((t) => `<option ${t === sg.type ? "selected" : ""}>${t}</option>`).join("") + `</select>` +
+      keys.map(([k, l]) => field(k, l, sg[k], i)).join("") + extra.map((k) => field(k, k, sg[k], i)).join("") +
+      (sg.type === "direct_to" || sg.type === "track_to" ? `<button data-pick="${i}" title="Click the map to place the fix">pick on map</button>` : "") +
+      `<button data-up="${i}" title="Move up">&#8593;</button><button data-del="${i}" title="Remove">&#10005;</button></div>`;
+  });
+  h += `<div class="seg-row"><button id="ed-add">Add segment</button></div>`;
+  $("#ed-form").innerHTML = h;
+  $("#ed-form").querySelectorAll("input").forEach((inp) => {
+    inp.onchange = () => {
+      const tgt = inp.dataset.path === "start" ? ed.proc.start : ed.proc.segments[+inp.dataset.path];
+      const v = numOrText(inp.value.trim());
+      if (v === undefined) delete tgt[inp.dataset.key]; else tgt[inp.dataset.key] = v;
+    };
+  });
+  $("#ed-form").querySelectorAll("select[data-type]").forEach((sel) => {
+    sel.onchange = () => { const i = +sel.dataset.type; ed.proc.segments[i] = { type: sel.value }; renderForm(); };
+  });
+  $("#ed-form").querySelectorAll("button[data-del]").forEach((b) => { b.onclick = () => { ed.proc.segments.splice(+b.dataset.del, 1); renderForm(); }; });
+  $("#ed-form").querySelectorAll("button[data-up]").forEach((b) => {
+    b.onclick = () => { const i = +b.dataset.up; if (i > 0) { const s = ed.proc.segments; [s[i - 1], s[i]] = [s[i], s[i - 1]]; renderForm(); } };
+  });
+  $("#ed-form").querySelectorAll("button[data-pick]").forEach((b) => { b.onclick = () => startPick(b.dataset.pick); });
+  $("#ed-add").onclick = () => { ed.proc.segments.push({ type: "level", duration_s: 10 }); renderForm(); };
+}
+// Pick a point on the map for the start or a fix: the drawer stays open, the next click fills lat and lon.
+function startPick(which) {
+  $("#editor-status").textContent = "Click the map to place it (Esc cancels).";
+  document.body.classList.add("picking");
+  const done = () => { document.body.classList.remove("picking"); map.off("click", onClick); document.removeEventListener("keydown", onKey); };
+  const onClick = (e) => {
+    const tgt = which === "start" ? ed.proc.start : ed.proc.segments[+which];
+    tgt.lat = +e.latlng.lat.toFixed(6); tgt.lon = +e.latlng.lng.toFixed(6);
+    done(); renderForm(); $("#editor-status").textContent = `Placed at ${tgt.lat}, ${tgt.lon}.`;
+    L.circleMarker(e.latlng, { radius: 5, color: "#c2410c" }).addTo(OVER.fixes);
+  };
+  const onKey = (e) => { if (e.key === "Escape") { done(); $("#editor-status").textContent = ""; } };
+  map.on("click", onClick);
+  document.addEventListener("keydown", onKey);
+}
+function setEditorMode(mode) {
+  if (mode === ed.mode) return;
+  if (mode === "form") {
+    try { ed.proc = JSON.parse($("#editor-json").value); } catch (e) { $("#editor-status").textContent = "Not valid JSON: " + e.message; return; }
+    renderForm();
+  } else $("#editor-json").value = JSON.stringify(ed.proc, null, 2);
+  ed.mode = mode;
+  $("#ed-form").hidden = mode !== "form";
+  $("#editor-json").hidden = mode !== "json";
+  $("#ed-form-btn").classList.toggle("active", mode === "form");
+  $("#ed-json-btn").classList.toggle("active", mode === "json");
+}
+$("#ed-form-btn").onclick = () => setEditorMode("form");
+$("#ed-json-btn").onclick = () => setEditorMode("json");
+function editedProcedure() {
+  if (ed.mode === "json") { try { return JSON.parse($("#editor-json").value); } catch (e) { $("#editor-status").textContent = "Not valid JSON: " + e.message; return null; } }
+  return ed.proc;
+}
 async function openEditor(id) {
+  $("#ed-check").hidden = true;
   try {
     const p = await api(`/api/runs/${id}/procedure`);
     $("#editor").hidden = false;
     $("#editor-run").textContent = id;
     $("#editor").dataset.run = id;
-    $("#editor-json").value = JSON.stringify(p.procedure, null, 2);
+    ed.proc = JSON.parse(JSON.stringify(p.procedure));
+    ed.proc.segments = ed.proc.segments || [];
+    ed.proc.start = ed.proc.start || {};
+    ed.request = p.request;
+    const w = (p.request.options || {}).wind;
+    $("#ed-wind").value = Array.isArray(w) ? w[0] : (w || "");
+    ed.mode = "json"; setEditorMode("form");
     $("#editor-status").textContent = "";
-  } catch (e) { $("#editor").hidden = false; $("#editor-json").value = ""; $("#editor-status").textContent = `Cannot edit ${id}: ${e.message}`; }
+  } catch (e) { $("#editor").hidden = false; $("#ed-form").innerHTML = ""; $("#editor-status").textContent = `Cannot edit ${id}: ${e.message}`; }
 }
 $("#editor-close").onclick = () => { $("#editor").hidden = true; };
+$("#check-btn").onclick = async () => {
+  const proc = editedProcedure();
+  if (!proc) return;
+  $("#editor-status").textContent = "Flying and checking…";
+  const req = ed.request || {};
+  try {
+    const r = await api("/api/procedure/check", { method: "POST", body: JSON.stringify({ procedure: proc,
+      vehicle: typeof req.vehicle === "string" ? req.vehicle : null, database: typeof req.database === "string" ? req.database : null,
+      wind: $("#ed-wind").value.trim() || null }) });
+    $("#ed-check").hidden = false;
+    $("#ed-check").textContent = (r.output || []).join("\n");
+    $("#editor-status").textContent = r.refused ? "Refused: see the check below." : "Checked: see below.";
+  } catch (e) { $("#editor-status").textContent = e.message; }
+};
 $("#rerun-btn").onclick = async () => {
-  let proc;
-  try { proc = JSON.parse($("#editor-json").value); } catch (e) { $("#editor-status").textContent = "Not valid JSON: " + e.message; return; }
+  const proc = editedProcedure();
+  if (!proc) return;
   $("#editor-status").textContent = "Flying and running…";
   try {
     const base = $("#editor").dataset.run;
-    const r = await api(`/api/sessions/${state.sid}/actions/rerun`, { method: "POST", body: JSON.stringify({ run_id: base, procedure: proc }) });
+    const r = await api(`/api/sessions/${state.sid}/actions/rerun`, { method: "POST", body: JSON.stringify({ run_id: base, procedure: proc, wind: $("#ed-wind").value.trim() || null }) });
     $("#editor-status").textContent = `Done: ${r.run_id} (${r.status}, ${r.wall_time_s} s)`;
     await refreshRuns();
     $("#drawer").hidden = true;

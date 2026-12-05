@@ -23,7 +23,7 @@ from sse_starlette.sse import EventSourceResponse
 
 from niceops_mcp import config, runs, results
 
-from . import geo
+from . import geo, panels
 from .agent import AgentSession
 from .bridge import NiceopsBridge
 from .claude_code import ClaudeCodeSession
@@ -239,6 +239,58 @@ async def run_procedure(rid: str):
     return p
 
 
+@app.get("/api/runs/{rid}/weather")
+async def run_weather(rid: str, scenario: str | None = None):
+    return _guard(panels.weather, rid, scenario)
+
+
+@app.get("/api/runs/{rid}/limits")
+async def run_limits(rid: str):
+    return await asyncio.to_thread(_guard, panels.limits, rid)
+
+
+@app.get("/api/runs/{rid}/fixes")
+async def run_fixes(rid: str):
+    return _guard(panels.fixes, rid)
+
+
+@app.get("/api/runs/{rid}/terrain")
+async def run_terrain(rid: str):
+    return await asyncio.to_thread(_guard, panels.terrain_image, rid)
+
+
+@app.get("/api/layers")
+async def gis_layers(scenario: str | None = None, run: str | None = None):
+    return _guard(panels.layers, scenario, run)
+
+
+@app.get("/api/scenarios/{name}/population")
+async def scenario_population(name: str):
+    return _guard(panels.population, name)
+
+
+class Check(BaseModel):
+    procedure: dict
+    vehicle: str | None = None
+    database: str | None = None
+    wind: str | None = None
+
+
+@app.post("/api/procedure/check")
+async def procedure_check(body: Check):
+    """Fly a procedure and check it (flight check, the database's envelope, the wind report) without a run."""
+    args = {"name": "ui_check", "procedure": body.procedure,
+            **({"vehicle": body.vehicle} if body.vehicle else {}),
+            **({"check_database": body.database} if body.database else {}),
+            **({"wind": body.wind} if body.wind else {})}
+    out = await STATE["bridge"].call("create_procedure", args)
+    data = out.data() or {}
+    if out.is_error:
+        return {"refused": True, "output": [out.text]}
+    return {"refused": bool(data.get("refused")) or data.get("exit_status") not in (0, None),
+            "output": data.get("output", []), "summary": data.get("track_summary") or data.get("summary")}
+
+
 @app.get("/api/difference")
 async def difference(base: str, alt: str, metric: str = "sel", floor: float = 55.0):
     return _guard(geo.difference, base, alt, metric, floor)
@@ -279,6 +331,7 @@ class Rerun(BaseModel):
     run_id: str
     procedure: dict
     name: str | None = None
+    wind: str | None = None  # the flight check's and the report's; the run keeps its own air
 
 
 @app.post("/api/sessions/{sid}/actions/rerun")
@@ -291,8 +344,11 @@ async def action_rerun(sid: str, body: Rerun):
     old_track = runs.resolve_input(req["tracks"][0])
     end_lat, end_lon = runs._last_position(old_track)
     name = body.name or f"{src['name']}_edit"
+    # A procedure with fixes is flown where its fixes are; one without is shifted to end where the original did.
+    has_fix = any(sg.get("type") in ("direct_to", "track_to") for sg in body.procedure.get("segments", []))
     proc = await STATE["bridge"].call("create_procedure", {
-        "name": name, "procedure": body.procedure, "end_at": {"lat": end_lat, "lon": end_lon},
+        "name": name, "procedure": body.procedure, **({} if has_fix else {"end_at": {"lat": end_lat, "lon": end_lon}}),
+        **({"wind": body.wind} if body.wind else {}),
         **({"check_database": req["database"]} if isinstance(req.get("database"), str) else {}),
         **({"vehicle": req["vehicle"]} if isinstance(req.get("vehicle"), str) else {})})
     pdata = proc.data() or {}

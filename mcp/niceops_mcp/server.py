@@ -38,6 +38,11 @@ back their outputs.
   time before it runs, and grid_fit sizes the grid until a contour closes.
 - In the assistant UI the planner sees a map: show_on_map puts a run's footprint, or the difference
   of two runs, on it. Interface notes at the start of a message say what the planner is looking at.
+  Beside the results the planner can open, for the run shown: Weather (the run's air, wind profile and
+  the site's climatology), Aircraft limits (the vehicle file, the database's stored conditions against
+  the run's states, and the flight check of its track), and Site data (population, shaded relief and
+  land-cover layers, and the procedure's fixes). The planner can edit a procedure in a form, pick fixes
+  on the map, and check it in a wind before running it.
 - Lengths in files and options are feet unless the run gives units = "m".
 - niceops refuses inputs it cannot serve and says why; those messages come back verbatim.
 """
