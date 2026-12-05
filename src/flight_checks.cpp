@@ -20,7 +20,10 @@ namespace {
 
 // The power build-up's constants (THEORY section 12).
 constexpr double induced_power_factor = 1.15;  // kappa
-constexpr double profile_drag = 0.008;         // the blades' mean section drag coefficient
+// The blades' section drag at their mean angle of attack a = 6 C_T / (sigma a0): a NACA 0012 polar
+// d0 + d1 |a| + d2 a^2 (Prouty), to which a trimmed blade-element integral collapses below stall.
+constexpr double polar_d0 = 0.0081, polar_d1 = -0.0216, polar_d2 = 0.400;
+constexpr double lift_slope = 5.73;            // per radian
 constexpr double transmission_efficiency = 0.96; // main and tail gearboxes and shafting
 constexpr double accessory_share = 0.015;      // accessories, as a share of the rotors' hover power
 constexpr double tail_clearance = 0.3;         // m: the tail arm, where the file gives none, is R + r + this
@@ -211,8 +214,10 @@ FlightCheckResult check_flight(const std::vector<ProcedureState>& states, const 
     result.tail_known = tail_known;
     result.tail_arm_estimated = !std::isfinite(v.tail_arm);
 
-    const auto profile = [&](double solidity, double area, double tip, double mu) {
-        return solidity * profile_drag / 8.0 * rho * area * tip * tip * tip * (1.0 + 4.65 * mu * mu);
+    const auto profile = [&](double solidity, double area, double tip, double mu, double thrust) {
+        const double alpha = std::abs(6.0 * thrust / (rho * area * tip * tip * solidity) / lift_slope);
+        const double cd = polar_d0 + polar_d1 * alpha + polar_d2 * alpha * alpha;
+        return solidity * cd / 8.0 * rho * area * tip * tip * tip * (1.0 + 4.65 * mu * mu);
     };
     const auto tail = [&](double main_power, double edgewise) {
         if (!tail_known)
@@ -227,7 +232,7 @@ FlightCheckResult check_flight(const std::vector<ProcedureState>& states, const 
             if (v.tail_ducted)
                 induced /= std::sqrt(2.0);
         }
-        return induced + profile(v.tail_solidity, area, v.tail_tip_speed, edgewise / v.tail_tip_speed);
+        return induced + profile(v.tail_solidity, area, v.tail_tip_speed, edgewise / v.tail_tip_speed, thrust);
     };
     // Hover out of ground effect, calm, at the vehicle's mass: the reference for the ratios and the
     // accessories' share.
@@ -235,7 +240,7 @@ FlightCheckResult check_flight(const std::vector<ProcedureState>& states, const 
     if (result.power_known)
     {
         const double vh = std::sqrt(W / (2.0 * rho * A));
-        const double rotor = induced_power_factor * W * vh + profile(v.solidity, A, v.tip_speed, 0.0);
+        const double rotor = induced_power_factor * W * vh + profile(v.solidity, A, v.tip_speed, 0.0, W);
         const double rotors = rotor + tail(rotor, 0.0);
         accessories = accessory_share * rotors;
         result.hover_power = rotors / transmission_efficiency + accessories;
@@ -272,7 +277,7 @@ FlightCheckResult check_flight(const std::vector<ProcedureState>& states, const 
         if (result.power_known)
         {
             const double induced = induced_power_factor * T * induced_velocity_ratio(Xd / vh, Zd / vh) * vh;
-            const double main = induced + profile(v.solidity, A, v.tip_speed, Xd / v.tip_speed) + 0.5 * rho * f * V * V * V
+            const double main = induced + profile(v.solidity, A, v.tip_speed, Xd / v.tip_speed, T) + 0.5 * rho * f * V * V * V
                     + W * vu + v.mass * (ae * ve + an * vn + au * vu);
             const double tail_power = tail(main, std::hypot(ve, vn));
             const double rotors = main + tail_power;

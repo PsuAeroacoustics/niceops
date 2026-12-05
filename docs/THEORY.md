@@ -3285,10 +3285,18 @@ $$\lambda = (1 - X)\,\frac{1.15 - 1.125 Z - 1.372 Z^2 - 1.718 Z^3 - 0.655 Z^4}{1
 
 **Power.** The main rotor's power is
 
-$$P_{mr} = \kappa T \lambda v_h + \frac{\sigma C_{d0}}{8} \rho A V_t^3 (1 + 4.65\mu^2) + \tfrac12 \rho f |\mathbf{v}|^3 + W v_{up} + m\,\mathbf{a}\cdot\mathbf{v},$$
+$$P_{mr} = \kappa T \lambda v_h + \frac{\sigma \bar C_d}{8} \rho A V_t^3 (1 + 4.65\mu^2) + \tfrac12 \rho f |\mathbf{v}|^3 + W v_{up} + m\,\mathbf{a}\cdot\mathbf{v},$$
 
-with $\kappa = 1.15$, $C_{d0} = 0.008$, $\mu = V_x/V_t$ and $\sigma$ the solidity. The last two terms are
-the rates of change of potential and kinetic energy. The tail rotor reacts the main rotor's torque:
+with $\kappa = 1.15$, $\mu = V_x/V_t$ and $\sigma$ the solidity. The last two terms are the rates of
+change of potential and kinetic energy. The blades' mean section drag follows their loading: at the
+mean angle of attack $\bar\alpha = 6 C_T/(\sigma a)$, $C_T = T/(\rho A V_t^2)$, $a = 5.73$,
+
+$$\bar C_d = 0.0081 - 0.0216\,|\bar\alpha| + 0.400\,\bar\alpha^2,$$
+
+a NACA 0012 polar [88]: about 0.0089 at $C_T/\sigma = 0.075$, more in a turn, in a pull or at low
+rotor speed. A trimmed blade-element integral of the same polar over the disc reduces to this below
+stall [89, ch. 5]; the stall it adds matters only near the glide's
+rotor-speed and loading limits. The tail rotor's profile power takes its own loading the same way. The tail rotor reacts the main rotor's torque:
 its thrust is $|P_{mr}|/(\Omega \ell)$, $\ell$ the tail arm (`Tail Rotor.arm`, or $R + r + 0.3$ m), and
 its power the same induced (Glauert, in edgewise flow at the horizontal airspeed) and profile build-up,
 the induced part divided by $\sqrt2$ for a ducted fan. The fin's side force is not credited. The
@@ -3464,3 +3472,5 @@ light turbine singles and the B205, and 3.5–4 s for the AW139 and S-76D.
 85. Fradenburgh, E. A., "A Simple Autorotative Flare Index," *Journal of the American Helicopter Society*, Vol. 29, No. 3, 1984, pp. 73–74.
 86. Scaramuzzino, P. F., et al., "Effects of Autorotative Flare Index Variation on Helicopter Flight Dynamics in Autorotation," 45th European Rotorcraft Forum, Warsaw, 2019.
 87. European Union Aviation Safety Agency, Type-Certificate Data Sheets R.008 (AS350, EC130), IM.R.113 (S-76), IM.R.121 (R44), IM.R.507 (R66) and IM.R.512 (Bell 206L, 407).
+88. Prouty, R. W., *Helicopter Performance, Stability, and Control*, Krieger, 1995.
+89. Johnson, W., *Helicopter Theory*, Princeton University Press, 1980.

@@ -79,7 +79,9 @@ TEST_CASE("hover in calm air needs the closed-form hover power", "[flight_checks
     REQUIRE(r.power_known);
     const double W = v.mass * standard_gravity, A = pi * v.radius * v.radius;
     const double vh = std::sqrt(W / (2.0 * v.density * A));
-    const double main = 1.15 * W * vh + v.solidity * 0.008 / 8.0 * v.density * A * std::pow(v.tip_speed, 3);
+    const double alpha = 6.0 * W / (v.density * A * v.tip_speed * v.tip_speed * v.solidity) / 5.73;
+    const double cd = 0.0081 - 0.0216 * alpha + 0.400 * alpha * alpha;
+    const double main = 1.15 * W * vh + v.solidity * cd / 8.0 * v.density * A * std::pow(v.tip_speed, 3);
     CHECK(r.samples[5].main_rotor_power == Catch::Approx(main).epsilon(1e-12));
     CHECK(r.samples[5].engine_power == Catch::Approx(r.hover_power).epsilon(1e-12));
     CHECK(r.samples[5].tail_rotor_power > 0.0);

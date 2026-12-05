@@ -3143,16 +3143,20 @@ run with the Robinson flight manuals' rotor geometry and the type certificates' 
 the manuals' autorotation figures (gross weight assumed at its maximum, since the manuals do not state
 it, so these bracket the model rather than pin it):
 
-| Point | Model / published |
-| --- | --- |
-| R44, minimum rate of descent, 55 kt | 0.92 |
-| R66, minimum rate of descent, 60 kt | 1.00 |
-| R44, best glide ratio, 90 kt (90 % rotor speed) | 1.48 |
-| R66, best glide ratio, 90 kt (90 % rotor speed) | 1.26 |
+| Point | Model / published, constant blade drag (0.008) | Blade drag from loading (as run) |
+| --- | --- | --- |
+| R44, minimum rate of descent, 55 kt | 0.92 | 0.97 |
+| R66, minimum rate of descent, 60 kt | 1.00 | 1.04 |
+| R44, best glide ratio, 90 kt (90 % rotor speed) | 1.48 | 1.36 |
+| R66, best glide ratio, 90 kt (90 % rotor speed) | 1.26 | 1.17 |
 
-At low speed it matches; at 90 kt the glide is too flat, by the power it leaves out there
-(nonuniform inflow, compressibility, the fuselage's real drag polar), which matching the glide
-would take as about twice the drag area fitted from pitch attitudes. The checks are for approaches
+At low speed it matches; at 90 kt the glide is still too flat, by the power it leaves out there
+(nonuniform inflow, compressibility, the fuselage's real drag polar). The blades' loading closes about
+a third of the glide's gap: in the 90 % rotor-speed glide they work at a higher C<sub>T</sub>/σ, and so
+at a higher section drag. A trimmed blade-element model with stall adds no more in a descent than in
+level flight (about 4 kW on the R44 at 80 kt): the inboard sections that stall in a descent's upflow
+dissipate little. The R44 minimum-descent row takes 100 % rotor speed; at 90 % the model would read
+about 0.86. The checks are for approaches
 and steep descents: above about 90 kt a torque margin reads optimistic and negative power is flagged
 early. Over the 2017 test runs the same build-up puts the climbs at 74–99 % of takeoff power and the
 approaches and descents under 70 %, and no run within 1.5 times the vortex-ring boundary.
@@ -3160,19 +3164,25 @@ approaches and descents under 70 %, and no run within 1.5 times the vortex-ring 
 **Replayed through the check.** The 2017 runs' card segments (1658 runs over seven types, track glitches
 left out), written as tracks and checked at each run's weight, air density and measured wind:
 
-| | Attitude-fit drag | Drag doubled (a test, not adopted) |
-| --- | --- | --- |
-| Closest approach to the vortex-ring boundary | 1.56 times it | 1.56 times it |
-| Runs whose negative power would overspeed the rotor | 83 (5 %) | 11 (0.7 %) |
-| Lowest engine power, fraction of hover power | -0.24 | -0.22 |
+| | Constant blade drag | Blade drag from loading (as run) | Constant, drag doubled (a test, not adopted) |
+| --- | --- | --- | --- |
+| Closest approach to the vortex-ring boundary | 1.56 times it | 1.56 times it | 1.56 times it |
+| Runs whose negative power would overspeed the rotor | 83 (5 %) | 72 (4.3 %) | 11 (0.7 %) |
+| Lowest engine power, fraction of hover power | -0.24 | -0.26 | -0.22 |
 
-The vortex-ring refusal refuses no flown run. The overspeed check would have refused 83, all with the
+The vortex-ring refusal refuses no flown run. The overspeed check would have refused 72, all with the
 rotor in fact inside its limits, so the power estimate reads low by up to a quarter of hover power, at
 63-95 kt (median 78 kt) in descents and mild decelerations, where parasite power dominates. Steady
 descents also pitch 0.5-1.4 degrees further nose-down than the level-flight drag fit predicts, for every
 type, which that fit's model (the path angle cancelling out of the attitude) does not allow: the fit
-leaves out a pitching moment that depends on the airframe's angle of attack, and so misreads drag. Until
-the drag is estimated with that moment, an overspeed is warned of, not refused.
+leaves out a pitching moment that depends on the airframe's angle of attack, and so misreads drag.
+Fitted with that moment the drag areas move by -12 to +25 %, so the drag is not what is missing. Nor is
+the fuselage's crossflow drag, f + S<sub>x</sub> sin² α<sub>f</sub>, the one airframe term that grows in a
+descent: fitted to the same attitudes it explains less than the moment on all six 2017 types, and asks
+for crossflow areas of 4-16 m², more than the airframes' planforms. Vertical air motion of 1 m/s is
+about 0.09 of hover power on the R44, and the runs that read most negative are the ones most likely
+flown in sinking air, so part of the gap may not be the model's. An overspeed is warned of, not
+refused.
 
 ## Sensitivity studies
 

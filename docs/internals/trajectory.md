@@ -197,11 +197,21 @@ left of travel; converted at the `--units` seam). The equations are in
     negative power is absorbed slightly faster, not slower.
   - It checks the procedure as designed. A pilot holds rotor speed by raising collective, which
     changes the path flown, so an overspeed was meant to refuse. It warns instead: replaying the 2017
-    test runs through `--track` (harness `flight/replay_checks.py`) refused 83 of 1658 flown runs for
-    overspeed with the attitude-fit drag, the power reading low by up to 0.25 of hover power at
-    60-95 kt. Doubling the drag removed most of them, but a factor is not a fix: the drag fit itself
-    is the suspect (FIDELITY, "Operational checks"). Restore the refusal only with a power model that
-    refuses no flown run.
+    test runs through `--track` (harness `flight/replay_checks.py`) refuses 72 of 1658 flown runs for
+    overspeed, the power reading low by up to a quarter of hover power at 60-95 kt. Restore the
+    refusal only with a power model that refuses no flown run. Tried and not adopted (FIDELITY,
+    "Operational checks"):
+    - Doubling the drag (11 left): a factor, not a model.
+    - Raising kappa and the blade drag: overshoots the Robinson minimum-descent figures.
+    - A pitching-moment term in the attitude fit: the drag moves by -12 to +25 % only.
+    - Fuselage crossflow drag f + S_x sin^2 alpha_f: fits the attitudes worse than the moment term,
+      with implausible S_x.
+    - Inboard stall in a descent's upflow (a trimmed blade-element prototype): +4 kW on the R44 at
+      80 kt, level or descending alike; profile dissipation weights as r^3.
+- **The blade drag follows the loading** (C_d at a = 6 C_T / (sigma a0), a NACA 0012 polar), the
+  closed form a blade-element integral collapses to below stall. It took the replay from 83 runs to
+  72 and the Robinson glide ratios from 1.48 and 1.26 of published to 1.36 and 1.17, at no cost.
+  A full blade-element trim would add stall and rpm droop only, near the glide's limits.
   - The track is not written when a check refuses: a refused procedure must not reach a footprint.
 
 ## Trajectory class
