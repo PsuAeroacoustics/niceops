@@ -69,12 +69,13 @@
 #include "util/parallel.hpp"
 #include "util/sel.hpp"
 #include "util/time_weighting.hpp"
+#include "niceops.hpp"
 
 using namespace niceops; // NOLINT(google-build-using-namespace) -- ported code reads like the D original
 
 namespace {
 
-// --manifest: run() fills it in, and main() writes it once run() has returned
+// --manifest: run_program() fills it in, and program_main() writes it once run_program() has returned
 // or failed, so the exit status it records is the one the process returns.
 struct ManifestRequest
 {
@@ -5311,9 +5312,9 @@ OperationRun expand_operations(const std::string& operations_file, PerPathLists 
 
 } // namespace
 
-// Everything after the command line is parsed.  Wrapped by main below, which
+// Everything after the command line is parsed.  Wrapped by program_main below, which
 // owns the decision about what a failure costs: one trajectory, or the run.
-int run(int argc, char* argv[])
+static int run_program(int argc, char* argv[], const niceops::RunHooks* hooks)
 {
     // Default to demo case
     std::string log_file = "log/niceops.log";
@@ -7528,6 +7529,58 @@ int run(int argc, char* argv[])
 
     Database& database = load_front();
 
+    // Trajectory path_index's job and options, as the -t list and the per-trajectory
+    // lists give them (the operations file's additions are made by the loop).
+    const auto make_job = [&](std::size_t path_index) {
+        PathJob job;
+        job.trajectory = path_files[path_index];
+        job.database = database_files[path_index];
+        job.name = run_names[path_index];
+        job.epnl = epnl_files.empty() ? std::string() : epnl_files[path_index];
+        job.band_frames = band_frames_files.empty() ? std::string() : band_frames_files[path_index];
+        job.vehicle = vehicle_files[path_index];
+        // No -v, and no operations file's vehicle for this row.
+        job.vehicle_default = vehicle_option->count() == 0 && (operations_file.empty() || job.vehicle.empty());
+        job.output = out_files[path_index];
+        job.state = state_files.empty() ? std::string() : state_files[path_index];
+        job.atmosphere_out = atmosphere_out_files.empty() ? std::string()
+                                                          : atmosphere_out_files[path_index];
+        job.csel_output = csel_files.empty() ? std::string() : csel_files[path_index];
+        job.count = path_count;
+        RunOptions path_options = options;
+        path_options.atmosphere = profiles[path_index];
+        path_options.surface_wind = winds[path_index];
+        path_options.humidity_override = value_for(humidity_overrides, path_index);
+        path_options.temperature_override = value_for(temperature_overrides, path_index);
+        path_options.pressure_override = value_for(pressure_overrides, path_index);
+        path_options.geodetic.start_utc = value_for(start_utcs, path_index);
+        return std::pair<PathJob, RunOptions> {std::move(job), std::move(path_options)};
+    };
+
+    // A tool driving the run in process (RunHooks::drive): it is handed an evaluator
+    // of trajectories, each flown as the one -t would be, with the totals of each
+    // started afresh, in place of the -t loop and the run's totals.
+    if (hooks != nullptr && hooks->drive)
+    {
+        if (path_count != 1 || operations)
+            input_error("A run driven in process takes one -t, and no --operations.");
+        assert(&databases.find(front_key)->second == &database);
+        const RunTotals fresh = totals;
+        TrajectoryEvaluator evaluator(observers.size(), [&](const std::string& track) {
+            auto [job, path_options] = make_job(0);
+            job.trajectory = track;
+            RunTotals path_totals = fresh;
+            std::vector<double> levels(observers.size());
+            process_trajectory(database, job, path_options, observers, observer_set.microphone_heights,
+                    observer_set.ground_class_ids, x_obs, y_obs, levels, path_totals);
+            TrajectoryLevels out;
+            out.sel = std::move(levels);
+            out.lamax = std::move(path_totals.lamax);
+            return out;
+        });
+        return hooks->drive(evaluator);
+    }
+
     std::size_t failed_paths = 0;
     // The operations the run totals stand for: each finished trajectory's
     // weight, summed.
@@ -7552,28 +7605,7 @@ int run(int argc, char* argv[])
                     request->manifest.set_database_attributes(database_files[path_index],
                             cached->second.root_attributes());
             }
-            PathJob job;
-            job.trajectory = path_files[path_index];
-            job.database = database_files[path_index];
-            job.name = run_names[path_index];
-            job.epnl = epnl_files.empty() ? std::string() : epnl_files[path_index];
-            job.band_frames = band_frames_files.empty() ? std::string() : band_frames_files[path_index];
-            job.vehicle = vehicle_files[path_index];
-            // No -v, and no operations file's vehicle for this row.
-            job.vehicle_default = vehicle_option->count() == 0 && (operations_file.empty() || job.vehicle.empty());
-            job.output = out_files[path_index];
-            job.state = state_files.empty() ? std::string() : state_files[path_index];
-            job.atmosphere_out = atmosphere_out_files.empty() ? std::string()
-                                                              : atmosphere_out_files[path_index];
-            job.csel_output = csel_files.empty() ? std::string() : csel_files[path_index];
-            job.count = path_count;
-            RunOptions path_options = options;
-            path_options.atmosphere = profiles[path_index];
-            path_options.surface_wind = winds[path_index];
-            path_options.humidity_override = value_for(humidity_overrides, path_index);
-            path_options.temperature_override = value_for(temperature_overrides, path_index);
-            path_options.pressure_override = value_for(pressure_overrides, path_index);
-            path_options.geodetic.start_utc = value_for(start_utcs, path_index);
+            auto [job, path_options] = make_job(path_index);
             if (operations)
             {
                 job.weight = operations->weights[path_index];
@@ -7809,7 +7841,7 @@ int run(int argc, char* argv[])
     return failed_paths > 0 ? 1 : 0;
 }
 
-int main(int argc, char* argv[])
+static int program_main(int argc, char* argv[], const niceops::RunHooks* hooks)
 {
     // An input that condemns the whole run -- an unreadable database named
     // before any trajectory is processed, a malformed observer file, a bad
@@ -7821,7 +7853,7 @@ int main(int argc, char* argv[])
     int status = 0;
     try
     {
-        status = run(argc, argv);
+        status = run_program(argc, argv, hooks);
     }
     catch (const std::exception& problem)
     {
@@ -7843,4 +7875,16 @@ int main(int argc, char* argv[])
         }
     }
     return status;
+}
+
+// The library's entry points (niceops.hpp).  Thin wrappers, so that the bodies above
+// keep the name lookup they were written with, outside namespace niceops.
+int niceops::run(int argc, char* argv[], const RunHooks* hooks)
+{
+    return run_program(argc, argv, hooks);
+}
+
+int niceops::run_main(int argc, char* argv[], const RunHooks* hooks)
+{
+    return program_main(argc, argv, hooks);
 }

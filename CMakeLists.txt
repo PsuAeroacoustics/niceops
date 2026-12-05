@@ -294,6 +294,8 @@ add_library(niceops_core STATIC
   src/procedure.cpp
   src/flight_checks.cpp
   src/operations.cpp
+  # The niceops program itself (run_main); its executable is src/niceops_main.cpp.
+  src/niceops.cpp
   ${NICEOPS_GPU_SOURCE}
   src/gpu/band_energy.cpp
   src/gpu/point_rays.cpp
@@ -338,6 +340,7 @@ set_source_files_properties(src/build_info.cpp PROPERTIES COMPILE_DEFINITIONS "$
 # folds pthread in.
 find_package(Threads REQUIRED)
 target_link_libraries(niceops_core PUBLIC
+  CLI11::CLI11
   ${NETCDF_LIBRARY}
   nlohmann_json::nlohmann_json
   Threads::Threads
@@ -354,7 +357,7 @@ if(NICEOPS_PLOTTING)
 endif()
 
 # Main executable
-add_executable(niceops src/niceops.cpp)
+add_executable(niceops src/niceops_main.cpp)
 target_link_libraries(niceops niceops_core CLI11::CLI11 Threads::Threads)
 
 # Unit tests (Catch2)
@@ -367,6 +370,7 @@ add_executable(niceops_unit_tests
   tests/test_contour.cpp
   tests/test_procedure.cpp
   tests/test_flight_checks.cpp
+  tests/test_run_library.cpp
   tests/test_iota.cpp
   tests/test_sphere_database.cpp
   tests/test_near_field.cpp

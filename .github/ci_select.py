@@ -13,7 +13,7 @@ names, one per line, to OUT_TESTS, and prints to stdout, for $GITHUB_OUTPUT:
     targets=<the CMake targets those tests and their fixtures' setups run>
 
 A change to the library, the build, the CI or anything this script does not know runs everything.
-A change to one binary's own source (src/niceops.cpp, tools/<name>.cpp, tests/check_*.cpp, the
+A change to one binary's own source (src/niceops_main.cpp, tools/<name>.cpp, tests/check_*.cpp, the
 Catch2 sources) runs the tests that call that binary, the tests reading what those write (fixtures,
 followed transitively), and builds only the targets they need. A golden file runs the tests that
 name it. Documentation runs nothing (the workflow's paths-ignore usually stops it earlier).

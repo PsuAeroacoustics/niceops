@@ -383,6 +383,27 @@ std::string describe(const FlightCheckResult& r, const FlightCheckOptions& optio
     return out.str();
 }
 
+FlightMargins margins(const FlightCheckResult& r)
+{
+    FlightMargins m;
+    double fastest = 1.0;
+    for (const auto& s : r.samples)
+    {
+        m.vortex_ring = std::min(m.vortex_ring, s.vortex_ring_metric - 1.0);
+        fastest = std::max(fastest, s.rotor_speed);
+    }
+    if (r.rotor_speed_known)
+    {
+        const double room = r.max_rotor_speed * r.max_rotor_speed - 1.0;
+        const double share = 1.0 - (fastest * fastest - 1.0) / room;
+        // describe() warns where a sample's rotor speed exceeds the limit; the sign is taken from that
+        // comparison, so the margin and the warning agree at the boundary whatever the rounding.
+        const double tiny = std::numeric_limits<double>::denorm_min();
+        m.rotor_energy = fastest > r.max_rotor_speed ? std::min(share, -tiny) : std::max(share, 0.0);
+    }
+    return m;
+}
+
 std::vector<std::string> refusals(const FlightCheckResult& r)
 {
     std::vector<std::string> reasons;

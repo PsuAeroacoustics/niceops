@@ -137,3 +137,24 @@ TEST_CASE("a tailwind is the air moving with the aircraft", "[flight_checks]")
     CHECK(r.samples[5].airspeed == Catch::Approx(0.0).margin(1e-12));
     CHECK(r.samples[5].engine_power == Catch::Approx(r.hover_power).epsilon(1e-9));
 }
+
+TEST_CASE("the margins are positive exactly where the checks pass", "[flight_checks]")
+{
+    auto v = light_single();
+    const double vh = std::sqrt(v.mass * standard_gravity / (2.0 * v.density * pi * v.radius * v.radius));
+    for (const double inertia : {800.0, 1500.0, 4000.0, 1.0e6})
+        for (const double forward : {0.0, 0.5, 1.0, 2.0, 4.0})
+            for (const double sink : {0.2, 0.6, 1.0, 1.6, 3.0})
+            {
+                v.rotor_inertia = inertia;
+                const auto r = check_flight(constant(forward * vh, -sink * vh, 20.0), v, CheckWind {"calm air", 0.0, 0.0});
+                const auto m = margins(r);
+                CHECK((m.vortex_ring <= 0.0) == !refusals(r).empty());
+                const bool warned = describe(r, FlightCheckOptions {}).find("WARNING") != std::string::npos;
+                CHECK((m.rotor_energy < 0.0) == warned);
+                CHECK(m.rotor_energy <= 1.0);
+            }
+    // Without the rotor's inertia there is no overspeed margin.
+    v.rotor_inertia = std::numeric_limits<double>::quiet_NaN();
+    CHECK(std::isnan(margins(check_flight(constant(0.0, -25.0, 10.0), v, CheckWind {"calm air", 0.0, 0.0})).rotor_energy));
+}

@@ -90,6 +90,23 @@ while `niceops_core` linked `interpolator`. GNU ld walks archives in a single pa
 this breaks Linux only and a macOS build will not show it**. If you add a target, check that
 its dependencies point one direction.
 
+**The niceops program is in the library too.** `src/niceops.cpp` (`run_program`, `process_trajectory`
+and the rest of the program) is a `niceops_core` source, and the `niceops` executable is
+`src/niceops_main.cpp`, whose `main` only calls `niceops::run_main` (`niceops.hpp`). That is what lets
+a tool run the program in process: `niceops_route` passes a `RunHooks::drive`, which `run_program`
+calls once the command line is parsed and the database, observers and atmosphere are loaded, with a
+`TrajectoryEvaluator` that scores a track as the run's one `-t` would be, in place of the `-t` loop.
+`run_library` (`tests/test_run_library.cpp`) holds the evaluator to the plain run byte for byte.
+
+- The program's bodies stay at file scope, and `niceops::run`/`run_main` are thin wrappers:
+  defined inside `namespace niceops`, the 2,500-line `run_program` would look names up in
+  `niceops` first, and a library function of the same name as one of the file's helpers would
+  take over silently.
+- Moving the file into the archive cost nothing: the default run's time is unchanged (LTO sees
+  the archive's objects as it saw the executable's), and the goldens are byte-identical.
+- A tool that drives the run gets the program's checks, refusals and log as they are; the run must
+  give one `-t` and no `--operations`.
+
 ## GPU backend
 
 `NICEOPS_GPU` picks the backend of `src/gpu`: `AUTO` (the default) is Metal on macOS when the

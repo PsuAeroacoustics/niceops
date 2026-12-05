@@ -99,6 +99,19 @@ struct FlightCheckResult
 FlightCheckResult check_flight(const std::vector<ProcedureState>& states, const RotorcraftPerformance& vehicle,
         const CheckWind& wind);
 
+// The checks as margins, for an optimizer (niceops_route): continuous in the flown states, and
+// signed so that a procedure passes where each is positive.
+struct FlightMargins
+{
+    // The smallest vortex_ring_metric less 1: refused (refusals()) exactly where it is <= 0.
+    double vortex_ring = std::numeric_limits<double>::infinity();
+    // The share of the rotor's energy to its power-off limit, 1/2 I Omega^2 ((Omega_max/Omega)^2 - 1),
+    // that the largest surplus leaves unspent: the overspeed warning is given exactly where it is < 0.
+    // NaN where the rotor speed is not estimated (rotor_speed_known false).
+    double rotor_energy = std::numeric_limits<double>::quiet_NaN();
+};
+FlightMargins margins(const FlightCheckResult& result);
+
 // The report of one result, lines ending in newlines, and the reasons the procedure is refused
 // (entering the vortex ring state): empty when it is not.  An overspeed is reported, not refused.
 std::string describe(const FlightCheckResult& result, const FlightCheckOptions& options);
