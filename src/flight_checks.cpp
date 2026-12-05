@@ -359,18 +359,19 @@ std::string describe(const FlightCheckResult& r, const FlightCheckOptions& optio
     if (r.rotor_speed_known && !negative_spans.empty())
     {
         const auto [over, start] = overspeed(s, r.max_rotor_speed);
+        std::size_t fastest = 0;
+        for (std::size_t i = 0; i < s.size(); i++)
+            if (s[i].rotor_speed > s[fastest].rotor_speed)
+                fastest = i;
         if (over < s.size())
             std::snprintf(line, sizeof line,
                     "  rotor speed, with the surplus power going into the rotor: WARNING, reaches the %.0f %% power-off "
-                    "limit at t = %.1f s, %.1f s after the surplus began (not refused: the power estimate reads low in "
-                    "descents)\n",
-                    100.0 * r.max_rotor_speed, s[over].t, s[over].t - s[start].t);
+                    "limit at t = %.1f s, %.1f s after the surplus began, up to %.1f %% at t = %.1f s (not refused: the "
+                    "power estimate reads low in descents)\n",
+                    100.0 * r.max_rotor_speed, s[over].t, s[over].t - s[start].t, 100.0 * s[fastest].rotor_speed,
+                    s[fastest].t);
         else
         {
-            std::size_t fastest = 0;
-            for (std::size_t i = 0; i < s.size(); i++)
-                if (s[i].rotor_speed > s[fastest].rotor_speed)
-                    fastest = i;
             std::snprintf(line, sizeof line,
                     "  rotor speed, with the surplus power going into the rotor: up to %.1f %% at t = %.1f s (power-off "
                     "limit %.0f %%)\n",

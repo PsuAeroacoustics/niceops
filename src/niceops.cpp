@@ -710,6 +710,7 @@ namespace {
 // Everything about a run that does not vary between trajectories.
 struct RunOptions
 {
+    bool announce = true; // the "Physics:" line on stdout (an in-process evaluation asks for it)
     bool qsam = true;
     double dt = 0.5;
     double ambient_level = 0.0;
@@ -2333,20 +2334,23 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
                 : !std::isnan(options.humidity_override) ? "--humidity"
                 : trajectory.vehicle.humidity_given ? vehicle_source : "default, not given";
         const double receiver = options.ground.receiver_height / options.unit.to_meters;
-        std::cout << "Physics: "
-                  << (spectral ? "spectral, per-band ISO 9613-1 absorption" : "broadband, database EAA factor")
-                  << "; ground "
-                  << (options.buildings ? std::string(ground_effect ? "the buildings' floor (--buildings), its "
-                                                                     "bounces the ground model's"
-                                                                   : "the buildings' floor (--buildings)")
-                             : ground_effect
-                             ? "on, receiver " + std::to_string(receiver) + " " + options.unit.name + " up"
-                             : std::string("off"))
-                  << "; air " << air.temperature << " K, " << air.pressure << " kPa, "
-                  << air.relative_humidity << " % RH (" << humidity_from << ")"
-                  << (profile ? (options.surface_wind ? ", layered profile from --wind" : ", layered profile")
-                              : "")
-                  << (options.refraction ? "; refraction on" : "") << ".\n";
+        if (options.announce)
+        {
+            std::cout << "Physics: "
+                      << (spectral ? "spectral, per-band ISO 9613-1 absorption" : "broadband, database EAA factor")
+                      << "; ground "
+                      << (options.buildings ? std::string(ground_effect ? "the buildings' floor (--buildings), its "
+                                                                         "bounces the ground model's"
+                                                                       : "the buildings' floor (--buildings)")
+                                 : ground_effect
+                                 ? "on, receiver " + std::to_string(receiver) + " " + options.unit.name + " up"
+                                 : std::string("off"))
+                      << "; air " << air.temperature << " K, " << air.pressure << " kPa, "
+                      << air.relative_humidity << " % RH (" << humidity_from << ")"
+                      << (profile ? (options.surface_wind ? ", layered profile from --wind" : ", layered profile")
+                                  : "")
+                      << (options.refraction ? "; refraction on" : "") << ".\n";
+        }
         // The broadband path carries the EAA factor the database was built
         // with, so the run's air only enters through the spreading and the
         // speed of sound.  A different build atmosphere is an absorption error
@@ -7566,9 +7570,10 @@ static int run_program(int argc, char* argv[], const niceops::RunHooks* hooks)
             input_error("A run driven in process takes one -t, and no --operations.");
         assert(&databases.find(front_key)->second == &database);
         const RunTotals fresh = totals;
-        TrajectoryEvaluator evaluator(observers.size(), [&](const std::string& track) {
+        TrajectoryEvaluator evaluator(observers.size(), [&](const std::string& track, bool announce) {
             auto [job, path_options] = make_job(0);
             job.trajectory = track;
+            path_options.announce = announce;
             RunTotals path_totals = fresh;
             std::vector<double> levels(observers.size());
             process_trajectory(database, job, path_options, observers, observer_set.microphone_heights,

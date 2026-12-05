@@ -35,6 +35,28 @@ ranking are in [THEORY §12.2](../THEORY.md#122-margins-for-a-route-search).
   turned, plus a radius) only spare flights; a candidate fly() refuses is ranked as unflyable.
 - **The search ranks infeasible candidates by how far they miss**, after every feasible one, so it
   is drawn toward the feasible region rather than lost in it. The unflyable rank below all of them.
+- **Results do not depend on `workers`.** Each worker has its own niceops setup (nested
+  `RunHooks::drive` calls, one per weather day and worker, so every setup is alive at once), its own
+  track and procedure files, and scores whatever candidate it is handed; a run's levels do not depend
+  on `-j`, so a candidate's score is the same whichever worker and thread count scored it. The speed
+  benchmark's routes are bit-identical from 1 to 8 workers. Candidates are handed out in order and
+  told back in order.
+- **No worker writes to `std::cout`.** `process_trajectory`'s "Physics:" line is printed only when
+  the evaluator is asked to announce (the baseline's evaluation). Writing it from worker threads raced
+  on the stream's state (ThreadSanitizer found it; it crashed one run in a few without a report), and
+  redirecting `rdbuf` did not help, because each write resets the stream's width field.
+- **Clusters only screen.** `cluster_points` scores the search at weighted centroids; every
+  finalist, the baseline and the published routes are rescored at the points, and the report's
+  scores are those. The cluster check (30 candidates, both ways) is in the report.
+- **The time bound is a bound.** `route_time_bound` uses the fastest speed targeted so far, not each
+  leg's target: a guided leg's speed may not reach its target by its fix, so a leg's own target can
+  be slower than it flies. `route_time_bound` is checked against the flown time on a sweep of routes.
+- **Sensitivity is measured against a control.** The control polish (the same budget, nothing eased)
+  runs first and replaces finalist 1 if it gains, so a relaxation's gain is not the polish's.
+- **A held fix sequence travels with its candidate** (`Candidate::fix_sequence`): decoding a
+  sequence stage's x without its sequence gives another route.
+- **One weather day is the plain run, bit for bit**: the combined levels of a single day are its
+  levels (no energy round trip).
 - **Finalists differ**, by `route_distance` (the mean of the tracks' horizontal and vertical
   separation at 50 equal fractions of their path lengths), so the report offers alternatives, not
   copies of one.
@@ -100,6 +122,32 @@ run found (61.70 dB, -3.14 dB from the Volpe-style baseline):
 
 The data and scripts are in the MCP prototype's scenario (`mcp/scenarios/east-hampton/route/benchmark`).
 
+## Stages after the search
+
+`tools/route.cpp`'s `study()` runs, in order: the search; one MADS search per allowed-fix sequence
+(lateral coordinates frozen, `make_route_polish` with a mask); the cluster check; the best candidate
+of each distinct family (finalists + 2) polished; the rescore at the points; the finalists; the
+control polish and the relaxations of finalist 1 (`relaxations()`: a range end widened by a tenth of
+its span, kept positive, or a tight limit eased by one step; each problem re-encodes the route with
+`route_reencode`, final-approach coordinates first because the intercept altitude's range depends on
+them); the Pareto front and its epsilon polishes; the published routes. Each stage's evaluations are
+in `history.csv` under its `phase`, and `best_objective` follows the search stage only.
+
+## Curved finals and late descents
+
+- **The curved final is an RF leg** (`arc_to`, `procedure.cpp`), preceded by a lead-in `track_to` along
+  the arc's tangent so the arc starts on its tangent (the leg refuses a start more than 10° off it).
+  A `direct_to` straight into the arc's start did not control the arrival course. The lead-in is
+  five turn radii (at least 1 km), room for the track leg's 45° intercept after a large turn onto
+  it: three radii passed the prescreen and missed the arc's start by 70 m.
+- **The arc's radius is one extra coordinate**, appended last, only when `curved_final` is given,
+  so straight problems keep their coordinates and their results. The intercept distance becomes the
+  arc's length.
+- **The arc's prescreen keeps its nominal bank within 85 % of the limit**, the rest for the
+  correction toward the arc; the leg refuses a nominal over the full limit.
+- **Late descent is a procedure key** (`descend_within`), not a coordinate: the angle comes from the
+  limits, so the search spends nothing on it.
+
 ## Rejected
 
 - **Batched niceops subprocesses** (one process per generation, one `-t` per candidate). Physically
@@ -115,6 +163,15 @@ The data and scripts are in the MCP prototype's scenario (`mcp/scenarios/east-ha
 | A scored candidate (KJPX brief 1: 1,060 Census blocks, a 5-7 minute arrival, spectral with ground, 8 threads) | about 0.25 s |
 | A rejected candidate (prescreen or flown checks) | milliseconds |
 | The default search (3 restarts x 40 generations x 16; about half scored) | about 4 minutes |
+| The same search, CMA-ES seed 1, 1 / 2 / 4 / 8 workers dividing 8 threads (no polish or sensitivity) | 247 / 160 / 128 / 125 s, identical routes |
+| One evaluation at -j1 / 2 / 4 / 8 | 0.91 / 0.46 / 0.37 / 0.31 s |
+| The same search, 4 workers, `cluster_points` 100 / 200 / 400 (1,060 points) | 66 / 74 / 85 s; best route 62.17 / 62.21 / 62.39 dB against 62.27 unclustered; cluster check rank correlation 0.981 / 0.997 / 1.000, bias +0.77 / +0.47 / +0.14 dB |
+
+| KJPX brief 1 over three weather days (calm; 6 kt and 9 kt with `--refraction stratified`), MADS, 4 workers, 200 clusters: 240 search candidates / the whole run with 40-evaluation polishes and one Pareto polish | 92 s / 5.5 min |
+| The allowed-fix brief (N2, N3, E1; two free fixes), 180 s added time: sequences N2 / N2, N3 feasible (63.01 / 65.78 dB), the rest not; best finalist via N2, 62.70 dB (-2.1 dB, +112 s). At 90 s added time no sequence is feasible: N2 and N3 lie where the intercept fix falls, and routes fly past them and back | 4 min |
+
+Clusters stay off by default: the search's answer moved by no more than a seed's spread, but the
+saving (1.5-1.9x) is worth having only on large point sets, and unclustered scoring is the run's.
 
 ## Tests
 

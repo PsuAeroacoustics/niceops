@@ -249,6 +249,11 @@ async def run_limits(rid: str):
     return await asyncio.to_thread(_guard, panels.limits, rid)
 
 
+@app.get("/api/routes/{rid}")
+async def route_search(rid: str):
+    return _guard(geo.route_search, rid)
+
+
 @app.get("/api/runs/{rid}/fixes")
 async def run_fixes(rid: str):
     return _guard(panels.fixes, rid)

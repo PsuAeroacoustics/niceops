@@ -32,10 +32,12 @@ struct TrajectoryLevels
 class TrajectoryEvaluator
 {
 public:
-    using Function = std::function<TrajectoryLevels(const std::string& track)>;
+    using Function = std::function<TrajectoryLevels(const std::string& track, bool announce)>;
     TrajectoryEvaluator(std::size_t observers, Function function)
         : observers_(observers), function_(std::move(function)) {}
-    TrajectoryLevels evaluate(const std::string& track) const { return function_(track); }
+    // `announce` prints the run's "Physics:" line for this trajectory, as a plain run does for each;
+    // quiet by default, so a tool may evaluate from several threads (each through its own run).
+    TrajectoryLevels evaluate(const std::string& track, bool announce = false) const { return function_(track, announce); }
     std::size_t observer_count() const { return observers_; }
 
 private:

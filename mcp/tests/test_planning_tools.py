@@ -208,3 +208,35 @@ def test_server_relays_progress_notifications():
     assert not out.is_error and out.data()["exit_status"] == 0
     assert est.data().get("estimate_only"), est.text[:600]
     assert got and got[-1][0] == 1.0 and got[-1][2] == "finished"
+
+
+# --- route planning -----------------------------------------------------------------------------
+
+def test_plan_route_returns_finalists_whose_tracks_run_and_the_ui_draws_them():
+    from niceops_mcp import route_plan
+    problem = json.loads((config.REPO / "tests" / "data" / "route_problem.json").read_text())
+    config.RUNS.mkdir(parents=True, exist_ok=True)
+    points = config.RUNS / "route_points.csv"
+    points.write_text((config.REPO / "tests" / "data" / "route_points.csv").read_text())
+    problem["observers"] = str(points)
+    problem["search"] = {"method": "mads", "seed": 1, "evaluations": 24, "workers": 2, "finalists": 2,
+                         "separation_m": 100, "polish": 0, "sensitivity": 0}
+    calls = []
+    # The tool's refusals come back verbatim: the spectral path needs a humidity.
+    refused = route_plan.plan_route("route-no-humidity", problem, threads=2, **COMMON)
+    assert refused["exit_status"] == 2 and any("Relative humidity is not set" in l for l in refused["output"])
+    out = route_plan.plan_route("route-test", problem, options={"humidity": 70}, threads=2,
+                                progress=lambda f, m: calls.append(f), **COMMON)
+    assert out["exit_status"] == 0, out
+    assert out["finalists"] and out["finalists"][0]["rank"] == 1
+    f = out["finalists"][0]
+    assert f["track"].endswith("route_1.csv") and "published" in f and "binding" in f
+    assert (config.REPO / f["track"]).exists() or (config.RUNS / out["run_id"] / "route" / "route_1.csv").exists()
+    hist = route_plan.route_history(out["run_id"])
+    assert hist["rows"] and hist["rows"][-1]["evaluation"] >= 24
+    from niceops_ui import geo
+    drawn = geo.route_search(out["run_id"])
+    assert drawn["finalists"][0]["rank"] == 1 and len(drawn["finalists"][0]["coordinates"]) > 10
+    # The server owns the tracks and the outputs.
+    with pytest.raises(runs.RunRequestError, match="sets this itself"):
+        route_plan.plan_route("route-bad", problem, options={"observer": "x.csv"}, **COMMON)

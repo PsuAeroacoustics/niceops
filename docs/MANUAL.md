@@ -1936,6 +1936,10 @@ refused:
 | `hover` | `duration_s`; it must start at rest |
 | `direct_to` | the fix's `lat` and `lon`, optional `alt` there (default level), `bank`, the most it banks (default 20°), and `to_speed` with its `rate`, a change of speed on the way (default: holds its speed; the rate defaults to `limits.acceleration`) |
 | `track_to` | as `direct_to`; it flies the leg from the previous segment's fix, or from where it starts |
+| `arc_to` | an RF leg: the fix's `lat` and `lon`, the arc's `center_lat` and `center_lon`, `turn` (`"left"` or `"right"`), and optionally `alt`, `bank`, `to_speed` and `rate` as for `direct_to` |
+
+Fix legs (`direct_to`, `track_to`, `arc_to`) with an `alt` also take `descend_within`: the leg holds
+its altitude until it is that far from its fix (along the leg), then makes the fix's altitude.
 
 - **The start** is a position, `alt` on the track's datum (what `niceops` takes
   `--ground_elevation` off), a ground speed and a compass course. An optional `ground_alt` (default
@@ -1956,6 +1960,11 @@ refused:
   the fix is reached at that altitude. A fix inside the turn circle, a leg too short to capture
   (passed more than 30 m off), and an altitude the pull limit cannot reach (missed by more than
   3 m) are refused, each with what to change.
+- **RF legs** (`arc_to`) fly a constant radius about their center to their fix, the radius being the
+  fix's distance from the center. The leg starts on its arc, where the previous leg left it (within
+  30 m or 2 % of the radius) and on its tangent (within 10°); otherwise it is refused, as is an arc
+  whose bank at its speed exceeds the leg's `bank`. It banks for the arc and corrects toward it, and
+  ends where it passes its fix.
 - **The end** is flown on to the next written step, so the last state is written.
 - **Calm air**: the heading is the course and the ground speed the airspeed. `step_s` (default
   0.2) is the spacing of the written states.
@@ -2025,7 +2034,13 @@ intercept fix and up to `fixes.corridor` either side of it, flown to with `direc
 and speed. Then an intercept fix and a final approach fix on the landing's final course (`track_to`),
 and the final approach: guided down the path angle at the approach speed to where braking starts,
 then decelerating along the path angle to a hover over the landing site at `hover_height` for
-`hover`. With `fixes.allowed`, a list of named fixes, each free fix becomes the nearest allowed one
+`hover`. With `landing.curved_final` (`"left"` or `"right"`), the final course is joined by an RF
+arc instead (`arc_to`), ending tangent to it at the final approach fix: a lead-in leg along the
+arc's tangent, the arc, then the final approach. The intercept distance is then the arc's length (at
+most 150° of it), and its radius is searched over `ranges.final_radius`. With `limits.late_descent`,
+each leg before the final approach that descends holds its altitude and descends late, at the
+steepest the limits allow (nine tenths of `max_path_angle` and of `max_descent`, or 5° where neither
+is given). With `fixes.allowed`, a list of named fixes, each free fix becomes the nearest allowed one
 (the same fix twice in a row is flown once). The search spans the `ranges`: every free fix's
 altitude and speed, the intercept fix's distance, altitude and speed, and the final approach's
 speed, path angle, length and deceleration.
@@ -2037,16 +2052,17 @@ procedure; files are found beside the problem file):
 | --- | --- |
 | `start` | `lat`, `lon`, `alt`, `speed` (above 10 kt), `course` |
 | `ground_alt` | the ground's altitude on the track's datum (default 0) |
-| `landing` | `lat`, `lon`, `alt` (the site's surface), `course` (the final course), `hover_height` (default 50 ft), `hover` (default 10 s) |
+| `landing` | `lat`, `lon`, `alt` (the site's surface), `course` (the final course), `hover_height` (default 50 ft), `hover` (default 10 s), `curved_final` (`"left"` or `"right"`) |
 | `fixes` | `count` (0 to 6, default 1), `corridor` (either side, default 3000 m), `allowed` (`name`, `lat`, `lon`) |
-| `ranges` | `[low, high]` each: `alt`, `speed`, `approach_speed`, `approach_angle` (a descent, under 28°), `final`, `intercept`, `deceleration` |
-| `limits` | `bank` (default 20°), `min_height` (above ground, before the final approach fix), `max_path_angle`, `max_descent` (for example `max_descent_fpm`), `max_time`, `max_added_time` (over the baseline), `areas` |
-| `limits.areas` | each a `polygon` of `[lat, lon]` corners and either `min_alt` (a floor over it) or `"no_overflight": true`, with an optional `name` |
+| `ranges` | `[low, high]` each: `alt`, `speed`, `approach_speed`, `approach_angle` (a descent, under 28°), `final`, `intercept`, `deceleration`, and with a curved final `final_radius` (default 800 to 2,500 m) |
+| `limits` | `bank` (default 20°), `min_height` (above ground, before the final approach fix), `max_path_angle`, `max_descent` (for example `max_descent_fpm`), `max_time`, `max_added_time` (over the baseline), `late_descent` (true or false), `areas` |
+| `limits.areas` | each a `polygon` of `[lat, lon]` corners and any of `min_alt` (a floor over it), `max_alt` (a ceiling over it, such as airspace above) and `"no_overflight": true`, with an optional `name` |
 | `check_winds`, `check_tailwind` | the flight checks' winds, as `niceops_procedure`'s `--check_wind` and `--check_tailwind` (default 10 kt) |
 | `metric` | `kind`: `energy_mean` (the weighted energy mean, people-weighted for a population), `above` (the weight at or above `threshold_db`), `max` (the loudest point) or `energy_sum`; `level`: `sel` (default) or `lamax` |
 | `observers` | the points: a CSV with a header naming `name`, `lat`, `lon` and `weight` (or `population`) |
 | `baseline` | a procedure to compare against (optional): scored and reported, and the reference for `max_added_time` |
-| `search` | `method` (`cmaes`, the default; `mads`, `cmaes_mads`, `de`, `bo` or `random`), `evaluations` (the budget; default restarts x generations x population, 1,920), `seed`, `population` (per generation, default 16), `generations` (per restart, CMA-ES, default 40), `restarts` (default 3), `finalists` (default 4), `separation` (default 500 m) |
+| `search` | `method` (`cmaes`, the default; `mads`, `cmaes_mads`, `de`, `bo` or `random`), `evaluations` (the budget; default restarts x generations x population, 1,920), `seed`, `population` (per generation, default 16), `generations` (per restart, CMA-ES, default 40), `restarts` (default 3), `finalists` (default 4), `separation` (default 500 m); and the stages below: `workers`, `cluster_points`, `polish` (default 100), `sensitivity` (default 100), `pareto_added_time` (for example `pareto_added_time_s`, a list), `enumerate_fixes` (default true), `sequence_evaluations` (default 200) |
+| `weather` | `days`, each `name`, `weight` and `niceops` (a list of niceops options for that day, such as `--wind` and `--temperature`), and `robust`: `mean` (default) or `worst` |
 
 **Constraints.** A candidate is kept only if all of these hold:
 - the flight checks pass in calm air, in the tailwind on the final course and in each `check_winds`
@@ -2078,28 +2094,72 @@ Whatever the method, run two or three seeds and keep the best: the seeds' best r
 tenths of a decibel ([internals](internals/route.md#optimizers)). The finalists are the best feasible candidates that differ by at least
 `separation`, as the mean of their tracks' horizontal and vertical separation along the way.
 
+**After the search**, in order:
+- **Allowed-fix sequences.** With `fixes.allowed` and `enumerate_fixes`, every ordered choice of
+  distinct allowed fixes that lies forward along the way and inside the corridor is searched in turn,
+  `sequence_evaluations` each, with the fixes held and the rest free. The search alone tends to
+  settle on one sequence; this compares them all.
+- **Families, polished.** The best candidates of distinct route families (by `separation`) are each
+  polished by a direct search of `polish` evaluations, so that the finalists are compared settled
+  rather than as the search left them.
+- **What the limits cost.** For the best route, each coordinate at the end of its range has that
+  range widened by a tenth, and each limit it is held against (a margin under 5 % of its scale) is
+  eased by one step: 10 s more time, 50 ft less height, 1° more path angle, 100 fpm more descent.
+  Each relaxation is polished from the best route with `sensitivity` evaluations, and the report
+  gives what it gains. A route already improved by the control polish (the same budget, nothing
+  eased) is taken as the best first, so each gain is the relaxation's own.
+- **The Pareto front.** The feasible candidates that no other is both quieter and quicker than, by
+  time, and with `pareto_added_time` a polished route for each added-time limit given.
+- **Published.** Each finalist is rounded to what a procedure would publish (altitudes to 100 ft,
+  speeds to 5 kt, the path angle to 0.5°, lengths to 0.1 nm, the arc radius to 0.05 nm, decelerations
+  to 0.1 kt/s, free fixes to 0.001°), flown, checked and scored again.
+
+**Weather.** With `weather.days`, each candidate is scored in each day's atmosphere (the day's
+niceops options added to the command line), and its levels combined by weight as energy (`mean`),
+or the worst day's objective is kept (`worst`). The report gives each finalist's score by day.
+Days with refraction cost that much more per candidate.
+
+**Speed.** `workers` candidates are scored at once (default half the threads), each in its own
+niceops setup with the threads divided among them; the results do not depend on the count. With
+`cluster_points`, the search scores at that many weighted clusters of the points, and the finalists
+are scored again at every point; the report gives how well the clusters ranked the candidates. A
+candidate that cannot meet a time limit even at its top speeds along straight legs is refused
+before it is flown.
+
 **Output**, in the `-o` folder:
 - `report.json`: the baseline's and each finalist's scores under every metric, time, distance,
-  design (fixes, speeds, path angle) and margins, tightest first; and the candidates' counts with the
-  constraint each rejected one missed most.
+  design (fixes, speeds, path angle, arc) and margins, tightest first; the limits that bind it
+  (`binding`), its coordinates at a range's end (`at_range_ends`), its score by weather day, the speed
+  changes it asks for, its published version and how it was found; for the best route the
+  relaxations and what each gains; the search's statistics and the cluster check; the allowed-fix
+  sequences searched; the Pareto front; and the candidates' counts with the constraint each rejected
+  one missed most.
 - `route_<n>.json`, `route_<n>.csv`, `route_<n>_points.csv` and `route_<n>_LAE.csv` (or `_LAmax.csv`):
   each finalist's procedure, track, levels at the points and levels as niceops writes them.
 - `baseline.*`: the same for the baseline.
+- `route_<n>_published.json`: each finalist's published procedure.
+- `pareto.csv`: the Pareto front, time against the objective.
 - `history.csv`: every candidate evaluated, in order: the seconds since the search began, the restart,
-  the rank key, whether it was feasible, its objective and energy mean, and the best so far.
+  the stage (`phase`: search, sequence, polish, sensitivity, pareto), the rank key, whether it was
+  feasible, its objective and energy mean, and the best of the search stage so far.
 
 **Limits.**
 - The search finds good routes, not the best one. Rerun with other seeds, more restarts or more
   generations to see how much the answer moves.
 - The overspeed constraint inherits the power estimate's low reading in descents, so it refuses
   some routes that can be flown (see `niceops_procedure`, `--flight_check`).
-- A route is flown in calm air over the ground; the checks' winds change the airspeed, not the track.
+- A route is flown in calm air over the ground; the checks' winds change the airspeed, not the track,
+  and a weather day's wind changes the sound's path, not the track.
+- What the limits cost is measured one limit at a time, from the best route; two eased together may
+  gain more or less than their sum.
 - The population is where people live, at the receiver height of the run.
 
-**Cost.** One niceops setup for the whole search (the database loads once), then each feasible
-candidate is a run at the points: a few thousand people-weighted points and a several-minute flight
-take a tenth of a second or so each. A search of the default size, 1,920 candidates, takes a few
-minutes.
+**Cost.** One niceops setup per worker and weather day (the database loads once each), then each
+feasible candidate is a run at the points: a thousand people-weighted points and a several-minute
+flight take about a second of eight threads each, and four workers take about half that between
+them. A search of the default size, 1,920 candidates, takes a few minutes; the stages after it add
+their evaluations (by default 100 per family and per relaxation), and each weather day multiplies
+the whole.
 
 ### `niceops_propagation_table`
 

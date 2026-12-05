@@ -399,3 +399,215 @@ TEST_CASE("a route problem names its search method and its budget", "[route]")
     CHECK_THROWS_WITH(read_route_problem(write_problem("route_method_bad.json", base + R"("search": {"method": "astar"}})")),
             Catch::Matchers::ContainsSubstring("method must be one of"));
 }
+
+TEST_CASE("the flight time's lower bound is below the time flown, and refuses only what cannot meet a limit", "[route]")
+{
+    auto p = read_route_problem(problem_file);
+    for (const double u : {0.1, 0.3, 0.5, 0.7})
+    {
+        const auto d = decode_route(p, std::vector<double>(route_dimension(p), u));
+        std::size_t final_segment = 0;
+        const auto states = fly_design(p, d, final_segment);
+        const double bound = route_time_bound(p, d);
+        INFO("u " << u << ": bound " << bound << " s, flown " << states.back().t << " s");
+        CHECK(bound <= states.back().t);
+        CHECK(bound > 0.5 * states.back().t); // and not a vacuous one
+    }
+    const auto d = decode_route(p, std::vector<double>(route_dimension(p), 0.5));
+    const double bound = route_time_bound(p, d);
+    const auto margin = [&](const std::vector<RouteMargin>& ms) {
+        for (const auto& m : ms)
+            if (m.name == "flight time (lower bound)")
+                return m.value;
+        return std::numeric_limits<double>::quiet_NaN();
+    };
+    p.max_time = bound + 1.0;
+    CHECK(margin(prescreen(p, d, b407())) == Catch::Approx(1.0));
+    p.max_time = bound - 1.0;
+    CHECK_FALSE(feasible(prescreen(p, d, b407())));
+}
+
+TEST_CASE("an area's ceiling is a margin below it while over the area", "[route]")
+{
+    auto p = read_route_problem(problem_file);
+    const auto d = decode_route(p, std::vector<double>(route_dimension(p), 0.5));
+    std::size_t final_segment = 0;
+    const auto states = fly_design(p, d, final_segment);
+    double highest = -1e300;
+    for (const auto& st : states)
+        highest = std::max(highest, st.altitude);
+    RouteArea shelf;
+    shelf.name = "the shelf";
+    shelf.max_altitude = highest - 50.0; // the route goes 50 m above it somewhere: everywhere is over the shelf
+    for (const auto& [e, n] : std::vector<std::pair<double, double>> {{-1e5, -1e5}, {-1e5, 1e5}, {1e5, 1e5}, {1e5, -1e5}})
+        shelf.ring.push_back(LocalFrame(p.landing).to_geodetic(Vec3(e, n, 0.0)));
+    p.areas = {shelf};
+    const auto margins = flown_margins(p, states, final_segment, b407(), std::numeric_limits<double>::quiet_NaN());
+    bool found = false;
+    for (const auto& m : margins)
+        if (m.name == "ceiling over the shelf")
+        {
+            found = true;
+            CHECK(m.value == Catch::Approx(-50.0).margin(1e-9));
+        }
+    CHECK(found);
+}
+
+TEST_CASE("clusters of points keep the points' weight, at their weighted centers", "[route]")
+{
+    std::vector<RoutePoint> pts;
+    double total = 0.0;
+    // Two tight groups 5 km apart, weighted unevenly, and a lone point.
+    for (int i = 0; i < 20; i++)
+    {
+        const double w = 1.0 + i % 3;
+        pts.push_back({"a" + std::to_string(i), 40.0 + 1e-4 * (i % 5), -75.0 + 1e-4 * (i / 5), w});
+        pts.push_back({"b" + std::to_string(i), 40.045 + 1e-4 * (i % 5), -75.0 + 1e-4 * (i / 5), 2.0 * w});
+        total += 3.0 * w;
+    }
+    pts.push_back({"c", 40.0, -74.94, 5.0});
+    total += 5.0;
+    const auto clusters = cluster_route_points(pts, 3, 1);
+    REQUIRE(clusters.size() == 3);
+    double sum = 0.0;
+    for (const auto& c : clusters)
+        sum += c.weight;
+    CHECK(sum == Catch::Approx(total).epsilon(1e-12));
+    bool lone = false;
+    for (const auto& c : clusters)
+        if (c.weight == Catch::Approx(5.0))
+        {
+            lone = true;
+            CHECK(c.latitude == Catch::Approx(40.0).margin(1e-9));
+            CHECK(c.longitude == Catch::Approx(-74.94).margin(1e-9));
+        }
+    CHECK(lone);
+    // As many clusters as points, or more, is the points themselves.
+    CHECK(cluster_route_points(pts, pts.size(), 1).size() == pts.size());
+}
+
+TEST_CASE("a route re-expressed for widened ranges is the same route", "[route]")
+{
+    const auto p = read_route_problem(problem_file);
+    auto q = p;
+    q.approach_speed.high += 5.0;
+    q.altitude.high += 200.0;
+    q.corridor *= 1.1;
+    q.final_length.low -= 100.0;
+    std::vector<double> x(route_dimension(p));
+    for (std::size_t i = 0; i < x.size(); i++)
+        x[i] = 0.1 + 0.8 * static_cast<double>(i) / static_cast<double>(x.size());
+    x[4 * p.fixes + 3] = 1.0; // the approach speed at its old top
+    const auto y = route_reencode(p, q, x);
+    const auto a = decode_route(p, x), b = decode_route(q, y);
+    CHECK(b.approach_speed == Catch::Approx(a.approach_speed).epsilon(1e-12));
+    CHECK(y[4 * p.fixes + 3] < 1.0);
+    CHECK(b.final_length == Catch::Approx(a.final_length).epsilon(1e-12));
+    CHECK(b.intercept.altitude == Catch::Approx(a.intercept.altitude).epsilon(1e-12));
+    CHECK(b.fixes[0].east == Catch::Approx(a.fixes[0].east).epsilon(1e-9));
+    CHECK(b.fixes[0].north == Catch::Approx(a.fixes[0].north).epsilon(1e-9));
+    CHECK(b.fixes[0].altitude == Catch::Approx(a.fixes[0].altitude).epsilon(1e-12));
+    const auto coords = route_coordinates(p);
+    REQUIRE(coords.size() == x.size());
+    CHECK(coords[4 * p.fixes + 3].name == "approach speed");
+    CHECK(coords[4 * p.fixes + 3].range == "approach_speed");
+}
+
+TEST_CASE("a route problem reads its weather days and its search's stages", "[route]")
+{
+    const std::string base = R"({"start": {"lat": 40, "lon": -75.1, "alt_ft": 2000, "speed_kt": 100, "course_deg": 90},
+        "landing": {"lat": 40, "lon": -75, "alt_ft": 0, "course_deg": 90}, "observers": "../tests/data/route_points.csv",
+        "metric": {"kind": "energy_mean", "level": "sel"}, "baseline": "../tests/data/route_problem.json",)";
+    const auto p = read_route_problem(write_problem("route_weather.json", base + R"(
+        "weather": {"robust": "worst", "days": [{"name": "calm", "weight": 0.2, "niceops": ["--humidity", "70"]},
+                                                {"name": "sea breeze", "weight": 0.8, "niceops": ["--wind", "8kt,200"]}]},
+        "search": {"workers": 3, "cluster_points": 150, "polish": 50, "sensitivity": 0, "pareto_added_time_s": [30, 60]},
+        "limits": {"areas": [{"name": "shelf", "polygon": [[40, -75], [40.1, -75], [40.1, -74.9]], "max_alt_ft": 3000}]}})"));
+    REQUIRE(p.weather.size() == 2);
+    CHECK(p.worst_day);
+    CHECK(p.weather[1].name == "sea breeze");
+    CHECK(p.weather[1].weight == 0.8);
+    CHECK(p.weather[1].args == std::vector<std::string> {"--wind", "8kt,200"});
+    CHECK(p.search.workers == 3);
+    CHECK(p.search.cluster_points == 150);
+    CHECK(p.search.polish == 50);
+    CHECK(p.search.sensitivity == 0);
+    CHECK(p.search.pareto_added_time == std::vector<double> {30.0, 60.0});
+    REQUIRE(p.areas.size() == 1);
+    CHECK(p.areas[0].max_altitude == Catch::Approx(3000.0 * ft2m));
+    CHECK(std::isnan(p.areas[0].min_altitude));
+    CHECK_THROWS_WITH(read_route_problem(write_problem("route_weather_bad.json", base + R"(
+        "weather": {"robust": "median", "days": [{"name": "calm"}]}})")),
+            Catch::Matchers::ContainsSubstring("robust must be mean"));
+}
+
+TEST_CASE("a curved final flies its arc onto the final course, and late descents hold their altitude", "[route]")
+{
+    const auto base = read_route_problem(problem_file);
+    for (const int turn : {1, -1})
+    {
+        auto p = base;
+        p.final_turn = turn;
+        REQUIRE(route_dimension(p) == route_dimension(base) + 1);
+        REQUIRE(route_coordinates(p).back().range == "final_radius");
+        const auto d = decode_route(p, std::vector<double>(route_dimension(p), 0.5));
+        REQUIRE(d.arc_radius == Catch::Approx(p.final_radius.at(0.5)));
+        // The arc's start is on its circle, the final approach fix too, and the arc ends on the final course.
+        CHECK(std::hypot(d.intercept.east - d.arc_center_east, d.intercept.north - d.arc_center_north)
+                == Catch::Approx(d.arc_radius));
+        CHECK(std::hypot(d.final_fix.east - d.arc_center_east, d.final_fix.north - d.arc_center_north)
+                == Catch::Approx(d.arc_radius));
+        std::size_t final_segment = 0;
+        const auto states = fly_design(p, d, final_segment);
+        const LocalFrame frame(p.landing);
+        const Vec3 end = frame.to_local(states.back().position);
+        CHECK(std::hypot(end.x, end.y) < 30.0);
+        // Over the arc the track keeps to its circle.
+        const LocalFrame start(p.start);
+        double worst = 0.0;
+        for (const auto& s : states)
+            if (s.segment == final_segment)
+            {
+                const Vec3 r = start.to_local(s.position);
+                worst = std::max(worst, std::fabs(std::hypot(r.x - d.arc_center_east, r.y - d.arc_center_north) - d.arc_radius));
+            }
+        CHECK(worst < 20.0);
+        CHECK(route_time_bound(p, d) <= states.back().t);
+        const auto margins = flown_margins(p, states, final_segment, b407(), std::numeric_limits<double>::quiet_NaN());
+        CHECK(feasible(margins));
+        bool bank = false;
+        for (const auto& m : prescreen(p, d, b407()))
+            bank = bank || m.name == "curved final's bank";
+        CHECK(bank);
+    }
+    // A late descent holds the start's altitude while more than its descent's run from the fix.
+    auto p = base;
+    p.late_descent = true;
+    const auto d = decode_route(p, std::vector<double>(route_dimension(p), 0.5));
+    REQUIRE(d.fixes.front().altitude < p.start_altitude - 50.0);
+    const auto proc = route_procedure(p, d);
+    REQUIRE(proc.json["segments"][0].contains("descend_within_m"));
+    const double within = proc.json["segments"][0]["descend_within_m"].get<double>();
+    CHECK(within == Catch::Approx((p.start_altitude - d.fixes.front().altitude) / std::tan(0.9 * p.max_path_angle)));
+    std::size_t final_segment = 0;
+    const auto states = fly_design(p, d, final_segment);
+    // Ahead of the descent's run from the fix the altitude is the start's.
+    const LocalFrame start(p.start);
+    std::size_t held = 0;
+    for (const auto& s : states)
+    {
+        const Vec3 r = start.to_local(s.position);
+        if (s.segment == 1 && std::hypot(d.fixes.front().east - r.x, d.fixes.front().north - r.y) > within + 100.0)
+        {
+            CHECK(s.altitude == Catch::Approx(p.start_altitude).margin(1e-6));
+            held++;
+        }
+    }
+    CHECK(held > 10);
+    // A curved final's radius is read only with a curved final.
+    const auto bad = write_problem("route_bad_radius.json", R"({"start": {"lat": 40, "lon": -75.1, "alt_ft": 2500,
+        "speed_kt": 110, "course_deg": 90}, "landing": {"lat": 40, "lon": -75, "alt_ft": 0, "course_deg": 90},
+        "ranges": {"final_radius_nm": [0.5, 1.5]}, "metric": {"kind": "energy_mean", "level": "sel"},
+        "observers": "../tests/data/route_points.csv"})");
+    REQUIRE_THROWS_WITH(read_route_problem(bad), Catch::Matchers::ContainsSubstring("final_radius is the curved final's"));
+}

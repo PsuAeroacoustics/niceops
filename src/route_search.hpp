@@ -54,6 +54,12 @@ std::size_t route_budget(const RouteProblem& problem);
 // method has a start.
 std::unique_ptr<RouteOptimizer> make_route_optimizer(const RouteProblem& problem, std::size_t n, std::size_t restart);
 
+// A MADS polish from x0, already evaluated with key key0, at poll size `poll` (route_search.cpp's MADS:
+// orthogonal polls, success doubles the poll to 0.5, failure halves it, converged under 1e-3).
+// Coordinates `frozen` (where given) are not polled.
+std::unique_ptr<RouteOptimizer> make_route_polish(std::size_t n, std::vector<double> x0, double key0, double poll,
+        std::uint32_t seed, std::vector<bool> frozen = {});
+
 // Gaussian-process regression with a Matern 5/2 kernel and a length per coordinate, for the Bayesian
 // optimizer (exposed for its tests).
 class RouteGp

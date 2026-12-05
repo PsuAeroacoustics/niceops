@@ -91,6 +91,7 @@ function handle(ev) {
       const pct = ev.total ? ` ${Math.round(100 * ev.progress / ev.total)}%` : "";
       setStatus(`Working: ${ev.name}${pct}${ev.message ? " (" + ev.message + ")" : ""}`);
       break; }
+    case "route": drawRoutes(ev.run_id); break;
     case "ui_action": addMsg("note", esc(ev.text) + " (the assistant will be told)"); break;
     case "error": addMsg("error", esc(ev.text)); break;
     case "done": setStatus(""); $("#send").disabled = false; break;
@@ -166,9 +167,11 @@ const OVER = {
   landcover: L.tileLayer.wms("https://www.mrlc.gov/geoserver/mrlc_display/wms", { layers: "NLCD_2021_Land_Cover_L48", format: "image/png", transparent: true, opacity: 0.5, attribution: "MRLC NLCD 2021" }),
   terrain: L.layerGroup(),
   fixes: L.layerGroup().addTo(map),
+  routes: L.layerGroup().addTo(map),
 };
 const OVER_NAMES = { population: "Population (2020 Census blocks)", relief: "Elevation: shaded relief (USGS 3DEP, reference)",
-  landcover: "Land cover (NLCD 2021, reference)", terrain: "Terrain used by the run (--terrain)", fixes: "Procedure fixes" };
+  landcover: "Land cover (NLCD 2021, reference)", terrain: "Terrain used by the run (--terrain)", fixes: "Procedure fixes",
+  routes: "Route search: finalists and baseline" };
 const layerControl = L.control.layers(BASE, Object.fromEntries(Object.entries(OVER).map(([k, l]) => [OVER_NAMES[k], l])), { collapsed: true }).addTo(map);
 const POP_EDGES = [50, 200, 500, 1000, 2000];
 const POP_COLORS = ["#edf8e9", "#bae4b3", "#74c476", "#31a354", "#006d2c", "#00441b"];
@@ -239,6 +242,33 @@ async function drawFixes(id) {
         .addTo(OVER.fixes);
     }
   } catch (e) { /* not a procedure */ }
+}
+
+// A plan_route search's finalists (route 1 boldest) over the baseline (dashed gray); stays until the next search.
+const ROUTE_COLORS = ["#1b9e77", "#7570b3", "#d95f02", "#e7298a", "#66a61e", "#e6ab02"];
+async function drawRoutes(id) {
+  OVER.routes.clearLayers();
+  try {
+    const r = await api(`/api/routes/${id}`);
+    const key = r.metric && r.metric.kind === "max" ? "max_db" : "energy_mean_db";
+    if (r.baseline) {
+      L.polyline(r.baseline.coordinates.map(([lon, lat]) => [lat, lon]), { color: "#555", weight: 2, dashArray: "6 5" })
+        .bindTooltip(`Baseline: ${fmt(r.baseline.score ? r.baseline.score[key] : NaN, 1)} dB, ${fmt(r.baseline.time_s, 0)} s`)
+        .addTo(OVER.routes);
+    }
+    for (const f of r.finalists.slice().reverse()) {
+      const ch = f.change_from_baseline ? `${f.change_from_baseline[key] >= 0 ? "+" : ""}${fmt(f.change_from_baseline[key], 1)} dB, ` +
+        `${f.change_from_baseline.time_s >= 0 ? "+" : ""}${fmt(f.change_from_baseline.time_s, 0)} s against the baseline` : "";
+      const binding = f.binding.length ? `<br>held by: ${esc(f.binding.join("; "))}` : "";
+      L.polyline(f.coordinates.map(([lon, lat]) => [lat, lon]),
+        { color: ROUTE_COLORS[(f.rank - 1) % ROUTE_COLORS.length], weight: f.rank === 1 ? 4 : 2.5, opacity: f.rank === 1 ? 0.95 : 0.7 })
+        .bindTooltip(`Route ${f.rank}: ${fmt(f.score[key], 1)} dB, ${fmt(f.time_s, 0)} s${ch ? "<br>" + ch : ""}${binding}`)
+        .addTo(OVER.routes);
+    }
+    const all = OVER.routes.getLayers();
+    if (all.length) map.fitBounds(L.featureGroup(all).getBounds().pad(0.1));
+    addMsg("note", `Route search ${esc(id)}: ${r.finalists.length} finalists on the map (layer "${OVER_NAMES.routes}").`);
+  } catch (e) { addMsg("error", `Could not draw the route search: ${esc(e.message)}`); }
 }
 
 async function drawTrack(id, color, dashed) {

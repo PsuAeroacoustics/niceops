@@ -33,6 +33,7 @@ struct ProcedureSegment
         hover,  // stationary for duration
         direct_to, // turn toward fix and fly straight to it
         track_to,  // intercept and fly the leg to fix from the previous fix (or the segment's start)
+        arc_to,    // fly a constant-radius arc about center to fix (an RF leg), from where the segment starts
     };
     Kind kind = Kind::level;
     double duration = std::numeric_limits<double>::quiet_NaN();       // s
@@ -43,8 +44,12 @@ struct ProcedureSegment
     double acceleration = std::numeric_limits<double>::quiet_NaN();   // m/s^2, magnitude
     double bank = std::numeric_limits<double>::quiet_NaN();           // rad, positive turns right
     double turn = std::numeric_limits<double>::quiet_NaN();           // rad, magnitude
-    Geodetic fix {0.0, 0.0, 0.0};                                     // direct_to, track_to
+    Geodetic fix {0.0, 0.0, 0.0};                                     // direct_to, track_to, arc_to
     double fix_altitude = std::numeric_limits<double>::quiet_NaN();   // m, at the fix; NaN holds level
+    // m: a fix leg holds its altitude until this far from its fix (along the leg), then makes it; NaN starts at once.
+    double descend_within = std::numeric_limits<double>::quiet_NaN();
+    Geodetic center {0.0, 0.0, 0.0}; // arc_to
+    bool right = true;               // arc_to: the arc turns right (clockwise seen from above)
 };
 
 struct Procedure

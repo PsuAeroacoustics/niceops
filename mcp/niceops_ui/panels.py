@@ -295,7 +295,7 @@ def _distance_m(lat1, lon1, lat2, lon2):
 
 
 def fixes(run_id: str) -> dict:
-    """The procedure's fixes (direct_to and track_to legs) with their altitude targets, and how close the
+    """The procedure's fixes (direct_to, track_to and arc_to legs) with their altitude targets, and how close the
     run's track passed each."""
     p = geo.procedure_of(run_id)
     if p is None:
@@ -309,7 +309,7 @@ def fixes(run_id: str) -> dict:
         pts = []
     out = []
     for i, s in enumerate(proc.get("segments", []), 1):
-        if s.get("type") in ("direct_to", "track_to"):
+        if s.get("type") in ("direct_to", "track_to", "arc_to"):
             alt = next(((float(v), k.split("_")[-1]) for k, v in s.items() if k.startswith("alt_")), None)
             miss = min((_distance_m(s["lat"], s["lon"], b, a) for a, b in pts), default=None)
             out.append({"segment": i, "type": s["type"], "lat": s["lat"], "lon": s["lon"],

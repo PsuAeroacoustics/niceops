@@ -18,7 +18,7 @@ from mcp.server.mcpserver import Context, Image
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
-from . import catalog, config, knowledge, options, plots, population, results, runs, sensitivity as sens
+from . import catalog, config, knowledge, options, plots, population, results, route_plan, runs, sensitivity as sens
 
 log = logging.getLogger("niceops_mcp")
 
@@ -43,6 +43,9 @@ back their outputs.
   the run's states, and the flight check of its track), and Site data (population, shaded relief and
   land-cover layers, and the procedure's fixes). The planner can edit a procedure in a form, pick fixes
   on the map, and check it in a wind before running it.
+- plan_route searches for a quieter arrival route under the operator's limits and the flight checks
+  (niceops_route), and returns finalist tracks to pass to run_analysis; route_history gives its
+  convergence.
 - Lengths in files and options are feet unless the run gives units = "m".
 - niceops refuses inputs it cannot serve and says why; those messages come back verbatim.
 """
@@ -389,6 +392,58 @@ def get_run_record(run_id: Annotated[str | None, Field(description="a run; omit 
     import json
     record["manifest"] = json.loads(man.read_text()) if man.exists() else None
     return record
+
+
+@mcp.tool()
+@_async_tool_errors
+async def plan_route(name: Annotated[str, Field(description="a short name for the search")],
+                     problem: Annotated[dict[str, Any], Field(description="the route problem niceops_route reads: start, landing, fixes, ranges, limits, check_winds, metric, observers, baseline?, search?, weather?")],
+                     database: Annotated[str, Field(description="the .nod database")],
+                     vehicle: Annotated[str, Field(description="the vehicle file (the flight checks need it)")],
+                     options: Annotated[dict[str, Any] | None, Field(description="other niceops options for scoring, by long name, e.g. {\"humidity\": 73, \"wind\": \"6kt,207\"}; not tracks, observers, outputs or threads")] = None,
+                     threads: Annotated[int | None, Field(description="threads, capped by the server")] = None,
+                     ctx: Context | None = None) -> dict:
+    """Search for a quieter arrival route with niceops_route. Every candidate is flown, checked against
+    the operator's limits and the flight checks (vortex ring state, power, rotor overspeed in calm air and
+    in the problem's winds), and scored by a full niceops run at the problem's observer points.
+
+    The problem is JSON, every quantity naming its unit in its key:
+
+      {"start": {"lat": .., "lon": .., "alt_ft": 2500, "speed_kt": 120, "course_deg": 90},
+       "ground_alt_ft": 0,
+       "landing": {"lat": .., "lon": .., "alt_ft": 30, "course_deg": 103, "hover_height_ft": 50, "hover_s": 10,
+                   "curved_final": "right"},               # optional: an RF arc onto the final course
+       "fixes": {"count": 1, "corridor_nm": 2, "allowed": [{"name": "N2", "lat": .., "lon": ..}]},
+       "ranges": {"alt_ft": [1000, 3500], "speed_kt": [70, 120], "approach_speed_kt": [50, 80],
+                  "approach_angle_deg": [3, 12], "final_nm": [1, 3], "intercept_nm": [1, 2.5],
+                  "deceleration_kt_per_s": [0.5, 1.5], "final_radius_nm": [0.5, 1.5]},
+       "limits": {"bank_deg": 20, "min_height_ft": 1000, "max_path_angle_deg": 12, "max_descent_fpm": 1000,
+                  "max_added_time_s": 90, "late_descent": true,
+                  "areas": [{"name": "village", "polygon": [[lat, lon], ...], "min_alt_ft": 2000,
+                             "max_alt_ft": 3000, "no_overflight": false}]},
+       "check_winds": ["10kt,210"],
+       "metric": {"kind": "energy_mean", "level": "sel"},     # or energy_sum, max, above (with threshold_db)
+       "observers": "scenarios/east-hampton/route/blocks.csv", # name,lat,lon,weight
+       "baseline": "a procedure JSON to compare with",
+       "search": {"method": "mads", "evaluations": 960, "cluster_points": 200, "finalists": 4,
+                  "polish": 100, "sensitivity": 100, "pareto_added_time_s": [30, 60, 90]},
+       "weather": {"robust": "mean", "days": [{"name": "calm", "weight": 0.3, "niceops": ["--temperature", "296"]},
+                                              {"name": "SW 9 kt", "weight": 0.7,
+                                               "niceops": ["--wind", "9kt,215", "--refraction", "stratified"]}]}}
+
+    Returns the finalists (score, change from the baseline, time, the limits that bind them, coordinates
+    at their range ends, the published (rounded) version re-checked, and for the best what easing each
+    binding limit would gain), the baseline, the Pareto front of noise against added time where asked,
+    and the search's statistics. A search runs for minutes: estimate from search.evaluations (each about
+    a second at -j8, less with cluster_points); the server stops it at its timeout."""
+    return await _in_thread_with_progress(ctx, route_plan.plan_route, name, problem, database, vehicle, options, threads)
+
+
+@mcp.tool()
+@_tool_errors
+def route_history(run_id: Annotated[str, Field(description="a plan_route run")]) -> dict:
+    """A route search's convergence: the best feasible objective against evaluations and seconds."""
+    return route_plan.route_history(run_id)
 
 
 if config.TIER >= 1:

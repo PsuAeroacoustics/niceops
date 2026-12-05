@@ -227,9 +227,11 @@ public:
         : n_(n), x0_(start_point(p, n, restart)), rng_(restart_seed(p, restart))
     {
     }
-    // From a point already evaluated (its key known), at a given poll size: a polish.
-    MadsSearch(std::size_t n, std::vector<double> x0, double key0, double poll, std::uint32_t seed)
-        : n_(n), x0_(std::move(x0)), key0_(key0), poll_(poll), started_(true), rng_(seed)
+    // From a point already evaluated (its key known), at a given poll size: a polish, in the coordinates
+    // not frozen.
+    MadsSearch(std::size_t n, std::vector<double> x0, double key0, double poll, std::uint32_t seed,
+            std::vector<bool> frozen = {})
+        : n_(n), x0_(std::move(x0)), key0_(key0), poll_(poll), started_(true), rng_(seed), frozen_(std::move(frozen))
     {
     }
     std::vector<std::vector<double>> ask() override
@@ -251,7 +253,18 @@ public:
         while (out.empty())
         {
             std::normal_distribution<double> normal(0.0, 1.0);
-            std::vector<double> u(n_);
+            // The polled coordinates: all, or those not frozen.
+            std::vector<std::size_t> free;
+            for (std::size_t i = 0; i < n_; i++)
+                if (frozen_.empty() || !frozen_[i])
+                    free.push_back(i);
+            const std::size_t m = free.size();
+            if (m == 0)
+            {
+                poll_ = 0.0; // nothing to poll: converged
+                return {x0_};
+            }
+            std::vector<double> u(m);
             double norm = 0.0;
             for (auto& ui : u)
             {
@@ -262,11 +275,11 @@ public:
             for (auto& ui : u)
                 ui /= norm;
             const double mesh = poll_ * poll_;
-            for (std::size_t j = 0; j < n_; j++)
+            for (std::size_t j = 0; j < m; j++)
             {
-                std::vector<double> h(n_);
+                std::vector<double> h(m);
                 double biggest = 0.0;
-                for (std::size_t i = 0; i < n_; i++)
+                for (std::size_t i = 0; i < m; i++)
                 {
                     h[i] = (i == j ? 1.0 : 0.0) - 2.0 * u[i] * u[j];
                     biggest = std::max(biggest, std::fabs(h[i]));
@@ -274,8 +287,8 @@ public:
                 for (const double sign : {1.0, -1.0})
                 {
                     std::vector<double> x = x0_;
-                    for (std::size_t i = 0; i < n_; i++)
-                        x[i] += sign * std::round(h[i] / biggest * poll_ / mesh) * mesh;
+                    for (std::size_t i = 0; i < m; i++)
+                        x[free[i]] += sign * std::round(h[i] / biggest * poll_ / mesh) * mesh;
                     if (inside(x))
                         out.push_back(x);
                 }
@@ -329,6 +342,7 @@ private:
     double key0_ = inf, poll_ = 0.25;
     bool started_ = false;
     std::mt19937 rng_;
+    std::vector<bool> frozen_;
 };
 
 // CMA-ES, then MADS: the restarts of CMA-ES take 80 % of the budget (each its share of it, in whole
@@ -829,6 +843,12 @@ void RouteGp::predict(const std::vector<double>& x, double& mean, double& sd) co
     }
     mean = y_mean_ + y_scale_ * mu;
     sd = y_scale_ * std::sqrt(std::max(signal_ - vv, 1e-12));
+}
+
+std::unique_ptr<RouteOptimizer> niceops::make_route_polish(std::size_t n, std::vector<double> x0, double key0,
+        double poll, std::uint32_t seed, std::vector<bool> frozen)
+{
+    return std::make_unique<MadsSearch>(n, std::move(x0), key0, poll, seed, std::move(frozen));
 }
 
 std::size_t niceops::route_budget(const RouteProblem& p)

@@ -5,8 +5,10 @@
 #include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <map>
 #include <numeric>
+#include <random>
 #include <sstream>
 #include <utility>
 
@@ -190,7 +192,7 @@ RouteProblem niceops::read_route_problem(const std::string& path)
     }
     const std::string w = "Route problem " + path;
     refuse_unknown(doc, w, {"start", "landing", "fixes", "ranges", "limits", "check_winds", "metric", "observers",
-                                   "baseline", "search"},
+                                   "baseline", "search", "weather"},
             {{"ground_alt", &lengths}, {"check_tailwind", &speeds}});
     RouteProblem p;
     p.path = path;
@@ -213,8 +215,15 @@ RouteProblem niceops::read_route_problem(const std::string& path)
         input_error(w, " needs a \"landing\" object.");
     const auto& landing = doc["landing"];
     const std::string wl = w + ", landing";
-    refuse_unknown(landing, wl, {"lat", "lon"},
+    refuse_unknown(landing, wl, {"lat", "lon", "curved_final"},
             {{"alt", &lengths}, {"course", &angles}, {"hover_height", &lengths}, {"hover", &times}});
+    if (landing.contains("curved_final"))
+    {
+        const auto& c = landing["curved_final"];
+        if (!c.is_string() || (c.get<std::string>() != "left" && c.get<std::string>() != "right"))
+            input_error(wl, ": curved_final is \"left\" or \"right\", the way the arc onto the final course turns.");
+        p.final_turn = c.get<std::string>() == "right" ? 1 : -1;
+    }
     p.landing = position(landing, wl);
     p.landing_altitude = quantity(landing, wl, "alt", lengths, true);
     p.final_course = quantity(landing, wl, "course", angles, true);
@@ -262,7 +271,8 @@ RouteProblem niceops::read_route_problem(const std::string& path)
         const std::string wr = w + ", ranges";
         refuse_unknown(r, wr, {},
                 {{"alt", &lengths}, {"speed", &speeds}, {"approach_speed", &speeds}, {"approach_angle", &angles},
-                        {"final", &lengths}, {"intercept", &lengths}, {"deceleration", &accelerations}});
+                        {"final", &lengths}, {"intercept", &lengths}, {"deceleration", &accelerations},
+                        {"final_radius", &lengths}});
         p.altitude = range(r, wr, "alt", lengths, p.altitude);
         p.speed = range(r, wr, "speed", speeds, p.speed);
         p.approach_speed = range(r, wr, "approach_speed", speeds, p.approach_speed);
@@ -270,6 +280,14 @@ RouteProblem niceops::read_route_problem(const std::string& path)
         p.final_length = range(r, wr, "final", lengths, p.final_length);
         p.intercept_length = range(r, wr, "intercept", lengths, p.intercept_length);
         p.deceleration = range(r, wr, "deceleration", accelerations, p.deceleration);
+        if (find_quantity(r, wr, "final_radius", lengths).first != nullptr)
+        {
+            if (p.final_turn == 0)
+                input_error(wr, ": final_radius is the curved final's; give landing curved_final.");
+            p.final_radius = range(r, wr, "final_radius", lengths, p.final_radius);
+            if (!(p.final_radius.low >= 100.0))
+                input_error(wr, ": final_radius must be at least 100 m.");
+        }
         if (!(p.speed.low > 5.0) || !(p.approach_speed.low > 5.0))
             input_error(wr, ": speeds must be above 10 kt.");
         if (!(p.approach_angle.low > 0.0) || !(p.approach_angle.high < 0.5))
@@ -284,7 +302,7 @@ RouteProblem niceops::read_route_problem(const std::string& path)
     {
         const auto& l = doc["limits"];
         const std::string wl2 = w + ", limits";
-        refuse_unknown(l, wl2, {"areas"},
+        refuse_unknown(l, wl2, {"areas", "late_descent"},
                 {{"bank", &angles}, {"min_height", &lengths}, {"max_path_angle", &angles}, {"max_descent", &rates},
                         {"max_added_time", &times}, {"max_time", &times}});
         const double bank = quantity(l, wl2, "bank", angles, false);
@@ -297,6 +315,12 @@ RouteProblem niceops::read_route_problem(const std::string& path)
         p.max_descent_rate = quantity(l, wl2, "max_descent", rates, false);
         p.max_added_time = quantity(l, wl2, "max_added_time", times, false);
         p.max_time = quantity(l, wl2, "max_time", times, false);
+        if (l.contains("late_descent"))
+        {
+            if (!l["late_descent"].is_boolean())
+                input_error(wl2, ": late_descent is true or false.");
+            p.late_descent = l["late_descent"].get<bool>();
+        }
         for (const double v : {p.max_path_angle, p.max_descent_rate, p.max_time})
             if (!std::isnan(v) && !(v > 0.0))
                 input_error(wl2, ": max_path_angle, max_descent and max_time must be positive.");
@@ -308,7 +332,7 @@ RouteProblem niceops::read_route_problem(const std::string& path)
             for (const auto& a : l["areas"])
             {
                 const std::string wa = wl2 + ", area " + std::to_string(++k);
-                refuse_unknown(a, wa, {"name", "polygon", "no_overflight"}, {{"min_alt", &lengths}});
+                refuse_unknown(a, wa, {"name", "polygon", "no_overflight"}, {{"min_alt", &lengths}, {"max_alt", &lengths}});
                 RouteArea area;
                 area.name = a.contains("name") && a["name"].is_string() ? a["name"].get<std::string>()
                                                                         : "area " + std::to_string(k);
@@ -321,10 +345,15 @@ RouteProblem niceops::read_route_problem(const std::string& path)
                     area.ring.push_back({number(c[0], wa, "lat"), number(c[1], wa, "lon"), 0.0});
                 }
                 area.min_altitude = quantity(a, wa, "min_alt", lengths, false);
+                area.max_altitude = quantity(a, wa, "max_alt", lengths, false);
                 area.no_overflight = a.contains("no_overflight") && a["no_overflight"].is_boolean()
                         && a["no_overflight"].get<bool>();
-                if (area.no_overflight == !std::isnan(area.min_altitude))
-                    input_error(wa, " needs min_alt or no_overflight: true, one of them.");
+                const bool band = !std::isnan(area.min_altitude) || !std::isnan(area.max_altitude);
+                if (area.no_overflight == band)
+                    input_error(wa, " needs min_alt, max_alt (or both), or no_overflight: true.");
+                if (!std::isnan(area.min_altitude) && !std::isnan(area.max_altitude)
+                        && !(area.max_altitude > area.min_altitude))
+                    input_error(wa, ": max_alt must be above min_alt.");
                 p.areas.push_back(area);
             }
         }
@@ -395,8 +424,28 @@ RouteProblem niceops::read_route_problem(const std::string& path)
     {
         const auto& s = doc["search"];
         const std::string wsr = w + ", search";
-        refuse_unknown(s, wsr, {"method", "seed", "population", "generations", "restarts", "evaluations", "finalists"},
+        refuse_unknown(s, wsr, {"method", "seed", "population", "generations", "restarts", "evaluations", "finalists",
+                                       "workers", "cluster_points", "polish", "sensitivity", "pareto_added_time_s",
+                                       "enumerate_fixes", "sequence_evaluations"},
                 {{"separation", &lengths}});
+        p.search.workers = whole(s, wsr, "workers", 0, 1, 64);
+        if (s.contains("enumerate_fixes"))
+        {
+            if (!s["enumerate_fixes"].is_boolean())
+                input_error(wsr, ": enumerate_fixes is true or false.");
+            p.search.enumerate_fixes = s["enumerate_fixes"].get<bool>();
+        }
+        p.search.sequence_evaluations = whole(s, wsr, "sequence_evaluations", p.search.sequence_evaluations, 10, 100000);
+        p.search.cluster_points = whole(s, wsr, "cluster_points", 0, 10, 1000000);
+        p.search.polish = whole(s, wsr, "polish", p.search.polish, 0, 100000);
+        p.search.sensitivity = whole(s, wsr, "sensitivity", p.search.sensitivity, 0, 100000);
+        if (s.contains("pareto_added_time_s"))
+        {
+            if (!s["pareto_added_time_s"].is_array() || s["pareto_added_time_s"].empty())
+                input_error(wsr, ": pareto_added_time_s must be a list of added times in seconds.");
+            for (const auto& v : s["pareto_added_time_s"])
+                p.search.pareto_added_time.push_back(number(v, wsr, "pareto_added_time_s"));
+        }
         if (s.contains("method"))
         {
             const std::string m = s["method"].is_string() ? s["method"].get<std::string>() : "";
@@ -425,16 +474,122 @@ RouteProblem niceops::read_route_problem(const std::string& path)
         if (!std::isnan(sep))
             p.search.separation = sep;
     }
+    if (!p.search.pareto_added_time.empty() && p.baseline.empty())
+        input_error(w, ": search.pareto_added_time_s is over the baseline, which is not given.");
+    if (doc.contains("weather"))
+    {
+        const auto& wd = doc["weather"];
+        const std::string ww = w + ", weather";
+        refuse_unknown(wd, ww, {"robust", "days"}, {});
+        if (wd.contains("robust"))
+        {
+            const std::string r = wd["robust"].is_string() ? wd["robust"].get<std::string>() : "";
+            if (r != "mean" && r != "worst")
+                input_error(ww, ": robust must be mean (the days' energy average) or worst (the worst day's metric).");
+            p.worst_day = r == "worst";
+        }
+        if (!wd.contains("days") || !wd["days"].is_array() || wd["days"].empty())
+            input_error(ww, " needs days: a list of {name, weight, niceops: [options]}.");
+        std::size_t k = 0;
+        for (const auto& d : wd["days"])
+        {
+            const std::string wdk = ww + ", day " + std::to_string(++k);
+            refuse_unknown(d, wdk, {"name", "weight", "niceops"}, {});
+            RouteWeather day;
+            day.name = d.contains("name") && d["name"].is_string() ? d["name"].get<std::string>() : "day " + std::to_string(k);
+            if (d.contains("weight"))
+                day.weight = number(d["weight"], wdk, "weight");
+            if (!(day.weight > 0.0))
+                input_error(wdk, ": weight must be positive.");
+            if (d.contains("niceops"))
+            {
+                if (!d["niceops"].is_array())
+                    input_error(wdk, ": niceops must be a list of niceops options (\"--wind\", \"6kt,207\").");
+                for (const auto& a : d["niceops"])
+                {
+                    if (!a.is_string())
+                        input_error(wdk, ": niceops must be a list of strings.");
+                    day.args.push_back(a.get<std::string>());
+                }
+            }
+            p.weather.push_back(day);
+        }
+    }
     return p;
+}
+
+std::vector<std::vector<std::size_t>> niceops::route_fix_sequences(const RouteProblem& p)
+{
+    std::vector<std::vector<std::size_t>> out;
+    if (p.allowed.empty() || p.fixes == 0)
+        return out;
+    const LocalFrame frame(p.start);
+    const Vec3 pad = frame.to_local(p.landing);
+    const double length = std::hypot(pad.x, pad.y);
+    const double ae = length > 0.0 ? pad.x / length : 0.0, an = length > 0.0 ? pad.y / length : 1.0;
+    std::vector<double> along, cross;
+    for (const auto& [name, g] : p.allowed)
+    {
+        const Vec3 q = frame.to_local(g);
+        along.push_back(q.x * ae + q.y * an);
+        cross.push_back(q.x * an - q.y * ae);
+    }
+    std::vector<std::size_t> seq;
+    std::function<void()> extend = [&]() {
+        if (!seq.empty())
+            out.push_back(seq);
+        if (seq.size() == p.fixes)
+            return;
+        for (std::size_t i = 0; i < p.allowed.size(); i++)
+        {
+            const double last = seq.empty() ? 0.0 : along[seq.back()];
+            if (!(along[i] > last) || along[i] >= length || std::fabs(cross[i]) > p.corridor)
+                continue;
+            seq.push_back(i);
+            extend();
+            seq.pop_back();
+        }
+    };
+    extend();
+    return out;
 }
 
 std::size_t niceops::route_dimension(const RouteProblem& p)
 {
-    return 4 * p.fixes + 3 + 4;
+    return 4 * p.fixes + 3 + 4 + (p.final_turn != 0 ? 1 : 0);
 }
 
 // ---------------------------------------------------------------------------------------------
 // Decoding
+
+void niceops::place_intercept(const RouteProblem& p, RouteDesign& d, double intercept)
+{
+    const double ue = std::sin(p.final_course), un = std::cos(p.final_course);
+    d.intercept_length = intercept;
+    if (!(d.arc_radius > 0.0))
+    {
+        d.intercept.east = d.final_fix.east - ue * intercept;
+        d.intercept.north = d.final_fix.north - un * intercept;
+        return;
+    }
+    // The arc ends at the final approach fix on the final course; the intercept distance is its length
+    // (at most 150 degrees of it).  The center is on the turn's side of the course.
+    const double sense = d.arc_right ? 1.0 : -1.0;
+    d.arc_center_east = d.final_fix.east + sense * d.arc_radius * un;
+    d.arc_center_north = d.final_fix.north - sense * d.arc_radius * ue;
+    const double theta = std::min(intercept / d.arc_radius, 150.0 * deg_to_rad);
+    const double end = std::atan2(d.final_fix.east - d.arc_center_east, d.final_fix.north - d.arc_center_north);
+    const double start = end - sense * theta;
+    d.intercept.east = d.arc_center_east + d.arc_radius * std::sin(start);
+    d.intercept.north = d.arc_center_north + d.arc_radius * std::cos(start);
+    // The lead-in: back along the arc's tangent at its start, room for a track leg's intercept.
+    const double tangent = start + sense * 0.5 * pi;
+    const double turn_radius = d.intercept.speed * d.intercept.speed / (standard_gravity * std::tan(p.bank));
+    const double lead = std::max(5.0 * turn_radius, 1000.0);
+    d.lead_in = d.intercept;
+    d.lead_in.east -= lead * std::sin(tangent);
+    d.lead_in.north -= lead * std::cos(tangent);
+}
 
 RouteDesign niceops::decode_route(const RouteProblem& p, const std::vector<double>& x)
 {
@@ -455,16 +610,40 @@ RouteDesign niceops::decode_route(const RouteProblem& p, const std::vector<doubl
     d.final_fix.altitude = p.landing_altitude + p.hover_height + d.final_length * std::tan(d.approach_angle);
     d.final_fix.speed = d.approach_speed;
     const double intercept = p.intercept_length.at(x[k]);
-    d.intercept.east = d.final_fix.east - ue * intercept;
-    d.intercept.north = d.final_fix.north - un * intercept;
     const double low = std::max(p.altitude.low, d.final_fix.altitude);
     d.intercept.altitude = low + (std::max(low, p.altitude.high) - low) * x[k + 1];
     d.intercept.speed = p.speed.at(x[k + 2]);
+    if (p.final_turn != 0)
+    {
+        d.arc_radius = p.final_radius.at(x[k + 7]);
+        d.arc_right = p.final_turn > 0;
+    }
+    place_intercept(p, d, intercept);
 
     // Free fixes along the start-to-intercept line, each in its own share of it so they stay in order.
-    const double le = d.intercept.east, ln = d.intercept.north;
+    const RouteDesign::Fix& joined = d.arc_radius > 0.0 ? d.lead_in : d.intercept;
+    const double le = joined.east, ln = joined.north;
     const double length = std::hypot(le, ln);
     const double ae = length > 0.0 ? le / length : 0.0, an = length > 0.0 ? ln / length : 1.0;
+    if (!p.fix_sequence.empty())
+    {
+        assert(p.fix_sequence.size() == p.fixes);
+        for (std::size_t i = 0; i < p.fixes; i++)
+        {
+            const auto& [name, g] = p.allowed[p.fix_sequence[i]];
+            const Vec3 q = frame.to_local(g);
+            RouteDesign::Fix f;
+            f.east = q.x;
+            f.north = q.y;
+            f.altitude = p.altitude.at(x[4 * i + 2]);
+            f.speed = p.speed.at(x[4 * i + 3]);
+            f.name = name;
+            if (!d.fixes.empty() && d.fixes.back().name == f.name)
+                continue;
+            d.fixes.push_back(f);
+        }
+        return d;
+    }
     for (std::size_t i = 0; i < p.fixes; i++)
     {
         const double* v = &x[4 * i];
@@ -507,15 +686,43 @@ RouteProcedure niceops::route_procedure(const RouteProblem& p, const RouteDesign
             {"ground_alt_m", p.ground_altitude}};
     auto& segs = j["segments"] = nlohmann::json::array();
     // Each leg changes to its speed on the way, guided (a speed segment would fly straight on).
+    double altitude = p.start_altitude;
     const auto fix_to = [&](const char* type, const RouteDesign::Fix& f, double speed) {
         const Geodetic g = frame.to_geodetic(Vec3(f.east, f.north, 0.0));
         segs.push_back({{"type", type}, {"lat", g.latitude}, {"lon", g.longitude}, {"alt_m", f.altitude},
                 {"bank_deg", p.bank * rad_to_deg}, {"to_speed_mps", speed}});
+        if (p.late_descent && f.altitude < altitude - 1.0)
+        {
+            double angle = 5.0 * deg_to_rad;
+            if (!std::isnan(p.max_path_angle) || !std::isnan(p.max_descent_rate))
+            {
+                angle = 0.5;
+                if (!std::isnan(p.max_path_angle))
+                    angle = std::min(angle, 0.9 * p.max_path_angle);
+                if (!std::isnan(p.max_descent_rate))
+                    angle = std::min(angle, std::asin(std::min(0.9 * p.max_descent_rate / std::max(speed, 1.0), 1.0)));
+            }
+            segs.back()["descend_within_m"] = (altitude - f.altitude) / std::tan(angle);
+        }
+        altitude = f.altitude;
     };
     for (const auto& f : d.fixes)
         fix_to("direct_to", f, f.speed);
-    fix_to("direct_to", d.intercept, d.intercept.speed);
-    fix_to("track_to", d.final_fix, d.approach_speed);
+    if (d.arc_radius > 0.0)
+    {
+        fix_to("direct_to", d.lead_in, d.lead_in.speed);
+        fix_to("track_to", d.intercept, d.intercept.speed);
+        const Geodetic g = frame.to_geodetic(Vec3(d.final_fix.east, d.final_fix.north, 0.0));
+        const Geodetic c = frame.to_geodetic(Vec3(d.arc_center_east, d.arc_center_north, 0.0));
+        segs.push_back({{"type", "arc_to"}, {"lat", g.latitude}, {"lon", g.longitude}, {"center_lat", c.latitude},
+                {"center_lon", c.longitude}, {"turn", d.arc_right ? "right" : "left"}, {"alt_m", d.final_fix.altitude},
+                {"bank_deg", p.bank * rad_to_deg}, {"to_speed_mps", d.approach_speed}});
+    }
+    else
+    {
+        fix_to("direct_to", d.intercept, d.intercept.speed);
+        fix_to("track_to", d.final_fix, d.approach_speed);
+    }
     RouteProcedure out;
     out.final_segment = segs.size();
     // The final approach: guided down the final course to the point where braking starts (track_to's
@@ -560,7 +767,35 @@ double niceops::violation(const std::vector<RouteMargin>& margins)
     return sum;
 }
 
-std::vector<RouteMargin> niceops::prescreen(const RouteProblem& p, const RouteDesign& d, const RotorcraftPerformance& v)
+double niceops::route_time_bound(const RouteProblem& p, const RouteDesign& d)
+{
+    // Each leg's ground path is at least its chord, and fly() moves the speed toward each leg's target
+    // without overshooting it, so no speed exceeds the largest of the start's and the targets so far
+    // (a target may not be reached by its fix); the horizontal speed is at most that.  Then the hover.
+    // The braking is not counted: its time depends on the speed actually reached.
+    double t = 0.0;
+    double e = 0.0, n = 0.0, fastest = std::max(p.start_speed, 1.0);
+    const auto leg = [&](double e1, double n1, double v1) {
+        fastest = std::max(fastest, v1);
+        t += std::hypot(e1 - e, n1 - n) / fastest;
+        e = e1;
+        n = n1;
+    };
+    for (const auto& f : d.fixes)
+        leg(f.east, f.north, f.speed);
+    if (d.arc_radius > 0.0)
+        leg(d.lead_in.east, d.lead_in.north, d.lead_in.speed);
+    leg(d.intercept.east, d.intercept.north, d.intercept.speed);
+    leg(d.final_fix.east, d.final_fix.north, d.approach_speed);
+    const double braking = d.approach_speed * d.approach_speed * std::cos(d.approach_angle) / (2.0 * d.deceleration);
+    const double ue = std::sin(p.final_course), un = std::cos(p.final_course);
+    leg(d.landing_east - ue * braking, d.landing_north - un * braking, d.approach_speed);
+    leg(d.landing_east, d.landing_north, d.approach_speed);
+    return t + p.hover_time;
+}
+
+std::vector<RouteMargin> niceops::prescreen(const RouteProblem& p, const RouteDesign& d, const RotorcraftPerformance& v,
+        double baseline_time)
 {
     std::vector<RouteMargin> out;
     const double vh = hover_induced_velocity(v);
@@ -573,16 +808,29 @@ std::vector<RouteMargin> niceops::prescreen(const RouteProblem& p, const RouteDe
     std::vector<Point> pts {{0.0, 0.0, p.start_altitude, p.start_speed, "start"}};
     for (const auto& f : d.fixes)
         pts.push_back({f.east, f.north, f.altitude, f.speed, "direct_to"});
-    pts.push_back({d.intercept.east, d.intercept.north, d.intercept.altitude, d.intercept.speed, "direct_to"});
-    pts.push_back({d.final_fix.east, d.final_fix.north, d.final_fix.altitude, d.approach_speed, "track_to"});
+    if (d.arc_radius > 0.0)
+    {
+        pts.push_back({d.lead_in.east, d.lead_in.north, d.lead_in.altitude, d.lead_in.speed, "direct_to"});
+        pts.push_back({d.intercept.east, d.intercept.north, d.intercept.altitude, d.intercept.speed, "lead"});
+        pts.push_back({d.final_fix.east, d.final_fix.north, d.final_fix.altitude, d.approach_speed, "arc"});
+    }
+    else
+    {
+        pts.push_back({d.intercept.east, d.intercept.north, d.intercept.altitude, d.intercept.speed, "direct_to"});
+        pts.push_back({d.final_fix.east, d.final_fix.north, d.final_fix.altitude, d.approach_speed, "track_to"});
+    }
     double course = p.start_course;
     for (std::size_t i = 1; i < pts.size(); i++)
     {
         const auto& a = pts[i - 1];
         const auto& b = pts[i];
         const double de = b.e - a.e, dn = b.n - a.n;
-        const double leg = std::hypot(de, dn);
-        const double leg_course = std::atan2(de, dn);
+        const bool arc = std::string(b.kind) == "arc";
+        // An arc's length is its radius times its sweep; it ends on the final course.
+        double leg = std::hypot(de, dn);
+        if (arc)
+            leg = 2.0 * d.arc_radius * std::asin(std::min(leg / (2.0 * d.arc_radius), 1.0));
+        const double leg_course = arc ? p.final_course : std::atan2(de, dn);
         const double turn = wrap_angle(leg_course - course);
         const double radius = b.speed * b.speed / (standard_gravity * std::tan(p.bank));
         const std::string name = "leg " + std::to_string(i);
@@ -593,12 +841,22 @@ std::vector<RouteMargin> niceops::prescreen(const RouteProblem& p, const RouteDe
             const double ce = a.e + side * radius * std::cos(course), cn = a.n - side * radius * std::sin(course);
             out.push_back({name + " turn onto its fix", std::hypot(b.e - ce, b.n - cn) / radius - 1.3, 1.0});
         }
+        else if (arc)
+        {
+            // The arc's own bank, at the faster of its two speeds, within 85 % of the bank limit (the rest
+            // holds it on the arc).
+            const double v_arc = std::max(a.speed, b.speed);
+            out.push_back({"curved final's bank",
+                    1.0 - std::atan(v_arc * v_arc / (standard_gravity * d.arc_radius)) / (0.85 * p.bank), 1.0});
+        }
         else
         {
-            // A track leg needs room to turn onto the final course and settle: about a radius per right
-            // angle turned, and a radius more.
-            const double onto = std::fabs(wrap_angle(p.final_course - course));
-            out.push_back({"intercept of the final course", leg / (radius * (1.0 + onto / (0.5 * pi)) + radius) - 1.0, 1.0});
+            // A track leg needs room to turn onto its course and settle: about a radius per right angle
+            // turned, and a radius more.
+            const bool lead = std::string(b.kind) == "lead";
+            const double onto = std::fabs(wrap_angle((lead ? leg_course : p.final_course) - course));
+            out.push_back({lead ? "intercept of the curved final's lead-in" : "intercept of the final course",
+                    leg / (radius * (1.0 + onto / (0.5 * pi)) + radius) - 1.0, 1.0});
         }
         const double gamma = std::atan2(b.z - a.z, std::max(leg, 1.0));
         if (std::fabs(gamma) > 0.5)
@@ -628,6 +886,15 @@ std::vector<RouteMargin> niceops::prescreen(const RouteProblem& p, const RouteDe
         out.push_back({"final approach descent rate", 1.0 - d.approach_speed * std::sin(d.approach_angle) / p.max_descent_rate, 1.0});
     const double braking = d.approach_speed * d.approach_speed * std::cos(d.approach_angle) / (2.0 * d.deceleration);
     out.push_back({"deceleration fits the final approach", 1.0 - braking / d.final_length, 1.0});
+    // The time limits, against a lower bound: only a candidate that cannot meet them is refused here.
+    if (!std::isnan(p.max_time) || (!std::isnan(p.max_added_time) && std::isfinite(baseline_time)))
+    {
+        const double bound = route_time_bound(p, d);
+        if (!std::isnan(p.max_time))
+            out.push_back({"flight time (lower bound)", p.max_time - bound, 60.0});
+        if (!std::isnan(p.max_added_time) && std::isfinite(baseline_time))
+            out.push_back({"time added over the baseline (lower bound)", baseline_time + p.max_added_time - bound, 60.0});
+    }
     return out;
 }
 
@@ -673,7 +940,12 @@ std::vector<RouteMargin> niceops::flown_margins(const RouteProblem& p, const std
                 area_margin[a] = std::min(area_margin[a], in ? -dist : dist);
             }
             else if (in)
-                area_margin[a] = std::min(area_margin[a], s.altitude - p.areas[a].min_altitude);
+            {
+                if (!std::isnan(p.areas[a].min_altitude))
+                    area_margin[a] = std::min(area_margin[a], s.altitude - p.areas[a].min_altitude);
+                if (!std::isnan(p.areas[a].max_altitude))
+                    area_margin[a] = std::min(area_margin[a], p.areas[a].max_altitude - s.altitude);
+            }
         }
         const double horizontal = std::hypot(s.east, s.north);
         if (horizontal > 5.0)
@@ -684,7 +956,10 @@ std::vector<RouteMargin> niceops::flown_margins(const RouteProblem& p, const std
         out.push_back({"height before the final approach", low - p.min_height, 100.0});
     for (std::size_t a = 0; a < p.areas.size(); a++)
         if (std::isfinite(area_margin[a]))
-            out.push_back({p.areas[a].no_overflight ? "clear of " + p.areas[a].name : "floor over " + p.areas[a].name,
+            out.push_back({p.areas[a].no_overflight ? "clear of " + p.areas[a].name
+                            : std::isnan(p.areas[a].max_altitude) ? "floor over " + p.areas[a].name
+                            : std::isnan(p.areas[a].min_altitude) ? "ceiling over " + p.areas[a].name
+                                                                  : "altitudes over " + p.areas[a].name,
                     area_margin[a], p.areas[a].no_overflight ? 500.0 : 100.0});
     if (!std::isnan(p.max_path_angle))
         out.push_back({"flown path angle", 1.0 - steepest / p.max_path_angle, 1.0});
@@ -872,6 +1147,183 @@ double niceops::route_distance(const std::vector<ProcedureState>& a, const std::
         vertical += std::fabs(pb[k].z - pa[k].z);
     }
     return (lateral + vertical) / 50.0;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Clusters of points, and the coordinates' names and ranges
+
+std::vector<RoutePoint> niceops::cluster_route_points(const std::vector<RoutePoint>& points, std::size_t k,
+        std::uint32_t seed)
+{
+    if (k == 0 || points.size() <= k)
+        return points;
+    const LocalFrame frame({points.front().latitude, points.front().longitude, 0.0});
+    const std::size_t m = points.size();
+    std::vector<double> x(m), y(m), w(m);
+    for (std::size_t i = 0; i < m; i++)
+    {
+        const Vec3 q = frame.to_local({points[i].latitude, points[i].longitude, 0.0});
+        x[i] = q.x;
+        y[i] = q.y;
+        w[i] = std::max(points[i].weight, 1e-9);
+    }
+    // k-means++ seeding, by weight times squared distance.
+    std::mt19937 rng(seed);
+    std::vector<double> cx, cy, d2(m, std::numeric_limits<double>::infinity());
+    {
+        std::discrete_distribution<std::size_t> first(w.begin(), w.end());
+        const std::size_t f = first(rng);
+        cx.push_back(x[f]);
+        cy.push_back(y[f]);
+    }
+    while (cx.size() < k)
+    {
+        std::vector<double> p(m);
+        for (std::size_t i = 0; i < m; i++)
+        {
+            d2[i] = std::min(d2[i], (x[i] - cx.back()) * (x[i] - cx.back()) + (y[i] - cy.back()) * (y[i] - cy.back()));
+            p[i] = w[i] * d2[i];
+        }
+        if (std::accumulate(p.begin(), p.end(), 0.0) <= 0.0)
+            break; // fewer distinct places than k
+        std::discrete_distribution<std::size_t> next(p.begin(), p.end());
+        const std::size_t c = next(rng);
+        cx.push_back(x[c]);
+        cy.push_back(y[c]);
+    }
+    const std::size_t kk = cx.size();
+    std::vector<std::size_t> label(m, 0);
+    for (int iteration = 0; iteration < 100; iteration++)
+    {
+        bool moved = false;
+        for (std::size_t i = 0; i < m; i++)
+        {
+            std::size_t best = 0;
+            double bd = std::numeric_limits<double>::infinity();
+            for (std::size_t c = 0; c < kk; c++)
+            {
+                const double dd = (x[i] - cx[c]) * (x[i] - cx[c]) + (y[i] - cy[c]) * (y[i] - cy[c]);
+                if (dd < bd)
+                {
+                    bd = dd;
+                    best = c;
+                }
+            }
+            moved = moved || best != label[i];
+            label[i] = best;
+        }
+        std::vector<double> sx(kk, 0.0), sy(kk, 0.0), sw(kk, 0.0);
+        for (std::size_t i = 0; i < m; i++)
+        {
+            sx[label[i]] += w[i] * x[i];
+            sy[label[i]] += w[i] * y[i];
+            sw[label[i]] += w[i];
+        }
+        for (std::size_t c = 0; c < kk; c++)
+            if (sw[c] > 0.0)
+            {
+                cx[c] = sx[c] / sw[c];
+                cy[c] = sy[c] / sw[c];
+            }
+        if (!moved && iteration > 0)
+            break;
+    }
+    std::vector<RoutePoint> out;
+    std::vector<double> total(kk, 0.0);
+    for (std::size_t i = 0; i < m; i++)
+        total[label[i]] += points[i].weight;
+    for (std::size_t c = 0; c < kk; c++)
+    {
+        if (!(total[c] > 0.0))
+            continue;
+        const Geodetic g = frame.to_geodetic(Vec3(cx[c], cy[c], 0.0));
+        out.push_back({"cluster " + std::to_string(out.size() + 1), g.latitude, g.longitude, total[c]});
+    }
+    return out;
+}
+
+std::vector<RouteCoordinate> niceops::route_coordinates(const RouteProblem& p)
+{
+    std::vector<RouteCoordinate> out;
+    for (std::size_t i = 0; i < p.fixes; i++)
+    {
+        const std::string f = "fix " + std::to_string(i + 1);
+        out.push_back({f + " along the way", "", "", 1.0});
+        out.push_back({f + " offset from the line", "corridor", "nm", 1852.0});
+        out.push_back({f + " altitude", "altitude", "ft", ft2m});
+        out.push_back({f + " speed", "speed", "kt", knot});
+    }
+    out.push_back({"intercept distance", "intercept_length", "nm", 1852.0});
+    out.push_back({"intercept altitude", "altitude", "ft", ft2m});
+    out.push_back({"intercept speed", "speed", "kt", knot});
+    out.push_back({"approach speed", "approach_speed", "kt", knot});
+    out.push_back({"approach angle", "approach_angle", "deg", deg_to_rad});
+    out.push_back({"final length", "final_length", "nm", 1852.0});
+    out.push_back({"deceleration", "deceleration", "kt/s", knot});
+    if (p.final_turn != 0)
+        out.push_back({"final arc radius", "final_radius", "nm", 1852.0});
+    return out;
+}
+
+RouteRange niceops::route_coordinate_range(const RouteProblem& p, const std::vector<double>& x, std::size_t i)
+{
+    const std::size_t k = 4 * p.fixes;
+    if (i < k)
+    {
+        switch (i % 4)
+        {
+        case 0:
+            return {0.0, 1.0};
+        case 1:
+            return {-p.corridor, p.corridor};
+        case 2:
+            return p.altitude;
+        default:
+            return p.speed;
+        }
+    }
+    switch (i - k)
+    {
+    case 0:
+        return p.intercept_length;
+    case 1:
+    {
+        const double final_alt = p.landing_altitude + p.hover_height
+                + p.final_length.at(x[k + 5]) * std::tan(p.approach_angle.at(x[k + 4]));
+        const double low = std::max(p.altitude.low, final_alt);
+        return {low, std::max(low, p.altitude.high)};
+    }
+    case 2:
+        return p.speed;
+    case 3:
+        return p.approach_speed;
+    case 4:
+        return p.approach_angle;
+    case 5:
+        return p.final_length;
+    case 6:
+        return p.deceleration;
+    default:
+        return p.final_radius;
+    }
+}
+
+std::vector<double> niceops::route_reencode(const RouteProblem& from, const RouteProblem& to, const std::vector<double>& x)
+{
+    assert(route_dimension(from) == route_dimension(to) && x.size() == route_dimension(from));
+    std::vector<double> y = x;
+    const std::size_t k = 4 * from.fixes;
+    const auto encode = [&](std::size_t i) {
+        const RouteRange a = route_coordinate_range(from, x, i), b = route_coordinate_range(to, y, i);
+        const double value = a.at(x[i]);
+        y[i] = b.high > b.low ? std::clamp((value - b.low) / (b.high - b.low), 0.0, 1.0) : 0.0;
+    };
+    // The final approach's coordinates first: the intercept altitude's range depends on them.
+    for (std::size_t i = k + 3; i < x.size(); i++)
+        encode(i);
+    for (std::size_t i = 0; i < k + 3; i++)
+        encode(i);
+    return y;
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -141,7 +141,7 @@ Procedure niceops::read_procedure(const std::string& path)
         index++;
         const std::string w = "Procedure " + path + ", segment " + std::to_string(index);
         if (!item.contains("type") || !item["type"].is_string())
-            input_error(w, " needs a type: level, climb, descent, speed, turn, hover, direct_to or track_to.");
+            input_error(w, " needs a type: level, climb, descent, speed, turn, hover, direct_to, track_to or arc_to.");
         const std::string type = item["type"].get<std::string>();
         {
             // Only the segments that run for a time take duration_s: a speed
@@ -157,11 +157,14 @@ Procedure niceops::read_procedure(const std::string& path)
                 keys.insert(keys.end(), {{"to_speed", &speeds}, {"rate", &accelerations}, {"angle", &angles}});
             else if (type == "turn")
                 keys.insert(keys.end(), {{"bank", &angles}, {"turn", &angles}, {"angle", &angles}});
-            else if (type == "direct_to" || type == "track_to")
-                keys.insert(keys.end(), {{"bank", &angles}, {"alt", &lengths}, {"to_speed", &speeds}, {"rate", &accelerations}});
+            else if (type == "direct_to" || type == "track_to" || type == "arc_to")
+                keys.insert(keys.end(), {{"bank", &angles}, {"alt", &lengths}, {"to_speed", &speeds}, {"rate", &accelerations},
+                                                {"descend_within", &lengths}});
             const bool fix = type == "direct_to" || type == "track_to";
-            refuse_unknown_keys(item, w, fix ? std::vector<std::string> {"type", "lat", "lon"}
-                                             : std::vector<std::string> {"type"}, keys);
+            refuse_unknown_keys(item, w, type == "arc_to" ? std::vector<std::string> {"type", "lat", "lon", "center_lat",
+                                                                  "center_lon", "turn"}
+                                         : fix ? std::vector<std::string> {"type", "lat", "lon"}
+                                               : std::vector<std::string> {"type"}, keys);
         }
         ProcedureSegment s;
         s.duration = read_quantity(item, w, "duration", times, false);
@@ -217,9 +220,23 @@ Procedure niceops::read_procedure(const std::string& path)
             if (std::isnan(s.duration))
                 input_error(w, " (hover) needs duration_s.");
         }
-        else if (type == "direct_to" || type == "track_to")
+        else if (type == "direct_to" || type == "track_to" || type == "arc_to")
         {
-            s.kind = type == "direct_to" ? ProcedureSegment::Kind::direct_to : ProcedureSegment::Kind::track_to;
+            s.kind = type == "direct_to" ? ProcedureSegment::Kind::direct_to
+                     : type == "track_to" ? ProcedureSegment::Kind::track_to : ProcedureSegment::Kind::arc_to;
+            if (s.kind == ProcedureSegment::Kind::arc_to)
+            {
+                for (const char* key : {"center_lat", "center_lon"})
+                    if (!item.contains(key) || !item[key].is_number())
+                        input_error(w, " (arc_to) needs the arc's ", key, " (degrees).");
+                s.center = Geodetic {item["center_lat"].get<double>(), item["center_lon"].get<double>(), 0.0};
+                if (!(std::fabs(s.center.latitude) <= 90.0) || !(std::fabs(s.center.longitude) <= 180.0))
+                    input_error(w, " (arc_to): the center is not a WGS84 position.");
+                if (!item.contains("turn") || !item["turn"].is_string()
+                        || (item["turn"].get<std::string>() != "left" && item["turn"].get<std::string>() != "right"))
+                    input_error(w, " (arc_to) needs turn: \"left\" or \"right\", the way the arc turns.");
+                s.right = item["turn"].get<std::string>() == "right";
+            }
             for (const char* key : {"lat", "lon"})
                 if (!item.contains(key) || !item[key].is_number())
                     input_error(w, " (", type, ") needs the fix's ", key, " (degrees).");
@@ -240,11 +257,14 @@ Procedure niceops::read_procedure(const std::string& path)
                 input_error(w, " (", type, "): to_speed must be at least 5 kt; a fix is flown to with way on.");
             if (!std::isnan(s.acceleration) && (std::isnan(s.target_speed) || !(s.acceleration > 0.0)))
                 input_error(w, " (", type, "): rate is to_speed's, and must be positive.");
+            s.descend_within = read_quantity(item, w, "descend_within", lengths, false);
+            if (!std::isnan(s.descend_within) && (std::isnan(s.fix_altitude) || !(s.descend_within > 0.0)))
+                input_error(w, " (", type, "): descend_within is alt's, and must be positive.");
         }
         else
         {
-            input_error(w, ": unknown type \"", type, "\"; level, climb, descent, speed, turn, hover, direct_to or "
-                    "track_to.");
+            input_error(w, ": unknown type \"", type, "\"; level, climb, descent, speed, turn, hover, direct_to, "
+                    "track_to or arc_to.");
         }
         if (!std::isnan(s.duration) && !(s.duration > 0.0))
             input_error(w, ": duration_s must be positive.");
@@ -316,6 +336,13 @@ std::vector<ProcedureState> niceops::fly(const Procedure& p)
     const auto roll_out_turn = [&](double phi) {
         return speed > 1.0 ? standard_gravity / (speed * p.roll_rate) * -std::log(std::cos(std::fabs(phi))) : 0.0;
     };
+    // A fix leg's path angle: toward the fix's altitude over the distance to go, held level until
+    // descend_within of the fix where given.
+    const auto fix_gamma = [&](const ProcedureSegment& s, double to_go) {
+        if (std::isnan(s.fix_altitude) || (!std::isnan(s.descend_within) && to_go > s.descend_within))
+            return 0.0;
+        return std::clamp(std::atan2(s.fix_altitude - z, std::max(to_go, 1.0)), -0.5, 0.5);
+    };
     write();
     std::size_t index = 0;
     // Where the previous segment's fix was, if it flew to one: a track_to leg starts there.
@@ -326,7 +353,8 @@ std::vector<ProcedureState> niceops::fly(const Procedure& p)
         index++;
         current_segment = index;
         last_fix = index > 1 && (p.segments[index - 2].kind == ProcedureSegment::Kind::direct_to
-                                       || p.segments[index - 2].kind == ProcedureSegment::Kind::track_to);
+                                       || p.segments[index - 2].kind == ProcedureSegment::Kind::track_to
+                                       || p.segments[index - 2].kind == ProcedureSegment::Kind::arc_to);
         const std::string w = "Procedure segment " + std::to_string(index);
         const std::size_t before = states.size();
         const double start_t = t;
@@ -439,9 +467,7 @@ std::vector<ProcedureState> niceops::fly(const Procedure& p)
                 const double fixed_time = 4.0;
                 const double rate = error / fixed_time;
                 const double target_bank = std::clamp(std::atan(speed * rate / standard_gravity), -s.bank, s.bank);
-                double target_gamma = 0.0;
-                if (!std::isnan(s.fix_altitude))
-                    target_gamma = std::clamp(std::atan2(s.fix_altitude - z, std::max(to_go, 1.0)), -0.5, 0.5);
+                const double target_gamma = fix_gamma(s, to_go);
                 const double before_course = course;
                 const double leg_speed = std::isnan(s.target_speed) ? speed : s.target_speed;
                 advance(target_gamma, target_bank, leg_speed, std::isnan(s.acceleration) ? p.acceleration : s.acceleration);
@@ -457,6 +483,70 @@ std::vector<ProcedureState> niceops::fly(const Procedure& p)
             if (miss > 30.0)
                 input_error(w, " (track_to) passes its fix ", miss, " m off the leg: the leg is too short to intercept "
                         "at ", s.bank * rad_to_deg, " degrees of bank. Turn onto it first, or bank more.");
+            if (!std::isnan(s.fix_altitude) && std::fabs(z - s.fix_altitude) > 3.0)
+                input_error(w, " reaches its fix at ", z, " m, not its alt of ", s.fix_altitude, " m: the descent or climb "
+                        "is too steep to fly at limits.pull_g. Start it from farther out.");
+            last_fix_east = to.x;
+            last_fix_north = to.y;
+            break;
+        }
+        case ProcedureSegment::Kind::arc_to:
+        {
+            if (speed < 5.0)
+                input_error(w, " flies to a fix at ", speed / knot, " kt; it needs way on.");
+            const Vec3 to = frame.to_local(s.fix);
+            const Vec3 c = frame.to_local(s.center);
+            const double radius = std::hypot(to.x - c.x, to.y - c.y);
+            if (radius < 50.0)
+                input_error(w, " (arc_to): the fix is ", radius, " m from the center; an arc needs a radius of at least 50 m.");
+            // An RF leg starts on its arc: at the previous fix, or where the segment starts.
+            const double off = std::hypot(east - c.x, north - c.y) - radius;
+            if (std::fabs(off) > std::max(30.0, 0.02 * radius))
+                input_error(w, " (arc_to) starts ", off, " m off its arc (radius ", radius, " m): an RF leg starts on its "
+                        "arc, at the previous fix.");
+            const double sense = s.right ? 1.0 : -1.0;
+            // Bearings from the center, compass sense; the arc sweeps clockwise (right) or counterclockwise.
+            const double start_bearing = std::atan2(east - c.x, north - c.y);
+            const double end_bearing = std::atan2(to.x - c.x, to.y - c.y);
+            double sweep = sense * std::remainder(end_bearing - start_bearing, 2.0 * pi);
+            if (sweep < 0.0)
+                sweep += 2.0 * pi;
+            const double tangent = start_bearing + sense * 0.5 * pi;
+            if (std::fabs(std::remainder(tangent - course, 2.0 * pi)) > 10.0 * deg_to_rad)
+                input_error(w, " (arc_to) starts on a course ", std::remainder(course - tangent, 2.0 * pi) * rad_to_deg,
+                        " degrees off its arc's tangent: an RF leg joins its arc tangent to the leg before it.");
+            while (true)
+            {
+                const double bearing = std::atan2(east - c.x, north - c.y);
+                double swept = sense * std::remainder(bearing - start_bearing, 2.0 * pi);
+                if (swept < -0.5 * pi)
+                    swept += 2.0 * pi;
+                const double to_go = (sweep - swept) * radius;
+                if (to_go <= 0.0)
+                    break;
+                // The tangent course, turned toward the arc by the radial error over a 4 s lookahead.
+                const double rho = std::hypot(east - c.x, north - c.y);
+                const double error_out = rho - radius; // outside the arc, positive
+                const double wanted = bearing + sense * (0.5 * pi + std::atan2(error_out, std::max(4.0 * speed, 1.0)));
+                const double error = std::remainder(wanted - course, 2.0 * pi);
+                // The arc's own bank, and the bank that closes the course error in 4 s.
+                const double nominal = sense * std::atan(speed * speed / (standard_gravity * rho));
+                if (std::fabs(nominal) > s.bank)
+                    input_error(w, " (arc_to) needs ", std::fabs(nominal) * rad_to_deg, " degrees of bank at ", speed / knot,
+                            " kt on its ", radius, " m radius, more than its bank_deg of ", s.bank * rad_to_deg,
+                            ". Widen the arc, slow down, or bank more.");
+                const double target_bank = std::clamp(
+                        std::atan(std::tan(nominal) + speed * (error / 4.0) / standard_gravity), -s.bank, s.bank);
+                const double leg_speed = std::isnan(s.target_speed) ? speed : s.target_speed;
+                advance(fix_gamma(s, to_go), target_bank, leg_speed,
+                        std::isnan(s.acceleration) ? p.acceleration : s.acceleration);
+                if (t - start_t > limit)
+                    input_error(w, " never reaches its fix.");
+            }
+            const double miss = std::hypot(to.x - east, to.y - north);
+            if (miss > 30.0)
+                input_error(w, " (arc_to) ends ", miss, " m from its fix: the arc is not flyable at ", s.bank * rad_to_deg,
+                        " degrees of bank.");
             if (!std::isnan(s.fix_altitude) && std::fabs(z - s.fix_altitude) > 3.0)
                 input_error(w, " reaches its fix at ", z, " m, not its alt of ", s.fix_altitude, " m: the descent or climb "
                         "is too steep to fly at limits.pull_g. Start it from farther out.");

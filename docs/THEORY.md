@@ -3445,6 +3445,45 @@ converge:
   starts from the candidate with the lowest key of them all, at $\Delta_p = 1/16$, with the rest.
 - **Random search**, uniform in the cube, is the reference the others must beat.
 
+**Weather days.** With days $d$ of weight $\omega_d$ (normalized to sum to 1), each candidate is
+scored at each point in each day's atmosphere, $L_{k,d}$. The robust mean combines the levels as
+energy before the metric is taken,
+
+$$L_k = 10\log_{10}\sum_d \omega_d\, 10^{L_{k,d}/10},$$
+
+and the robust worst ranks by $\max_d J(L_{\cdot,d})$. With one day $L_k = L_{k,1}$ exactly.
+
+**Clusters of points.** With $K$ clusters the search scores at the centroids of a weighted k-means
+partition of the points in the local plane [96, 97] (seeded by k-means++, at most 100 Lloyd
+iterations), each centroid $\bar x_c = \sum_{k \in c} w_k x_k / W_c$ carrying its members' weight
+$W_c = \sum_{k \in c} w_k$. The finalists are scored again at the points. The tool checks the
+substitution on 30 candidates by Spearman's rank correlation between the two scores and the RMS of
+their difference.
+
+**The time bound.** Before a candidate is flown, its flight time is bounded below by
+
+$$t \ge \sum_\ell \frac{|P_\ell - P_{\ell-1}|}{\max(V_0, V_1, \dots, V_\ell)} + t_{hover},$$
+
+the chords between successive fixes (the start, the free fixes, any lead-in, the intercept fix, the
+final approach fix, the braking point and the site) over the fastest speed targeted so far: a guided
+leg's ground path is at least its chord, and the speed never exceeds the largest target. Only a
+candidate whose bound already exceeds a time limit is refused on it.
+
+**A curved final.** The arc of radius $R$ ends at the final approach fix $F$ tangent to the final
+course $\psi$, turning with sense $\sigma = \pm 1$ (right positive). Its center is
+$C = F + \sigma R(\cos\psi, -\sin\psi)$ (east, north), and the arc starts at the bearing
+$\beta_0 = \beta_F - \sigma\,\min(\ell/R, 150°)$ from $C$, $\beta_F$ the bearing of $F$ and $\ell$
+the intercept distance. The lead-in fix lies back along the tangent at the start, $\beta_0 + \sigma 90°$,
+by $\max(5r, 1000\ \mathrm{m})$, $r = V^2/(g\tan\phi_{max})$ the turn radius at the intercept speed.
+The arc's own bank is $\phi = \arctan(V^2/(gR))$; the prescreen keeps it within $0.85\,\phi_{max}$ at
+the faster of the speeds into and out of the arc. An RF leg (`arc_to`) is flown at that bank plus the
+bank that closes the course error in 4 s, toward the course $\beta + \sigma(90° + \arctan(e/4V))$
+at a radial error $e$ (outward positive) and bearing $\beta$ from the center.
+
+**A late descent.** A leg with a fix altitude $z_f$ below its start $z_0$ holds $z_0$ until it is
+$(z_0 - z_f)/\tan\gamma_l$ from its fix, then aims at the fix's altitude, with
+$\gamma_l = \min(0.9\,\gamma_{max},\ \arcsin(0.9\,\dot h_{max}/V))$ over the limits given, or 5°.
+
 ## References
 
 1. Greenwood, E., "Fundamental Rotorcraft Acoustic Modeling from Experiments (FRAME)," Ph.D. Dissertation, Dept. of Aerospace Engineering, University of Maryland, College Park, MD, 2011. http://hdl.handle.net/1903/11518
@@ -3542,3 +3581,5 @@ converge:
 93. Abramson, M. A., Audet, C., Dennis, J. E., Jr., and Le Digabel, S., "OrthoMADS: A Deterministic MADS Instance with Orthogonal Directions," *SIAM Journal on Optimization*, Vol. 20, No. 2, 2009, pp. 948–966. https://doi.org/10.1137/080716980
 94. Jones, D. R., Schonlau, M., and Welch, W. J., "Efficient Global Optimization of Expensive Black-Box Functions," *Journal of Global Optimization*, Vol. 13, No. 4, 1998, pp. 455–492. https://doi.org/10.1023/A:1008306431147
 95. Gardner, J. R., Kusner, M. J., Xu, Z., Weinberger, K. Q., and Cunningham, J. P., "Bayesian Optimization with Inequality Constraints," *Proceedings of the 31st International Conference on Machine Learning*, PMLR 32(2), 2014, pp. 937–945.
+96. Arthur, D., and Vassilvitskii, S., "k-means++: The Advantages of Careful Seeding," *Proceedings of the 18th Annual ACM-SIAM Symposium on Discrete Algorithms*, New Orleans, LA, 2007, pp. 1027–1035.
+97. Lloyd, S. P., "Least Squares Quantization in PCM," *IEEE Transactions on Information Theory*, Vol. 28, No. 2, 1982, pp. 129–137. https://doi.org/10.1109/TIT.1982.1056489

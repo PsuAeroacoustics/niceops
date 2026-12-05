@@ -2711,3 +2711,10 @@ add_test(NAME route_end_to_end COMMAND ${CMAKE_COMMAND}
   -DNICEOPS=$<TARGET_FILE:niceops> -DOUT=${CMAKE_CURRENT_BINARY_DIR}/route_end_to_end
   -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_route.cmake
   WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+# A refusal from a candidate's run (here: the spectral path without a humidity) reaches stderr, though
+# the search quiets the log while it runs.
+add_test(NAME route_reports_a_run_refusal COMMAND niceops_route tests/data/route_problem.json
+  -o ${CMAKE_CURRENT_BINARY_DIR}/route_refusal -- -d databases/B407_fixed_load_factor.nod -v databases/B407.json
+  WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+set_tests_properties(route_reports_a_run_refusal PROPERTIES
+  PASS_REGULAR_EXPRESSION "Stopping: Relative humidity is not set")

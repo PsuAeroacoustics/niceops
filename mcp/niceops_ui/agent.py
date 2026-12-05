@@ -100,6 +100,8 @@ class AgentSession:
                     if call.name == "run_analysis" and isinstance(data, dict) and data.get("run_id"):
                         self.runs.append(data["run_id"])
                         await self.emit({"type": "run", "run_id": data["run_id"], "status": data.get("status")})
+                    if call.name == "plan_route" and isinstance(data, dict) and data.get("finalists"):
+                        await self.emit({"type": "route", "run_id": data["run_id"]})
                     results.append(ToolResult(call.id, outcome.text, outcome.images, outcome.is_error))
                 self.provider.add_tool_results(results)
             else:
@@ -122,5 +124,12 @@ def _summarize(name: str, data, outcome) -> str:
     if name == "create_procedure":
         s = data.get("track_summary") or {}
         return f"exit {data.get('exit_status')}; {s.get('duration_s', '?')} s, {s.get('ground_distance_km', '?')} km"
+    if name == "plan_route":
+        f = (data.get("finalists") or [{}])[0]
+        ch = (f.get("change_from_baseline") or {})
+        if not f:
+            return f"{data.get('run_id')}: exit {data.get('exit_status')}, no finalists"
+        return (f"{data.get('run_id')}: {len(data.get('finalists'))} finalists in {data.get('wall_s')} s; route 1 "
+                f"{ch.get('energy_mean_db', float('nan')):+.1f} dB, {ch.get('time_s', float('nan')):+.0f} s against the baseline")
     keys = list(data)[:6]
     return "returned " + ", ".join(keys)

@@ -196,3 +196,34 @@ def procedure_of(run_id: str) -> dict | None:
     if t.parent.name != "procedures" or not src.exists():
         return None
     return {"name": t.stem, "procedure": json.loads(src.read_text()), "request": record["request"]}
+
+
+def route_search(run_id: str) -> dict:
+    """A plan_route search's finalists and baseline as lines, with what each changes."""
+    import csv
+    import json
+    d = config.RUNS / run_id / "route"
+    report_path = d / "report.json"
+    if not report_path.exists():
+        raise runs.RunRequestError(f"No finished route search {run_id!r}")
+    report = json.loads(report_path.read_text())
+
+    def line(name: str) -> list[list[float]]:
+        with (d / name).open() as f:
+            rows = list(csv.DictReader(f))
+        step = max(1, len(rows) // 600)
+        keep = rows[::step] + ([rows[-1]] if (len(rows) - 1) % step else [])
+        return [[round(float(r["lon"]), 7), round(float(r["lat"]), 7)] for r in keep]
+
+    out = {"run_id": run_id, "metric": report.get("metric"), "finalists": [], "baseline": None}
+    if (d / "baseline.csv").exists():
+        b = report.get("baseline") or {}
+        out["baseline"] = {"coordinates": line("baseline.csv"), "score": b.get("score"), "time_s": b.get("time_s")}
+    for f in report.get("finalists", []):
+        if not f.get("track") or not (d / f["track"]).exists():
+            continue
+        out["finalists"].append({"rank": f["rank"], "coordinates": line(f["track"]), "score": f.get("score"),
+                                 "change_from_baseline": f.get("change_from_baseline"), "time_s": f.get("time_s"),
+                                 "binding": [m["name"] for m in f.get("binding", [])],
+                                 "found_by": f.get("found_by")})
+    return out

@@ -326,3 +326,92 @@ TEST_CASE("a leg to a fix changes speed on the way, guided", "[procedure]")
     for (const auto& f : {path, bad})
         std::filesystem::remove(f);
 }
+
+TEST_CASE("an RF leg flies its arc to its fix, and a fix leg can descend late", "[procedure]")
+{
+    // North at 80 kt; an arc to the right about a center 1500 m east, through 90 degrees, descending
+    // from 1500 to 1000 ft: it ends 1500 m east and 1500 m north of the start, heading east.
+    const Geodetic start {40.95, -72.25, 0.0};
+    const LocalFrame frame(start);
+    const Geodetic center = frame.to_geodetic(Vec3(1500.0, 0.0, 0.0));
+    const Geodetic fix = frame.to_geodetic(Vec3(1500.0, 1500.0, 0.0));
+    char text[1024];
+    std::snprintf(text, sizeof text,
+            R"({"start": {"lat": 40.95, "lon": -72.25, "alt_ft": 1500, "speed_kt": 80, "course_deg": 0},
+                "segments": [{"type": "arc_to", "lat": %.12f, "lon": %.12f, "center_lat": %.12f,
+                              "center_lon": %.12f, "turn": "right", "alt_ft": 1000}]})",
+            fix.latitude, fix.longitude, center.latitude, center.longitude);
+    const auto path = write_text("niceops_procedure_arc.json", text);
+    const auto p = read_procedure(path);
+    REQUIRE(p.segments[0].kind == ProcedureSegment::Kind::arc_to);
+    CHECK(p.segments[0].right);
+    const auto states = fly(p);
+    double worst = 0.0;
+    for (const auto& s : states)
+    {
+        const Vec3 r = frame.to_local(s.position);
+        worst = std::max(worst, std::fabs(std::hypot(r.x - 1500.0, r.y) - 1500.0));
+    }
+    CHECK(worst < 15.0);
+    const Vec3 end = frame.to_local(states.back().position);
+    CHECK(std::hypot(end.x - 1500.0, end.y - 1500.0) < 10.0);
+    CHECK(std::fabs(states.back().heading - 90.0) < 3.0);
+    CHECK(std::fabs(states.back().altitude - 1000.0 * ft2m) < 3.0);
+
+    // A leg that starts off its arc, or joins it across its tangent, is refused.
+    std::snprintf(text, sizeof text,
+            R"({"start": {"lat": 40.95, "lon": -72.25, "alt_ft": 1500, "speed_kt": 80, "course_deg": 0},
+                "segments": [{"type": "arc_to", "lat": %.12f, "lon": %.12f, "center_lat": %.12f,
+                              "center_lon": %.12f, "turn": "left"}]})",
+            fix.latitude, fix.longitude, center.latitude, center.longitude);
+    const auto across = write_text("niceops_procedure_arc_across.json", text);
+    REQUIRE_THROWS_WITH(fly(read_procedure(across)), Catch::Matchers::ContainsSubstring("off its arc's tangent"));
+    const Geodetic far_center = frame.to_geodetic(Vec3(1800.0, 0.0, 0.0));
+    std::snprintf(text, sizeof text,
+            R"({"start": {"lat": 40.95, "lon": -72.25, "alt_ft": 1500, "speed_kt": 80, "course_deg": 0},
+                "segments": [{"type": "arc_to", "lat": %.12f, "lon": %.12f, "center_lat": %.12f,
+                              "center_lon": %.12f, "turn": "right"}]})",
+            fix.latitude, fix.longitude, far_center.latitude, far_center.longitude);
+    const auto off = write_text("niceops_procedure_arc_off.json", text);
+    REQUIRE_THROWS_WITH(fly(read_procedure(off)), Catch::Matchers::ContainsSubstring("off its arc"));
+    // A tight arc at speed needs more bank than the leg allows.
+    const Geodetic near_center = frame.to_geodetic(Vec3(200.0, 0.0, 0.0));
+    const Geodetic near_fix = frame.to_geodetic(Vec3(200.0, 200.0, 0.0));
+    std::snprintf(text, sizeof text,
+            R"({"start": {"lat": 40.95, "lon": -72.25, "alt_ft": 1500, "speed_kt": 80, "course_deg": 0},
+                "segments": [{"type": "arc_to", "lat": %.12f, "lon": %.12f, "center_lat": %.12f,
+                              "center_lon": %.12f, "turn": "right"}]})",
+            near_fix.latitude, near_fix.longitude, near_center.latitude, near_center.longitude);
+    const auto tight = write_text("niceops_procedure_arc_tight.json", text);
+    REQUIRE_THROWS_WITH(fly(read_procedure(tight)), Catch::Matchers::ContainsSubstring("degrees of bank"));
+    const auto no_turn = write_text("niceops_procedure_arc_no_turn.json",
+            R"({"start": {"lat": 40.95, "lon": -72.25, "alt_ft": 1500, "speed_kt": 80, "course_deg": 0},
+                "segments": [{"type": "arc_to", "lat": 40.96, "lon": -72.24, "center_lat": 40.95,
+                              "center_lon": -72.24}]})");
+    REQUIRE_THROWS_WITH(read_procedure(no_turn), Catch::Matchers::ContainsSubstring("needs turn"));
+
+    // Direct to a fix 6 km north, down 500 ft, holding 1500 ft until 2 km out.
+    const Geodetic north = frame.to_geodetic(Vec3(0.0, 6000.0, 0.0));
+    std::snprintf(text, sizeof text,
+            R"({"start": {"lat": 40.95, "lon": -72.25, "alt_ft": 1500, "speed_kt": 80, "course_deg": 0},
+                "segments": [{"type": "direct_to", "lat": %.12f, "lon": %.12f, "alt_ft": 1000,
+                              "descend_within_m": 2000}]})",
+            north.latitude, north.longitude);
+    const auto late = write_text("niceops_procedure_late.json", text);
+    const auto lp = read_procedure(late);
+    CHECK(lp.segments[0].descend_within == Catch::Approx(2000.0));
+    const auto late_states = fly(lp);
+    for (const auto& s : late_states)
+    {
+        const Vec3 r = frame.to_local(s.position);
+        if (r.y < 3990.0)
+            CHECK(s.altitude == Catch::Approx(1500.0 * ft2m).margin(1e-6));
+    }
+    CHECK(std::fabs(late_states.back().altitude - 1000.0 * ft2m) < 3.0);
+    const auto no_alt = write_text("niceops_procedure_late_no_alt.json",
+            R"({"start": {"lat": 40.95, "lon": -72.25, "alt_ft": 1500, "speed_kt": 80, "course_deg": 0},
+                "segments": [{"type": "direct_to", "lat": 40.99, "lon": -72.25, "descend_within_m": 2000}]})");
+    REQUIRE_THROWS_WITH(read_procedure(no_alt), Catch::Matchers::ContainsSubstring("descend_within is alt's"));
+    for (const auto& f : {path, across, off, tight, no_turn, late, no_alt})
+        std::filesystem::remove(f);
+}

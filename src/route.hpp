@@ -49,6 +49,7 @@ struct RouteArea
     std::string name;
     std::vector<Geodetic> ring;                                      // closed implicitly
     double min_altitude = std::numeric_limits<double>::quiet_NaN(); // m, the track's datum
+    double max_altitude = std::numeric_limits<double>::quiet_NaN(); // m: a ceiling (airspace above)
     bool no_overflight = false;
 };
 
@@ -89,8 +90,24 @@ struct RouteSearch
     std::size_t generations = 40;  // per restart (CMA-ES)
     std::size_t restarts = 3;      // each from its own lateral start
     std::size_t evaluations = 0;   // the budget: restarts x generations x population where 0
+    std::size_t workers = 0;       // candidates scored at once, each by its own niceops setup (0: from -j)
+    std::size_t cluster_points = 0; // > 0: the search scores this many weighted clusters of the points
+    std::size_t polish = 100;      // evaluations polishing each distinct finalist (MADS); 0 none
+    std::size_t sensitivity = 100; // evaluations re-solving the best route per binding limit relaxed; 0 none
+    std::vector<double> pareto_added_time; // s: added-time limits for the noise-time front (needs a baseline)
+    bool enumerate_fixes = true;   // with allowed fixes: every sequence of them polished in turn
+    std::size_t sequence_evaluations = 200; // per sequence
     std::size_t finalists = 4;
     double separation = 500.0;     // m: finalists differ by at least this (RouteDesign distance)
+};
+
+// A weather day the noise is scored in: niceops's own options for it (--wind, --atmosphere, --humidity,
+// ...), and its share of the days.
+struct RouteWeather
+{
+    std::string name;
+    double weight = 1.0;
+    std::vector<std::string> args;
 };
 
 struct RouteProblem
@@ -110,11 +127,17 @@ struct RouteProblem
     double final_course = 0.0;     // rad, compass
     double hover_height = 50.0 * 0.3048; // m above the site
     double hover_time = 10.0;      // s
+    // A curved final (landing "curved_final"): an RF arc onto the final course, ending tangent to it at
+    // the final approach fix, turning right (+1) or left (-1); 0 is the straight intercept.
+    int final_turn = 0;
 
     // The lateral freedom.
     std::size_t fixes = 1;
     double corridor = 3000.0; // m either side of the straight line
     std::vector<std::pair<std::string, Geodetic>> allowed; // when given, each free fix takes the nearest
+    // When given (indices into allowed, one per free fix), the free fixes are these allowed fixes, whatever
+    // x's position coordinates say (route_fix_sequences; the tool enumerates them).
+    std::vector<std::size_t> fix_sequence;
 
     // The ranges the search spans.
     RouteRange altitude {300.0, 1067.0};       // m, the free fixes' and the intercept fix's
@@ -124,6 +147,7 @@ struct RouteProblem
     RouteRange final_length {1000.0, 6000.0};  // m, final approach fix to the landing site
     RouteRange intercept_length {1500.0, 4000.0}; // m, intercept fix to the final approach fix
     RouteRange deceleration {0.25, 0.75};      // m/s^2, on the final approach
+    RouteRange final_radius {800.0, 2500.0};   // m, the curved final's arc (a coordinate only when curved)
 
     // The operator's limits: NaN where not given.
     double bank = 20.0 * 3.14159265358979323846 / 180.0; // rad, the most a fix leg banks
@@ -132,12 +156,21 @@ struct RouteProblem
     double max_descent_rate = std::numeric_limits<double>::quiet_NaN(); // m/s
     double max_added_time = std::numeric_limits<double>::quiet_NaN();   // s over the baseline
     double max_time = std::numeric_limits<double>::quiet_NaN();         // s
+    // Each leg before the final approach holds its altitude and descends late, at the steepest the
+    // limits allow (0.9 of max_path_angle and of max_descent; 5 degrees where neither is given), rather
+    // than spreading the descent over the leg.
+    bool late_descent = false;
     std::vector<RouteArea> areas;
 
     std::vector<std::string> check_winds;  // as --check_wind takes them
     std::string check_tailwind = "10kt";  // along the final course
 
     RouteMetric metric;
+    // The days the noise is scored in (none: the run's own atmosphere alone).  The levels are averaged
+    // over them in energy, by weight, before the metric (robust "mean"), or the worst day's metric is
+    // the objective (robust "worst").
+    std::vector<RouteWeather> weather;
+    bool worst_day = false;
     std::string observers; // the points file, found beside the problem file unless absolute
     std::string baseline;  // a procedure to beat (optional): scored, and the reference for max_added_time
     RouteSearch search;
@@ -146,6 +179,11 @@ struct RouteProblem
 // Reads a route problem (JSON; MANUAL, "niceops_route").  Every length, speed and angle names its
 // unit in its key, as in a procedure.  Throws input_error naming the problem.
 RouteProblem read_route_problem(const std::string& path);
+
+// The sequences of allowed fixes a route could fly as its free fixes: up to `fixes` distinct allowed
+// fixes, each farther along the line from the start to the landing than the last, and within the
+// corridor of it.  Indices into problem.allowed.
+std::vector<std::vector<std::size_t>> route_fix_sequences(const RouteProblem& problem);
 
 // The number of coordinates of x.
 std::size_t route_dimension(const RouteProblem& problem);
@@ -161,13 +199,22 @@ struct RouteDesign
         std::string name;   // an allowed fix's
     };
     std::vector<Fix> fixes;  // the free fixes, in order (an allowed fix chosen twice in a row once)
-    Fix intercept;           // on the final course
+    Fix intercept;           // on the final course; with a curved final, the arc's start
     Fix final_fix;           // the final approach fix
+    // A curved final: the lead-in fix (flown direct to, then the leg to the arc's start along its
+    // tangent) and the arc (its center, radius and sense); arc_radius 0 where the final is straight.
+    Fix lead_in;
+    double arc_radius = 0.0, arc_center_east = 0.0, arc_center_north = 0.0;
+    bool arc_right = true;
     double landing_east = 0.0, landing_north = 0.0;
     double approach_speed = 0.0, approach_angle = 0.0, deceleration = 0.0;
     double final_length = 0.0;
+    double intercept_length = 0.0; // m, the intercept fix to the final approach fix: along the arc where curved
 };
 RouteDesign decode_route(const RouteProblem& problem, const std::vector<double>& x);
+// Places the intercept fix (and a curved final's lead-in and arc, d.arc_radius set) intercept_length
+// back from d.final_fix, as decode_route does; the intercept's altitude and speed are left as they are.
+void place_intercept(const RouteProblem& problem, RouteDesign& d, double intercept_length);
 
 // The design as a procedure (the JSON niceops_procedure reads), and the index, from 1, of its final
 // approach fix's segment: the states of later segments are the final approach.
@@ -194,8 +241,13 @@ double violation(const std::vector<RouteMargin>& margins);
 // course (approximations of fly()'s refusals, for screening; fly() decides), the steady vortex ring
 // state on each leg and on the final approach (in calm air and in the tailwind), the path angle and
 // descent rate limits, and the deceleration fitting the final approach.
+// `baseline_time` is the baseline's duration (NaN without one): with a time limit, a lower bound on the
+// flight time (each leg's chord at the faster of its two speeds, the braking and the hover) refuses only
+// candidates that cannot meet it.
 std::vector<RouteMargin> prescreen(const RouteProblem& problem, const RouteDesign& design,
-        const RotorcraftPerformance& vehicle);
+        const RotorcraftPerformance& vehicle, double baseline_time = std::numeric_limits<double>::quiet_NaN());
+// That lower bound on the flight time, s.
+double route_time_bound(const RouteProblem& problem, const RouteDesign& design);
 
 // The margins of the flown states: the flight checks in each wind, the height and area limits, the
 // flown path angle and descent rate, the time limit, and reaching the landing site.
@@ -212,6 +264,29 @@ struct RoutePoint
 };
 // Reads a CSV with a header naming name, lat, lon and optionally weight (or population).
 std::vector<RoutePoint> read_route_points(const std::string& path);
+
+// The points grouped into at most k clusters (weighted k-means in a local plane, k-means++ seeded): each
+// at its members' weighted centroid with their summed weight.  For scoring the search faster; finalists
+// are rescored at the points themselves.
+std::vector<RoutePoint> cluster_route_points(const std::vector<RoutePoint>& points, std::size_t k, std::uint32_t seed);
+
+// What each coordinate of x sets, and the range it spans: value = low + (high - low) x_i.  Ranges a
+// planner sets are named by `range` (the problem's key: "altitude", "speed", "approach_speed",
+// "approach_angle", "final_length", "intercept_length", "deceleration", "corridor"), the others
+// (where along its share a fix lies) by "".
+struct RouteCoordinate
+{
+    std::string name;   // "fix 1 altitude", "approach speed", ...
+    std::string range;  // the problem's range key, or ""
+    std::string unit;   // for reports: "ft", "kt", "deg", "nm", "kt/s"
+    double to_unit = 1.0; // report value = value / to_unit
+};
+std::vector<RouteCoordinate> route_coordinates(const RouteProblem& problem);
+// Coordinate i's range at x (the intercept altitude's low end is the final approach fix's altitude).
+RouteRange route_coordinate_range(const RouteProblem& problem, const std::vector<double>& x, std::size_t i);
+// x re-expressed for another problem whose ranges differ, every coordinate keeping its value (within the
+// new ranges).
+std::vector<double> route_reencode(const RouteProblem& from, const RouteProblem& to, const std::vector<double>& x);
 
 // Every metric of one candidate's levels at the points (dB, or weight for above), and the smooth
 // objective the search ranks by: the metric itself, except above (a logistic of 1 dB in place of the
