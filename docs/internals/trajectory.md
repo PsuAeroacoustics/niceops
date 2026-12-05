@@ -171,6 +171,10 @@ left of travel; converted at the `--units` seam). The equations are in
   the next leg starts from. A leg ends when the fix is behind (`direct_to`, within 2 V h) or its
   square line is crossed (`track_to`); misses beyond 30 m, altitudes beyond 3 m and more than 1.5
   circles are refused, not flown into a plausible track.
+- **A fix leg can change speed on the way** (`to_speed`, `rate`), guided as the leg is. A speed
+  segment flies straight on, so a deceleration between legs drifts off the course and eats the
+  distance the next leg needs to descend; `niceops_route` (route.md) flies all its speed changes
+  this way.
 - **At rest the path angle and bank are zero**, so a descending deceleration to rest can hover.
 - **Time counts internal steps** (`t = n h`, h dividing `step_s` exactly), so the written states are
   evenly spaced and niceops keeps them rather than resampling.

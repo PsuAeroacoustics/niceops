@@ -52,6 +52,7 @@ Sources are in `src/`; a name without an extension means its `.cpp` and `.hpp`.
 | `--units`, input checking, the operations file (`--operations`) | `run()` in `niceops.cpp`, the readers, `operations` | [inputs.md](inputs.md) |
 | Goldens, `self_test`, mutation-guarded tests | `golden/`, `tests/` | [testing.md](testing.md) |
 | Replacements for D and its libraries, port quirks kept on purpose | `util/iota.hpp`, `util/rootfind.hpp`, `util/logger.hpp`, `vec3.hpp` | [porting.md](porting.md) |
+| Routes under constraints (`niceops_route`): the problem, the decoding into a procedure, the margins, the metrics, the CMA-ES search | `route`, `tools/route.cpp` | [route.md](route.md) |
 | Contour polygons (`--contour_file`) | `contour` | [metrics.md](metrics.md#contours) |
 | Gridded levels as CF netCDF (`--raster_file`) | `raster` | [metrics.md](metrics.md#raster) |
 | Energy by sphere (`--provenance_spheres`) | `sphere_energy` | [metrics.md](metrics.md#source-provenance) |
@@ -94,6 +95,7 @@ The C++ tools in `tools/` are built alongside `niceops` and link `niceops_core`:
 
 | Executable | Source | Purpose |
 | --- | --- | --- |
+| `niceops_route` | `tools/route.cpp` | Searches for quieter routes under the operator's limits and the flight checks, scoring every candidate with the niceops program run in process; see [route.md](route.md). |
 | `niceops_propagation_table` | `tools/propagation_table.cpp` | Builds `--propagation_table` files, by the PE (`--method pe`, the default) or by straight rays with the ground model (`--method ground_model`). |
 | `niceops_urban_table` | `tools/urban_table.cpp` | Builds `--urban_table` files for microphones in ideal street canyons or among LoD1 buildings. |
 | `niceops_point_field` | `tools/point_field.cpp` | The field of a point source among LoD1 and LoD2 (pitched-roof) buildings at microphones, band by band. |
@@ -105,8 +107,9 @@ The C++ tools in `tools/` are built alongside `niceops` and link `niceops_core`:
 | `niceops_build_atmosphere` | `tools/build_atmosphere.cpp` | `--atmosphere` profiles from measured columns (`build`), and a site roughness length from wind profiles (`fit_z0`); see [atmosphere.md](atmosphere.md#the-profile-builder-niceops_build_atmosphere). |
 
 `niceops_procedure` (`tools/procedure.cpp`) is described with the trajectories in
-[trajectory.md](trajectory.md). The manual covers the eight that users run:
+[trajectory.md](trajectory.md). The manual covers the nine that users run:
 [niceops_procedure](../MANUAL.md#niceops_procedure),
+[niceops_route](../MANUAL.md#niceops_route),
 [niceops_propagation_table](../MANUAL.md#niceops_propagation_table),
 [niceops_build_atmosphere](../MANUAL.md#niceops_build_atmosphere),
 [niceops_urban_table](../MANUAL.md#niceops_urban_table),

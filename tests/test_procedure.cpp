@@ -298,3 +298,31 @@ TEST_CASE("legs to a fix pass over it at its altitude, and refuse one they canno
     for (const auto& f : {path, inside, short_leg, no_lon})
         std::filesystem::remove(f);
 }
+
+TEST_CASE("a leg to a fix changes speed on the way, guided", "[procedure]")
+{
+    // East at 120 kt, then direct to a fix 4 km northeast, slowing to 70 kt at 1 kt/s on the way.
+    const auto path = write_text("niceops_procedure_fix_speed.json",
+            R"({"start": {"lat": 40.95, "lon": -72.25, "alt_ft": 1500, "speed_kt": 120, "course_deg": 90},
+                "segments": [{"type": "direct_to", "lat": 40.975, "lon": -72.215, "to_speed_kt": 70,
+                              "rate_kt_per_s": 1}]})");
+    const auto p = read_procedure(path);
+    CHECK(p.segments[0].target_speed == Catch::Approx(70.0 * knot));
+    const auto states = fly(p);
+    const auto& end = states.back();
+    CHECK(std::hypot(end.east, end.north) == Catch::Approx(70.0 * knot).epsilon(1e-9));
+    // 50 kt at 1 kt/s: 50 s, then held.
+    for (const auto& s : states)
+        if (s.t > 0.0 && s.t < 49.0)
+            CHECK(std::hypot(s.east, s.north) == Catch::Approx((120.0 - s.t) * knot).margin(0.02 * knot));
+    const LocalFrame frame(Geodetic {40.975, -72.215, 0.0});
+    const Vec3 miss = frame.to_local(end.position);
+    CHECK(std::hypot(miss.x, miss.y) < 2.0 * 70.0 * knot * 0.2 + 1.0);
+    // A rate needs a speed to change to.
+    const auto bad = write_text("niceops_procedure_fix_rate.json",
+            R"({"start": {"lat": 40.95, "lon": -72.25, "alt_ft": 1500, "speed_kt": 120, "course_deg": 90},
+                "segments": [{"type": "direct_to", "lat": 40.975, "lon": -72.215, "rate_kt_per_s": 1}]})");
+    REQUIRE_THROWS_WITH(read_procedure(bad), Catch::Matchers::ContainsSubstring("rate is to_speed's"));
+    for (const auto& f : {path, bad})
+        std::filesystem::remove(f);
+}

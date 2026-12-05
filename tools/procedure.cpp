@@ -117,39 +117,6 @@ void check_envelope(const std::string& track, LengthUnit unit, const std::string
 
 }
 
-// The winds the flight check is made in: calm air, each --check_wind, and a
-// tailwind on the final course (the course of the last moving state).
-std::vector<CheckWind> check_winds(const std::vector<ProcedureState>& states, const std::vector<std::string>& winds,
-        const std::string& tailwind)
-{
-    std::vector<CheckWind> result {CheckWind {"calm air", 0.0, 0.0}};
-    char label[128];
-    for (const auto& text : winds)
-    {
-        const auto w = parse_surface_wind(text, meters);
-        const double toward = (w.direction + 180.0) * deg_to_rad;
-        std::snprintf(label, sizeof label, "a %.0f kt wind from %.0f deg", w.speed / knot, w.direction);
-        result.push_back({label, w.speed * std::sin(toward), w.speed * std::cos(toward)});
-    }
-    const auto w = parse_surface_wind(tailwind + ",0", meters);
-    if (w.speed > 0.0)
-    {
-        double course = std::numeric_limits<double>::quiet_NaN();
-        for (auto s = states.rbegin(); s != states.rend(); ++s)
-            if (std::hypot(s->east, s->north) > 1.0)
-            {
-                course = std::atan2(s->east, s->north);
-                break;
-            }
-        if (!std::isfinite(course))
-            input_error("--check_tailwind: the procedure never moves, so it has no final course.");
-        std::snprintf(label, sizeof label, "a %.0f kt tailwind on the final course (%.0f deg)", w.speed / knot,
-                std::fmod(course / deg_to_rad + 360.0, 360.0));
-        result.push_back({label, w.speed * std::sin(course), w.speed * std::cos(course)});
-    }
-    return result;
-}
-
 // --wind: the procedure is flown over the ground, so a uniform wind changes the airspeed and heading
 // each segment needs, not the track.  Reports each segment's ground speed, airspeed, tailwind (along
 // the ground track, negative a headwind), crosswind and crab, and warns of a descent flown with a

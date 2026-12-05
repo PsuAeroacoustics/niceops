@@ -1891,7 +1891,8 @@ to the run; `--band_frames` more than doubles it and holds about 0.9 GB.
 
 ## Companion tools
 
-The build also makes tools for building tracks (`niceops_procedure`), profiles
+The build also makes tools for building tracks (`niceops_procedure`), searching for quieter routes
+(`niceops_route`), profiles
 (`niceops_build_atmosphere`) and tables (`niceops_propagation_table`, `niceops_urban_table`), for
 the field among buildings (`niceops_point_field`, and `niceops_fdtd_field` as its full-wave
 reference), and for checking the propagation models (`niceops_pe_compare`, `niceops_benchmark`).
@@ -1933,7 +1934,7 @@ refused:
 | `speed` | `to_speed`, optional `rate` (default `limits.acceleration`) and `angle` (default level) |
 | `turn` | `bank` (signed, positive right, under 60°), `turn`, the course change, and optional `angle` (signed, default level) |
 | `hover` | `duration_s`; it must start at rest |
-| `direct_to` | the fix's `lat` and `lon`, optional `alt` there (default level) and `bank`, the most it banks (default 20°) |
+| `direct_to` | the fix's `lat` and `lon`, optional `alt` there (default level), `bank`, the most it banks (default 20°), and `to_speed` with its `rate`, a change of speed on the way (default: holds its speed; the rate defaults to `limits.acceleration`) |
 | `track_to` | as `direct_to`; it flies the leg from the previous segment's fix, or from where it starts |
 
 - **The start** is a position, `alt` on the track's datum (what `niceops` takes
@@ -2000,6 +2001,91 @@ refused:
     minimum-descent speed and more at 90 kt and above, so a torque margin is optimistic and
     negative power is flagged early ([FIDELITY](FIDELITY.md#operational-checks)). The wind is uniform with height,
     and the checks are of the procedure as designed, not of a pilot's corrections to it.
+
+### `niceops_route`
+
+Searches for routes that are quieter by a metric you choose, among the ones the operator's limits and
+the flight checks allow, and returns a few that differ from each other, each as a procedure
+`niceops_procedure` flies.
+
+```sh
+./build/niceops_route problem.json -o routes/ -- -d databases/S-76D_fixed_load_factor.nod \
+    -v databases/S-76D.json --humidity 73
+```
+
+Everything after `--` is niceops's own command line for the noise: the database, the vehicle file
+(required: the flight checks read it) and any physics options. The tool sets `-t`, `-o`, `-b`,
+`--origin` and `--lamax_file` itself, and `--ground_elevation` to the problem's `ground_alt` unless
+given. Every candidate is scored by niceops at the problem's points exactly as a run of its track
+would score it, so a finalist's levels are a run's levels.
+
+**What a route is.** From the start (a position, altitude, speed and course, in flight), up to six
+free fixes (`fixes.count`), each placed in its own stretch of the line from the start to the
+intercept fix and up to `fixes.corridor` either side of it, flown to with `direct_to` at its altitude
+and speed. Then an intercept fix and a final approach fix on the landing's final course (`track_to`),
+and the final approach: guided down the path angle at the approach speed to where braking starts,
+then decelerating along the path angle to a hover over the landing site at `hover_height` for
+`hover`. With `fixes.allowed`, a list of named fixes, each free fix becomes the nearest allowed one
+(the same fix twice in a row is flown once). The search spans the `ranges`: every free fix's
+altitude and speed, the intercept fix's distance, altitude and speed, and the final approach's
+speed, path angle, length and deceleration.
+
+**The problem file** (JSON; every length, speed and angle names its unit in its key, as in a
+procedure; files are found beside the problem file):
+
+| Key | What |
+| --- | --- |
+| `start` | `lat`, `lon`, `alt`, `speed` (above 10 kt), `course` |
+| `ground_alt` | the ground's altitude on the track's datum (default 0) |
+| `landing` | `lat`, `lon`, `alt` (the site's surface), `course` (the final course), `hover_height` (default 50 ft), `hover` (default 10 s) |
+| `fixes` | `count` (0 to 6, default 1), `corridor` (either side, default 3000 m), `allowed` (`name`, `lat`, `lon`) |
+| `ranges` | `[low, high]` each: `alt`, `speed`, `approach_speed`, `approach_angle` (a descent, under 28°), `final`, `intercept`, `deceleration` |
+| `limits` | `bank` (default 20°), `min_height` (above ground, before the final approach fix), `max_path_angle`, `max_descent` (for example `max_descent_fpm`), `max_time`, `max_added_time` (over the baseline), `areas` |
+| `limits.areas` | each a `polygon` of `[lat, lon]` corners and either `min_alt` (a floor over it) or `"no_overflight": true`, with an optional `name` |
+| `check_winds`, `check_tailwind` | the flight checks' winds, as `niceops_procedure`'s `--check_wind` and `--check_tailwind` (default 10 kt) |
+| `metric` | `kind`: `energy_mean` (the weighted energy mean, people-weighted for a population), `above` (the weight at or above `threshold_db`), `max` (the loudest point) or `energy_sum`; `level`: `sel` (default) or `lamax` |
+| `observers` | the points: a CSV with a header naming `name`, `lat`, `lon` and `weight` (or `population`) |
+| `baseline` | a procedure to compare against (optional): scored and reported, and the reference for `max_added_time` |
+| `search` | `seed`, `population` (per generation, default 16), `generations` (default 40), `restarts` (default 3), `finalists` (default 4), `separation` (default 500 m) |
+
+**Constraints.** A candidate is kept only if all of these hold:
+- the flight checks pass in calm air, in the tailwind on the final course and in each `check_winds`
+  wind: no vortex ring state, and here **no rotor overspeed either**, which `niceops_procedure` only
+  warns of;
+- the operator's limits hold;
+- `niceops_procedure` can fly it;
+- it stops within 100 m of the landing site.
+
+Most infeasible candidates are rejected before they are flown, from the design alone: the turn onto
+each fix, the steady vortex ring state on each leg and on the final approach (calm and tailwind), the
+path angle and descent rate limits, and the braking fitting the final approach. The search ranks the
+infeasible ones by how far they miss, so it is drawn toward the feasible region.
+
+**The search** is an evolution strategy, restarted from each side of the straight line, with each
+generation scored in one niceops setup. The finalists are the best feasible candidates that differ
+by at least `separation`, as the mean of their tracks' horizontal and vertical separation along the
+way.
+
+**Output**, in the `-o` folder:
+- `report.json`: the baseline's and each finalist's scores under every metric, time, distance,
+  design (fixes, speeds, path angle) and margins, tightest first; and the candidates' counts with the
+  constraint each rejected one missed most.
+- `route_<n>.json`, `route_<n>.csv`, `route_<n>_points.csv` and `route_<n>_LAE.csv` (or `_LAmax.csv`):
+  each finalist's procedure, track, levels at the points and levels as niceops writes them.
+- `baseline.*`: the same for the baseline.
+
+**Limits.**
+- The search finds good routes, not the best one. Rerun with other seeds, more restarts or more
+  generations to see how much the answer moves.
+- The overspeed constraint inherits the power estimate's low reading in descents, so it refuses
+  some routes that can be flown (see `niceops_procedure`, `--flight_check`).
+- A route is flown in calm air over the ground; the checks' winds change the airspeed, not the track.
+- The population is where people live, at the receiver height of the run.
+
+**Cost.** One niceops setup for the whole search (the database loads once), then each feasible
+candidate is a run at the points: a few thousand people-weighted points and a several-minute flight
+take a tenth of a second or so each. A search of the default size, 1,920 candidates, takes a few
+minutes.
 
 ### `niceops_propagation_table`
 

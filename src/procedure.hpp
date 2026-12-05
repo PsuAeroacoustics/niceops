@@ -39,7 +39,7 @@ struct ProcedureSegment
     double distance = std::numeric_limits<double>::quiet_NaN();       // m, level only
     double until_altitude = std::numeric_limits<double>::quiet_NaN(); // m, climb only
     double path_angle = 0.0;                                          // rad
-    double target_speed = std::numeric_limits<double>::quiet_NaN();   // m/s
+    double target_speed = std::numeric_limits<double>::quiet_NaN();   // m/s; direct_to, track_to: NaN holds the speed
     double acceleration = std::numeric_limits<double>::quiet_NaN();   // m/s^2, magnitude
     double bank = std::numeric_limits<double>::quiet_NaN();           // rad, positive turns right
     double turn = std::numeric_limits<double>::quiet_NaN();           // rad, magnitude

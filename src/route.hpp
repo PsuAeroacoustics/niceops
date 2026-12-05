@@ -1,0 +1,257 @@
+#pragma once
+
+// Routes under constraints (niceops_route): a route problem -- where a flight starts, where it
+// lands, how free its path is, the operator's limits and the metric the study minimizes -- and the
+// pieces the search is made of.
+//
+// A candidate route is a point x of the unit cube, decoded into a procedure (procedure.hpp) that
+// niceops_procedure flies as it is: up to a few free fixes between the start and the final
+// approach, each placed in a corridor about the straight line, with its altitude and the speed
+// flown to it; an intercept fix and a final approach fix on the landing's final course; and the
+// final approach itself, a descent at a path angle at the approach speed, then a deceleration at
+// that angle to a hover over the landing site.  The fixes may be restricted to a given set, each
+// free fix taking the nearest.
+//
+// Every constraint is a margin, positive where it is met (RouteMargin): cheap ones from the decoded
+// design before anything is flown (prescreen), and the rest from the flown states, the flight
+// checks among them (flight_checks.hpp: the vortex ring state and the rotor overspeed, in calm air,
+// in the tailwind on the final course and in each wind the problem names).  The noise is niceops's
+// own, scored at weighted points (RoutePoint) by the metric the problem names.
+
+#include <cstddef>
+#include <cstdint>
+#include <limits>
+#include <random>
+#include <string>
+#include <vector>
+
+#include <nlohmann/json.hpp>
+
+#include "flight_checks.hpp"
+#include "geodetic.hpp"
+#include "procedure.hpp"
+
+namespace niceops {
+
+struct RouteRange
+{
+    double low = 0.0;
+    double high = 0.0;
+    double at(double u) const
+    {
+        return low + (high - low) * u;
+    }
+};
+
+// A polygon of the problem's limits: a floor over it, or no overflight at all.
+struct RouteArea
+{
+    std::string name;
+    std::vector<Geodetic> ring;                                      // closed implicitly
+    double min_altitude = std::numeric_limits<double>::quiet_NaN(); // m, the track's datum
+    bool no_overflight = false;
+};
+
+// What the search minimizes, over the points' weights.
+struct RouteMetric
+{
+    enum class Kind
+    {
+        energy_mean, // 10 log10 of the weighted mean of 10^(L/10): people-weighted, for a population
+        above,       // the weight at or above the threshold (people above it)
+        max,         // the loudest point
+        energy_sum,  // 10 log10 of the weighted sum of 10^(L/10)
+    };
+    enum class Level
+    {
+        sel,
+        lamax,
+    };
+    Kind kind = Kind::energy_mean;
+    Level level = Level::sel;
+    double threshold = std::numeric_limits<double>::quiet_NaN(); // dB, Kind::above
+};
+
+struct RouteSearch
+{
+    std::uint32_t seed = 1;
+    std::size_t population = 16;   // candidates per generation
+    std::size_t generations = 40;  // per restart
+    std::size_t restarts = 3;      // each from its own lateral start
+    std::size_t finalists = 4;
+    double separation = 500.0;     // m: finalists differ by at least this (RouteDesign distance)
+};
+
+struct RouteProblem
+{
+    std::string path; // where it was read from, for messages
+
+    // The start, as a procedure's.
+    Geodetic start {0.0, 0.0, 0.0};
+    double start_altitude = 0.0; // m, the track's datum
+    double start_speed = 0.0;    // m/s
+    double start_course = 0.0;   // rad, compass
+    double ground_altitude = 0.0; // m, the track's datum
+
+    // The landing: a hover over the site after the final approach on its course.
+    Geodetic landing {0.0, 0.0, 0.0};
+    double landing_altitude = 0.0; // m, the site's surface on the track's datum
+    double final_course = 0.0;     // rad, compass
+    double hover_height = 50.0 * 0.3048; // m above the site
+    double hover_time = 10.0;      // s
+
+    // The lateral freedom.
+    std::size_t fixes = 1;
+    double corridor = 3000.0; // m either side of the straight line
+    std::vector<std::pair<std::string, Geodetic>> allowed; // when given, each free fix takes the nearest
+
+    // The ranges the search spans.
+    RouteRange altitude {300.0, 1067.0};       // m, the free fixes' and the intercept fix's
+    RouteRange speed {30.0, 72.0};             // m/s, flown to each free fix and to the intercept fix
+    RouteRange approach_speed {25.0, 41.0};    // m/s
+    RouteRange approach_angle {0.05, 0.24};    // rad, the final descent, positive
+    RouteRange final_length {1000.0, 6000.0};  // m, final approach fix to the landing site
+    RouteRange intercept_length {1500.0, 4000.0}; // m, intercept fix to the final approach fix
+    RouteRange deceleration {0.25, 0.75};      // m/s^2, on the final approach
+
+    // The operator's limits: NaN where not given.
+    double bank = 20.0 * 3.14159265358979323846 / 180.0; // rad, the most a fix leg banks
+    double min_height = std::numeric_limits<double>::quiet_NaN();       // m above ground, before the final approach fix
+    double max_path_angle = std::numeric_limits<double>::quiet_NaN();   // rad
+    double max_descent_rate = std::numeric_limits<double>::quiet_NaN(); // m/s
+    double max_added_time = std::numeric_limits<double>::quiet_NaN();   // s over the baseline
+    double max_time = std::numeric_limits<double>::quiet_NaN();         // s
+    std::vector<RouteArea> areas;
+
+    std::vector<std::string> check_winds;  // as --check_wind takes them
+    std::string check_tailwind = "10kt";  // along the final course
+
+    RouteMetric metric;
+    std::string observers; // the points file, found beside the problem file unless absolute
+    std::string baseline;  // a procedure to beat (optional): scored, and the reference for max_added_time
+    RouteSearch search;
+};
+
+// Reads a route problem (JSON; MANUAL, "niceops_route").  Every length, speed and angle names its
+// unit in its key, as in a procedure.  Throws input_error naming the problem.
+RouteProblem read_route_problem(const std::string& path);
+
+// The number of coordinates of x.
+std::size_t route_dimension(const RouteProblem& problem);
+
+// x decoded: positions in the frame about the start (east, north, meters), altitudes on the track's
+// datum.
+struct RouteDesign
+{
+    struct Fix
+    {
+        double east = 0.0, north = 0.0, altitude = 0.0;
+        double speed = 0.0; // flown to this fix
+        std::string name;   // an allowed fix's
+    };
+    std::vector<Fix> fixes;  // the free fixes, in order (an allowed fix chosen twice in a row once)
+    Fix intercept;           // on the final course
+    Fix final_fix;           // the final approach fix
+    double landing_east = 0.0, landing_north = 0.0;
+    double approach_speed = 0.0, approach_angle = 0.0, deceleration = 0.0;
+    double final_length = 0.0;
+};
+RouteDesign decode_route(const RouteProblem& problem, const std::vector<double>& x);
+
+// The design as a procedure (the JSON niceops_procedure reads), and the index, from 1, of its final
+// approach fix's segment: the states of later segments are the final approach.
+struct RouteProcedure
+{
+    nlohmann::json json;
+    std::size_t final_segment = 0;
+};
+RouteProcedure route_procedure(const RouteProblem& problem, const RouteDesign& design);
+
+// A constraint's margin: met where value >= 0 (the vortex ring state's where > 0, as the flight check
+// refuses at 1 of its boundary), in units of scale for the violation's sum.
+struct RouteMargin
+{
+    std::string name;
+    double value = 0.0;
+    double scale = 1.0;
+};
+bool feasible(const std::vector<RouteMargin>& margins);
+// Sum of the shortfalls, each over its scale: 0 when feasible.
+double violation(const std::vector<RouteMargin>& margins);
+
+// The margins found from the design alone: the turn onto each fix and the intercept of the final
+// course (approximations of fly()'s refusals, for screening; fly() decides), the steady vortex ring
+// state on each leg and on the final approach (in calm air and in the tailwind), the path angle and
+// descent rate limits, and the deceleration fitting the final approach.
+std::vector<RouteMargin> prescreen(const RouteProblem& problem, const RouteDesign& design,
+        const RotorcraftPerformance& vehicle);
+
+// The margins of the flown states: the flight checks in each wind, the height and area limits, the
+// flown path angle and descent rate, the time limit, and reaching the landing site.
+// `baseline_time` is the baseline's duration (NaN without one).
+std::vector<RouteMargin> flown_margins(const RouteProblem& problem, const std::vector<ProcedureState>& states,
+        std::size_t final_segment, const RotorcraftPerformance& vehicle, double baseline_time);
+
+// Weighted points: name, lat, lon, weight (people, or 1 for a place).
+struct RoutePoint
+{
+    std::string name;
+    double latitude = 0.0, longitude = 0.0;
+    double weight = 1.0;
+};
+// Reads a CSV with a header naming name, lat, lon and optionally weight (or population).
+std::vector<RoutePoint> read_route_points(const std::string& path);
+
+// Every metric of one candidate's levels at the points (dB, or weight for above), and the smooth
+// objective the search ranks by: the metric itself, except above (a logistic of 1 dB in place of the
+// step) and max (a soft maximum of 1 dB).
+struct RouteScore
+{
+    double energy_mean = 0.0;
+    double above = std::numeric_limits<double>::quiet_NaN();
+    double max = 0.0;
+    double energy_sum = 0.0;
+    double objective = 0.0;
+};
+RouteScore score_route(const RouteMetric& metric, const std::vector<double>& levels,
+        const std::vector<RoutePoint>& points);
+
+// A distance between two designs, in meters: the mean of their flown tracks' horizontal separation
+// and of their altitude difference over the fraction of the way, each sampled at 50 points.  For
+// telling finalists apart.
+double route_distance(const std::vector<ProcedureState>& a, const std::vector<ProcedureState>& b);
+
+// CMA-ES (Hansen 2016, "The CMA Evolution Strategy: A Tutorial") on the unit cube: ask for a
+// generation, tell it each candidate's rank key (lower better).  Candidates are sampled freely and
+// clipped to the cube by the caller (clip), the key carrying the distance clipped.
+class RouteCmaes
+{
+public:
+    RouteCmaes(std::size_t dimension, std::vector<double> mean, double sigma, std::size_t population, std::uint32_t seed);
+    std::vector<std::vector<double>> ask();
+    void tell(const std::vector<std::vector<double>>& candidates, const std::vector<double>& keys);
+    double sigma() const
+    {
+        return sigma_;
+    }
+    const std::vector<double>& mean() const
+    {
+        return mean_;
+    }
+
+private:
+    void decompose();
+    std::size_t n_, lambda_, mu_;
+    std::vector<double> weights_;
+    double mueff_, cc_, cs_, c1_, cmu_, damps_, chi_n_;
+    std::vector<double> mean_, pc_, ps_;
+    std::vector<double> C_, B_, D_; // covariance, eigenvectors (columns), sqrt eigenvalues
+    double sigma_;
+    std::size_t generation_ = 0, decomposed_at_ = 0;
+    std::mt19937 rng_;
+};
+
+// x clipped to the cube, and the squared distance it moved.
+std::vector<double> clip(const std::vector<double>& x, double& moved);
+
+} // namespace niceops

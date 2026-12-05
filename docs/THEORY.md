@@ -3383,6 +3383,44 @@ margins. Each estimate's basis, and what an error in it does to the checks:
 At a steady 100 kW deficit these give about 0.5 s to the limit for the Robinsons, 1–2 s for the
 light turbine singles and the B205, and 3.5–4 s for the AW139 and S-76D.
 
+
+### 12.2 Margins for a route search
+
+`niceops_route` searches for routes whose flight checks pass, so it needs each check as a continuous
+margin $m$, met where $m \ge 0$, rather than as a refusal found after flying. Over the flown states $n$
+in each wind checked:
+
+$$m_{VRS} = \min_n f(X_n, Z_n) - 1, \qquad m_{\Omega} = 1 - \frac{(\Omega_{max,flown}/\Omega_0)^2 - 1}{(\Omega_{max}/\Omega_0)^2 - 1},$$
+
+with $f$ the vortex-ring ellipse of §12 (refused exactly where $m_{VRS} \le 0$) and $m_\Omega$ the share of
+the rotor's kinetic energy to its power-off limit that the largest surplus leaves unspent (warned of
+exactly where $m_\Omega < 0$; it is $1 - E_{max}/(\tfrac12 I\Omega_0^2((\Omega_{max}/\Omega_0)^2-1))$).
+Before anything is flown, each straight leg is screened in steady flight with the disc level,
+$X = V\cos\gamma/v_h$, $Z = V\sin\gamma/v_h$ at its speed $V$ and the path angle $\gamma$ its end
+altitudes set, and the final approach also in the tailwind $w$ along its course, where the air sees
+$(V\cos\gamma - w,\ V\sin\gamma)$: a glide shallower than about 28° stays out of the ellipse in calm
+air, and it is the tailwind that brings a steep, slow final into it. The operator's limits (height,
+areas, path angle, descent rate, time) are margins in their own units. A candidate's violation is
+
+$$v = \sum_i \max\Big(0, -\frac{m_i}{s_i}\Big),$$
+
+each margin over its scale $s_i$ (1 for the checks and the ratios, 100 m for heights, 500 m for a
+no-overflight area's distance, 60 s for times). The search ranks a feasible candidate by its metric
+$J$ and puts every infeasible one after all feasible ones, in order of $v$: key $J$, or $10^6 + 10^3 v$.
+
+**The metrics**, over points of weight $w_k$ (people, or 1 for a place) at levels $L_k$ (SEL or
+LAmax, niceops's own at each point):
+
+$$J_{mean} = 10\log_{10}\frac{\sum w_k 10^{L_k/10}}{\sum w_k}, \qquad J_{sum} = 10\log_{10}\sum w_k 10^{L_k/10},$$
+
+the weight at or above a threshold $T$, searched as $\sum w_k / (1 + e^{-(L_k - T)/1\,dB})$, and the
+loudest point, searched as $L_{top} + \ln \sum e^{(L_k - L_{top})/1\,dB}$. The smooth forms are what
+the search ranks by; the report gives the exact ones.
+
+**The search** is CMA-ES [90] on the unit cube of the route's coordinates, each candidate clipped to
+the cube and its key raised by $10^2$ (feasible) or $10^3$ (infeasible) times the squared distance
+clipped, restarted from starting points on either side of the straight line.
+
 ## References
 
 1. Greenwood, E., "Fundamental Rotorcraft Acoustic Modeling from Experiments (FRAME)," Ph.D. Dissertation, Dept. of Aerospace Engineering, University of Maryland, College Park, MD, 2011. http://hdl.handle.net/1903/11518
@@ -3474,3 +3512,4 @@ light turbine singles and the B205, and 3.5–4 s for the AW139 and S-76D.
 87. European Union Aviation Safety Agency, Type-Certificate Data Sheets R.008 (AS350, EC130), IM.R.113 (S-76), IM.R.121 (R44), IM.R.507 (R66) and IM.R.512 (Bell 206L, 407).
 88. Prouty, R. W., *Helicopter Performance, Stability, and Control*, Krieger, 1995.
 89. Johnson, W., *Helicopter Theory*, Princeton University Press, 1980.
+90. Hansen, N., "The CMA Evolution Strategy: A Tutorial," arXiv:1604.00772, 2016.

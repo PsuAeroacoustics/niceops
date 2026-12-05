@@ -62,3 +62,4 @@ __pycache__/
 # Evaluation runs are large (NICEOPS grids and histories); transcripts, answers and grades are kept
 /mcp/evals/results/*/*/runs/
 /mcp/ui_sessions/
+/mcp/scenarios/*/route/*-out/scratch/

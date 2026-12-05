@@ -158,7 +158,7 @@ Procedure niceops::read_procedure(const std::string& path)
             else if (type == "turn")
                 keys.insert(keys.end(), {{"bank", &angles}, {"turn", &angles}, {"angle", &angles}});
             else if (type == "direct_to" || type == "track_to")
-                keys.insert(keys.end(), {{"bank", &angles}, {"alt", &lengths}});
+                keys.insert(keys.end(), {{"bank", &angles}, {"alt", &lengths}, {"to_speed", &speeds}, {"rate", &accelerations}});
             const bool fix = type == "direct_to" || type == "track_to";
             refuse_unknown_keys(item, w, fix ? std::vector<std::string> {"type", "lat", "lon"}
                                              : std::vector<std::string> {"type"}, keys);
@@ -233,6 +233,13 @@ Procedure niceops::read_procedure(const std::string& path)
                 input_error(w, " (", type, "): bank_deg, the most it banks, must be between 0 and 60 degrees.");
             if (!std::isnan(s.fix_altitude) && s.fix_altitude < p.ground_altitude)
                 input_error(w, " (", type, "): the fix's alt is below ground_alt.");
+            // A change of speed on the way, guided as the leg is (a speed segment flies straight).
+            s.target_speed = read_quantity(item, w, "to_speed", speeds, false);
+            s.acceleration = read_quantity(item, w, "rate", accelerations, false);
+            if (!std::isnan(s.target_speed) && !(s.target_speed >= 5.0 * knot))
+                input_error(w, " (", type, "): to_speed must be at least 5 kt; a fix is flown to with way on.");
+            if (!std::isnan(s.acceleration) && (std::isnan(s.target_speed) || !(s.acceleration > 0.0)))
+                input_error(w, " (", type, "): rate is to_speed's, and must be positive.");
         }
         else
         {
@@ -436,7 +443,8 @@ std::vector<ProcedureState> niceops::fly(const Procedure& p)
                 if (!std::isnan(s.fix_altitude))
                     target_gamma = std::clamp(std::atan2(s.fix_altitude - z, std::max(to_go, 1.0)), -0.5, 0.5);
                 const double before_course = course;
-                advance(target_gamma, target_bank, speed, p.acceleration);
+                const double leg_speed = std::isnan(s.target_speed) ? speed : s.target_speed;
+                advance(target_gamma, target_bank, leg_speed, std::isnan(s.acceleration) ? p.acceleration : s.acceleration);
                 turned += std::fabs(course - before_course);
                 if (turned > 3.0 * pi)
                     input_error(w, " (", direct ? "direct_to" : "track_to", ") circles its fix: at ", s.bank * rad_to_deg,

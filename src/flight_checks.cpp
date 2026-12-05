@@ -10,6 +10,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include "atmosphere_profile.hpp"
 #include "trajectory.hpp"
 #include "util/constants.hpp"
 #include "util/logger.hpp"
@@ -381,6 +382,37 @@ std::string describe(const FlightCheckResult& r, const FlightCheckOptions& optio
         out << "  rotor speed: not estimated (the vehicle file gives no Main Rotor.inertia or Main Rotor.maximum rotor "
                "speed), so a stretch of negative power is not checked for overspeed\n";
     return out.str();
+}
+
+std::vector<CheckWind> check_winds(const std::vector<ProcedureState>& states, const std::vector<std::string>& winds,
+        const std::string& tailwind)
+{
+    std::vector<CheckWind> result {CheckWind {"calm air", 0.0, 0.0}};
+    char label[128];
+    for (const auto& text : winds)
+    {
+        const auto w = parse_surface_wind(text, meters);
+        const double toward = (w.direction + 180.0) * deg_to_rad;
+        std::snprintf(label, sizeof label, "a %.0f kt wind from %.0f deg", w.speed / knot, w.direction);
+        result.push_back({label, w.speed * std::sin(toward), w.speed * std::cos(toward)});
+    }
+    const auto w = parse_surface_wind(tailwind + ",0", meters);
+    if (w.speed > 0.0)
+    {
+        double course = std::numeric_limits<double>::quiet_NaN();
+        for (auto s = states.rbegin(); s != states.rend(); ++s)
+            if (std::hypot(s->east, s->north) > 1.0)
+            {
+                course = std::atan2(s->east, s->north);
+                break;
+            }
+        if (!std::isfinite(course))
+            input_error("--check_tailwind: the procedure never moves, so it has no final course.");
+        std::snprintf(label, sizeof label, "a %.0f kt tailwind on the final course (%.0f deg)", w.speed / knot,
+                std::fmod(course / deg_to_rad + 360.0, 360.0));
+        result.push_back({label, w.speed * std::sin(course), w.speed * std::cos(course)});
+    }
+    return result;
 }
 
 FlightMargins margins(const FlightCheckResult& r)

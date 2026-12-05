@@ -293,6 +293,7 @@ add_library(niceops_core STATIC
   src/state_condition.cpp
   src/procedure.cpp
   src/flight_checks.cpp
+  src/route.cpp
   src/operations.cpp
   # The niceops program itself (run_main); its executable is src/niceops_main.cpp.
   src/niceops.cpp
@@ -371,6 +372,7 @@ add_executable(niceops_unit_tests
   tests/test_procedure.cpp
   tests/test_flight_checks.cpp
   tests/test_run_library.cpp
+  tests/test_route.cpp
   tests/test_iota.cpp
   tests/test_sphere_database.cpp
   tests/test_near_field.cpp
@@ -458,6 +460,8 @@ add_executable(niceops_fdtd_field tools/fdtd_field.cpp)
 target_link_libraries(niceops_fdtd_field niceops_core CLI11::CLI11)
 add_executable(niceops_procedure tools/procedure.cpp)
 target_link_libraries(niceops_procedure niceops_core CLI11::CLI11)
+add_executable(niceops_route tools/route.cpp)
+target_link_libraries(niceops_route niceops_core CLI11::CLI11)
 add_executable(niceops_propagation_table tools/propagation_table.cpp)
 target_link_libraries(niceops_propagation_table niceops_core CLI11::CLI11)
 # An --atmosphere profile from measured columns, and a site roughness length
@@ -2699,3 +2703,10 @@ set_tests_properties(terrain_screening_table_needs_ground PROPERTIES FIXTURES_RE
 
 # Which tests CI runs (label `extended` for the rest), checked against the fixtures.
 include(tests/extended.cmake)
+
+# niceops_route: a short search, and its first finalist reproduced by niceops_procedure and niceops.
+add_test(NAME route_end_to_end COMMAND ${CMAKE_COMMAND}
+  -DROUTE=$<TARGET_FILE:niceops_route> -DPROCEDURE=$<TARGET_FILE:niceops_procedure>
+  -DNICEOPS=$<TARGET_FILE:niceops> -DOUT=${CMAKE_CURRENT_BINARY_DIR}/route_end_to_end
+  -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_route.cmake
+  WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})

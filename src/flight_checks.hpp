@@ -95,6 +95,12 @@ struct FlightCheckResult
     std::string missing_power_keys; // what the power check lacks, when !power_known
 };
 
+// The winds the checks are made in (niceops_procedure's --check_wind and --check_tailwind): calm air,
+// each of `winds` ("12kt,270", as --wind takes them), and `tailwind` ("10kt") along the final course,
+// the course of the last moving state.  Throws input_error for a tailwind on a procedure that never moves.
+std::vector<CheckWind> check_winds(const std::vector<ProcedureState>& states, const std::vector<std::string>& winds,
+        const std::string& tailwind);
+
 // The checks of `states` (from fly()) in `wind`.
 FlightCheckResult check_flight(const std::vector<ProcedureState>& states, const RotorcraftPerformance& vehicle,
         const CheckWind& wind);

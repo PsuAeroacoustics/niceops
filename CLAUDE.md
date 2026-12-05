@@ -113,6 +113,11 @@ Commands and options are in `README.md`; rationale is in
   fails on a Mac and passes on Linux CI. Kernels are written once, in the dialect of
   `src/gpu/kernels`, so another backend takes the same source:
   [docs/internals/gpu.md](docs/internals/gpu.md).
+- **The niceops program is in the library** (`src/niceops.cpp`, `niceops::run_main`); the executable
+  is `src/niceops_main.cpp`, a `main` that only calls it, so the two give the same results.
+  `niceops_route` runs the program in process (`RunHooks`) and scores every candidate as a run
+  would, never by a proxy: a finalist re-flown and rerun reproduces its levels byte for byte
+  (`route_end_to_end`; [route.md](docs/internals/route.md)).
 - **The ground model returns a gain, not a loss.**
 - **Compass bearings** are turned into the local frame by `--frame_bearing` through one
   rotation, `CompassToLocal`. The shipped AC tracks need 210.
