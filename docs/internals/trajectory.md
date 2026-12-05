@@ -205,7 +205,10 @@ left of travel; converted at the `--units` seam). The equations are in
     - Raising kappa and the blade drag: rejected when the Robinson minimum-descent rows were taken
       at 100 % rotor speed. The manuals give them at 90 %, where the model is short at every speed
       (0.87 and 0.93 of the published sink), so this rejection no longer stands: what remains is
-      which term, since the shortfall grows roughly as V^3.
+      which term, since the shortfall grows roughly as V^3. Fitted alone to the six Robinson points
+      (harness `flight/term_fit.py`): kappa 1.61, a profile mu^2 coefficient of 17, blade drag
+      +0.0032 or the drag area doubled. None is a physical size, except perhaps the blade drag for
+      the Robinsons' thick section; none adopted.
     - A pitching-moment term in the attitude fit: the drag moves by -12 to +25 % only.
     - Fuselage crossflow drag f + S_x sin^2 alpha_f: fits the attitudes worse than the moment term,
       with implausible S_x.
