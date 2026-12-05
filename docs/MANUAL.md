@@ -1996,8 +1996,9 @@ refused:
   - **`--track TRACK`** checks a track in the format the tool writes (time, lat, lon, `alt_ft` or
     `alt_m`, vE, vN, vUp), such as a measured flight's, in place of a procedure; nothing is written.
   - **Limits.** The power is a momentum and blade-element estimate for approaches and steep descents.
-    It reads low at high speed, so a torque margin there is optimistic and negative power is
-    flagged early ([FIDELITY](FIDELITY.md#operational-checks)). The wind is uniform with height,
+    It reads low, increasingly with speed: in autorotation by about a tenth of hover power at
+    minimum-descent speed and more at 90 kt and above, so a torque margin is optimistic and
+    negative power is flagged early ([FIDELITY](FIDELITY.md#operational-checks)). The wind is uniform with height,
     and the checks are of the procedure as designed, not of a pilot's corrections to it.
 
 ### `niceops_propagation_table`

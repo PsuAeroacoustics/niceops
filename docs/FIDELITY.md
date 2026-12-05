@@ -3143,23 +3143,25 @@ run with the Robinson flight manuals' rotor geometry and the type certificates' 
 the manuals' autorotation figures (gross weight assumed at its maximum, since the manuals do not state
 it, so these bracket the model rather than pin it):
 
-| Point | Model / published, constant blade drag (0.008) | Blade drag from loading (as run) |
+| Point (90 % rotor speed, as the manuals give it) | Model / published, constant blade drag (0.008) | Blade drag from loading (as run) |
 | --- | --- | --- |
-| R44, minimum rate of descent, 55 kt | 0.92 | 0.97 |
-| R66, minimum rate of descent, 60 kt | 1.00 | 1.04 |
-| R44, best glide ratio, 90 kt (90 % rotor speed) | 1.48 | 1.36 |
-| R66, best glide ratio, 90 kt (90 % rotor speed) | 1.26 | 1.17 |
+| R44, minimum rate of descent, 55 kt | 0.79 | 0.87 |
+| R44, glide ratio at 55 kt | 1.28 | 1.16 |
+| R44, best glide ratio, 90 kt | 1.48 | 1.36 |
+| R66, minimum rate of descent, 60 kt | 0.86 | 0.93 |
+| R66, glide ratio at 60 kt | 1.19 | 1.10 |
+| R66, best glide ratio, 90 kt | 1.26 | 1.17 |
 
-At low speed it matches; at 90 kt the glide is still too flat, by the power it leaves out there
-(nonuniform inflow, compressibility, the fuselage's real drag polar). The blades' loading closes about
-a third of the glide's gap: in the 90 % rotor-speed glide they work at a higher C<sub>T</sub>/σ, and so
-at a higher section drag. A trimmed blade-element model with stall adds no more in a descent than in
-level flight (about 4 kW on the R44 at 80 kt): the inboard sections that stall in a descent's upflow
-dissipate little. The R44 minimum-descent row takes 100 % rotor speed; at 90 % the model would read
-about 0.86. The checks are for approaches
-and steep descents: above about 90 kt a torque margin reads optimistic and negative power is flagged
-early. Over the 2017 test runs the same build-up puts the climbs at 74–99 % of takeoff power and the
-approaches and descents under 70 %, and no run within 1.5 times the vortex-ring boundary.
+The model's autorotation is too gentle at every speed: it is short of the manuals' sink by about
+10 kW (0.08 of hover power) at the minimum-descent speed on the R44, and by about three times that at
+90 kt, a shortfall that grows roughly as V³ (nonuniform inflow, compressibility, the fuselage's real
+drag polar). The blades' loading closes about a third of it: at 90 % rotor speed they work at a
+higher C<sub>T</sub>/σ, and so at a higher section drag. A trimmed blade-element model with stall adds
+no more in a descent than in level flight (about 4 kW on the R44 at 80 kt): the inboard sections that
+stall in a descent's upflow dissipate little. The manuals' figures are rounded ("about") and their
+weight is not stated, so these bracket the model rather than pin it. Climbs and approaches under power
+read at 74–99 % and under 70 % of takeoff power over the 2017 test runs, and no run comes within 1.5
+times the vortex-ring boundary.
 
 **Replayed through the check.** The 2017 runs' card segments (1658 runs over seven types, track glitches
 left out), written as tracks and checked at each run's weight, air density and measured wind:

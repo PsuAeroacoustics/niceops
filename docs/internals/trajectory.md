@@ -202,7 +202,10 @@ left of travel; converted at the `--units` seam). The equations are in
     refusal only with a power model that refuses no flown run. Tried and not adopted (FIDELITY,
     "Operational checks"):
     - Doubling the drag (11 left): a factor, not a model.
-    - Raising kappa and the blade drag: overshoots the Robinson minimum-descent figures.
+    - Raising kappa and the blade drag: rejected when the Robinson minimum-descent rows were taken
+      at 100 % rotor speed. The manuals give them at 90 %, where the model is short at every speed
+      (0.87 and 0.93 of the published sink), so this rejection no longer stands: what remains is
+      which term, since the shortfall grows roughly as V^3.
     - A pitching-moment term in the attitude fit: the drag moves by -12 to +25 % only.
     - Fuselage crossflow drag f + S_x sin^2 alpha_f: fits the attitudes worse than the moment term,
       with implausible S_x.
@@ -210,7 +213,8 @@ left of travel; converted at the `--units` seam). The equations are in
       80 kt, level or descending alike; profile dissipation weights as r^3.
 - **The blade drag follows the loading** (C_d at a = 6 C_T / (sigma a0), a NACA 0012 polar), the
   closed form a blade-element integral collapses to below stall. It took the replay from 83 runs to
-  72 and the Robinson glide ratios from 1.48 and 1.26 of published to 1.36 and 1.17, at no cost.
+  72 and the Robinson minimum-descent sinks from 0.79 and 0.86 of published to 0.87 and 0.93, at
+  no cost.
   A full blade-element trim would add stall and rpm droop only, near the glide's limits.
   - The track is not written when a check refuses: a refused procedure must not reach a footprint.
 

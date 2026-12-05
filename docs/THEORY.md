@@ -3306,8 +3306,8 @@ of the rotors' hover power:
 $$P_e = P_{rotors} + \Big(\frac{1}{0.96} - 1\Big)|P_{rotors}| + 0.015\,P_{rotors,hover}.$$
 
 The build-up neglects nonuniform inflow, compressibility, blade stall and the fuselage's real drag
-polar, all of which grow with speed: it reads low at high speed, and is meant for approaches and steep
-descents.
+polar, all of which grow with speed: it reads low, a little at minimum-descent speed and more at high
+speed, and is meant for approaches and steep descents.
 
 **Rotor speed.** The engine drives the rotor through a freewheeling clutch, and the tail rotor,
 gearboxes and accessories are on the rotor's side of it, so when $P_e < 0$ the governor cannot absorb
