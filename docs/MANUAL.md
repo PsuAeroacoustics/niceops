@@ -2040,7 +2040,7 @@ arc's tangent, the arc, then the final approach. The intercept distance is then 
 most 150° of it), and its radius is searched over `ranges.final_radius`. With `limits.late_descent`,
 each leg before the final approach that descends holds its altitude and descends late, at the
 steepest the limits allow (nine tenths of `max_path_angle` and of `max_descent`, or 5° where neither
-is given). With `fixes.allowed`, a list of named fixes, each free fix becomes the nearest allowed one
+is given), starting early enough for the pushover into that angle. With `fixes.allowed`, a list of named fixes, each free fix becomes the nearest allowed one
 (the same fix twice in a row is flown once). The search spans the `ranges`: every free fix's
 altitude and speed, the intercept fix's distance, altitude and speed, and the final approach's
 speed, path angle, length and deceleration.

@@ -588,7 +588,9 @@ TEST_CASE("a curved final flies its arc onto the final course, and late descents
     const auto proc = route_procedure(p, d);
     REQUIRE(proc.json["segments"][0].contains("descend_within_m"));
     const double within = proc.json["segments"][0]["descend_within_m"].get<double>();
-    CHECK(within == Catch::Approx((p.start_altitude - d.fixes.front().altitude) / std::tan(0.9 * p.max_path_angle)));
+    const double v = std::max(p.start_speed, d.fixes.front().speed);
+    CHECK(within == Catch::Approx((p.start_altitude - d.fixes.front().altitude) / std::tan(0.9 * p.max_path_angle)
+                                  + v * v * 0.9 * p.max_path_angle / (standard_gravity * 0.1)));
     std::size_t final_segment = 0;
     const auto states = fly_design(p, d, final_segment);
     // Ahead of the descent's run from the fix the altitude is the start's.

@@ -3481,7 +3481,8 @@ bank that closes the course error in 4 s, toward the course $\beta + \sigma(90°
 at a radial error $e$ (outward positive) and bearing $\beta$ from the center.
 
 **A late descent.** A leg with a fix altitude $z_f$ below its start $z_0$ holds $z_0$ until it is
-$(z_0 - z_f)/\tan\gamma_l$ from its fix, then aims at the fix's altitude, with
+$(z_0 - z_f)/\tan\gamma_l + V^2\gamma_l/(g n)$ from its fix (the second term the pushover at the
+procedure's pull $n$ = 0.1 g, at the faster of the leg's speeds), then aims at the fix's altitude, with
 $\gamma_l = \min(0.9\,\gamma_{max},\ \arcsin(0.9\,\dot h_{max}/V))$ over the limits given, or 5°.
 
 ## References

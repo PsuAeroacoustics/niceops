@@ -170,6 +170,12 @@ in `history.csv` under its `phase`, and `best_objective` follows the search stag
 | KJPX brief 1 over three weather days (calm; 6 kt and 9 kt with `--refraction stratified`), MADS, 4 workers, 200 clusters: 240 search candidates / the whole run with 40-evaluation polishes and one Pareto polish | 92 s / 5.5 min |
 | The allowed-fix brief (N2, N3, E1; two free fixes), 180 s added time: sequences N2 / N2, N3 feasible (63.01 / 65.78 dB), the rest not; best finalist via N2, 62.70 dB (-2.1 dB, +112 s). At 90 s added time no sequence is feasible: N2 and N3 lie where the intercept fix falls, and routes fly past them and back | 4 min |
 
+| KJPX brief 1, MADS seed 1, 960 evaluations, 200 clusters, 100-evaluation polishes: straight final / curved final right / curved final left / straight with `late_descent` | 63.43 / 63.24 / none feasible (joining from the south needs a loop the 90 s limit refuses) / 62.42 dB; 409 / 420 / - / 408 s |
+
+- **Late descent was the largest gain of the route options** on brief 1 (-1.0 dB at the same time):
+  holding the intercept altitude longer keeps the loud descent nearer the site's own approach.
+  Without the pushover in its start (V² γ / (g n)), 863 of 960 candidates missed a fix's altitude.
+
 Clusters stay off by default: the search's answer moved by no more than a seed's spread, but the
 saving (1.5-1.9x) is worth having only on large point sets, and unclustered scoring is the run's.
 

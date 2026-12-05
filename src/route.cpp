@@ -686,7 +686,7 @@ RouteProcedure niceops::route_procedure(const RouteProblem& p, const RouteDesign
             {"ground_alt_m", p.ground_altitude}};
     auto& segs = j["segments"] = nlohmann::json::array();
     // Each leg changes to its speed on the way, guided (a speed segment would fly straight on).
-    double altitude = p.start_altitude;
+    double altitude = p.start_altitude, flown_speed = p.start_speed;
     const auto fix_to = [&](const char* type, const RouteDesign::Fix& f, double speed) {
         const Geodetic g = frame.to_geodetic(Vec3(f.east, f.north, 0.0));
         segs.push_back({{"type", type}, {"lat", g.latitude}, {"lon", g.longitude}, {"alt_m", f.altitude},
@@ -702,9 +702,14 @@ RouteProcedure niceops::route_procedure(const RouteProblem& p, const RouteDesign
                 if (!std::isnan(p.max_descent_rate))
                     angle = std::min(angle, std::asin(std::min(0.9 * p.max_descent_rate / std::max(speed, 1.0), 1.0)));
             }
-            segs.back()["descend_within_m"] = (altitude - f.altitude) / std::tan(angle);
+            // The run at that angle, and the pushover into it and the flare out of it at the procedure's
+            // pull (0.1 g, fly()'s default), each about V^2 gamma / (g n) long at the faster speed.
+            const double v = std::max(flown_speed, speed);
+            const double pushover = v * v * angle / (standard_gravity * 0.1);
+            segs.back()["descend_within_m"] = (altitude - f.altitude) / std::tan(angle) + pushover;
         }
         altitude = f.altitude;
+        flown_speed = speed;
     };
     for (const auto& f : d.fixes)
         fix_to("direct_to", f, f.speed);
