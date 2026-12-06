@@ -372,6 +372,18 @@ private:
     bool usable_ = false;
 };
 
+// What Database::spectral_direction_bounds keeps between trajectories scored against one database
+// (a route search's): for one set of band gains, each condition's weighted spectrum levels and each
+// blend's bound row, which depend on nothing else.  New gains start it afresh.  Not thread safe.
+struct DirectionBoundsCache
+{
+    std::vector<double> gains;
+    std::vector<std::array<int, 2>> home;
+    std::vector<double> spectrum_level;
+    std::vector<char> spectrum_has_empty, condition_done;
+    std::map<std::vector<std::size_t>, std::vector<double>> rows; // by blend indices, numerators
+};
+
 namespace detail {
 
 // tan of each azimuth sector edge, so the sector test in bin() is a multiply
@@ -1148,8 +1160,10 @@ public:
     // absorption is never negative, so unlike direction_bounds() it does not
     // depend on the EAA factors.  The ground effect can add up to ~6 dB and is
     // not covered: a caller propagating with it must not use these.
+    // With a cache, what it holds for these gains is reused and what is built is kept: the same
+    // bounds to the bit.
     DirectionBounds spectral_direction_bounds(const std::vector<SourceState>& states,
-            const std::vector<double>& gains) const;
+            const std::vector<double>& gains, DirectionBoundsCache* cache = nullptr) const;
 
     double sphere_radius() const
     {

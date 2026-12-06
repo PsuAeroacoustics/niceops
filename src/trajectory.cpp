@@ -939,7 +939,7 @@ Trajectory::Trajectory(const std::string& filename, const std::string& vehicle_f
 }
 
 Trajectory::Trajectory(const std::string& filename, const dimensional_data& vehicle_data,
-        const GeodeticInput& geodetic, LengthUnit unit)
+        const GeodeticInput& geodetic, LengthUnit unit, const std::string* contents)
 {
     vehicle = vehicle_data;
 
@@ -963,7 +963,12 @@ Trajectory::Trajectory(const std::string& filename, const dimensional_data& vehi
         // because the simpler formats below are read by column name -- it
         // drops the same rows, so the AC path is unchanged.
         CsvReport report;
-        const auto csv = read_labeled_csv(filename, &report);
+        const auto csv = [&] {
+            if (contents == nullptr)
+                return read_labeled_csv(filename, &report);
+            std::istringstream text(*contents);
+            return read_labeled_csv(text, &report);
+        }();
         if (report.dropped > 0)
         {
             // A row that did not parse was dropped silently: a time gap in a

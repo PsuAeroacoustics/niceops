@@ -641,8 +641,8 @@ int main(int argc, char* argv[])
                 for (std::size_t d = 0; d < days.size(); d++)
                 {
                     Setup& use = setup_for(d, full, worker);
-                    write_procedure_track(use.track, states, unit);
-                    auto levels = use.evaluator->evaluate(use.track, announce);
+                    // The track's text, not its file: the levels are the file's to the bit.
+                    auto levels = use.evaluator->evaluate_text(use.track, procedure_track_text(states, unit), announce);
                     l.by_day.push_back(lamax ? levels.lamax : levels.sel);
                     l.by_day_score.push_back(score_route(problem.metric, l.by_day.back(), pts));
                     for (std::size_t i = 0; i < pts.size(); i++)
@@ -666,10 +666,32 @@ int main(int argc, char* argv[])
                 }
                 return l;
             };
+            // A route flown again (MADS polls back onto a point, fixes snap, a polish starts where the
+            // search ended) is the same procedure, so the same states and levels: scored once.  About a
+            // fifth of the scored candidates of an allowed-fix search are repeats.
+            std::mutex scores_lock;
+            std::map<std::string, Levels> scores[2]; // by procedure, at the search's points and at all
+            std::size_t score_hits = 0;
+            const auto score_procedure = [&](const Candidate& c, bool full, std::size_t worker) {
+                const std::string key = c.procedure.dump();
+                {
+                    std::lock_guard<std::mutex> guard(scores_lock);
+                    const auto found = scores[full].find(key);
+                    if (found != scores[full].end())
+                    {
+                        score_hits++;
+                        return found->second;
+                    }
+                }
+                Levels l = score_states(c.states, full, worker);
+                std::lock_guard<std::mutex> guard(scores_lock);
+                scores[full].emplace(key, l);
+                return l;
+            };
             const auto rescore = [&](Candidate& c) {
                 if (clustered && c.feasible && !c.rescored)
                 {
-                    c.full = score_states(c.states, true, 0);
+                    c.full = score_procedure(c, true, 0);
                     c.rescored = true;
                 }
             };
@@ -751,12 +773,7 @@ int main(int argc, char* argv[])
                 {
                     const auto proc = route_procedure(p, c.design);
                     c.procedure = proc.json;
-                    const std::string f = (scratch / ("candidate" + std::to_string(worker) + ".json")).string();
-                    {
-                        std::ofstream o(f);
-                        o << c.procedure.dump(2);
-                    }
-                    c.states = fly(read_procedure(f));
+                    c.states = fly(read_procedure(c.procedure, "candidate " + std::to_string(worker)));
                     final_segment = proc.final_segment;
                 }
                 catch (const std::exception& e)
@@ -783,7 +800,7 @@ int main(int argc, char* argv[])
                     return;
                 }
                 c.feasible = true;
-                c.levels = score_states(c.states, !clustered, worker);
+                c.levels = score_procedure(c, !clustered, worker);
                 c.key = c.levels.score.objective + 1.0e2 * moved;
             };
             const auto evaluate = [&](const std::vector<double>& raw, const RouteProblem& p, std::size_t worker) {
@@ -1294,6 +1311,7 @@ int main(int argc, char* argv[])
             if (!sequences.empty())
                 report["fix_sequences"] = sequences;
             report["candidates"] = {{"evaluated", evaluated}, {"screened_out_before_flying", screened},
+                    {"scored_again_from_cache", score_hits},
                     {"unflyable", unflyable}, {"infeasible_when_flown", infeasible}, {"scored", scored},
                     {"rejected_by", rejected_by}};
             report["seconds"] = elapsed();

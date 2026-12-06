@@ -5,6 +5,8 @@
 #include <fstream>
 #include <iomanip>
 #include <map>
+#include <sstream>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -87,6 +89,11 @@ Procedure niceops::read_procedure(const std::string& path)
     {
         input_error("Procedure ", path, " is not JSON: ", e.what());
     }
+    return read_procedure(doc, path);
+}
+
+Procedure niceops::read_procedure(const nlohmann::json& doc, const std::string& path)
+{
     Procedure p;
     if (!doc.is_object())
         input_error("Procedure ", path, " must be a JSON object.");
@@ -583,6 +590,14 @@ void niceops::write_procedure_track(const std::string& path, const std::vector<P
     std::ofstream out(path);
     if (!out)
         input_error("Cannot write ", path, ".");
+    out << procedure_track_text(states, unit);
+    if (!out.flush())
+        input_error("Could not finish writing ", path, ".");
+}
+
+std::string niceops::procedure_track_text(const std::vector<ProcedureState>& states, LengthUnit unit)
+{
+    std::ostringstream out;
     const bool feet_unit = unit.to_meters != 1.0;
     out << "time,lat,lon," << (feet_unit ? "alt_ft" : "alt_m") << ",vE,vN,vUp,heading\n";
     out << std::setprecision(12);
@@ -592,8 +607,7 @@ void niceops::write_procedure_track(const std::string& path, const std::vector<P
             << s.altitude / unit.to_meters << "," << s.east / unit.to_meters << "," << s.north / unit.to_meters
             << "," << s.up / unit.to_meters << "," << s.heading << "\n";
     }
-    if (!out.flush())
-        input_error("Could not finish writing ", path, ".");
+    return out.str();
 }
 
 std::vector<ProcedureState> niceops::read_procedure_track(const std::string& path)

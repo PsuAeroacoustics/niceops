@@ -199,11 +199,8 @@ struct LabeledCsv
 // every fully numeric line after it is a row.  Non-numeric lines are dropped as
 // read_numeric_csv drops them, so a file with a units line under its header
 // still reads.
-inline LabeledCsv read_labeled_csv(const std::string& path, CsvReport* report = nullptr)
+inline LabeledCsv read_labeled_csv(std::istream& in, CsvReport* report = nullptr)
 {
-    std::ifstream in(path);
-    if (!in)
-        throw std::runtime_error("Unable to open CSV file: " + path);
     LabeledCsv csv;
     std::string line;
     bool first = true;
@@ -235,6 +232,14 @@ inline LabeledCsv read_labeled_csv(const std::string& path, CsvReport* report = 
         }
     }
     return csv;
+}
+
+inline LabeledCsv read_labeled_csv(const std::string& path, CsvReport* report = nullptr)
+{
+    std::ifstream in(path);
+    if (!in)
+        throw std::runtime_error("Unable to open CSV file: " + path);
+    return read_labeled_csv(in, report);
 }
 
 } // namespace niceops

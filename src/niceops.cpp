@@ -20,6 +20,8 @@
 #include <iomanip>
 #include <limits>
 #include <map>
+#include <memory>
+#include <mutex>
 #include <numeric>
 #include <optional>
 #include <set>
@@ -707,9 +709,78 @@ ObserverSet gridded_observers(const std::vector<double>& bounds, double step)
 
 namespace {
 
+// What a run driven in process (RunHooks::drive) keeps from one trajectory to the next: the
+// ground tables and the packed spectra, which depend on the setup but not on the track, and
+// were rebuilt for every candidate a route search scored (a third of its time in the tables).
+// Each is the value the trajectory would build itself: a table is reused only for the same
+// ground, admittance, sound speed and bands, and where it reaches as far (GroundTable::reach,
+// whose nodes are the same at any reach), and the peak search's direction bounds for the same band
+// gains (DirectionBoundsCache), so a driven run's levels are a plain run's to the bit.
+struct RunCache
+{
+    struct Table
+    {
+        GroundModel model;
+        std::vector<std::complex<double>> impedance;
+        double sound_speed = 0.0;
+        std::vector<double> bands;
+        std::size_t first_band = 0, last_band = 0;
+        std::shared_ptr<const GroundTable> table;
+    };
+    std::mutex lock;
+    std::vector<Table> tables;
+    std::map<std::array<std::size_t, condition_dims + 3>, std::unique_ptr<const Database::PackedSpectra>> packed;
+    DirectionBoundsCache bounds; // under `lock`
+
+    static bool same(const GroundModel& a, const GroundModel& b)
+    {
+        // Every field of GroundModel (ground_effect.hpp): a new one must be added here.
+        return a.flow_resistance == b.flow_resistance && a.impedance_model == b.impedance_model
+                && a.porosity_rate == b.porosity_rate && a.layer_depth == b.layer_depth
+                && a.receiver_height == b.receiver_height && a.turbulence == b.turbulence
+                && a.turbulence_model == b.turbulence_model && a.gamma_t == b.gamma_t && a.roughness == b.roughness
+                && a.boundary_loss_correction == b.boundary_loss_correction;
+    }
+    // The table for these inputs reaching r_max: a cached one, or one built and kept.
+    std::shared_ptr<const GroundTable> table(const GroundModel& model, const std::vector<std::complex<double>>& impedance,
+            double sound_speed, const std::vector<double>& bands, std::size_t first_band, std::size_t last_band,
+            double r_max)
+    {
+        std::lock_guard<std::mutex> guard(lock);
+        for (auto& t : tables)
+            if (same(t.model, model) && t.impedance == impedance && t.sound_speed == sound_speed && t.bands == bands
+                    && t.first_band == first_band && t.last_band == last_band)
+            {
+                if (t.table->reach() < r_max)
+                    t.table = std::make_shared<const GroundTable>(model, impedance, sound_speed, bands, first_band,
+                            last_band, 1.0, r_max);
+                return t.table;
+            }
+        tables.push_back({model, impedance, sound_speed, bands, first_band, last_band,
+                std::make_shared<const GroundTable>(model, impedance, sound_speed, bands, first_band, last_band, 1.0,
+                        r_max)});
+        return tables.back().table;
+    }
+    const Database::PackedSpectra* packed_spectra(const Database& database,
+            const std::array<std::size_t, condition_dims + 1>& indices, std::size_t first_band, std::size_t last_band)
+    {
+        std::array<std::size_t, condition_dims + 3> key {};
+        std::copy(indices.begin(), indices.end(), key.begin());
+        key[condition_dims + 1] = first_band;
+        key[condition_dims + 2] = last_band;
+        std::lock_guard<std::mutex> guard(lock);
+        auto& slot = packed[key];
+        if (!slot)
+            slot = std::make_unique<const Database::PackedSpectra>(database.pack_spectra(indices, first_band, last_band));
+        return slot.get();
+    }
+};
+
 // Everything about a run that does not vary between trajectories.
 struct RunOptions
 {
+    // Set by a run driven in process: what its trajectories share (RunCache).  Null in a plain run.
+    std::shared_ptr<RunCache> cache;
     bool announce = true; // the "Physics:" line on stdout (an in-process evaluation asks for it)
     bool qsam = true;
     double dt = 0.5;
@@ -908,6 +979,10 @@ struct RunOptions
 struct PathJob
 {
     std::string trajectory;
+    // The trajectory's text, read in place of its file, and whether the -o file is written
+    // (TrajectoryEvaluator::evaluate_text).
+    const std::string* trajectory_text = nullptr;
+    bool write_output = true;
     std::string database;
     std::string vehicle;
     // No -v was given (nor an operations file's vehicle): `vehicle` is the
@@ -1287,7 +1362,7 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
     // Where the vehicle's atmosphere came from, for the run's summary.
     const char* vehicle_source = chosen.from_database ? "database root" : "vehicle file";
     // Create trajectory from CSV data
-    Trajectory trajectory(job.trajectory, chosen.vehicle, options.geodetic, options.unit);
+    Trajectory trajectory(job.trajectory, chosen.vehicle, options.geodetic, options.unit, job.trajectory_text);
     // Ground effect is on by default, but it acts on per-band levels, so it is
     // applied only where the spectral path runs on a database that has spectra.
     const bool ground_effect = options.ground_effect && options.spectral && database.has_spectra();
@@ -2199,7 +2274,7 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
     // Per distinct point-receiver key (height, class): its ground model
     // (receiver_height set) and, unless --exact_ground, its table.
     std::vector<GroundModel> point_models;
-    std::vector<GroundTable> point_tables;
+    std::vector<std::shared_ptr<const GroundTable>> point_tables;
     // The contiguous run of bands inside the metric's limits. Band centers are
     // sorted, so the limits always select a range rather than a scattered set.
     std::size_t first_band = 0;
@@ -2632,8 +2707,11 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
                 {
                     const auto table_start = std::chrono::steady_clock::now();
                     const double r_max = reach();
-                    point_tables.emplace_back(model, class_impedance[ground_class], sound_speed, bands,
-                            first_band, last_band, 1.0, r_max);
+                    point_tables.push_back(options.cache
+                                    ? options.cache->table(model, class_impedance[ground_class], sound_speed, bands,
+                                              first_band, last_band, r_max)
+                                    : std::make_shared<const GroundTable>(model, class_impedance[ground_class],
+                                              sound_speed, bands, first_band, last_band, 1.0, r_max));
                     log("  ground effect for microphones ", height / options.unit.to_meters, " ",
                             options.unit.name, " up",
                             options.ground_classes.empty() ? std::string() : " over " + class_name(ground_class),
@@ -2648,7 +2726,7 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
             constexpr std::size_t many_tables = 16;
             if (!options.ground_classes.empty() && point_tables.size() > many_tables)
                 warn("--ground_classes: ", point_tables.size(), " ground tables, one per microphone height and "
-                        "class, about ", point_tables.size() * point_tables.front().memory_bytes() / 1e6,
+                        "class, about ", point_tables.size() * point_tables.front()->memory_bytes() / 1e6,
                         " MB. --exact_ground evaluates the model directly instead, at a cost in time.");
             if (any_plate)
             {
@@ -3279,7 +3357,13 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
             }
             for (std::size_t band = 0; band < bound_gains.size(); band++)
                 bound_gains[band] *= path_gains[band];
-            direction_bounds = database.spectral_direction_bounds(source_states, bound_gains);
+            if (options.cache)
+            {
+                std::lock_guard<std::mutex> guard(options.cache->lock);
+                direction_bounds = database.spectral_direction_bounds(source_states, bound_gains, &options.cache->bounds);
+            }
+            else
+                direction_bounds = database.spectral_direction_bounds(source_states, bound_gains);
         }
         log("Direction bounds built in ",
                 std::chrono::duration<double>(std::chrono::steady_clock::now() - bounds_start)
@@ -3366,7 +3450,15 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
     // (3,520 states, 14,641 observers): 14% faster, and identical to the bit.
     std::vector<Database::PackedSpectra> packed_spectra;
     std::vector<const Database::PackedSpectra*> packed_of_state(spectral ? nt : 0, nullptr);
-    if (spectral)
+    if (spectral && options.cache)
+    {
+        // Driven in process: each blend packed once for the whole search (RunCache).
+        for (std::size_t it = 0; it < nt; it++)
+            packed_of_state[it] = it > 0 && source_states[it].blend.indices == source_states[it - 1].blend.indices
+                    ? packed_of_state[it - 1]
+                    : options.cache->packed_spectra(database, source_states[it].blend.indices, first_band, last_band);
+    }
+    else if (spectral)
     {
         std::vector<std::array<std::size_t, condition_dims + 1>> packed_indices;
         std::size_t last = 0;
@@ -3852,7 +3944,7 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
                     : flush                                  ? ground_model
                                                              : &point_models[point_of[index]];
             const GroundTable* table_here = ground_model != nullptr && !flush && !point_tables.empty()
-                    ? &point_tables[point_of[index]]
+                    ? point_tables[point_of[index]].get()
                     : nullptr;
             const std::vector<std::complex<double>>* impedance_here = &class_impedance[class_of[index]];
             const double plate_mic_azimuth = flush && options.plate_orientation.outboard
@@ -4951,8 +5043,8 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
             std::chrono::steady_clock::now() - acoustics_start)
                                  .count();
     log("Acoustic calculations completed in ", elapsed / 1000.0, " seconds.");
-    write_levels(x_obs, y_obs, integrated_levels, job.output, options.scattered,
-            options.unit);
+    if (job.write_output)
+        write_levels(x_obs, y_obs, integrated_levels, job.output, options.scattered, options.unit);
     if (!phase_lower.empty())
     {
         log("--phase_interval: the ", options.phase_interval, " percent interval's ends to ",
@@ -7570,10 +7662,15 @@ static int run_program(int argc, char* argv[], const niceops::RunHooks* hooks)
             input_error("A run driven in process takes one -t, and no --operations.");
         assert(&databases.find(front_key)->second == &database);
         const RunTotals fresh = totals;
-        TrajectoryEvaluator evaluator(observers.size(), [&](const std::string& track, bool announce) {
+        const auto cache = std::make_shared<RunCache>();
+        TrajectoryEvaluator evaluator(observers.size(), [&](const std::string& track, const std::string* text,
+                                                               bool announce) {
             auto [job, path_options] = make_job(0);
             job.trajectory = track;
+            job.trajectory_text = text;
+            job.write_output = text == nullptr;
             path_options.announce = announce;
+            path_options.cache = cache;
             RunTotals path_totals = fresh;
             std::vector<double> levels(observers.size());
             process_trajectory(database, job, path_options, observers, observer_set.microphone_heights,

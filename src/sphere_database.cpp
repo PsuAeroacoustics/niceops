@@ -4284,7 +4284,7 @@ DirectionBounds Database::direction_bounds(const std::vector<SourceState>& state
 }
 
 DirectionBounds Database::spectral_direction_bounds(const std::vector<SourceState>& states,
-        const std::vector<double>& gains) const
+        const std::vector<double>& gains, DirectionBoundsCache* cache) const
 {
     // What is being bounded: eval_spectrum's per-band level S_b, less
     // spreading and absorption, summed as L = 10 log10 sum_b g_b 10^(S_b/10).
@@ -4327,18 +4327,28 @@ DirectionBounds Database::spectral_direction_bounds(const std::vector<SourceStat
 
     const std::size_t n_thetas = thetas.size();
     const std::size_t n_cells = phis.size() * n_thetas;
-    std::vector<std::array<int, 2>> home(n_cells);
-    for (std::size_t m = 0; m < phis.size(); m++)
-        for (std::size_t n = 0; n < n_thetas; n++)
-            home[m * n_thetas + n] = home_bins(m, n);
-
-    // Weighted level of each stored spectrum, and whether it has an empty band
-    // the metric reads.  Per condition, not per group: groups share conditions,
-    // and only the conditions some group uses are ever computed.
+    DirectionBoundsCache local;
+    DirectionBoundsCache& kept = cache != nullptr ? *cache : local;
+    if (kept.gains != gains || kept.home.size() != n_cells)
+    {
+        kept = DirectionBoundsCache {};
+        kept.gains = gains;
+        kept.home.resize(n_cells);
+        for (std::size_t m = 0; m < phis.size(); m++)
+            for (std::size_t n = 0; n < n_thetas; n++)
+                kept.home[m * n_thetas + n] = home_bins(m, n);
+        // Weighted level of each stored spectrum, and whether it has an empty band
+        // the metric reads.  Per condition, not per group: groups share conditions,
+        // and only the conditions some group uses are ever computed.
+        kept.spectrum_level.assign(n_cells * n_conditions, 0.0);
+        kept.spectrum_has_empty.assign(n_cells * n_conditions, 0);
+        kept.condition_done.assign(n_conditions, 0);
+    }
+    const std::vector<std::array<int, 2>>& home = kept.home;
+    std::vector<double>& spectrum_level = kept.spectrum_level;
+    std::vector<char>& spectrum_has_empty = kept.spectrum_has_empty;
+    std::vector<char>& condition_done = kept.condition_done;
     constexpr double ln10_over_10 = 0.23025850929940456840;
-    std::vector<double> spectrum_level(n_cells * n_conditions, 0.0);
-    std::vector<char> spectrum_has_empty(n_cells * n_conditions, 0);
-    std::vector<char> condition_done(n_conditions, 0);
     auto prepare_condition = [&](std::size_t k) {
         if (condition_done[k])
             return;
@@ -4371,6 +4381,13 @@ DirectionBounds Database::spectral_direction_bounds(const std::vector<SourceStat
 
     for (std::size_t b = 0; b < blends.size(); b++)
     {
+        const std::vector<std::size_t> key(blends[b].begin(), blends[b].end());
+        const auto known = kept.rows.find(key);
+        if (known != kept.rows.end())
+        {
+            std::copy(known->second.begin(), known->second.end(), bounds.numerators_.begin() + b * bins);
+            continue;
+        }
         for (const std::size_t k : blends[b])
             prepare_condition(k);
         std::fill(band_max.begin(), band_max.end(), lowest);
@@ -4432,14 +4449,14 @@ DirectionBounds Database::spectral_direction_bounds(const std::vector<SourceStat
                 row[t * DirectionBounds::azimuth_bins + a] = bound;
             }
         }
+        // The energy form, as direction_bounds().  The factor covers the rounding
+        // between this log-sum-exp and weighted_level's: the bound can be exact
+        // (a cell center, all weight on one condition), and a state then evaluates
+        // to it within an ulp or two.
+        for (int i = 0; i < bins; i++)
+            row[i] = std::pow(10.0, 0.1 * row[i]) * sphere_radius_ * sphere_radius_ * (1.0 + 1e-9);
+        kept.rows.emplace(key, std::vector<double>(row, row + bins));
     }
-
-    // The energy form, as direction_bounds().  The factor covers the rounding
-    // between this log-sum-exp and weighted_level's: the bound can be exact
-    // (a cell center, all weight on one condition), and a state then evaluates
-    // to it within an ulp or two.
-    for (double& value : bounds.numerators_)
-        value = std::pow(10.0, 0.1 * value) * sphere_radius_ * sphere_radius_ * (1.0 + 1e-9);
     bounds.usable_ = true;
     return bounds;
 }

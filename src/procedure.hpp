@@ -16,6 +16,7 @@
 #include <limits>
 #include <string>
 #include <vector>
+#include <nlohmann/json_fwd.hpp>
 
 #include "geodetic.hpp"
 #include "util/constants.hpp"
@@ -86,6 +87,9 @@ struct ProcedureState
 // is refused, as on niceops's command line.  Throws input_error naming the
 // problem.
 Procedure read_procedure(const std::string& path);
+// The same from a document already parsed, `path` naming it in messages (a tool that writes
+// procedures flies them without a file).
+Procedure read_procedure(const nlohmann::json& doc, const std::string& path);
 
 // Flies the procedure, returning a state every `step` seconds.  Throws
 // input_error for a segment that cannot be flown (a hover not at rest, a turn
@@ -96,6 +100,8 @@ std::vector<ProcedureState> fly(const Procedure& procedure);
 // Writes the WGS84 track niceops reads: time, lat, lon, alt, vE, vN, vUp,
 // heading, lengths in `unit`.
 void write_procedure_track(const std::string& path, const std::vector<ProcedureState>& states, LengthUnit unit);
+// The text write_procedure_track writes.
+std::string procedure_track_text(const std::vector<ProcedureState>& states, LengthUnit unit);
 
 // Reads such a track back (time, lat, lon, alt_ft or alt_m, vE, vN, vUp, velocities in the altitude's
 // unit per second), for checking a measured flight as a flown one.  Throws input_error naming the problem.

@@ -241,6 +241,7 @@ CTests are defined in `CMakeLists.txt`.
 
 | Test | Where | Mutant it kills |
 | --- | --- | --- |
+| `a run driven in process keeps what its trajectories share, to the bit` | `test_run_library.cpp` | a kept ground table not grown for a farther track; a reused direction-bound row 30 dB low |
 | `an exported sphere reloads as the sphere it was, cell for cell` | `test_sphere_database.cpp` | dBA and EAA swapped in the export; the load-factor correction dropped |
 | `an AAM export lays out its axes and amplitudes as the format says` | `test_sphere_database.cpp` | the AAM export's readback (written with the test above) |
 | `a dBA cell far from the rest of its sphere is reported, and dropped when asked` | `test_sphere_database.cpp` | `--mask_suspect_cells` leaving `sphere_max_` at the masked spike (its `cull_range` check) |

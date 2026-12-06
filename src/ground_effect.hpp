@@ -272,6 +272,12 @@ public:
     {
         return last_band_;
     }
+    // The farthest node, m: a table built to a larger r_max holds the same values at every node of
+    // one built to a smaller (the nodes are fixed by r_min and the spacing), so it serves it exactly.
+    double reach() const
+    {
+        return std::exp(log_r_min_ + (n_r_ - 1) * log_r_step_);
+    }
     // What the values hold, bytes.
     std::size_t memory_bytes() const
     {

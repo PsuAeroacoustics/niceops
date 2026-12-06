@@ -111,3 +111,84 @@ TEST_CASE("a run driven in process takes one -t", "[run_library]")
     // The same run without the hook is a plain two-trajectory run.
     REQUIRE(run_with(args, nullptr) == 0);
 }
+
+TEST_CASE("a run driven in process keeps what its trajectories share, to the bit", "[run_library]")
+{
+    // The spectral path with the ground effect: the ground tables, the packed spectra and the peak
+    // search's bounds are kept between trajectories (RunCache).  Each trajectory scored after the
+    // other, from its file or its text, is the trajectory scored first, bit for bit, and the first
+    // is a plain run's.  Windowed (the bounds kept) and marched (--lamax_file: every state, so the
+    // far ones read the ground table a short track built, and it must have grown).
+    for (const bool marched : {false, true})
+    {
+        std::vector<std::string> spectral = {"-d", "databases/S-76D_fixed_load_factor.nod", "-v",
+                "databases/S-76D.json", "--humidity", "73", "-b", "arrays/coyle_approach.csv", "-L", "warn"};
+        const std::string tag = marched ? "marched" : "windowed";
+        const std::vector<std::string> tracks = {"tracks/S-76D/197421AC.csv", "tracks/S-76D/197401AC.csv"};
+        std::vector<std::vector<double>> plain;
+        for (std::size_t k = 0; k < tracks.size(); k++)
+        {
+            auto args = spectral;
+            const std::string out = "integrated/run_library_kept_" + tag + std::to_string(k) + ".csv";
+            for (const std::string& a : {std::string("-t"), tracks[k], std::string("-o"), out})
+                args.push_back(a);
+            if (marched)
+                args.insert(args.end(), {"--lamax_file", "integrated/run_library_kept_plain_lamax" + std::to_string(k) + ".csv"});
+            REQUIRE(run_with(args, nullptr) == 0);
+            plain.push_back(last_column(out));
+        }
+
+        auto driven = spectral;
+        for (const std::string& a : {std::string("-t"), tracks[0], std::string("-o"),
+                     "integrated/run_library_kept_driven_" + tag + ".csv"})
+            driven.push_back(a);
+        if (marched)
+            driven.insert(driven.end(), {"--lamax_file", "integrated/run_library_kept_driven_lamax.csv"});
+        // Each track scored first in a run of its own: what it builds for itself, which the plain
+        // run's file holds to its rounding.
+        std::vector<std::vector<double>> fresh;
+        for (std::size_t k = 0; k < tracks.size(); k++)
+        {
+            RunHooks once;
+            once.drive = [&](TrajectoryEvaluator& evaluator) {
+                fresh.push_back(evaluator.evaluate(tracks[k]).sel);
+                return 0;
+            };
+            REQUIRE(run_with(driven, &once) == 0);
+        }
+        std::vector<std::vector<TrajectoryLevels>> scored(tracks.size());
+        RunHooks hooks;
+        hooks.drive = [&](TrajectoryEvaluator& evaluator) {
+            // First the track's last 40 rows, nearer the array, so the ground table is built short
+            // and must grow for the whole tracks.
+            std::istringstream whole(slurp(tracks[0]));
+            std::vector<std::string> lines;
+            for (std::string line; std::getline(whole, line);)
+                lines.push_back(line);
+            REQUIRE(lines.size() > 100);
+            std::string tail = lines.front() + "\n";
+            for (std::size_t i = lines.size() - 40; i < lines.size(); i++)
+                tail += lines[i] + "\n";
+            evaluator.evaluate_text("integrated/run_library_kept_tail.csv", tail);
+            for (int round = 0; round < 2; round++)
+                for (std::size_t k = 0; k < tracks.size(); k++)
+                {
+                    scored[k].push_back(evaluator.evaluate(tracks[k]));
+                    scored[k].push_back(evaluator.evaluate_text(tracks[k], slurp(tracks[k])));
+                }
+            return 0;
+        };
+        REQUIRE(run_with(driven, &hooks) == 0);
+        for (std::size_t k = 0; k < tracks.size(); k++)
+        {
+            REQUIRE(scored[k].size() == 4);
+            const auto& first = fresh[k];
+            REQUIRE(first.size() == plain[k].size());
+            for (std::size_t i = 0; i < first.size(); i++)
+                REQUIRE(std::fabs(first[i] - plain[k][i]) <= 1e-9 * std::fabs(plain[k][i]) + 1e-9);
+            for (const auto& s : scored[k])
+                REQUIRE(s.sel == first);
+        }
+        REQUIRE(fresh[0] != fresh[1]);
+    }
+}

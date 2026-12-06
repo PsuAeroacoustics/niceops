@@ -279,8 +279,10 @@ public:
             const GeodeticInput& geodetic = {}, LengthUnit unit = feet);
     // The same with the vehicle already read (database_vehicle, a database's
     // own).
+    // `contents`, where given, is the file's text, read in its place (a tool scoring tracks it
+    // writes); `filename` then only names it, and its extension still picks the format.
     Trajectory(const std::string& filename, const dimensional_data& vehicle_data,
-            const GeodeticInput& geodetic = {}, LengthUnit unit = feet);
+            const GeodeticInput& geodetic = {}, LengthUnit unit = feet, const std::string* contents = nullptr);
 
     // The frame a geodetic file was projected through, or nullopt when the
     // trajectory was already Cartesian.  Lets a run adopt the frame its first
