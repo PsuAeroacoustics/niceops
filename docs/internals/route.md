@@ -84,9 +84,9 @@ ranking are in [THEORY §12.2](../THEORY.md#122-margins-for-a-route-search).
 ## Optimizers
 
 `src/route_search.{hpp,cpp}`: every method behind `RouteOptimizer` (ask, tell, converged), driven by
-the tool to `evaluations`, restarting where it converges. CMA-ES stays the default, and its path is
-byte for byte the one before the interface (each restart runs `generations` or until its step falls
-under 1e-3). `history.csv` gives each run's anytime curve.
+the tool to `evaluations`, restarting where it converges. MADS is the default, on the benchmark below
+(the user's choice); CMA-ES's path is byte for byte the one before the interface (each restart runs
+`generations` or until its step falls under 1e-3). `history.csv` gives each run's anytime curve.
 
 Benchmark on KJPX brief 1 (S-76D, 1,060 Census blocks, 11 coordinates), five seeds per method, one run
 at a time at 8 threads. "Gap" is the final best's energy mean above the quietest feasible route any
@@ -94,10 +94,10 @@ run found (61.70 dB, -3.14 dB from the Volpe-style baseline):
 
 | Method | Budget | Median gap | Range of gaps | Runs within 0.25 dB | Wall time | Feasible share |
 | --- | --- | --- | --- | --- | --- | --- |
-| CMA-ES (default) | 1,920 | 0.57 dB | 0.39-0.60 | 0 of 5 | 256 s | 0.56 |
+| CMA-ES (the default before MADS) | 1,920 | 0.57 dB | 0.39-0.60 | 0 of 5 | 256 s | 0.56 |
 | CMA-ES, clipped point told, no penalty | 1,920 | 0.46 dB | 0.30-0.60 | 0 of 5 | 262 s | 0.56 |
 | CMA-ES on 80 %, then MADS (`cmaes_mads`) | 1,920 | 0.39 dB | 0.00-0.52 | 1 of 5 | 250 s | 0.52 |
-| MADS | 1,920 | 0.24 dB | 0.01-0.59 | 3 of 5 (median 112 s) | 251 s | 0.51 |
+| MADS (default) | 1,920 | 0.24 dB | 0.01-0.59 | 3 of 5 (median 112 s) | 251 s | 0.51 |
 | Differential evolution | 1,920 | 0.57 dB | 0.55-0.94 | 0 of 5 | 206 s | 0.42 |
 | Bayesian optimization | 800 | 0.78 dB | 0.39-2.20 | 0 of 5 | 60 s | 0.08 |
 | Random | 1,920 | 1.76 dB | 1.48-1.91 | 0 of 5 | 65 s | 0.07 |

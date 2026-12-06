@@ -2,8 +2,8 @@
 
 // The route search's optimizers (niceops_route; route.hpp): each proposes points of the unit cube and
 // is told how each fared, through one interface, so the tool drives any of them to the same budget of
-// evaluations.  CMA-ES is the default (RouteCmaes, route.hpp); the others are there to be compared
-// with it (docs/internals/route.md, "Optimizers"):
+// evaluations.  MADS is the default; CMA-ES (RouteCmaes, route.hpp) and the others are there to be
+// compared with it (docs/internals/route.md, "Optimizers"):
 //
 //   random  uniform points: the floor any method must beat;
 //   de      differential evolution, DE/rand/1/bin with a dithered F (Storn and Price 1997);

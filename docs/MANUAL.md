@@ -2061,7 +2061,7 @@ procedure; files are found beside the problem file):
 | `metric` | `kind`: `energy_mean` (the weighted energy mean, people-weighted for a population), `above` (the weight at or above `threshold_db`), `max` (the loudest point) or `energy_sum`; `level`: `sel` (default) or `lamax` |
 | `observers` | the points: a CSV with a header naming `name`, `lat`, `lon` and `weight` (or `population`) |
 | `baseline` | a procedure to compare against (optional): scored and reported, and the reference for `max_added_time` |
-| `search` | `method` (`cmaes`, the default; `mads`, `cmaes_mads`, `de`, `bo` or `random`), `evaluations` (the budget; default restarts x generations x population, 1,920), `seed`, `population` (per generation, default 16), `generations` (per restart, CMA-ES, default 40), `restarts` (default 3), `finalists` (default 4), `separation` (default 500 m); and the stages below: `workers`, `cluster_points`, `polish` (default 100), `sensitivity` (default 100), `pareto_added_time` (for example `pareto_added_time_s`, a list), `enumerate_fixes` (default true), `sequence_evaluations` (default 200) |
+| `search` | `method` (`mads`, the default; `cmaes`, `cmaes_mads`, `de`, `bo` or `random`), `evaluations` (the budget; default restarts x generations x population, 1,920), `seed`, `population` (per generation, default 16), `generations` (per restart, CMA-ES; with `restarts` and `population` it sets the default budget, default 40), `restarts` (default 3), `finalists` (default 4), `separation` (default 500 m); and the stages below: `workers`, `cluster_points`, `polish` (default 100), `sensitivity` (default 100), `pareto_added_time` (for example `pareto_added_time_s`, a list), `enumerate_fixes` (default true), `sequence_evaluations` (default 200) |
 | `weather` | `days`, each `name`, `weight` and `niceops` (a list of niceops options for that day, such as `--wind` and `--temperature`), and `robust`: `mean` (default) or `worst` |
 
 **Constraints.** A candidate is kept only if all of these hold:
@@ -2077,12 +2077,13 @@ each fix, the steady vortex ring state on each leg and on the final approach (ca
 path angle and descent rate limits, and the braking fitting the final approach. The search ranks the
 infeasible ones by how far they miss, so it is drawn toward the feasible region.
 
-**The search** is an evolution strategy (CMA-ES) by default, restarted from each side of the straight
-line, all candidates scored in one niceops setup, until `evaluations` are spent. The other methods
-take the same budget:
-- `mads`, a direct search that polls around the best route so far. It settles routes that press
-  against a range's end or a limit more closely than CMA-ES, and found the quietest routes on the
-  study it was compared on, but varied more between seeds.
+**The search** is a mesh adaptive direct search (MADS) by default: it polls around the best route so
+far, restarted from each side of the straight line where it converges, until `evaluations` are spent.
+It settles routes that press against a range's end or a limit closely, and found the quietest routes
+on the study the methods were compared on, though it varies between seeds. The other methods take the
+same budget:
+- `cmaes`, an evolution strategy (CMA-ES): steadier between seeds, but it stops short of the range
+  ends and limits the best routes lie on.
 - `cmaes_mads`, CMA-ES on most of the budget and MADS polishing its best route with the rest:
   better than CMA-ES alone, not better than MADS.
 - `de`, differential evolution: robust, slower to close in.

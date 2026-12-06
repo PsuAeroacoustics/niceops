@@ -3417,12 +3417,12 @@ the weight at or above a threshold $T$, searched as $\sum w_k / (1 + e^{-(L_k - 
 loudest point, searched as $L_{top} + \ln \sum e^{(L_k - L_{top})/1\,dB}$. The smooth forms are what
 the search ranks by; the report gives the exact ones.
 
-**The search** is CMA-ES [90] on the unit cube of the route's coordinates, each candidate clipped to
-the cube and its key raised by $10^2$ (feasible) or $10^3$ (infeasible) times the squared distance
-clipped, restarted from starting points on either side of the straight line.
+**The search** is mesh adaptive direct search by default (below), on the unit cube of the route's
+coordinates, restarted where it converges from starting points on either side of the straight line.
+The methods take the same budget of evaluations and the same keys:
 
-The other methods take the same budget of evaluations and the same keys, and restart where they
-converge:
+- **CMA-ES** [90]: each candidate clipped to the cube and its key raised by $10^2$ (feasible) or
+  $10^3$ (infeasible) times the squared distance clipped.
 
 - **Differential evolution** [91] (DE/rand/1/bin): each target $x_i$ of a population of
   $\max(\lambda, 3n)$ is challenged by the trial that takes $v = x_{r_1} + F (x_{r_2} - x_{r_3})$ in

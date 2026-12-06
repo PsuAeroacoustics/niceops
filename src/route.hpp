@@ -77,14 +77,14 @@ struct RouteSearch
 {
     enum class Method
     {
-        cmaes,  // the default
+        cmaes,
         random,
         de,
         mads,
         bo,
         cmaes_mads, // CMA-ES, then MADS from its best
     };
-    Method method = Method::cmaes; // route_search.hpp
+    Method method = Method::mads; // the default (route_search.hpp)
     std::uint32_t seed = 1;
     std::size_t population = 16;   // candidates per generation
     std::size_t generations = 40;  // per restart (CMA-ES)

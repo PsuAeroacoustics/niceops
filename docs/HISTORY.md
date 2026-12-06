@@ -4,6 +4,14 @@ How NICEOPS got to its current form, and why old results differ from new ones. F
 tool does now, see the [README](../README.md) and the [manual](MANUAL.md); for how accurate it
 is, see [FIDELITY](FIDELITY.md).
 
+## The route search's default method is MADS (December 2026)
+
+`niceops_route` searched with CMA-ES unless `search.method` said otherwise; it now searches with mesh
+adaptive direct search. Over five seeds on KJPX brief 1 the median best route came 0.24 dB above the
+quietest found, against 0.57 dB for CMA-ES, because MADS evaluates routes on the range ends and limits
+the best routes lie on ([internals](internals/route.md#optimizers)). A problem with no `method` now
+finds different routes; `"method": "cmaes"` gives the old search.
+
 ## Tones between grid nodes from rotating modes (November 2026)
 
 A format 2 database's tones were read between the grid's nodes by bilinear interpolation, the level in dB and the phase

@@ -395,7 +395,7 @@ TEST_CASE("a route problem names its search method and its budget", "[route]")
     CHECK(p.search.method == RouteSearch::Method::mads);
     CHECK(p.search.evaluations == 500);
     CHECK(read_route_problem(write_problem("route_method_default.json", base + R"("search": {}})")).search.method
-            == RouteSearch::Method::cmaes);
+            == RouteSearch::Method::mads);
     CHECK_THROWS_WITH(read_route_problem(write_problem("route_method_bad.json", base + R"("search": {"method": "astar"}})")),
             Catch::Matchers::ContainsSubstring("method must be one of"));
 }
