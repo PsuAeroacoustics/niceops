@@ -266,7 +266,7 @@ async function drawRoutes(id) {
         .addTo(OVER.routes);
     }
     const all = OVER.routes.getLayers();
-    if (all.length) map.fitBounds(L.featureGroup(all).getBounds().pad(0.1));
+    if (all.length) { map.fitBounds(L.featureGroup(all).getBounds().pad(0.1)); mapMessage(""); }
     addMsg("note", `Route search ${esc(id)}: ${r.finalists.length} finalists on the map (layer "${OVER_NAMES.routes}").`);
   } catch (e) { addMsg("error", `Could not draw the route search: ${esc(e.message)}`); }
 }
@@ -286,12 +286,14 @@ async function render() {
   mapMessage("");
   if (!v.a || (v.mode === "compare" && !v.b)) {
     drawPlaces(null);
-    mapMessage(state.runs.length ? (v.mode === "compare" ? "Choose two runs to compare." : "Choose a run to show its noise footprint.")
-                                 : "Ask the assistant for an analysis; its noise footprints appear here.");
+    if (!OVER.routes.getLayers().length)  // a route search's finalists are on the map: no hint over them
+      mapMessage(state.runs.length ? (v.mode === "compare" ? "Choose two runs to compare." : "Choose a run to show its noise footprint.")
+                                   : "Ask the assistant for an analysis; its noise footprints appear here.");
     $("#results-title").textContent = "Results";
     $("#results-body").innerHTML = `<p class="hint">Results appear here when a run is shown.</p>`;
     drawProfile([]);
-    if (state.scenarioPlaces && state.scenarioPlaces.features.length) map.fitBounds(L.geoJSON(state.scenarioPlaces).getBounds().pad(0.15));
+    if (state.scenarioPlaces && state.scenarioPlaces.features.length && !OVER.routes.getLayers().length)
+      map.fitBounds(L.geoJSON(state.scenarioPlaces).getBounds().pad(0.15));
     return;
   }
   if (v.mode === "single") await renderSingle(v.a, seq); else await renderCompare(v.b, v.a, seq);
