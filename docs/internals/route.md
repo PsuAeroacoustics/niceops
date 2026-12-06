@@ -199,6 +199,7 @@ in `history.csv` under its `phase`, and `best_objective` follows the search stag
 | The same search, CMA-ES seed 1, 1 / 2 / 4 / 8 workers dividing 8 threads (no polish or sensitivity) | 247 / 160 / 128 / 125 s, identical routes |
 | One evaluation at -j1 / 2 / 4 / 8 | 0.91 / 0.46 / 0.37 / 0.31 s |
 | KJPX brief 1, MADS, 480 evaluations, 4 workers, 200 clusters, no polish or sensitivity, before / with the kept ground tables and spectra / and bounds / and tracks as text (outputs byte-identical) | 35.3 / 19.1 / 15.3 / 14.1 s; the acoustics are then about 70 % of the busy time. The ground table, rebuilt for every candidate, had been a third |
+| KJPX brief 1 over three weather days, MADS, three seeds of 960, 200 clusters: straight / straight with `late_descent` / curved final right with `late_descent` (scenario `route/study/summary.md`) | 62.39 / 62.41 / 61.70 dB against the baseline's 65.15, +90 / +68 / +82 s; the seeds' best at the clusters spread 0.74 / 0.82 / 1.21 dB; 31 / 27 / 18 min |
 | The allowed-fix brief at 90 s added time (sequences, polishes, sensitivity, front), whole run: before / with the kept tables, spectra, bounds and text tracks / and pooled polishes | 60.6 / 20.7 / 17.8 s, results unchanged |
 | The same search, 4 workers, `cluster_points` 100 / 200 / 400 (1,060 points) | 66 / 74 / 85 s; best route 62.17 / 62.21 / 62.39 dB against 62.27 unclustered; cluster check rank correlation 0.981 / 0.997 / 1.000, bias +0.77 / +0.47 / +0.14 dB |
 
