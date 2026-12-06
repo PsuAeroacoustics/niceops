@@ -156,7 +156,10 @@ of each distinct family (finalists + 2) polished; the rescore at the points; the
 control polish and the relaxations of finalist 1 (`relaxations()`: a range end widened by a tenth of
 its span, kept positive, or a tight limit eased by one step; each problem re-encodes the route with
 `route_reencode`, final-approach coordinates first because the intercept altitude's range depends on
-them); the Pareto front and its epsilon polishes; the published routes. Each stage's evaluations are
+them); the Pareto front and its epsilon polishes; the published routes (a coordinate search on the
+publishing grid, `rounded()` with offsets in `rounded_values` order: in the brief 1 study every
+finalist 1 failed at the nearest values, on the time limit or the overspeed margin it sat on;
+once feasible, two rounds more; at most 200 candidates). Each stage's evaluations are
 in `history.csv` under its `phase`, and `best_objective` follows the search stage only.
 
 ## Curved finals and late descents

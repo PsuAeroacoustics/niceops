@@ -31,3 +31,8 @@ execute_process(COMMAND ${CMAKE_COMMAND} -E compare_files ${OUT}/refly_LAE.csv $
 if(differ)
   message(FATAL_ERROR "niceops's levels for the re-flown route are not the route tool's")
 endif()
+# Each finalist's published version reports its search on the publishing grid.
+file(READ ${OUT}/report.json report)
+if(NOT report MATCHES "\"grid_candidates\"" OR NOT report MATCHES "\"nearest_values_feasible\"")
+  message(FATAL_ERROR "the report gives no publishing-grid search")
+endif()

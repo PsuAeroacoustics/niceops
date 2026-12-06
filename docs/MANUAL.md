@@ -2122,7 +2122,11 @@ settled the answer is. The first seed's search is the one-seed search, candidate
   time, and with `pareto_added_time` a polished route for each added-time limit given.
 - **Published.** Each finalist is rounded to what a procedure would publish (altitudes to 100 ft,
   speeds to 5 kt, the path angle to 0.5°, lengths to 0.1 nm, the arc radius to 0.05 nm, decelerations
-  to 0.1 kt/s, free fixes to 0.001°), flown, checked and scored again.
+  to 0.1 kt/s, free fixes to 0.001°), flown, checked and scored again. The best routes sit on a
+  limit, so the nearest values often fail it; from there each value is stepped along that grid, one
+  step at a time and at most three from the nearest, toward feasibility and then lower noise. The
+  report says whether the nearest values held, and for a published route that still fails, its
+  tightest limits.
 
 **Weather.** With `weather.days`, each candidate is scored in each day's atmosphere (the day's
 niceops options added to the command line), and its levels combined by weight as energy (`mean`),

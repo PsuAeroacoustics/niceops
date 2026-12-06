@@ -287,9 +287,26 @@ std::size_t speed_changes(const RouteProblem& p, const RouteDesign& d)
 // The design rounded to values a procedure would publish: altitudes to 100 ft, speeds to 5 kt, the path
 // angle to 0.5 deg, the final and intercept lengths to 0.1 nm, the deceleration to 0.1 kt/s, free fixes to
 // 0.001 deg (about 100 m; allowed fixes stay where they are).
-RouteDesign rounded(const RouteProblem& p, RouteDesign d)
+// The design at publishable values: altitudes to 100 ft, speeds to 5 kt, free fixes to 0.001 deg, the
+// path angle to 0.5 deg, lengths to 0.1 nm (the arc's radius to 0.05 nm) and the deceleration to
+// 0.1 kt/s, each the nearest plus `offsets` steps (in rounded_values' order; none where empty), so a
+// search can step along the publishing grid.
+std::size_t rounded_values(const RouteDesign& d)
 {
-    const auto round_to = [](double v, double step) { return std::round(v / step) * step; };
+    std::size_t n = 0;
+    for (const auto& f : d.fixes)
+        n += f.name.empty() ? 4 : 2;
+    return n + 6 + (d.arc_radius > 0.0 ? 1 : 0) + 1;
+}
+
+RouteDesign rounded(const RouteProblem& p, RouteDesign d, const std::vector<int>& offsets = {})
+{
+    std::size_t at = 0;
+    const auto round_to = [&](double v, double step) {
+        const int k = at < offsets.size() ? offsets[at] : 0;
+        at++;
+        return (std::round(v / step) + k) * step;
+    };
     const LocalFrame frame(p.start);
     for (auto& f : d.fixes)
     {
@@ -812,19 +829,17 @@ int main(int argc, char* argv[])
                 assess(c, p, moved, worker);
                 return c;
             };
-            // A batch, side by side, returned in the batch's order, each candidate under its own problem.
-            const auto evaluate_each = [&](const std::vector<std::vector<double>>& xs,
-                                               const std::vector<const RouteProblem*>& ps) {
-                std::vector<Candidate> batch(xs.size());
+            // fn(i, worker) for i in [0, count), side by side on the workers; the first exception is rethrown.
+            const auto side_by_side = [&](std::size_t count, const std::function<void(std::size_t, std::size_t)>& fn) {
                 std::atomic<std::size_t> next {0};
                 std::exception_ptr failure;
                 std::mutex failure_lock;
                 const auto work = [&](std::size_t worker) {
-                    for (std::size_t i = next++; i < xs.size(); i = next++)
+                    for (std::size_t i = next++; i < count; i = next++)
                     {
                         try
                         {
-                            batch[i] = evaluate(xs[i], *ps[i], worker);
+                            fn(i, worker);
                         }
                         catch (...)
                         {
@@ -834,7 +849,7 @@ int main(int argc, char* argv[])
                         }
                     }
                 };
-                const std::size_t used = std::min(workers, xs.size());
+                const std::size_t used = std::min(workers, count);
                 std::vector<std::thread> pool;
                 for (std::size_t w = 1; w < used; w++)
                     pool.emplace_back(work, w);
@@ -843,6 +858,12 @@ int main(int argc, char* argv[])
                     t.join();
                 if (failure)
                     std::rethrow_exception(failure);
+            };
+            // A batch, side by side, returned in the batch's order, each candidate under its own problem.
+            const auto evaluate_each = [&](const std::vector<std::vector<double>>& xs,
+                                               const std::vector<const RouteProblem*>& ps) {
+                std::vector<Candidate> batch(xs.size());
+                side_by_side(xs.size(), [&](std::size_t i, std::size_t worker) { batch[i] = evaluate(xs[i], *ps[i], worker); });
                 return batch;
             };
             const auto evaluate_all = [&](const std::vector<std::vector<double>>& xs, const RouteProblem& p) {
@@ -1391,15 +1412,67 @@ int main(int argc, char* argv[])
                         e["change_from_baseline_db"] = l.by_day_score[d].energy_mean - baseline_levels.by_day_score[d].energy_mean;
                     by_day.push_back(e);
                 }
-                // Rounded, flown and checked again.
+                // Rounded, flown and checked again.  A route on a limit (the best usually are) often fails
+                // at the nearest values, so from there a coordinate search on the publishing grid, each
+                // value a step either way at a time (at most three from the nearest), takes the best move
+                // until none helps: the infeasible ranked by how far they miss, then the feasible by noise.
                 nlohmann::json published;
                 {
+                    const std::size_t knobs = rounded_values(c.design);
+                    const auto better = [](const Candidate& a, const Candidate& b) {
+                        return a.feasible ? !b.feasible || a.levels.score.objective < b.levels.score.objective
+                                          : !b.feasible && a.key < b.key;
+                    };
+                    std::vector<int> at(knobs, 0);
                     Candidate r;
-                    r.design = rounded(problem, c.design);
+                    r.design = rounded(problem, c.design, at);
                     assess(r, problem, 0.0, 0);
+                    const bool nearest_feasible = r.feasible;
+                    std::size_t steps = 0, tried = 1, feasible_rounds = 0;
+                    constexpr std::size_t publish_budget = 200;
+                    // Once feasible, two rounds more for the noise: the grid's steps are coarse, and the
+                    // route was polished already.
+                    while (tried < publish_budget && feasible_rounds < 2)
+                    {
+                        if (r.feasible)
+                            feasible_rounds++;
+                        std::vector<std::vector<int>> moves;
+                        for (std::size_t k = 0; k < knobs; k++)
+                            for (const int dir : {-1, 1})
+                                if (std::abs(at[k] + dir) <= 3)
+                                {
+                                    moves.push_back(at);
+                                    moves.back()[k] += dir;
+                                }
+                        if (moves.size() > publish_budget - tried)
+                            moves.resize(publish_budget - tried);
+                        std::vector<Candidate> next(moves.size());
+                        side_by_side(moves.size(), [&](std::size_t i, std::size_t worker) {
+                            next[i].design = rounded(problem, c.design, moves[i]);
+                            assess(next[i], problem, 0.0, worker);
+                        });
+                        tried += moves.size();
+                        std::size_t best = moves.size();
+                        for (std::size_t i = 0; i < moves.size(); i++)
+                            if (better(next[i], best < moves.size() ? next[best] : r))
+                                best = i;
+                        if (best == moves.size())
+                            break;
+                        r = next[best];
+                        at = moves[best];
+                        steps++;
+                    }
                     rescore(r);
                     published = {{"procedure", stem + "_published.json"}, {"feasible", r.feasible},
-                            {"design", design_json(problem, r.design)}};
+                            {"design", design_json(problem, r.design)}, {"nearest_values_feasible", nearest_feasible},
+                            {"grid_steps", steps}, {"grid_candidates", tried}};
+                    if (!r.feasible && !r.margins.empty())
+                    {
+                        auto tight = margins_json(r.margins);
+                        if (tight.size() > 3)
+                            tight.erase(tight.begin() + 3, tight.end());
+                        published["tightest"] = tight;
+                    }
                     if (r.feasible)
                     {
                         published["score"] = score_json(problem.metric, r.best_levels().score);
