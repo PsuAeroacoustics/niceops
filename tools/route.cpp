@@ -1057,8 +1057,10 @@ int main(int argc, char* argv[])
                 seeded[k].problem.search.seed = s.seed + 104729U * static_cast<std::uint32_t>(k);
                 seeded[k].optimizer = make_route_optimizer(seeded[k].problem, n, k);
             }
+            const bool by_sequence = route_searches_by_sequence(problem);
             std::size_t search_evaluated = 0;
-            while (true)
+            nlohmann::json sequences = nlohmann::json::array();
+            while (!by_sequence)
             {
                 std::vector<std::vector<double>> pooled;
                 std::vector<std::pair<std::size_t, std::size_t>> span(s.seeds, {0, 0}); // each seed's [from, to)
@@ -1117,13 +1119,186 @@ int main(int argc, char* argv[])
                     }
                 }
             }
+            // ---- search.by_sequence: a search on each fix sequence (its fixes held, what does not move
+            // its route frozen) from its own start, route_sequence_start, and each seed a search per
+            // sequence.  The budget, seeds x the search's, is shared by successive halving: each round has
+            // an equal share of it, split among the searches still on; after it the better half (by best
+            // key) goes on.  The last round has one search.
+            if (by_sequence)
+            {
+                const auto all = route_fix_sequences(problem);
+                struct Arm
+                {
+                    std::size_t q, k;
+                    RouteProblem p;
+                    std::vector<double> start;
+                    std::vector<bool> frozen;
+                    std::unique_ptr<RouteOptimizer> optimizer;
+                    std::uint32_t seed;
+                    std::size_t restart = 0, evaluated = 0, rounds = 0;
+                    Candidate best;
+                    bool have = false;
+                    std::map<std::string, std::size_t> rejected;
+                };
+                std::vector<Arm> arms;
+                std::vector<bool> possible(all.size(), false);
+                for (std::size_t q = 0; q < all.size(); q++)
+                {
+                    RouteProblem fixed = problem;
+                    fixed.fix_sequence = all[q];
+                    while (fixed.fix_sequence.size() < problem.fixes)
+                        fixed.fix_sequence.push_back(fixed.fix_sequence.back());
+                    if (!route_sequence_possible(fixed))
+                        continue;
+                    possible[q] = true;
+                    for (std::size_t k = 0; k < s.seeds; k++)
+                    {
+                        Arm a;
+                        a.q = q;
+                        a.k = k;
+                        a.p = fixed;
+                        a.start = route_sequence_start(fixed);
+                        a.frozen = route_dead_coordinates(fixed);
+                        a.seed = seeded[k].problem.search.seed + 13001U * static_cast<std::uint32_t>(q + 1);
+                        a.optimizer = make_route_search_from(n, a.start, a.seed, a.frozen);
+                        arms.push_back(std::move(a));
+                    }
+                }
+                std::vector<std::size_t> on(arms.size());
+                for (std::size_t i = 0; i < on.size(); i++)
+                    on[i] = i;
+                std::size_t rounds = 1;
+                while ((std::size_t {1} << (rounds - 1)) < arms.size())
+                    rounds++;
+                const std::size_t total = budget * s.seeds;
+                for (std::size_t r = 0; r < rounds && !on.empty(); r++)
+                {
+                    // This round's share each, on top of what the search has had.
+                    const std::size_t share = std::max<std::size_t>(total / rounds / on.size(), 1);
+                    std::vector<std::size_t> cap(arms.size(), 0);
+                    for (const auto i : on)
+                    {
+                        cap[i] = arms[i].evaluated + share;
+                        arms[i].rounds = r + 1;
+                    }
+                    while (true)
+                    {
+                        std::vector<std::vector<double>> pooled;
+                        std::vector<const RouteProblem*> problems;
+                        std::vector<std::pair<std::size_t, std::size_t>> span(arms.size(), {0, 0});
+                        for (const auto i : on)
+                        {
+                            Arm& a = arms[i];
+                            span[i] = {pooled.size(), pooled.size()};
+                            if (a.evaluated >= cap[i])
+                                continue;
+                            auto asked = a.optimizer->ask();
+                            if (a.evaluated + asked.size() > cap[i])
+                                asked.resize(cap[i] - a.evaluated);
+                            pooled.insert(pooled.end(), asked.begin(), asked.end());
+                            problems.insert(problems.end(), asked.size(), &a.p);
+                            span[i].second = pooled.size();
+                        }
+                        if (pooled.empty())
+                            break;
+                        const auto batch_all = evaluate_each(pooled, problems);
+                        search_evaluated += batch_all.size();
+                        for (const auto i : on)
+                        {
+                            Arm& a = arms[i];
+                            if (span[i].first == span[i].second)
+                                continue;
+                            const std::vector<std::vector<double>> asked(pooled.begin() + span[i].first, pooled.begin() + span[i].second);
+                            const std::vector<Candidate> batch(batch_all.begin() + span[i].first, batch_all.begin() + span[i].second);
+                            a.evaluated += batch.size();
+                            seeded[a.k].evaluated += batch.size();
+                            for (const auto& c : batch)
+                            {
+                                if (!c.feasible && !c.rejected.empty())
+                                    a.rejected[c.rejected]++;
+                                if (!a.have || c.key < a.best.key)
+                                {
+                                    a.best = c;
+                                    a.have = true;
+                                }
+                                if (c.feasible)
+                                    seeded[a.k].best = std::min(seeded[a.k].best, c.levels.score.objective);
+                            }
+                            record(batch, a.restart, "search", a.k);
+                            if (a.evaluated >= cap[i])
+                                continue; // a partial poll: not told, and the search goes on from here next round
+                            a.optimizer->tell(asked, outcomes(batch));
+                            if (a.optimizer->converged())
+                            {
+                                // Again from its best, polled wide.
+                                a.restart++;
+                                a.optimizer = make_route_search_from(n, a.have ? a.best.x : a.start,
+                                        a.seed + static_cast<std::uint32_t>(a.restart), a.frozen);
+                            }
+                        }
+                    }
+                    std::stable_sort(on.begin(), on.end(), [&](std::size_t a, std::size_t b) {
+                        const double ka = arms[a].have ? arms[a].best.key : std::numeric_limits<double>::infinity();
+                        const double kb = arms[b].have ? arms[b].best.key : std::numeric_limits<double>::infinity();
+                        return ka < kb;
+                    });
+                    std::string line;
+                    for (const auto i : on)
+                    {
+                        std::string names;
+                        for (const auto f : all[arms[i].q])
+                            names += (names.empty() ? "" : "-") + problem.allowed[f].first;
+                        line += (line.empty() ? "" : ", ") + names
+                                + (s.seeds > 1 ? "/" + std::to_string(arms[i].k + 1) : std::string())
+                                + (arms[i].have && arms[i].best.feasible ? format(" %.3f", arms[i].best.levels.score.objective, 0.0)
+                                                                         : std::string(" none"));
+                    }
+                    std::fprintf(stderr, "by sequence, round %zu of %zu, %zu each: %s; %.0f s\n", r + 1, rounds, share,
+                            line.c_str(), elapsed());
+                    on.resize((on.size() + 1) / 2);
+                }
+                for (std::size_t q = 0; q < all.size(); q++)
+                {
+                    std::string names;
+                    for (const auto i : all[q])
+                        names += (names.empty() ? "" : ", ") + problem.allowed[i].first;
+                    if (!possible[q])
+                    {
+                        const std::string why = problem.allowed[all[q].back()].first
+                                + " is never behind the final approach fix: it is the intercept, and lies too far along the final course";
+                        sequences.push_back({{"fixes", names}, {"feasible", false}, {"skipped", why}});
+                        continue;
+                    }
+                    // The sequence's best over its seeds, and how far its searches went.
+                    const Arm* b = nullptr;
+                    std::size_t used = 0, reached = 0;
+                    std::map<std::string, std::size_t> rejected;
+                    for (const auto& a : arms)
+                        if (a.q == q)
+                        {
+                            used += a.evaluated;
+                            reached = std::max(reached, a.rounds);
+                            for (const auto& [why, count] : a.rejected)
+                                rejected[why] += count;
+                            if (a.have && (b == nullptr || a.best.key < b->best.key))
+                                b = &a;
+                        }
+                    nlohmann::json e = {{"fixes", names}, {"feasible", b != nullptr && b->best.feasible},
+                            {"evaluations", used}, {"rounds", reached}};
+                    if (b != nullptr && b->best.feasible)
+                        e["objective"] = b->best.levels.score.objective;
+                    else if (b != nullptr && !b->best.margins.empty())
+                        e["tightest"] = margins_json(b->best.margins)[0];
+                    e["rejected_by"] = rejected;
+                    sequences.push_back(e);
+                }
+            }
             const double search_seconds = elapsed();
             const std::size_t restart = seeded.front().restart;
 
             // ---- With allowed fixes, every sequence of them: the free fixes held on the sequence, the
             // rest polished from the search's best (its altitudes, speeds and final approach).
-            nlohmann::json sequences = nlohmann::json::array();
-            if (!problem.allowed.empty() && s.enumerate_fixes && (!archive.empty() || have_least))
+            if (!problem.allowed.empty() && s.enumerate_fixes && !by_sequence && (!archive.empty() || have_least))
             {
                 // From the search's best feasible route, or where it found none (each sequence may hold
                 // what the search's snapping kept missing), from its least infeasible one, polled wider.
@@ -1257,13 +1432,49 @@ int main(int argc, char* argv[])
                 return taken;
             };
             std::vector<Candidate> families;
+            std::size_t field_size = 0;
             {
                 std::vector<const Candidate*> pool;
                 for (const auto& c : archive)
                     pool.push_back(&c);
                 const std::size_t count = s.polish > 0 || clustered ? s.finalists + 2 : s.finalists;
-                for (const auto* c : distinct(pool, count, false))
-                    families.push_back(*c);
+                if (!clustered)
+                    for (const auto* c : distinct(pool, count, false))
+                        families.push_back(*c);
+                else
+                {
+                    // The clusters rank with a bias of tenths of a decibel that varies across the routes
+                    // (cluster_check), enough to drop the best family before it is ever scored at the points:
+                    // a field three times as wide, and each fix sequence's best, rescored there, and the
+                    // families taken from it by those scores.
+                    std::vector<Candidate> field;
+                    for (const auto* c : distinct(pool, 3 * count, false))
+                        field.push_back(*c);
+                    std::map<std::vector<std::size_t>, const Candidate*> by_sequence;
+                    for (const auto& c : archive)
+                        if (!c.fix_sequence.empty())
+                        {
+                            auto& b = by_sequence[c.fix_sequence];
+                            if (b == nullptr || c.levels.score.objective < b->levels.score.objective)
+                                b = &c;
+                        }
+                    for (const auto& [sequence, c] : by_sequence)
+                    {
+                        bool have = false;
+                        for (const auto& f : field)
+                            have = have || f.procedure == c->procedure;
+                        if (!have)
+                            field.push_back(*c);
+                    }
+                    for (auto& c : field)
+                        rescore(c);
+                    field_size = field.size();
+                    std::vector<const Candidate*> ranked;
+                    for (const auto& c : field)
+                        ranked.push_back(&c);
+                    for (const auto* c : distinct(ranked, count, true))
+                        families.push_back(*c);
+                }
             }
             // Each polished (side by side), and rescored at the points themselves.
             if (s.polish > 0 && !families.empty())
@@ -1554,7 +1765,8 @@ int main(int argc, char* argv[])
             report["search"] = {{"method", method_name(s.method)}, {"seed", s.seed}, {"evaluations", budget},
                     {"restarts_used", restart + 1}, {"seconds", search_seconds}, {"workers", workers},
                     {"threads_per_worker", worker_threads}, {"points", search_points.size()},
-                    {"clustered", clustered}, {"polish", s.polish}, {"sensitivity", s.sensitivity}};
+                    {"clustered", clustered}, {"polish", s.polish}, {"sensitivity", s.sensitivity},
+                    {"families_rescored", field_size}, {"by_sequence", by_sequence}};
             if (s.seeds > 1)
             {
                 // Each search's best at the search's points (clusters, where given), and their spread: how

@@ -755,3 +755,77 @@ TEST_CASE("an allowed intercept caps the final lengths searched, and a fix no fi
     CHECK(route_sequence_possible(p));
     CHECK(route_final_range(p).high == p.final_length.high);
 }
+
+TEST_CASE("the deceleration searched is one whose braking fits the final", "[route]")
+{
+    auto p = read_route_problem(problem_file);
+    auto x = std::vector<double>(route_dimension(p), 0.5);
+    const std::size_t k = 4 * p.fixes;
+    x[k + 3] = 1.0; // the fastest approach
+    x[k + 5] = 0.0; // the shortest final
+    x[k + 6] = 0.0; // the gentlest braking searched
+    const auto d = decode_route(p, x);
+    const double braking = d.approach_speed * d.approach_speed * std::cos(d.approach_angle) / (2.0 * d.deceleration);
+    REQUIRE(braking <= d.final_length);
+    if (d.deceleration > p.deceleration.low)
+        CHECK(braking == Catch::Approx(d.final_length).epsilon(1e-6)); // raised to fit, exactly
+    for (const auto& m : prescreen(p, d, b407()))
+        if (m.name == "deceleration fits the final approach")
+            CHECK(m.value >= 0.0);
+    // Where the range already fits, it is the problem's.
+    const auto r = route_deceleration_range(p, 1.0, 0.0, 1e4);
+    CHECK(r.low == p.deceleration.low);
+    CHECK(r.high == p.deceleration.high);
+}
+
+TEST_CASE("a held sequence's start descends steadily and slows toward the final approach fix", "[route]")
+{
+    auto p = read_route_problem(problem_file);
+    const LocalFrame start(p.start);
+    const Vec3 pad = start.to_local(p.landing);
+    p.allowed = {{"A", start.to_geodetic(Vec3(pad.x - 6000.0, pad.y + 1200.0, 0.0))},
+            {"B", start.to_geodetic(Vec3(pad.x - 4000.0, pad.y + 300.0, 0.0))}};
+    p.fixes = 2;
+    for (const std::vector<std::size_t>& sequence : {std::vector<std::size_t> {0, 1}, std::vector<std::size_t> {1, 1}})
+    {
+        p.fix_sequence = sequence;
+        const auto x = route_sequence_start(p);
+        REQUIRE(x.size() == route_dimension(p));
+        for (const double v : x)
+            CHECK((v >= 0.0 && v <= 1.0));
+        const auto d = decode_route(p, x);
+        // Altitudes and speeds never rise along the route, from the start's to the final approach fix's.
+        std::vector<double> alt {p.start_altitude}, speed {p.start_speed};
+        for (std::size_t i = 0; i < d.fixes.size(); i++)
+            if (i == 0 || sequence[i] != sequence[i - 1]) // a repeat is flown once, at its first slot
+            {
+                alt.push_back(d.fixes[i].altitude);
+                speed.push_back(d.fixes[i].speed);
+            }
+        alt.push_back(d.intercept.altitude);
+        speed.push_back(d.intercept.speed);
+        for (std::size_t i = 1; i < alt.size(); i++)
+        {
+            INFO("sequence " << sequence[0] << sequence[1] << ", point " << i);
+            CHECK(alt[i] <= std::max(alt[i - 1], p.altitude.low) + 1e-6);
+            CHECK(speed[i] <= std::max(speed[i - 1], p.speed.low) + 1e-6);
+        }
+        CHECK(alt.back() >= d.final_fix.altitude - 1e-6);
+        CHECK(alt[1] < p.start_altitude); // a descent begun, not held to the end
+    }
+}
+
+TEST_CASE("allowed fixes are searched one sequence at a time unless the problem says not", "[route]")
+{
+    auto p = read_route_problem(problem_file);
+    CHECK_FALSE(route_searches_by_sequence(p)); // no allowed fixes
+    const LocalFrame start(p.start);
+    const Vec3 pad = start.to_local(p.landing);
+    p.allowed = {{"A", start.to_geodetic(Vec3(pad.x - 6000.0, pad.y + 1200.0, 0.0))}};
+    CHECK(route_searches_by_sequence(p));
+    p.search.by_sequence = false;
+    CHECK_FALSE(route_searches_by_sequence(p));
+    p.search.by_sequence.reset();
+    p.search.enumerate_fixes = false;
+    CHECK_FALSE(route_searches_by_sequence(p));
+}

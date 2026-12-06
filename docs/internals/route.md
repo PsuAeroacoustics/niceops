@@ -95,6 +95,10 @@ ranking are in [THEORY §12.2](../THEORY.md#122-margins-for-a-route-search).
   scores the pooled batch, and tells each its own outcomes; a seed sees nothing of the others', so
   the first is the one-seed search candidate for candidate (`route_seeds`). The history gains a
   seed column only with several.
+- **Families are picked at the points** where the search ran on clusters: the distinct candidates
+  of a field three times the families wanted, and each fix sequence's best, are rescored at all the
+  points and the families taken from those (`families_rescored` in the report). Ranked at the clusters
+  (0.4-0.9 dB off), a sequence's better route was often left out.
 - **Independent polishes run side by side** (`polish_all`): the fix sequences, the families and the
   relaxations each pool their MADS polls into one batch a round, each polish told only its own
   outcomes, so each finds what it would alone (the allowed-fix brief's finalists, front and
@@ -150,8 +154,9 @@ The data and scripts are in the MCP prototype's scenario (`mcp/scenarios/east-ha
 
 ## Stages after the search
 
-`tools/route.cpp`'s `study()` runs, in order: the search; one MADS search per allowed-fix sequence
-(lateral coordinates frozen, `make_route_polish` with a mask); the cluster check; the best candidate
+`tools/route.cpp`'s `study()` runs, in order: the search (with allowed fixes by default one per
+sequence, above); without `by_sequence`, one MADS search per allowed-fix sequence (lateral
+coordinates frozen, `make_route_polish` with a mask); the cluster check; the best candidate
 of each distinct family (finalists + 2) polished; the rescore at the points; the finalists; the
 control polish and the relaxations of finalist 1 (`relaxations()`: a range end widened by a tenth of
 its span, kept positive, or a tight limit eased by one step; each problem re-encodes the route with
@@ -178,6 +183,22 @@ in `history.csv` under its `phase`, and `best_objective` follows the search stag
   `place_intercept`): the decoded route's last fix becomes the intercept, joined by the one arc
   through it tangent at the final approach fix, so no coordinate is added. The other way, a fix
   near the final course is passed and flown back to (the 90 s brief below).
+- **Allowed fixes are searched one sequence at a time** (`by_sequence`, on by default up to
+  `route_by_sequence_most` sequences; `route_searches_by_sequence`). The snapped search spent its
+  budget on whichever sequence it fell into first, so its seeds disagreed by up to 1.3 dB, and the
+  sequence stage's polishes, ranked at the clusters, rarely displaced it. Each sequence's search
+  (`make_route_search_from`, an unstarted MADS at poll 0.25 with the dead coordinates frozen) starts
+  from `route_sequence_start`: the fixes and the intercept on one steady descent and deceleration
+  from the start to the final approach fix, in proportion to the distance flown, so it begins where
+  it can fly (the middle of the cube is often unflyable on a held sequence). Successive halving:
+  ceil(log2 m) + 1 rounds over m = sequences x seeds searches, each round an equal share of the
+  budget x seeds, kept by best key; a search that converges restarts from its best. A round's last
+  partial poll is not told to its MADS, which asks it again next round. Seeds are searches per
+  sequence, so `seeds` keeps its meaning (the report's per-seed best is over sequences).
+- **The deceleration searched is one that fits the final** (`route_deceleration_range`): below
+  v^2 cos(gamma) / 2L the braking cannot fit, so the range's low end is raised there (unless it
+  passes the high end, when the prescreen rejects the route as before). Its range depends on the
+  approach speed, path angle and final length, which `route_reencode` encodes before it.
 - **A held sequence searches only what moves its route** (`route_dead_coordinates`, frozen in every
   polish of it): the fixes' positions, a slot repeating the last fix, and with the intercept at the
   last fix that fix's own altitude and speed and the intercept distance. Before, a one-fix sequence's
@@ -209,6 +230,7 @@ in `history.csv` under its `phase`, and `best_objective` follows the search stag
 | One evaluation at -j1 / 2 / 4 / 8 | 0.91 / 0.46 / 0.37 / 0.31 s |
 | KJPX brief 1, MADS, 480 evaluations, 4 workers, 200 clusters, no polish or sensitivity, before / with the kept ground tables and spectra / and bounds / and tracks as text (outputs byte-identical) | 35.3 / 19.1 / 15.3 / 14.1 s; the acoustics are then about 70 % of the busy time. The ground table, rebuilt for every candidate, had been a third |
 | The allowed-fix brief with `fixes.intercept` `"allowed"`, seeds 1-3, before / after freezing the dead coordinates and capping the final (no published routes compared) | 90 s added: best route 62.67, 62.86, 63.06 / 62.63, 62.98, 62.80 dB; 180 s: 62.98, 62.58, 62.47 / 63.21, 62.49, 62.53 dB; run times alike. Repeated routes fell from 135 to 13 a run, but the answer moved by less than the seeds' spread: E1's sequences are not impossible once the final is short (they fail the deceleration by 1e-4), and the families are ranked at the clusters (0.4-0.9 dB off the points) |
+| The same brief, seeds 1-3, with the deceleration range raised to what fits the final (`route_deceleration_range`) and the families picked at the points from a field three times as wide plus each sequence's best / and searched by sequence (`by_sequence`) | 90 s added: best route 63.07, 62.40, 63.68 / 62.48, 62.44, 62.56 dB (published 63.05, 62.86, 63.76 / 62.72, 62.79, 62.90); 180 s: 63.32, 62.44, 62.49 / 62.49, 62.58, 62.50 dB. The first two alone move the answer by less than the seeds' spread (the deceleration's new range reshuffles the search's path); by sequence the mean is 0.2-0.6 dB quieter, the seeds agree within 0.12 dB rather than 1.3, in 1,230-1,510 evaluations rather than 2,070-2,590, in 27-29 s against 16-29 s. E1's sequences now fail on the time limit, not the deceleration. One finalist 1 (180 s, seed 2) failed to publish (intercept of the final course, -0.013); its finalist 2 published at 62.63 |
 | KJPX brief 1 over three weather days, MADS, three seeds of 960, 200 clusters: straight / straight with `late_descent` / curved final right with `late_descent` (scenario `route/study/summary.md`) | 62.39 / 62.41 / 61.70 dB against the baseline's 65.15, +90 / +68 / +82 s; the seeds' best at the clusters spread 0.74 / 0.82 / 1.21 dB; 31 / 27 / 18 min |
 | The allowed-fix brief at 90 s added time (sequences, polishes, sensitivity, front), whole run: before / with the kept tables, spectra, bounds and text tracks / and pooled polishes | 60.6 / 20.7 / 17.8 s, results unchanged |
 | The same search, 4 workers, `cluster_points` 100 / 200 / 400 (1,060 points) | 66 / 74 / 85 s; best route 62.17 / 62.21 / 62.39 dB against 62.27 unclustered; cluster check rank correlation 0.981 / 0.997 / 1.000, bias +0.77 / +0.47 / +0.14 dB |

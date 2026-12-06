@@ -234,6 +234,11 @@ public:
         : n_(n), x0_(std::move(x0)), key0_(key0), poll_(poll), started_(true), rng_(seed), frozen_(std::move(frozen))
     {
     }
+    // A search from x0, not yet evaluated, at the search's poll size.
+    MadsSearch(std::size_t n, std::vector<double> x0, std::uint32_t seed, std::vector<bool> frozen)
+        : n_(n), x0_(std::move(x0)), rng_(seed), frozen_(std::move(frozen))
+    {
+    }
     std::vector<std::vector<double>> ask() override
     {
         if (!started_)
@@ -854,6 +859,12 @@ std::unique_ptr<RouteOptimizer> niceops::make_route_polish(std::size_t n, std::v
 std::size_t niceops::route_budget(const RouteProblem& p)
 {
     return p.search.evaluations > 0 ? p.search.evaluations : p.search.restarts * p.search.generations * p.search.population;
+}
+
+std::unique_ptr<RouteOptimizer> niceops::make_route_search_from(std::size_t n, std::vector<double> x0,
+        std::uint32_t seed, std::vector<bool> frozen)
+{
+    return std::make_unique<MadsSearch>(n, std::move(x0), seed, std::move(frozen));
 }
 
 std::unique_ptr<RouteOptimizer> niceops::make_route_optimizer(const RouteProblem& problem, std::size_t n,

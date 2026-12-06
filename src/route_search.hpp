@@ -54,6 +54,11 @@ std::size_t route_budget(const RouteProblem& problem);
 // method has a start.
 std::unique_ptr<RouteOptimizer> make_route_optimizer(const RouteProblem& problem, std::size_t n, std::size_t restart);
 
+// A MADS search from x0 (not yet evaluated: its first ask is x0 alone) at the search's first poll size,
+// 0.25, coordinates `frozen` not polled: a held fix sequence's search (search.by_sequence).
+std::unique_ptr<RouteOptimizer> make_route_search_from(std::size_t n, std::vector<double> x0, std::uint32_t seed,
+        std::vector<bool> frozen);
+
 // A MADS polish from x0, already evaluated with key key0, at poll size `poll` (route_search.cpp's MADS:
 // orthogonal polls, success doubles the poll to 0.5, failure halves it, converged under 1e-3).
 // Coordinates `frozen` (where given) are not polled.

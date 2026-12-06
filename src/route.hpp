@@ -22,6 +22,7 @@
 #include <cstdint>
 #include <limits>
 #include <random>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -101,6 +102,12 @@ struct RouteSearch
     std::vector<double> pareto_added_time; // s: added-time limits for the noise-time front (needs a baseline)
     bool enumerate_fixes = true;   // with allowed fixes: every sequence of them polished in turn
     std::size_t sequence_evaluations = 200; // per sequence
+    // With allowed fixes: in place of one search over all of them (each candidate's fixes snapped to
+    // the nearest allowed), a search on each fix sequence, from its own start (route_sequence_start),
+    // the budget shared by successive halving (each round the better half goes on with twice as many
+    // evaluations each); each seed is a search per sequence.  Then no sequence stage.  Unset: on
+    // with allowed fixes, enumerate_fixes and at most route_by_sequence_most sequences.
+    std::optional<bool> by_sequence;
     std::size_t finalists = 4;
     double separation = 500.0;     // m: finalists differ by at least this (RouteDesign distance)
 };
@@ -197,6 +204,10 @@ RouteProblem read_route_problem(const std::string& path);
 // corridor of it.  Indices into problem.allowed.
 std::vector<std::vector<std::size_t>> route_fix_sequences(const RouteProblem& problem);
 
+// Whether the search is one per fix sequence (RouteSearch::by_sequence, or its default).
+constexpr std::size_t route_by_sequence_most = 32;
+bool route_searches_by_sequence(const RouteProblem& problem);
+
 // How far an allowed intercept fix must lie behind the final approach fix, along the final course, m
 // (the prescreen's margin "intercept fix behind the final approach fix").
 constexpr double route_intercept_behind = 200.0;
@@ -211,11 +222,24 @@ RouteRange route_final_range(const RouteProblem& problem);
 // a held intercept is always possible.
 bool route_sequence_possible(const RouteProblem& problem);
 
+// The deceleration's range for an approach at this speed, path angle and final length: the problem's,
+// starting no lower than the braking that fits the final (V^2 cos(gamma) / 2L, the prescreen's
+// "deceleration fits the final approach"), so the search spends nothing on brakings that overrun it.
+// Where even the range's top overruns, the whole range (the prescreen refuses it).
+RouteRange route_deceleration_range(const RouteProblem& problem, double approach_speed, double approach_angle,
+        double final_length);
+
 // The coordinates that do not move the decoded route on a held fix sequence, to be frozen: every fix's
 // position; the altitude and speed of a slot repeating the sequence's last fix (flown once); and with the
 // intercept at the last fix, that fix's own altitude and speed (the intercept's are flown) and the
 // intercept distance (the fix sets it).  All false without a held sequence.
 std::vector<bool> route_dead_coordinates(const RouteProblem& problem);
+
+// A start for a search on a held fix sequence: the middle of the ranges, with the fixes' and the
+// intercept's altitudes on one steady descent from the start's altitude to the final approach fix, and
+// their speeds easing from the start's to the approach speed, both in proportion to the distance flown
+// (each clamped to its range).  The flight's own geometry, so each sequence starts where it can fly.
+std::vector<double> route_sequence_start(const RouteProblem& problem);
 
 // The number of coordinates of x.
 std::size_t route_dimension(const RouteProblem& problem);

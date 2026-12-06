@@ -2050,7 +2050,8 @@ sequence no final allows is skipped, with the reason in the report. It needs
 `fixes.allowed` and a `count` of at least 1, cannot be combined with `curved_final`, and refuses a
 fix ahead of the final approach fix. The search spans the `ranges`: every free fix's
 altitude and speed, the intercept fix's distance, altitude and speed, and the final approach's
-speed, path angle, length and deceleration.
+speed, path angle, length and deceleration. The decelerations searched are only those that bring the
+approach speed to the hover within the final's length: a gentler one never fits, so it is not tried.
 
 **The problem file** (JSON; every length, speed and angle names its unit in its key, as in a
 procedure; files are found beside the problem file):
@@ -2068,7 +2069,7 @@ procedure; files are found beside the problem file):
 | `metric` | `kind`: `energy_mean` (the weighted energy mean, people-weighted for a population), `above` (the weight at or above `threshold_db`), `max` (the loudest point) or `energy_sum`; `level`: `sel` (default) or `lamax` |
 | `observers` | the points: a CSV with a header naming `name`, `lat`, `lon` and `weight` (or `population`) |
 | `baseline` | a procedure to compare against (optional): scored and reported, and the reference for `max_added_time` |
-| `search` | `method` (`mads`, the default; `cmaes`, `cmaes_mads`, `de`, `bo` or `random`), `evaluations` (the budget; default restarts x generations x population, 1,920, per seed), `seed`, `seeds` (independent searches, default 1, up to 16), `population` (per generation, default 16), `generations` (per restart, CMA-ES; with `restarts` and `population` it sets the default budget, default 40), `restarts` (default 3), `finalists` (default 4), `separation` (default 500 m); and the stages below: `workers`, `cluster_points`, `polish` (default 100), `sensitivity` (default 100), `pareto_added_time` (for example `pareto_added_time_s`, a list), `enumerate_fixes` (default true), `sequence_evaluations` (default 200) |
+| `search` | `method` (`mads`, the default; `cmaes`, `cmaes_mads`, `de`, `bo` or `random`), `evaluations` (the budget; default restarts x generations x population, 1,920, per seed), `seed`, `seeds` (independent searches, default 1, up to 16), `population` (per generation, default 16), `generations` (per restart, CMA-ES; with `restarts` and `population` it sets the default budget, default 40), `restarts` (default 3), `finalists` (default 4), `separation` (default 500 m); and the stages below: `workers`, `cluster_points`, `polish` (default 100), `sensitivity` (default 100), `pareto_added_time` (for example `pareto_added_time_s`, a list), `enumerate_fixes` (default true), `sequence_evaluations` (default 200), `by_sequence` (default: on with allowed fixes, up to 32 sequences) |
 | `weather` | `days`, each `name`, `weight` and `niceops` (a list of niceops options for that day, such as `--wind` and `--temperature`), and `robust`: `mean` (default) or `worst` |
 
 **Constraints.** A candidate is kept only if all of these hold:
@@ -2108,10 +2109,18 @@ settled the answer is. The first seed's search is the one-seed search, candidate
 
 **After the search**, in order:
 - **Allowed-fix sequences.** With `fixes.allowed` and `enumerate_fixes`, every ordered choice of
-  distinct allowed fixes that lies forward along the way and inside the corridor is searched in turn,
-  `sequence_evaluations` each, with the fixes held and the rest free. The search alone tends to
-  settle on one sequence; this compares them all.
-- **Families, polished.** The best candidates of distinct route families (by `separation`) are each
+  distinct allowed fixes that lies forward along the way and inside the corridor is compared. By
+  default (`by_sequence`, where there are at most 32 sequences) the search itself is one search per
+  sequence, its fixes held, each starting from a steady descent and deceleration from the start to
+  the final approach fix. The budget (times `seeds`) is shared by successive halving: every
+  sequence gets an equal first share, then the better half goes on with twice as much each round,
+  until one is left. The report gives each sequence's best and how many rounds it lasted. This
+  finds quieter routes than one search over all the fixes, and agrees much more closely between
+  seeds, for about half the evaluations of the whole study. With `by_sequence` false, one search
+  runs with each candidate's fixes snapped to the nearest allowed ones, and then every sequence is
+  polished from its best route, `sequence_evaluations` each.
+- **Families, polished.** The best candidates of distinct route families (by `separation`), chosen
+  at all the points from three times as many found at the clusters plus each fix sequence's best, are each
   polished by a direct search of `polish` evaluations, so that the finalists are compared settled
   rather than as the search left them.
 - **What the limits cost.** For the best route, each coordinate at the end of its range has that

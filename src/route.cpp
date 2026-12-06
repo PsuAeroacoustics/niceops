@@ -448,7 +448,7 @@ RouteProblem niceops::read_route_problem(const std::string& path)
         const std::string wsr = w + ", search";
         refuse_unknown(s, wsr, {"method", "seed", "seeds", "population", "generations", "restarts", "evaluations", "finalists",
                                        "workers", "cluster_points", "polish", "sensitivity", "pareto_added_time_s",
-                                       "enumerate_fixes", "sequence_evaluations"},
+                                       "enumerate_fixes", "sequence_evaluations", "by_sequence"},
                 {{"separation", &lengths}});
         p.search.workers = whole(s, wsr, "workers", 0, 1, 64);
         if (s.contains("enumerate_fixes"))
@@ -456,6 +456,14 @@ RouteProblem niceops::read_route_problem(const std::string& path)
             if (!s["enumerate_fixes"].is_boolean())
                 input_error(wsr, ": enumerate_fixes is true or false.");
             p.search.enumerate_fixes = s["enumerate_fixes"].get<bool>();
+        }
+        if (s.contains("by_sequence"))
+        {
+            if (!s["by_sequence"].is_boolean())
+                input_error(wsr, ": by_sequence is true or false.");
+            p.search.by_sequence = s["by_sequence"].get<bool>();
+            if (*p.search.by_sequence && (p.allowed.empty() || p.fixes == 0))
+                input_error(wsr, ": by_sequence searches each sequence of allowed fixes, and there are none.");
         }
         p.search.sequence_evaluations = whole(s, wsr, "sequence_evaluations", p.search.sequence_evaluations, 10, 100000);
         p.search.cluster_points = whole(s, wsr, "cluster_points", 0, 10, 1000000);
@@ -610,6 +618,67 @@ bool niceops::route_sequence_possible(const RouteProblem& p)
     return final_cap(p) >= p.final_length.low;
 }
 
+RouteRange niceops::route_deceleration_range(const RouteProblem& p, double v, double gamma, double length)
+{
+    RouteRange r = p.deceleration;
+    // A hair above, so the margin at the range's foot is not negative by a rounding.
+    const double fits = v * v * std::cos(gamma) / (2.0 * length) * (1.0 + 1e-9);
+    if (fits <= r.high)
+        r.low = std::max(r.low, fits);
+    return r;
+}
+
+std::vector<double> niceops::route_sequence_start(const RouteProblem& p)
+{
+    std::vector<double> x(route_dimension(p), 0.5);
+    const std::size_t k = 4 * p.fixes;
+    const RouteDesign d = decode_route(p, x);
+    // The points flown through and the distance to each, by chords.
+    struct Point
+    {
+        double e, n;
+    };
+    std::vector<Point> path {{0.0, 0.0}};
+    for (const auto& f : d.fixes)
+        path.push_back({f.east, f.north});
+    if (d.arc_radius > 0.0)
+        path.push_back({d.lead_in.east, d.lead_in.north});
+    path.push_back({d.intercept.east, d.intercept.north});
+    path.push_back({d.final_fix.east, d.final_fix.north});
+    std::vector<double> along {0.0};
+    for (std::size_t i = 1; i < path.size(); i++)
+        along.push_back(along.back() + std::hypot(path[i].e - path[i - 1].e, path[i].n - path[i - 1].n));
+    const double total = std::max(along.back(), 1.0);
+    const auto unit = [](const RouteRange& r, double v) {
+        return r.high > r.low ? std::clamp((v - r.low) / (r.high - r.low), 0.0, 1.0) : 0.0;
+    };
+    const auto set = [&](std::size_t alt_i, std::size_t speed_i, double s) {
+        const double share = s / total;
+        x[alt_i] = unit(route_coordinate_range(p, x, alt_i), p.start_altitude + (d.final_fix.altitude - p.start_altitude) * share);
+        x[speed_i] = unit(route_coordinate_range(p, x, speed_i), p.start_speed + (d.approach_speed - p.start_speed) * share);
+    };
+    // The fix slots in order: each flown slot at its own distance, a repeat at its fix's.
+    std::size_t point = 0;
+    for (std::size_t i = 0; i < p.fixes; i++)
+    {
+        const bool flown = p.fix_sequence.empty() || i == 0 || p.fix_sequence[i] != p.fix_sequence[i - 1];
+        if (flown && point + 1 < along.size())
+            point++;
+        set(4 * i + 2, 4 * i + 3, along[std::min(point, along.size() - 1)]);
+    }
+    // The intercept: the point before the final approach fix, or the lead-in's next.
+    set(k + 1, k + 2, along[along.size() - 2]);
+    return x;
+}
+
+bool niceops::route_searches_by_sequence(const RouteProblem& p)
+{
+    if (p.search.by_sequence)
+        return *p.search.by_sequence;
+    return !p.allowed.empty() && p.fixes > 0 && p.search.enumerate_fixes
+            && route_fix_sequences(p).size() <= route_by_sequence_most;
+}
+
 std::vector<bool> niceops::route_dead_coordinates(const RouteProblem& p)
 {
     std::vector<bool> dead(route_dimension(p), false);
@@ -739,7 +808,7 @@ RouteDesign niceops::decode_route(const RouteProblem& p, const std::vector<doubl
     d.approach_speed = p.approach_speed.at(x[k + 3]);
     d.approach_angle = p.approach_angle.at(x[k + 4]);
     d.final_length = route_final_range(p).at(x[k + 5]);
-    d.deceleration = p.deceleration.at(x[k + 6]);
+    d.deceleration = route_deceleration_range(p, d.approach_speed, d.approach_angle, d.final_length).at(x[k + 6]);
     d.final_fix.east = pad.x - ue * d.final_length;
     d.final_fix.north = pad.y - un * d.final_length;
     d.final_fix.altitude = p.landing_altitude + p.hover_height + d.final_length * std::tan(d.approach_angle);
@@ -1450,7 +1519,8 @@ RouteRange niceops::route_coordinate_range(const RouteProblem& p, const std::vec
     case 5:
         return route_final_range(p);
     case 6:
-        return p.deceleration;
+        return route_deceleration_range(p, p.approach_speed.at(x[k + 3]), p.approach_angle.at(x[k + 4]),
+                route_final_range(p).at(x[k + 5]));
     default:
         return p.final_radius;
     }

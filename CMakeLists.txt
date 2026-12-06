@@ -2716,6 +2716,11 @@ add_test(NAME route_seeds COMMAND ${CMAKE_COMMAND}
   -DROUTE=$<TARGET_FILE:niceops_route> -DOUT=${CMAKE_CURRENT_BINARY_DIR}/route_seeds
   -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_route_seeds.cmake
   WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+# search.by_sequence: each allowed-fix sequence searched, the budget shared by successive halving.
+add_test(NAME route_by_sequence COMMAND ${CMAKE_COMMAND}
+  -DROUTE=$<TARGET_FILE:niceops_route> -DOUT=${CMAKE_CURRENT_BINARY_DIR}/route_by_sequence
+  -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_route_by_sequence.cmake
+  WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 # A refusal from a candidate's run (here: the spectral path without a humidity) reaches stderr, though
 # the search quiets the log while it runs.
 add_test(NAME route_reports_a_run_refusal COMMAND niceops_route tests/data/route_problem.json
