@@ -4,6 +4,20 @@ How NICEOPS got to its current form, and why old results differ from new ones. F
 tool does now, see the [README](../README.md) and the [manual](MANUAL.md); for how accurate it
 is, see [FIDELITY](FIDELITY.md).
 
+## Allowed fixes searched by sequence; late descent left off the final (December 2026)
+
+With allowed fixes, `niceops_route` searched once over all of them, each candidate's fixes snapped to
+the nearest allowed ones, and then polished every sequence; it now searches each sequence from its own
+start and shares the budget by successive halving (`search.by_sequence`), which on the allowed-fix KJPX
+brief found routes 0.2-0.6 dB quieter, with the seeds agreeing within 0.12 dB rather than 1.3
+([internals](internals/route.md#measured)). `"by_sequence": false` gives the old search.
+
+`late_descent` also held altitude on the final's guided leg, from the final approach fix to the start
+of braking, so a final shallower than 0.9 of the path-angle limit flew level and then dived; after a
+curved final the braking leg's descent was reckoned from the intercept fix. The final now keeps its own
+angle. The brief 1 study's routes fly as before: on each, the run the late descent allowed the final's
+leg was longer than the leg, so it held nothing.
+
 ## The route search's default method is MADS (December 2026)
 
 `niceops_route` searched with CMA-ES unless `search.method` said otherwise; it now searches with mesh

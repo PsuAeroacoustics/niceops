@@ -611,6 +611,24 @@ TEST_CASE("a curved final flies its arc onto the final course, and late descents
         }
     }
     CHECK(held > 10);
+    // The final keeps its own path angle: no leg from the final approach fix on holds altitude, with a
+    // straight final or after a curved one (whose arc ends at the final approach fix), even where the
+    // final is shallower than the late descent's angle.
+    for (const int turn : {0, 1})
+    {
+        auto q = p;
+        q.final_turn = turn;
+        auto x = std::vector<double>(route_dimension(q), 0.5);
+        x[4 * q.fixes + 4] = 0.0; // the shallowest final
+        const auto dq = decode_route(q, x);
+        REQUIRE(dq.approach_angle < 0.9 * q.max_path_angle);
+        const auto pq = route_procedure(q, dq);
+        for (std::size_t i = pq.final_segment; i < pq.json["segments"].size(); i++)
+        {
+            INFO("turn " << turn << ", segment " << i);
+            CHECK_FALSE(pq.json["segments"][i].contains("descend_within_m"));
+        }
+    }
     // A curved final's radius is read only with a curved final.
     const auto bad = write_problem("route_bad_radius.json", R"({"start": {"lat": 40, "lon": -75.1, "alt_ft": 2500,
         "speed_kt": 110, "course_deg": 90}, "landing": {"lat": 40, "lon": -75, "alt_ft": 0, "course_deg": 90},

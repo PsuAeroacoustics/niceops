@@ -891,11 +891,13 @@ RouteProcedure niceops::route_procedure(const RouteProblem& p, const RouteDesign
     auto& segs = j["segments"] = nlohmann::json::array();
     // Each leg changes to its speed on the way, guided (a speed segment would fly straight on).
     double altitude = p.start_altitude, flown_speed = p.start_speed;
-    const auto fix_to = [&](const char* type, const RouteDesign::Fix& f, double speed) {
+    // Late descent holds each leg's altitude until it can descend at the limits' angle; never on the
+    // final, which keeps its own path angle.
+    const auto fix_to = [&](const char* type, const RouteDesign::Fix& f, double speed, bool late = true) {
         const Geodetic g = frame.to_geodetic(Vec3(f.east, f.north, 0.0));
         segs.push_back({{"type", type}, {"lat", g.latitude}, {"lon", g.longitude}, {"alt_m", f.altitude},
                 {"bank_deg", p.bank * rad_to_deg}, {"to_speed_mps", speed}});
-        if (p.late_descent && f.altitude < altitude - 1.0)
+        if (late && p.late_descent && f.altitude < altitude - 1.0)
         {
             double angle = 5.0 * deg_to_rad;
             if (!std::isnan(p.max_path_angle) || !std::isnan(p.max_descent_rate))
@@ -926,6 +928,8 @@ RouteProcedure niceops::route_procedure(const RouteProblem& p, const RouteDesign
         segs.push_back({{"type", "arc_to"}, {"lat", g.latitude}, {"lon", g.longitude}, {"center_lat", c.latitude},
                 {"center_lon", c.longitude}, {"turn", d.arc_right ? "right" : "left"}, {"alt_m", d.final_fix.altitude},
                 {"bank_deg", p.bank * rad_to_deg}, {"to_speed_mps", d.approach_speed}});
+        altitude = d.final_fix.altitude; // the arc ends at the final approach fix
+        flown_speed = d.approach_speed;
     }
     else
     {
@@ -945,7 +949,7 @@ RouteProcedure niceops::route_procedure(const RouteProblem& p, const RouteDesign
         brake.east = d.landing_east - std::sin(p.final_course) * braking;
         brake.north = d.landing_north - std::cos(p.final_course) * braking;
         brake.altitude = p.landing_altitude + p.hover_height + braking * std::tan(d.approach_angle);
-        fix_to("track_to", brake, d.approach_speed);
+        fix_to("track_to", brake, d.approach_speed, false);
     }
     segs.push_back({{"type", "speed"}, {"to_speed_mps", 0.0}, {"rate_mps2", d.deceleration},
             {"angle_deg", -d.approach_angle * rad_to_deg}});

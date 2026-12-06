@@ -216,6 +216,17 @@ in `history.csv` under its `phase`, and `best_objective` follows the search stag
 - **Batched niceops subprocesses** (one process per generation, one `-t` per candidate). Physically
   identical, but each generation paid the database load (0.6 s for the S-76D) and parsed files back.
   Running the program in process removed both.
+- **Successive halving for free fixes** (several starts: each side of the corridor, at the middle of
+  the ranges and on a steady descent, each seed a search per start). On brief 1's curved final, calm
+  day, seeds 1-3, the best route was 62.42, 62.61, 62.51 dB against 62.29, 62.26, 62.54 for independent
+  seeds, published 0.1-0.3 dB worse: free fixes do not split into basins the way allowed-fix sequences
+  do, so halving only starved starts that would have improved. The patch is kept with the scenario
+  (`route/study/runs/halving/`).
+- **The last halving round scored at the points** (its search polishing from its best rescored there).
+  Neutral on both briefs (brief 1 calm: 62.38, 62.59, 62.51 dB; the LOA brief by sequence: means 62.48 /
+  62.52 against 62.49 / 62.53 at 90 / 180 s) for 10-25 s more a run: the cluster bias is nearly a
+  constant offset among the routes one search compares, and the rescoring before the finalists
+  already removes it.
 - **A proxy model for the search** (straight-line spreading, no ground). A score that is not a run's
   would have to be rescored, and finalists chosen on the proxy are not the run's best.
 
