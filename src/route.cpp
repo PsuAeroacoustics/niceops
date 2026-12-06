@@ -577,6 +577,63 @@ std::vector<std::vector<std::size_t>> niceops::route_fix_sequences(const RoutePr
     return out;
 }
 
+namespace {
+
+// The capped top of the final length's range (route_final_range), or +inf where nothing caps it.
+double final_cap(const RouteProblem& p)
+{
+    if (!p.intercept_at_allowed || p.fix_sequence.empty())
+        return std::numeric_limits<double>::infinity();
+    const LocalFrame frame(p.start);
+    const Vec3 site = frame.to_local(p.landing);
+    const Vec3 fix = frame.to_local(p.allowed[p.fix_sequence.back()].second);
+    // The final approach fix is L back from the site, so the fix's distance along the course past it is
+    // its distance past the site plus L; the prescreen needs that at most -route_intercept_behind.
+    const double past_site = (fix.x - site.x) * std::sin(p.final_course) + (fix.y - site.y) * std::cos(p.final_course);
+    return -route_intercept_behind - past_site;
+}
+
+} // namespace
+
+RouteRange niceops::route_final_range(const RouteProblem& p)
+{
+    RouteRange r = p.final_length;
+    const double cap = final_cap(p);
+    // An impossible sequence (route_sequence_possible) keeps the whole range: it is not searched.
+    if (cap >= r.low)
+        r.high = std::min(r.high, cap);
+    return r;
+}
+
+bool niceops::route_sequence_possible(const RouteProblem& p)
+{
+    return final_cap(p) >= p.final_length.low;
+}
+
+std::vector<bool> niceops::route_dead_coordinates(const RouteProblem& p)
+{
+    std::vector<bool> dead(route_dimension(p), false);
+    if (p.fix_sequence.empty())
+        return dead;
+    // The slots decode_route flies are each the first of a run of the same fix.
+    std::size_t live = 0; // the last of them
+    for (std::size_t i = 0; i < p.fixes; i++)
+    {
+        dead[4 * i] = dead[4 * i + 1] = true;
+        const bool flown = i == 0 || p.fix_sequence[i] != p.fix_sequence[i - 1];
+        if (flown)
+            live = i;
+        if (!flown)
+            dead[4 * i + 2] = dead[4 * i + 3] = true;
+    }
+    if (p.intercept_at_allowed)
+    {
+        dead[4 * live + 2] = dead[4 * live + 3] = true; // the last flown slot becomes the intercept
+        dead[4 * p.fixes] = true;
+    }
+    return dead;
+}
+
 std::size_t niceops::route_dimension(const RouteProblem& p)
 {
     return 4 * p.fixes + 3 + 4 + (p.final_turn != 0 ? 1 : 0);
@@ -681,7 +738,7 @@ RouteDesign niceops::decode_route(const RouteProblem& p, const std::vector<doubl
     std::size_t k = 4 * p.fixes;
     d.approach_speed = p.approach_speed.at(x[k + 3]);
     d.approach_angle = p.approach_angle.at(x[k + 4]);
-    d.final_length = p.final_length.at(x[k + 5]);
+    d.final_length = route_final_range(p).at(x[k + 5]);
     d.deceleration = p.deceleration.at(x[k + 6]);
     d.final_fix.east = pad.x - ue * d.final_length;
     d.final_fix.north = pad.y - un * d.final_length;
@@ -958,7 +1015,7 @@ std::vector<RouteMargin> niceops::prescreen(const RouteProblem& p, const RouteDe
     {
         const double along = (d.intercept.east - d.final_fix.east) * std::sin(p.final_course)
                 + (d.intercept.north - d.final_fix.north) * std::cos(p.final_course);
-        out.push_back({"intercept fix behind the final approach fix", -along - 200.0, 500.0});
+        out.push_back({"intercept fix behind the final approach fix", -along - route_intercept_behind, 500.0});
     }
     // The final approach, steady at the approach speed, in calm air and in the tailwind.
     const double g = -d.approach_angle;
@@ -1380,7 +1437,7 @@ RouteRange niceops::route_coordinate_range(const RouteProblem& p, const std::vec
     case 1:
     {
         const double final_alt = p.landing_altitude + p.hover_height
-                + p.final_length.at(x[k + 5]) * std::tan(p.approach_angle.at(x[k + 4]));
+                + route_final_range(p).at(x[k + 5]) * std::tan(p.approach_angle.at(x[k + 4]));
         const double low = std::max(p.altitude.low, final_alt);
         return {low, std::max(low, p.altitude.high)};
     }
@@ -1391,7 +1448,7 @@ RouteRange niceops::route_coordinate_range(const RouteProblem& p, const std::vec
     case 4:
         return p.approach_angle;
     case 5:
-        return p.final_length;
+        return route_final_range(p);
     case 6:
         return p.deceleration;
     default:

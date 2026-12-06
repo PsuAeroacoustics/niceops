@@ -939,6 +939,7 @@ int main(int argc, char* argv[])
                 std::uint32_t seed;
                 std::vector<bool> frozen;
                 double poll = 1.0 / 16.0;
+                std::map<std::string, std::size_t>* rejected = nullptr; // where given, what rejected its candidates
             };
             const auto polish_all = [&](std::vector<PolishJob> jobs) {
                 struct Live
@@ -954,18 +955,18 @@ int main(int argc, char* argv[])
                 std::vector<const RouteProblem*> start_problems;
                 for (std::size_t j = 0; j < jobs.size(); j++)
                 {
-                    // A route on a held fix sequence stays on it, its fixes' position coordinates frozen.
+                    // A route on a held fix sequence stays on it, what does not move it frozen.
                     RouteProblem& p = live[j].p;
                     p = jobs[j].problem;
                     if (p.fix_sequence.empty() && !jobs[j].from->fix_sequence.empty())
                         p.fix_sequence = jobs[j].from->fix_sequence;
                     if (!p.fix_sequence.empty() && jobs[j].frozen.empty())
-                    {
-                        jobs[j].frozen.assign(n, false);
-                        for (std::size_t k = 0; k < problem.fixes; k++)
-                            jobs[j].frozen[4 * k] = jobs[j].frozen[4 * k + 1] = true;
-                    }
-                    starts.push_back(route_reencode(problem, p, jobs[j].from->x));
+                        jobs[j].frozen = route_dead_coordinates(p);
+                    // From the problem the candidate was found on: its coordinates mean what they did there
+                    // (on a held sequence the final length's range is that sequence's, route_final_range).
+                    RouteProblem origin = problem;
+                    origin.fix_sequence = jobs[j].from->fix_sequence;
+                    starts.push_back(route_reencode(origin, p, jobs[j].from->x));
                     start_problems.push_back(&p);
                 }
                 const auto started = evaluate_each(starts, start_problems);
@@ -1008,6 +1009,10 @@ int main(int argc, char* argv[])
                         const std::vector<std::vector<double>> asked(pooled.begin() + span[j].first, pooled.begin() + span[j].second);
                         const std::vector<Candidate> batch(all.begin() + span[j].first, all.begin() + span[j].second);
                         l.used += batch.size();
+                        if (jobs[j].rejected != nullptr)
+                            for (const auto& c : batch)
+                                if (!c.feasible && !c.rejected.empty())
+                                    (*jobs[j].rejected)[c.rejected]++;
                         for (const auto& c : batch)
                             if (c.feasible ? !l.best.feasible || c.levels.score.objective < l.best.levels.score.objective
                                            : !l.best.feasible && c.key < l.best.key)
@@ -1129,10 +1134,12 @@ int main(int argc, char* argv[])
                         from = &c;
                 const Candidate seed_route = *from;
                 const double sequence_poll = archive.empty() ? 0.25 : 1.0 / 16.0;
-                std::vector<bool> frozen(n, false);
-                for (std::size_t k = 0; k < problem.fixes; k++)
-                    frozen[4 * k] = frozen[4 * k + 1] = true;
+                // Each sequence polished with what does not move its route frozen (route_dead_coordinates),
+                // its final lengths those its intercept allows (route_final_range); one no final allows is
+                // not searched.
                 std::vector<PolishJob> jobs;
+                std::vector<std::size_t> searched; // the job of each sequence, or all.size() where skipped
+                std::vector<std::map<std::string, std::size_t>> sequence_rejected(all.size());
                 for (std::size_t q = 0; q < all.size(); q++)
                 {
                     RouteProblem fixed = problem;
@@ -1140,19 +1147,37 @@ int main(int argc, char* argv[])
                     fixed.fix_sequence = all[q];
                     while (fixed.fix_sequence.size() < problem.fixes)
                         fixed.fix_sequence.push_back(fixed.fix_sequence.back());
+                    if (!route_sequence_possible(fixed))
+                    {
+                        searched.push_back(all.size());
+                        continue;
+                    }
+                    searched.push_back(jobs.size());
                     jobs.push_back({&seed_route, fixed, s.sequence_evaluations, "fix sequence",
-                            s.seed + 13001U + static_cast<std::uint32_t>(q), frozen, sequence_poll});
+                            s.seed + 13001U + static_cast<std::uint32_t>(q), route_dead_coordinates(fixed), sequence_poll,
+                            &sequence_rejected[q]});
                 }
                 const auto polished = polish_all(std::move(jobs));
                 for (std::size_t q = 0; q < all.size(); q++)
                 {
-                    const Candidate& c = polished[q];
                     std::string names;
                     for (const auto i : all[q])
                         names += (names.empty() ? "" : ", ") + problem.allowed[i].first;
+                    if (searched[q] == all.size())
+                    {
+                        const std::string why = problem.allowed[all[q].back()].first
+                                + " is never behind the final approach fix: it is the intercept, and lies too far along the final course";
+                        sequences.push_back({{"fixes", names}, {"feasible", false}, {"skipped", why}});
+                        std::fprintf(stderr, "fix sequence %s: skipped, %s\n", names.c_str(), why.c_str());
+                        continue;
+                    }
+                    const Candidate& c = polished[searched[q]];
                     nlohmann::json e = {{"fixes", names}, {"feasible", c.feasible}};
                     if (c.feasible)
                         e["objective"] = c.levels.score.objective;
+                    else if (!c.margins.empty())
+                        e["tightest"] = margins_json(c.margins)[0];
+                    e["rejected_by"] = sequence_rejected[q];
                     sequences.push_back(e);
                     std::fprintf(stderr, "fix sequence %s: %s, %.0f s\n", names.c_str(),
                             c.feasible ? format("%.3f", c.levels.score.objective, 0.0).c_str() : "none feasible", elapsed());
@@ -1283,7 +1308,9 @@ int main(int argc, char* argv[])
                         {"objective_change", std::min(control_gain, 0.0)}, {"energy_mean_change_db", nullptr},
                         {"time_change_s", nullptr}, {"note", "the best route is this polish's where it gained"}});
                 std::fprintf(stderr, "polish continued: %+.3f, %.0f s\n", control_gain, elapsed());
-                const auto items = relaxations(problem, best.x, best.margins);
+                RouteProblem best_problem = problem; // its coordinates' own problem, its sequence held
+                best_problem.fix_sequence = best.fix_sequence;
+                const auto items = relaxations(best_problem, best.x, best.margins);
                 std::vector<PolishJob> jobs;
                 for (std::size_t k = 0; k < items.size(); k++)
                     jobs.push_back({&best, items[k].problem, s.sensitivity, "sensitivity",
@@ -1393,7 +1420,9 @@ int main(int argc, char* argv[])
                 {
                     if (coords[i].range.empty() || (coords[i].range == "corridor" && !problem.allowed.empty()))
                         continue;
-                    const RouteRange r = route_coordinate_range(problem, c.x, i);
+                    RouteProblem own = problem;
+                    own.fix_sequence = c.fix_sequence;
+                    const RouteRange r = route_coordinate_range(own, c.x, i);
                     if (!(r.high - r.low > 1e-9) || (c.x[i] > 0.005 && c.x[i] < 0.995))
                         continue;
                     at_bounds.push_back({{"coordinate", coords[i].name}, {"end", c.x[i] < 0.5 ? "bottom" : "top"},

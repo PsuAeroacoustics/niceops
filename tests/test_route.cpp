@@ -695,3 +695,63 @@ TEST_CASE("an allowed fix can be the intercept, joined by the arc through it", "
         refused = refused || (m.name == "intercept fix behind the final approach fix" && m.value < 0.0);
     CHECK(refused);
 }
+
+TEST_CASE("on a held fix sequence, the frozen coordinates are exactly those that do not move the route", "[route]")
+{
+    auto p = read_route_problem(problem_file);
+    const LocalFrame start(p.start);
+    const Vec3 pad = start.to_local(p.landing);
+    p.allowed = {{"A", start.to_geodetic(Vec3(pad.x - 6000.0, pad.y + 1200.0, 0.0))},
+            {"B", start.to_geodetic(Vec3(pad.x - 4000.0, pad.y + 300.0, 0.0))}};
+    p.fixes = 2;
+    for (const bool at_allowed : {false, true})
+        for (const std::vector<std::size_t>& sequence : {std::vector<std::size_t> {0, 1}, std::vector<std::size_t> {0, 0}})
+        {
+            p.intercept_at_allowed = at_allowed;
+            p.fix_sequence = sequence;
+            const auto dead = route_dead_coordinates(p);
+            const std::vector<double> x(route_dimension(p), 0.4);
+            const std::string base = route_procedure(p, decode_route(p, x)).json.dump();
+            for (std::size_t i = 0; i < x.size(); i++)
+            {
+                auto y = x;
+                y[i] = 0.7;
+                const bool moved = route_procedure(p, decode_route(p, y)).json.dump() != base;
+                INFO("intercept at allowed " << at_allowed << ", sequence " << sequence[0] << sequence[1]
+                        << ", coordinate " << i);
+                CHECK(moved == !dead[i]);
+            }
+        }
+    p.fix_sequence.clear();
+    for (const bool d : route_dead_coordinates(p))
+        CHECK_FALSE(d);
+}
+
+TEST_CASE("an allowed intercept caps the final lengths searched, and a fix no final allows is no sequence", "[route]")
+{
+    auto p = read_route_problem(problem_file);
+    const LocalFrame start(p.start);
+    const Vec3 pad = start.to_local(p.landing); // an eastbound final
+    p.intercept_at_allowed = true;
+    p.fix_sequence = {0};
+    // 2,500 m back: finals to 2,300 m keep it 200 m behind the final approach fix.
+    p.allowed = {{"A", start.to_geodetic(Vec3(pad.x - 2500.0, pad.y + 600.0, 0.0))}};
+    REQUIRE(p.final_length.low < 2300.0);
+    REQUIRE(p.final_length.high > 2300.0);
+    CHECK(route_sequence_possible(p));
+    CHECK(route_final_range(p).high == Catch::Approx(2300.0).margin(1.0));
+    auto x = std::vector<double>(route_dimension(p), 0.5);
+    x[4 * p.fixes + 5] = 1.0; // the longest final searched
+    const auto d = decode_route(p, x);
+    for (const auto& m : prescreen(p, d, b407()))
+        if (m.name == "intercept fix behind the final approach fix")
+            CHECK(m.value == Catch::Approx(0.0).margin(1e-6));
+    // Nearer than the shortest final allows: the sequence is impossible, and the range is left whole.
+    p.allowed = {{"C", start.to_geodetic(Vec3(pad.x - p.final_length.low, pad.y + 600.0, 0.0))}};
+    CHECK_FALSE(route_sequence_possible(p));
+    CHECK(route_final_range(p).high == p.final_length.high);
+    // No held intercept: nothing capped.
+    p.intercept_at_allowed = false;
+    CHECK(route_sequence_possible(p));
+    CHECK(route_final_range(p).high == p.final_length.high);
+}

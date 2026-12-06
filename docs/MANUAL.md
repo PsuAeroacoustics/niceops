@@ -2044,7 +2044,9 @@ is given), starting early enough for the pushover into that angle. With `fixes.a
 (the same fix twice in a row is flown once). With `fixes.intercept` `"allowed"`, the last of them is
 the intercept fix itself: the final course is joined by the arc tangent to it at the final approach
 fix that passes through that fix (straight in where the fix lies on the extended final), so a
-published fix near the final course is flown once rather than passed and doubled back on. It needs
+published fix near the final course is flown once rather than passed and doubled back on. Each
+sequence then searches only the finals that keep its last fix behind the final approach fix, and a
+sequence no final allows is skipped, with the reason in the report. It needs
 `fixes.allowed` and a `count` of at least 1, cannot be combined with `curved_final`, and refuses a
 fix ahead of the final approach fix. The search spans the `ranges`: every free fix's
 altitude and speed, the intercept fix's distance, altitude and speed, and the final approach's

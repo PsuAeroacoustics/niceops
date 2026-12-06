@@ -197,6 +197,26 @@ RouteProblem read_route_problem(const std::string& path);
 // corridor of it.  Indices into problem.allowed.
 std::vector<std::vector<std::size_t>> route_fix_sequences(const RouteProblem& problem);
 
+// How far an allowed intercept fix must lie behind the final approach fix, along the final course, m
+// (the prescreen's margin "intercept fix behind the final approach fix").
+constexpr double route_intercept_behind = 200.0;
+
+// The final length's range: the problem's, except that on a held fix sequence whose last fix is the
+// intercept (fixes.intercept "allowed") it ends where that fix would no longer lie route_intercept_behind
+// behind the final approach fix, so the search spends nothing on finals the prescreen refuses.
+RouteRange route_final_range(const RouteProblem& problem);
+
+// Whether a held fix sequence can be flown at all: false where its intercept fix (fixes.intercept
+// "allowed") is not far enough behind the final approach fix at the shortest final.  A sequence without
+// a held intercept is always possible.
+bool route_sequence_possible(const RouteProblem& problem);
+
+// The coordinates that do not move the decoded route on a held fix sequence, to be frozen: every fix's
+// position; the altitude and speed of a slot repeating the sequence's last fix (flown once); and with the
+// intercept at the last fix, that fix's own altitude and speed (the intercept's are flown) and the
+// intercept distance (the fix sets it).  All false without a held sequence.
+std::vector<bool> route_dead_coordinates(const RouteProblem& problem);
+
 // The number of coordinates of x.
 std::size_t route_dimension(const RouteProblem& problem);
 
