@@ -219,7 +219,7 @@ nlohmann::json design_json(const RouteProblem& p, const RouteDesign& d)
     if (d.braking_angle != d.approach_angle)
     {
         // Where the angle changes: the braking's start, its height above the site and distance to it.
-        const double run = route_lower_run(p, d.approach_speed, d.braking_angle, d.deceleration, d.final_length);
+        const double run = route_lower_run(p, d.approach_speed, d.approach_angle, d.braking_angle, d.deceleration, d.final_length);
         j["braking_angle_deg"] = d.braking_angle * rad_to_deg;
         j["angle_change"] = {{"height_ft", (p.hover_height + run * std::tan(d.braking_angle)) / ft2m}, {"distance_nm", run / 1852.0}};
     }
@@ -518,8 +518,6 @@ int main(int argc, char* argv[])
         if (vehicle_file.empty())
             input_error("niceops_route needs the vehicle file on niceops's command line (-v): the flight checks read it.");
         const RotorcraftPerformance vehicle = read_performance(vehicle_file);
-        if (!std::isnan(problem.min_power) && !check_flight({ProcedureState {}}, vehicle, CheckWind {}).power_known)
-            input_error("limits.min_power needs the vehicle's power data, which ", vehicle_file, " lacks.");
         const std::string units_text = value_after(niceops_args, {"--units"});
         const LengthUnit unit = units_text == "m" ? meters : feet;
         const auto& s = problem.search;

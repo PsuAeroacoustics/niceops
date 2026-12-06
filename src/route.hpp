@@ -188,13 +188,10 @@ struct RouteProblem
     // altitude and speed range capped at the fix before's (the start's for the first) and floored at
     // the final approach fix's (route_coordinate_range walks the chain), so every decoded route obeys.
     bool monotone = false;
-    // Below low_height above the landing site, the sink rate at most low_max_descent_rate (m, m/s).
-    double low_height = std::numeric_limits<double>::quiet_NaN();
-    double low_max_descent_rate = std::numeric_limits<double>::quiet_NaN();
-    // The engine power at least this share of the hover power (out of ground effect, calm, at the
-    // vehicle's mass; the flight check's reference) wherever the route flies before its braking to the
-    // hover: no descent at about zero torque.  In [0, 1).  Needs the vehicle's power data.
-    double min_power = std::numeric_limits<double>::quiet_NaN();
+    // A pilot's time to react: while descending, the height above the ground (the higher of
+    // ground_altitude and the landing site's surface) over the sink rate is at least this (s).  The
+    // overspeed limit is the only power limit: a torque floor is about the overspeed it would prevent.
+    double min_time_to_ground = std::numeric_limits<double>::quiet_NaN();
     std::vector<RouteArea> areas;
 
     std::vector<std::string> check_winds;  // as --check_wind takes them
@@ -291,11 +288,11 @@ RouteDesign decode_route(const RouteProblem& problem, const std::vector<double>&
 // The final: the braking run (to the hover over the site, at `deceleration`, on `braking_angle`) and,
 // before it, the rest of the final on `approach_angle`.  The run is at most the final's length.
 double route_braking_run(double approach_speed, double braking_angle, double deceleration, double final_length);
-// A two-angle final's run on its lower angle: the braking run, or where a low height is given
-// (max_descent_below) and lies above the braking's start, the run from that height, so the steep part
-// stays above it.  At most the final's length.
-double route_lower_run(const RouteProblem& problem, double approach_speed, double braking_angle, double deceleration,
-        double final_length);
+// A two-angle final's run on its lower angle: the braking run, or with min_time_to_ground the run from
+// the height where the steep part's time to the ground reaches it (min_time_to_ground x its sink rate),
+// where that is higher.  At most the final's length.
+double route_lower_run(const RouteProblem& problem, double approach_speed, double approach_angle, double braking_angle,
+        double deceleration, double final_length);
 // The final approach fix's altitude: the hover height, the lower run on its angle and the rest of the
 // final on the approach angle.
 double route_final_fix_altitude(const RouteProblem& problem, double approach_speed, double approach_angle,

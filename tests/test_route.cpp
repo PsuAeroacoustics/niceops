@@ -922,7 +922,7 @@ TEST_CASE("a monotone route never climbs after a descent or speeds up after slow
         }
 }
 
-TEST_CASE("the low-height sink and the power floor are limits on the flown route", "[route]")
+TEST_CASE("the time to the ground is a limit on the flown route and on the final", "[route]")
 {
     const auto p0 = read_route_problem(problem_file);
     const auto d = decode_route(p0, std::vector<double>(route_dimension(p0), 0.5));
@@ -937,36 +937,37 @@ TEST_CASE("the low-height sink and the power floor are limits on the flown route
                 return m.value;
         return std::numeric_limits<double>::quiet_NaN();
     };
-    CHECK(std::isnan(margin(p0, "flown descent rate below the low height")));
-    CHECK(std::isnan(margin(p0, "engine power in calm air")));
-    // The final's sink, d.approach_speed sin(angle): a limit a little above it passes, a little below fails.
-    const double sink = d.approach_speed * std::sin(d.approach_angle);
+    CHECK(std::isnan(margin(p0, "flown time to the ground")));
+    // The flown route's least height over sink, by hand.
+    const double surface = std::max(p0.ground_altitude, p0.landing_altitude);
+    double least = std::numeric_limits<double>::infinity();
+    for (const auto& s : states)
+        if (-s.up > 0.05)
+            least = std::min(least, (s.altitude - surface) / -s.up);
+    REQUIRE(std::isfinite(least));
     auto p = p0;
-    p.low_height = 200.0;
-    p.low_max_descent_rate = 1.05 * sink;
-    CHECK(margin(p, "flown descent rate below the low height") > -0.02);
-    p.low_max_descent_rate = 0.8 * sink;
-    CHECK(margin(p, "flown descent rate below the low height") < 0.0);
-    CHECK(margin(p, "final approach descent rate below the low height") < 0.0);
-    // The power floor: a floor of 0 passes wherever power stays positive; 0.99 of hover power fails on a descent.
-    p = p0;
-    p.min_power = 0.99;
-    CHECK(margin(p, "engine power in calm air") < 0.0);
-    // Read from the problem file, with units.
+    p.min_time_to_ground = least - 1.0;
+    CHECK(margin(p, "flown time to the ground") == Catch::Approx(1.0));
+    p.min_time_to_ground = least + 1.0;
+    CHECK(margin(p, "flown time to the ground") == Catch::Approx(-1.0));
+    // The final's at its braking start: the hover height and the braking run over the sink there.
+    const double run = route_braking_run(d.approach_speed, d.approach_angle, d.deceleration, d.final_length);
+    const double foot = (p.hover_height + run * std::tan(d.approach_angle)) / (d.approach_speed * std::sin(d.approach_angle));
+    p.min_time_to_ground = foot - 2.0;
+    CHECK(margin(p, "final approach time to the ground") == Catch::Approx(2.0));
+    // Read from the problem file, with units; a power floor is no limit (the overspeed is).
     const auto file = write_problem("route_guards.json", R"({"start": {"lat": 40, "lon": -75.1, "alt_ft": 2500,
         "speed_kt": 110, "course_deg": 90}, "landing": {"lat": 40, "lon": -75, "alt_ft": 0, "course_deg": 90},
-        "limits": {"monotone": true, "max_descent_below": {"height_ft": 500, "max_descent_fpm": 800}, "min_power": 0.15},
+        "limits": {"monotone": true, "min_time_to_ground_s": 20},
         "metric": {"kind": "energy_mean", "level": "sel"}, "observers": "../tests/data/route_points.csv"})");
     const auto read = read_route_problem(file);
     CHECK(read.monotone);
-    CHECK(read.low_height == Catch::Approx(152.4));
-    CHECK(read.low_max_descent_rate == Catch::Approx(800.0 * 0.3048 / 60.0));
-    CHECK(read.min_power == 0.15);
+    CHECK(read.min_time_to_ground == 20.0);
     const auto bad = write_problem("route_guards_bad.json", R"({"start": {"lat": 40, "lon": -75.1, "alt_ft": 2500,
         "speed_kt": 110, "course_deg": 90}, "landing": {"lat": 40, "lon": -75, "alt_ft": 0, "course_deg": 90},
-        "limits": {"max_descent_below": {"height_ft": 500}},
+        "limits": {"min_power": 0.15},
         "metric": {"kind": "energy_mean", "level": "sel"}, "observers": "../tests/data/route_points.csv"})");
-    REQUIRE_THROWS_WITH(read_route_problem(bad), Catch::Matchers::ContainsSubstring("needs max_descent"));
+    REQUIRE_THROWS_WITH(read_route_problem(bad), Catch::Matchers::ContainsSubstring("unknown key"));
 }
 
 TEST_CASE("a two-angle final brakes on its lower angle, and at the approach angle is the one-angle final", "[route]")
@@ -1010,21 +1011,22 @@ TEST_CASE("a two-angle final brakes on its lower angle, and at the approach angl
     for (const auto& m : prescreen(p, d, b407()))
         if (m.name == "deceleration fits the final approach")
             CHECK(m.value >= 0.0);
-    // With a low height above the braking's start, the angle changes there: below it the route sinks
-    // no faster than the lower angle at the approach speed, and still stops at the hover height.
-    p.low_height = 120.0;
-    p.low_max_descent_rate = 1e3;
+    // With a time to the ground, the angle changes where the steep part's reaches it: below there the
+    // route sinks no faster than the lower angle at the approach speed, and still stops at the hover.
+    p.min_time_to_ground = 30.0;
     const auto dl = decode_route(p, y);
-    const double lower = route_lower_run(p, dl.approach_speed, dl.braking_angle, dl.deceleration, dl.final_length);
+    const double change = p.min_time_to_ground * dl.approach_speed * std::sin(dl.approach_angle);
+    const double lower = route_lower_run(p, dl.approach_speed, dl.approach_angle, dl.braking_angle, dl.deceleration, dl.final_length);
     REQUIRE(lower > route_braking_run(dl.approach_speed, dl.braking_angle, dl.deceleration, dl.final_length) + 10.0);
+    CHECK(p.hover_height + lower * std::tan(dl.braking_angle) == Catch::Approx(change));
     const auto low_states = fly_design(p, dl, final_segment);
     double sink = 0.0;
     for (const auto& s : low_states)
-        if (s.altitude - p.landing_altitude < p.low_height - 10.0) // past the flare
+        if (s.altitude - p.landing_altitude < change - 10.0) // past the flare
             sink = std::max(sink, -s.up);
     CHECK(sink <= dl.approach_speed * std::sin(dl.braking_angle) * 1.05); // the flare's allowance steepens it a little
     CHECK(low_states.back().altitude == Catch::Approx(p.landing_altitude + p.hover_height).margin(3.0));
-    p.low_height = std::numeric_limits<double>::quiet_NaN();
+    p.min_time_to_ground = std::numeric_limits<double>::quiet_NaN();
     // Read from a problem file.
     const auto file = write_problem("route_two_angle.json", R"({"start": {"lat": 40, "lon": -75.1, "alt_ft": 2500,
         "speed_kt": 110, "course_deg": 90}, "landing": {"lat": 40, "lon": -75, "alt_ft": 0, "course_deg": 90},

@@ -2055,22 +2055,24 @@ approach speed to the hover within the final's length: a gentler one never fits,
 
 **Flyability.** An optimizer will take any route the limits allow, including ones a pilot could not
 fly without guidance: a descent and a climb back, or a turn, a steep descent and a deceleration at
-once. These limits keep routes to what can be briefed, and are off unless given:
+once. The route's shape is kept simple by construction: a few fixes, each with one altitude and speed, a
+final at one angle (or two), and a constant deceleration, all of which a pilot flies on standard
+instruments; climbs and steep finals are allowed. These limits are off unless given:
+- `min_time_to_ground`: while descending, the height above the ground over the sink rate is at least
+  this, so a pilot has that long to react. It binds mostly late in the braking, near the hover, and
+  on steep finals close to the ground.
 - `monotone`: the route never climbs after it starts down, and never speeds up after it slows. Each
   fix's altitude and speed is searched only between the final approach fix's and the fix before's,
   so every route searched obeys it.
-- `max_descent_below`: the sink rate allowed below a height above the landing site, for a slower
-  descent near the ground than `max_descent` allows higher up.
-- `min_power`: the engine power never falls below this share of the power to hover, before the
-  braking to the hover, so the route never descends at about zero torque. It needs the vehicle's
-  power data.
+
+There is no torque floor: the rotor overspeed limit is the power limit, and it is always held.
 
 **A two-angle final** (`ranges.lower_approach_angle`): the final is flown at the approach angle to
 where braking starts, then at a shallower angle (no steeper than the approach angle) while slowing to
-the hover. With `max_descent_below`, the angle changes at that height instead, where braking starts
-lower ("12° to 500 ft, then 6° and slow to the hover"). It is briefed as two angles and the height and distance where the second begins, which the
-report gives (`angle_change`). It keeps a steep final high up while a `max_descent_below` limit holds
-the sink near the ground, which would otherwise make the whole final shallow.
+the hover. With `min_time_to_ground`, the angle changes where the steep part's time to the ground would
+fall to that limit, if braking starts lower ("12° to 600 ft, then 8° and slow to the hover"). It is briefed as two angles and the height and distance where the second begins, which the
+report gives (`angle_change`). It keeps a steep final high up while `min_time_to_ground` holds the sink
+near the ground, which would otherwise make the whole final shallow.
 
 **The problem file** (JSON; every length, speed and angle names its unit in its key, as in a
 procedure; files are found beside the problem file):
@@ -2082,7 +2084,7 @@ procedure; files are found beside the problem file):
 | `landing` | `lat`, `lon`, `alt` (the site's surface), `course` (the final course), `hover_height` (default 50 ft), `hover` (default 10 s), `curved_final` (`"left"` or `"right"`) |
 | `fixes` | `count` (0 to 6, default 1), `corridor` (either side, default 3000 m), `allowed` (`name`, `lat`, `lon`), `intercept` (`"on_final"`, the default, or `"allowed"`) |
 | `ranges` | `[low, high]` each: `alt`, `speed`, `approach_speed`, `approach_angle` (a descent, under 28°), `final`, `intercept`, `deceleration`, with a curved final `final_radius` (default 800 to 2,500 m), and for a two-angle final `lower_approach_angle` |
-| `limits` | `bank` (default 20°), `min_height` (above ground, before the final approach fix), `max_path_angle`, `max_descent` (for example `max_descent_fpm`), `max_time`, `max_added_time` (over the baseline), `late_descent` (true or false), `overspeed_margin` (a reserve, 0 to under 1, default 0), `monotone` (true or false), `max_descent_below` (a `height` above the landing site and a `max_descent`, for example `{"height_ft": 500, "max_descent_fpm": 800}`), `min_power` (a share of the hover power, 0 to under 1), `areas` |
+| `limits` | `bank` (default 20°), `min_height` (above ground, before the final approach fix), `max_path_angle`, `max_descent` (for example `max_descent_fpm`), `max_time`, `max_added_time` (over the baseline), `late_descent` (true or false), `overspeed_margin` (a reserve, 0 to under 1, default 0), `monotone` (true or false), `min_time_to_ground` (for example `min_time_to_ground_s`), `areas` |
 | `limits.areas` | each a `polygon` of `[lat, lon]` corners and any of `min_alt` (a floor over it), `max_alt` (a ceiling over it, such as airspace above) and `"no_overflight": true`, with an optional `name` |
 | `check_winds`, `check_tailwind` | the flight checks' winds, as `niceops_procedure`'s `--check_wind` and `--check_tailwind` (default 10 kt) |
 | `metric` | `kind`: `energy_mean` (the weighted energy mean, people-weighted for a population), `above` (the weight at or above `threshold_db`), `max` (the loudest point) or `energy_sum`; `level`: `sel` (default) or `lamax` |

@@ -322,8 +322,9 @@ RouteProblem niceops::read_route_problem(const std::string& path)
     {
         const auto& l = doc["limits"];
         const std::string wl2 = w + ", limits";
-        refuse_unknown(l, wl2, {"areas", "late_descent", "overspeed_margin", "monotone", "max_descent_below", "min_power"},
+        refuse_unknown(l, wl2, {"areas", "late_descent", "overspeed_margin", "monotone"},
                 {{"bank", &angles}, {"min_height", &lengths}, {"max_path_angle", &angles}, {"max_descent", &rates},
+                        {"min_time_to_ground", &times},
                         {"max_added_time", &times}, {"max_time", &times}});
         const double bank = quantity(l, wl2, "bank", angles, false);
         if (!std::isnan(bank))
@@ -356,28 +357,10 @@ RouteProblem niceops::read_route_problem(const std::string& path)
                 input_error(wl2, ": monotone is true or false.");
             p.monotone = l["monotone"].get<bool>();
         }
-        if (l.contains("max_descent_below"))
-        {
-            const auto& b = l["max_descent_below"];
-            const std::string wb = wl2 + ", max_descent_below";
-            if (!b.is_object())
-                input_error(wb, ": give a height and a max_descent (for example height_ft and max_descent_fpm).");
-            refuse_unknown(b, wb, {}, {{"height", &lengths}, {"max_descent", &rates}});
-            p.low_height = quantity(b, wb, "height", lengths, true);
-            p.low_max_descent_rate = quantity(b, wb, "max_descent", rates, true);
-            if (!(p.low_height > 0.0) || !(p.low_max_descent_rate > 0.0))
-                input_error(wb, ": height and max_descent must be positive.");
-        }
-        if (l.contains("min_power"))
-        {
-            const auto& mp = l["min_power"];
-            if (!mp.is_number() || !(mp.get<double>() >= 0.0 && mp.get<double>() < 1.0))
-                input_error(wl2, ": min_power is the share of the hover power (out of ground effect) the engine keeps, from 0 to under 1.");
-            p.min_power = mp.get<double>();
-        }
-        for (const double v : {p.max_path_angle, p.max_descent_rate, p.max_time})
+        p.min_time_to_ground = quantity(l, wl2, "min_time_to_ground", times, false);
+        for (const double v : {p.max_path_angle, p.max_descent_rate, p.max_time, p.min_time_to_ground})
             if (!std::isnan(v) && !(v > 0.0))
-                input_error(wl2, ": max_path_angle, max_descent and max_time must be positive.");
+                input_error(wl2, ": max_path_angle, max_descent, max_time and min_time_to_ground must be positive.");
         if (l.contains("areas"))
         {
             if (!l["areas"].is_array())
@@ -759,12 +742,16 @@ double niceops::route_braking_run(double approach_speed, double braking_angle, d
     return std::min(approach_speed * approach_speed * std::cos(braking_angle) / (2.0 * deceleration), final_length);
 }
 
-double niceops::route_lower_run(const RouteProblem& p, double approach_speed, double braking_angle, double deceleration,
-        double final_length)
+double niceops::route_lower_run(const RouteProblem& p, double approach_speed, double approach_angle, double braking_angle,
+        double deceleration, double final_length)
 {
     double run = route_braking_run(approach_speed, braking_angle, deceleration, final_length);
-    if (!std::isnan(p.low_height) && p.low_height > p.hover_height)
-        run = std::max(run, (p.low_height - p.hover_height) / std::tan(braking_angle));
+    if (!std::isnan(p.min_time_to_ground))
+    {
+        const double change = p.min_time_to_ground * approach_speed * std::sin(approach_angle); // above the site
+        if (change > p.hover_height)
+            run = std::max(run, (change - p.hover_height) / std::tan(braking_angle));
+    }
     return std::min(run, final_length);
 }
 
@@ -773,7 +760,7 @@ double niceops::route_final_fix_altitude(const RouteProblem& p, double approach_
 {
     if (braking_angle == approach_angle) // one angle: as it always was, to the bit
         return p.landing_altitude + p.hover_height + final_length * std::tan(approach_angle);
-    const double run = route_lower_run(p, approach_speed, braking_angle, deceleration, final_length);
+    const double run = route_lower_run(p, approach_speed, approach_angle, braking_angle, deceleration, final_length);
     return p.landing_altitude + p.hover_height + run * std::tan(braking_angle) + (final_length - run) * std::tan(approach_angle);
 }
 
@@ -1108,7 +1095,7 @@ RouteProcedure niceops::route_procedure(const RouteProblem& p, const RouteDesign
     // A two-angle final changing angle above the braking's start: guided to that point on the steep
     // path, then on along the lower path to the braking's start.
     const double lower = d.braking_angle != d.approach_angle
-            ? route_lower_run(p, d.approach_speed, d.braking_angle, d.deceleration, d.final_length) : braking;
+            ? route_lower_run(p, d.approach_speed, d.approach_angle, d.braking_angle, d.deceleration, d.final_length) : braking;
     const auto flare_loss = [&] {
         // The flare from the approach angle to the lower angle, at the procedure's pull (0.1 g, fly()'s
         // default), takes about V^2 dgamma / (g n) and flies the steeper path half of it, so the change
@@ -1293,19 +1280,19 @@ std::vector<RouteMargin> niceops::prescreen(const RouteProblem& p, const RouteDe
     // A monotone route never climbs to its final approach fix: that fix at most the start's altitude.
     if (p.monotone)
         out.push_back({"final approach fix below the start", p.start_altitude - d.final_fix.altitude, 100.0});
-    // Below the low height, the final's sink where braking starts (the steepest sink there).
-    if (!std::isnan(p.low_height))
+    // The final's time to the ground: at the foot of its steady part (sinking at the approach angle) and
+    // at the top of the lower part (sinking at the braking angle, at the approach speed), each the least
+    // along its straight path.  (Braking, the sink falls with the speed; the flown margin has it.)
+    if (!std::isnan(p.min_time_to_ground))
     {
         const double run = d.braking_angle != d.approach_angle
-                ? route_lower_run(p, d.approach_speed, d.braking_angle, d.deceleration, d.final_length)
+                ? route_lower_run(p, d.approach_speed, d.approach_angle, d.braking_angle, d.deceleration, d.final_length)
                 : route_braking_run(d.approach_speed, d.braking_angle, d.deceleration, d.final_length);
-        const double starts = p.hover_height + run * std::tan(d.braking_angle);
-        // Above the braking, the steady final sinks at its angle, below it at the braking angle at most.
-        const double steady = d.final_length > run ? d.approach_speed * std::sin(d.approach_angle) : 0.0;
-        const bool steady_low = d.final_length > run && starts < p.low_height;
-        if (starts < p.low_height)
-            out.push_back({"final approach descent rate below the low height",
-                    1.0 - std::max(steady_low ? steady : 0.0, d.approach_speed * std::sin(d.braking_angle)) / p.low_max_descent_rate, 1.0});
+        const double foot = p.hover_height + run * std::tan(d.braking_angle);
+        double least = foot / std::max(d.approach_speed * std::sin(d.braking_angle), 1e-9);
+        if (d.final_length > run)
+            least = std::min(least, foot / std::max(d.approach_speed * std::sin(d.approach_angle), 1e-9));
+        out.push_back({"final approach time to the ground", least - p.min_time_to_ground, 10.0});
     }
     // The time limits, against a lower bound: only a candidate that cannot meet them is refused here.
     if (!std::isnan(p.max_time) || (!std::isnan(p.max_added_time) && std::isfinite(baseline_time)))
@@ -1330,17 +1317,6 @@ std::vector<RouteMargin> niceops::flown_margins(const RouteProblem& p, const std
         out.push_back({"vortex ring state in " + wind.label, m.vortex_ring, 1.0});
         if (!std::isnan(m.rotor_energy))
             out.push_back({"rotor overspeed in " + wind.label, m.rotor_energy - p.overspeed_margin, 1.0});
-        if (!std::isnan(p.min_power) && checked.power_known && checked.hover_power > 0.0 && !states.empty())
-        {
-            // Before the braking to the hover (the last two segments).
-            const std::size_t braking = states.back().segment > 0 ? states.back().segment - 1 : 0;
-            double least = std::numeric_limits<double>::infinity();
-            for (std::size_t i = 0; i < states.size() && i < checked.samples.size(); i++)
-                if (states[i].segment < braking)
-                    least = std::min(least, checked.samples[i].engine_power / checked.hover_power);
-            if (std::isfinite(least))
-                out.push_back({"engine power in " + wind.label, least - p.min_power, 0.1});
-        }
     }
     const LocalFrame frame(p.start);
     std::vector<Ring> rings;
@@ -1357,7 +1333,8 @@ std::vector<RouteMargin> niceops::flown_margins(const RouteProblem& p, const std
     }
     double low = std::numeric_limits<double>::infinity();
     std::vector<double> area_margin(p.areas.size(), std::numeric_limits<double>::infinity());
-    double steepest = 0.0, fastest_sink = 0.0, fastest_low_sink = 0.0;
+    double steepest = 0.0, fastest_sink = 0.0, least_time_to_ground = std::numeric_limits<double>::infinity();
+    const double surface = std::max(p.ground_altitude, p.landing_altitude);
     for (const auto& s : states)
     {
         const bool final_approach = s.segment > final_segment;
@@ -1384,8 +1361,8 @@ std::vector<RouteMargin> niceops::flown_margins(const RouteProblem& p, const std
         if (horizontal > 5.0)
             steepest = std::max(steepest, std::fabs(std::atan2(s.up, horizontal)));
         fastest_sink = std::max(fastest_sink, -s.up);
-        if (s.altitude - p.landing_altitude < p.low_height) // false where low_height is NaN
-            fastest_low_sink = std::max(fastest_low_sink, -s.up);
+        if (-s.up > 0.05) // descending (more than 0.1 kt down)
+            least_time_to_ground = std::min(least_time_to_ground, (s.altitude - surface) / -s.up);
     }
     if (!std::isnan(p.min_height))
         out.push_back({"height before the final approach", low - p.min_height, 100.0});
@@ -1400,8 +1377,8 @@ std::vector<RouteMargin> niceops::flown_margins(const RouteProblem& p, const std
         out.push_back({"flown path angle", 1.0 - steepest / p.max_path_angle, 1.0});
     if (!std::isnan(p.max_descent_rate))
         out.push_back({"flown descent rate", 1.0 - fastest_sink / p.max_descent_rate, 1.0});
-    if (!std::isnan(p.low_height))
-        out.push_back({"flown descent rate below the low height", 1.0 - fastest_low_sink / p.low_max_descent_rate, 1.0});
+    if (!std::isnan(p.min_time_to_ground) && std::isfinite(least_time_to_ground))
+        out.push_back({"flown time to the ground", least_time_to_ground - p.min_time_to_ground, 10.0});
     const double duration = states.empty() ? 0.0 : states.back().t;
     if (!std::isnan(p.max_time))
         out.push_back({"flight time", p.max_time - duration, 60.0});
