@@ -2053,6 +2053,18 @@ altitude and speed, the intercept fix's distance, altitude and speed, and the fi
 speed, path angle, length and deceleration. The decelerations searched are only those that bring the
 approach speed to the hover within the final's length: a gentler one never fits, so it is not tried.
 
+**Flyability.** An optimizer will take any route the limits allow, including ones a pilot could not
+fly without guidance: a descent and a climb back, or a turn, a steep descent and a deceleration at
+once. These limits keep routes to what can be briefed, and are off unless given:
+- `monotone`: the route never climbs after it starts down, and never speeds up after it slows. Each
+  fix's altitude and speed is searched only between the final approach fix's and the fix before's,
+  so every route searched obeys it.
+- `max_descent_below`: the sink rate allowed below a height above the landing site, for a slower
+  descent near the ground than `max_descent` allows higher up.
+- `min_power`: the engine power never falls below this share of the power to hover, before the
+  braking to the hover, so the route never descends at about zero torque. It needs the vehicle's
+  power data.
+
 **The problem file** (JSON; every length, speed and angle names its unit in its key, as in a
 procedure; files are found beside the problem file):
 
@@ -2063,7 +2075,7 @@ procedure; files are found beside the problem file):
 | `landing` | `lat`, `lon`, `alt` (the site's surface), `course` (the final course), `hover_height` (default 50 ft), `hover` (default 10 s), `curved_final` (`"left"` or `"right"`) |
 | `fixes` | `count` (0 to 6, default 1), `corridor` (either side, default 3000 m), `allowed` (`name`, `lat`, `lon`), `intercept` (`"on_final"`, the default, or `"allowed"`) |
 | `ranges` | `[low, high]` each: `alt`, `speed`, `approach_speed`, `approach_angle` (a descent, under 28°), `final`, `intercept`, `deceleration`, and with a curved final `final_radius` (default 800 to 2,500 m) |
-| `limits` | `bank` (default 20°), `min_height` (above ground, before the final approach fix), `max_path_angle`, `max_descent` (for example `max_descent_fpm`), `max_time`, `max_added_time` (over the baseline), `late_descent` (true or false), `overspeed_margin` (a reserve, 0 to under 1, default 0), `areas` |
+| `limits` | `bank` (default 20°), `min_height` (above ground, before the final approach fix), `max_path_angle`, `max_descent` (for example `max_descent_fpm`), `max_time`, `max_added_time` (over the baseline), `late_descent` (true or false), `overspeed_margin` (a reserve, 0 to under 1, default 0), `monotone` (true or false), `max_descent_below` (a `height` above the landing site and a `max_descent`, for example `{"height_ft": 500, "max_descent_fpm": 800}`), `min_power` (a share of the hover power, 0 to under 1), `areas` |
 | `limits.areas` | each a `polygon` of `[lat, lon]` corners and any of `min_alt` (a floor over it), `max_alt` (a ceiling over it, such as airspace above) and `"no_overflight": true`, with an optional `name` |
 | `check_winds`, `check_tailwind` | the flight checks' winds, as `niceops_procedure`'s `--check_wind` and `--check_tailwind` (default 10 kt) |
 | `metric` | `kind`: `energy_mean` (the weighted energy mean, people-weighted for a population), `above` (the weight at or above `threshold_db`), `max` (the loudest point) or `energy_sum`; `level`: `sel` (default) or `lamax` |

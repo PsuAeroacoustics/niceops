@@ -208,6 +208,17 @@ in `history.csv` under its `phase`, and `best_objective` follows the search stag
   The range is the sequence's, so a candidate's coordinates are read on its own problem (its
   `fix_sequence` held) wherever they are re-encoded or reported: read on the study's, a capped final
   decoded as another route.
+- **Flyability guards** (`monotone`, `max_descent_below`, `min_power`). Unguarded, brief 1's quiet
+  routes descend at 2,000 fpm to a fix and climb back 1,000 ft or more, and fly the final at about
+  zero power, which the overspeed limit allows. `monotone` is in the decoding
+  (`monotone_ranges`, walked by `route_coordinate_range` and `decode_route` alike), not a penalty, so
+  no budget goes on routes that break it: each fix's altitude and speed range runs from the final
+  approach fix's (and the approach speed) to the last flown fix's. A repeated slot, and the
+  intercept slot when the intercept is the last allowed fix, do not cap what follows, so the dead
+  coordinates stay dead. The final approach fix above the start (a long steep final) is a prescreen
+  margin, since the final's coordinates come first. The power floor is a share of the flight check's
+  hover power, which every vehicle with power data has (the S-76D file gives no takeoff power), taken
+  over the states before the braking (all but the last two segments), in each checked wind.
 - **Late descent is a procedure key** (`descend_within`), not a coordinate: the angle comes from the
   limits, so the search spends nothing on it.
 
@@ -242,6 +253,7 @@ in `history.csv` under its `phase`, and `best_objective` follows the search stag
 | KJPX brief 1, MADS, 480 evaluations, 4 workers, 200 clusters, no polish or sensitivity, before / with the kept ground tables and spectra / and bounds / and tracks as text (outputs byte-identical) | 35.3 / 19.1 / 15.3 / 14.1 s; the acoustics are then about 70 % of the busy time. The ground table, rebuilt for every candidate, had been a third |
 | The allowed-fix brief with `fixes.intercept` `"allowed"`, seeds 1-3, before / after freezing the dead coordinates and capping the final (no published routes compared) | 90 s added: best route 62.67, 62.86, 63.06 / 62.63, 62.98, 62.80 dB; 180 s: 62.98, 62.58, 62.47 / 63.21, 62.49, 62.53 dB; run times alike. Repeated routes fell from 135 to 13 a run, but the answer moved by less than the seeds' spread: E1's sequences are not impossible once the final is short (they fail the deceleration by 1e-4), and the families are ranked at the clusters (0.4-0.9 dB off the points) |
 | The same brief, seeds 1-3, with the deceleration range raised to what fits the final (`route_deceleration_range`) and the families picked at the points from a field three times as wide plus each sequence's best / and searched by sequence (`by_sequence`) | 90 s added: best route 63.07, 62.40, 63.68 / 62.48, 62.44, 62.56 dB (published 63.05, 62.86, 63.76 / 62.72, 62.79, 62.90); 180 s: 63.32, 62.44, 62.49 / 62.49, 62.58, 62.50 dB. The first two alone move the answer by less than the seeds' spread (the deceleration's new range reshuffles the search's path); by sequence the mean is 0.2-0.6 dB quieter, the seeds agree within 0.12 dB rather than 1.3, in 1,230-1,510 evaluations rather than 2,070-2,590, in 27-29 s against 16-29 s. E1's sequences now fail on the time limit, not the deceleration. One finalist 1 (180 s, seed 2) failed to publish (intercept of the final course, -0.013); its finalist 2 published at 62.63 |
+| Flyability guards on brief 1's curved final, calm day, MADS, three seeds of 960, 200 clusters (scenario `route/study/runs/guards/`, `flyability.py`), finalist 1 against 62.29 dB unguarded (-2.98 dB, which climbs back 1,250 ft) | `overspeed_margin` 0.1 / 0.25 / 0.5: 62.59 / 62.76 / 63.76 dB. `max_descent` 1,500 fpm: 62.71; 1,000 fpm: none feasible (the descent outlasts the time limit). Altitude held at 3,500 ft with no free fix: 62.74 (it still climbed 560 ft to a high final approach fix, which `monotone` now refuses). `monotone`: 62.86 (hold 3,490 ft, slow to 99 kt, a 13.3° final at 74 kt); with 1,000 fpm below 500 ft: 63.83 (a 7.6° final); with 800 fpm: none feasible (the final's own sink). `min_power` 0.15: 66.54, above the baseline; 0.3: none feasible. All three (`monotone`, 1,000 fpm below 500 ft, 0.15): 65.06 |
 | KJPX brief 1 over three weather days, MADS, three seeds of 960, 200 clusters: straight / straight with `late_descent` / curved final right with `late_descent` (scenario `route/study/summary.md`) | 62.39 / 62.41 / 61.70 dB against the baseline's 65.15, +90 / +68 / +82 s; the seeds' best at the clusters spread 0.74 / 0.82 / 1.21 dB; 31 / 27 / 18 min |
 | The allowed-fix brief at 90 s added time (sequences, polishes, sensitivity, front), whole run: before / with the kept tables, spectra, bounds and text tracks / and pooled polishes | 60.6 / 20.7 / 17.8 s, results unchanged |
 | The same search, 4 workers, `cluster_points` 100 / 200 / 400 (1,060 points) | 66 / 74 / 85 s; best route 62.17 / 62.21 / 62.39 dB against 62.27 unclustered; cluster check rank correlation 0.981 / 0.997 / 1.000, bias +0.77 / +0.47 / +0.14 dB |

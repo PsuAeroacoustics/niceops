@@ -847,3 +847,124 @@ TEST_CASE("allowed fixes are searched one sequence at a time unless the problem 
     p.search.enumerate_fixes = false;
     CHECK_FALSE(route_searches_by_sequence(p));
 }
+
+TEST_CASE("a monotone route never climbs after a descent or speeds up after slowing", "[route]")
+{
+    auto p = read_route_problem(problem_file);
+    const LocalFrame start(p.start);
+    const Vec3 pad = start.to_local(p.landing);
+    p.monotone = true;
+    p.fixes = 2;
+    std::mt19937 rng(7);
+    std::uniform_real_distribution<double> u(0.0, 1.0);
+    for (const bool sequence : {false, true})
+    {
+        if (sequence)
+        {
+            p.allowed = {{"A", start.to_geodetic(Vec3(pad.x - 6000.0, pad.y + 1200.0, 0.0))},
+                    {"B", start.to_geodetic(Vec3(pad.x - 4000.0, pad.y + 300.0, 0.0))}};
+            p.fix_sequence = {0, 1};
+        }
+        for (int trial = 0; trial < 200; trial++)
+        {
+            std::vector<double> x(route_dimension(p));
+            for (auto& v : x)
+                v = u(rng);
+            const auto d = decode_route(p, x);
+            std::vector<double> alt {p.start_altitude}, speed {p.start_speed};
+            for (const auto& f : d.fixes)
+            {
+                alt.push_back(f.altitude);
+                speed.push_back(f.speed);
+            }
+            alt.push_back(d.intercept.altitude);
+            speed.push_back(d.intercept.speed);
+            alt.push_back(d.final_fix.altitude);
+            speed.push_back(d.approach_speed);
+            // Where the final approach fix is above the start, the prescreen refuses the route.
+            bool high = false;
+            for (const auto& m : prescreen(p, d, b407()))
+                if (m.name == "final approach fix below the start")
+                    high = m.value < 0.0;
+            CHECK(high == (d.final_fix.altitude > p.start_altitude));
+            if (high)
+                continue;
+            for (std::size_t i = 1; i < alt.size(); i++)
+            {
+                INFO("trial " << trial << ", point " << i);
+                // Each at most the one before, unless held at the floor (the final approach fix's).
+                CHECK(alt[i] <= alt[i - 1] + 1e-9);
+                CHECK(speed[i] <= std::max(speed[i - 1], d.approach_speed) + 1e-9);
+            }
+            // Re-encoded on itself, the same route.
+            const auto again = decode_route(p, route_reencode(p, p, x));
+            CHECK(again.intercept.altitude == Catch::Approx(d.intercept.altitude));
+            CHECK(again.fixes.back().speed == Catch::Approx(d.fixes.back().speed));
+        }
+    }
+    // The coordinates frozen on a held sequence still do not move the route.
+    for (const std::vector<std::size_t>& seq : {std::vector<std::size_t> {0, 1}, std::vector<std::size_t> {0, 0}})
+        for (const bool at_allowed : {false, true})
+        {
+            p.fix_sequence = seq;
+            p.intercept_at_allowed = at_allowed;
+            const auto dead = route_dead_coordinates(p);
+            const std::vector<double> x(route_dimension(p), 0.4);
+            const std::string base = route_procedure(p, decode_route(p, x)).json.dump();
+            for (std::size_t i = 0; i < x.size(); i++)
+                if (dead[i])
+                {
+                    auto y = x;
+                    y[i] = 0.7;
+                    INFO("sequence " << seq[0] << seq[1] << ", at allowed " << at_allowed << ", coordinate " << i);
+                    CHECK(route_procedure(p, decode_route(p, y)).json.dump() == base);
+                }
+        }
+}
+
+TEST_CASE("the low-height sink and the power floor are limits on the flown route", "[route]")
+{
+    const auto p0 = read_route_problem(problem_file);
+    const auto d = decode_route(p0, std::vector<double>(route_dimension(p0), 0.5));
+    std::size_t final_segment = 0;
+    const auto states = fly_design(p0, d, final_segment);
+    const auto margin = [&](const RouteProblem& p, const std::string& name) {
+        auto all = prescreen(p, d, b407());
+        const auto flown = flown_margins(p, states, final_segment, b407(), std::numeric_limits<double>::quiet_NaN());
+        all.insert(all.end(), flown.begin(), flown.end());
+        for (const auto& m : all)
+            if (m.name == name)
+                return m.value;
+        return std::numeric_limits<double>::quiet_NaN();
+    };
+    CHECK(std::isnan(margin(p0, "flown descent rate below the low height")));
+    CHECK(std::isnan(margin(p0, "engine power in calm air")));
+    // The final's sink, d.approach_speed sin(angle): a limit a little above it passes, a little below fails.
+    const double sink = d.approach_speed * std::sin(d.approach_angle);
+    auto p = p0;
+    p.low_height = 200.0;
+    p.low_max_descent_rate = 1.05 * sink;
+    CHECK(margin(p, "flown descent rate below the low height") > -0.02);
+    p.low_max_descent_rate = 0.8 * sink;
+    CHECK(margin(p, "flown descent rate below the low height") < 0.0);
+    CHECK(margin(p, "final approach descent rate below the low height") < 0.0);
+    // The power floor: a floor of 0 passes wherever power stays positive; 0.99 of hover power fails on a descent.
+    p = p0;
+    p.min_power = 0.99;
+    CHECK(margin(p, "engine power in calm air") < 0.0);
+    // Read from the problem file, with units.
+    const auto file = write_problem("route_guards.json", R"({"start": {"lat": 40, "lon": -75.1, "alt_ft": 2500,
+        "speed_kt": 110, "course_deg": 90}, "landing": {"lat": 40, "lon": -75, "alt_ft": 0, "course_deg": 90},
+        "limits": {"monotone": true, "max_descent_below": {"height_ft": 500, "max_descent_fpm": 800}, "min_power": 0.15},
+        "metric": {"kind": "energy_mean", "level": "sel"}, "observers": "../tests/data/route_points.csv"})");
+    const auto read = read_route_problem(file);
+    CHECK(read.monotone);
+    CHECK(read.low_height == Catch::Approx(152.4));
+    CHECK(read.low_max_descent_rate == Catch::Approx(800.0 * 0.3048 / 60.0));
+    CHECK(read.min_power == 0.15);
+    const auto bad = write_problem("route_guards_bad.json", R"({"start": {"lat": 40, "lon": -75.1, "alt_ft": 2500,
+        "speed_kt": 110, "course_deg": 90}, "landing": {"lat": 40, "lon": -75, "alt_ft": 0, "course_deg": 90},
+        "limits": {"max_descent_below": {"height_ft": 500}},
+        "metric": {"kind": "energy_mean", "level": "sel"}, "observers": "../tests/data/route_points.csv"})");
+    REQUIRE_THROWS_WITH(read_route_problem(bad), Catch::Matchers::ContainsSubstring("needs max_descent"));
+}

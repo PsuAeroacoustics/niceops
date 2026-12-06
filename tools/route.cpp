@@ -505,6 +505,8 @@ int main(int argc, char* argv[])
         if (vehicle_file.empty())
             input_error("niceops_route needs the vehicle file on niceops's command line (-v): the flight checks read it.");
         const RotorcraftPerformance vehicle = read_performance(vehicle_file);
+        if (!std::isnan(problem.min_power) && !check_flight({ProcedureState {}}, vehicle, CheckWind {}).power_known)
+            input_error("limits.min_power needs the vehicle's power data, which ", vehicle_file, " lacks.");
         const std::string units_text = value_after(niceops_args, {"--units"});
         const LengthUnit unit = units_text == "m" ? meters : feet;
         const auto& s = problem.search;

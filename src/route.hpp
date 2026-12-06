@@ -179,6 +179,18 @@ struct RouteProblem
     // the power estimate predicts; more keeps a reserve.  Never negative (the user's decision: routes stay
     // within the limit, though flown test approaches went past the model's).
     double overspeed_margin = 0.0;
+    // Flyability guards, each off where not given.
+    // Never climb after a descent or speed up after slowing: each fix's, and the intercept fix's,
+    // altitude and speed range capped at the fix before's (the start's for the first) and floored at
+    // the final approach fix's (route_coordinate_range walks the chain), so every decoded route obeys.
+    bool monotone = false;
+    // Below low_height above the landing site, the sink rate at most low_max_descent_rate (m, m/s).
+    double low_height = std::numeric_limits<double>::quiet_NaN();
+    double low_max_descent_rate = std::numeric_limits<double>::quiet_NaN();
+    // The engine power at least this share of the hover power (out of ground effect, calm, at the
+    // vehicle's mass; the flight check's reference) wherever the route flies before its braking to the
+    // hover: no descent at about zero torque.  In [0, 1).  Needs the vehicle's power data.
+    double min_power = std::numeric_limits<double>::quiet_NaN();
     std::vector<RouteArea> areas;
 
     std::vector<std::string> check_winds;  // as --check_wind takes them

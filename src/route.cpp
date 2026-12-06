@@ -315,7 +315,7 @@ RouteProblem niceops::read_route_problem(const std::string& path)
     {
         const auto& l = doc["limits"];
         const std::string wl2 = w + ", limits";
-        refuse_unknown(l, wl2, {"areas", "late_descent", "overspeed_margin"},
+        refuse_unknown(l, wl2, {"areas", "late_descent", "overspeed_margin", "monotone", "max_descent_below", "min_power"},
                 {{"bank", &angles}, {"min_height", &lengths}, {"max_path_angle", &angles}, {"max_descent", &rates},
                         {"max_added_time", &times}, {"max_time", &times}});
         const double bank = quantity(l, wl2, "bank", angles, false);
@@ -342,6 +342,31 @@ RouteProblem niceops::read_route_problem(const std::string& path)
             if (!l["late_descent"].is_boolean())
                 input_error(wl2, ": late_descent is true or false.");
             p.late_descent = l["late_descent"].get<bool>();
+        }
+        if (l.contains("monotone"))
+        {
+            if (!l["monotone"].is_boolean())
+                input_error(wl2, ": monotone is true or false.");
+            p.monotone = l["monotone"].get<bool>();
+        }
+        if (l.contains("max_descent_below"))
+        {
+            const auto& b = l["max_descent_below"];
+            const std::string wb = wl2 + ", max_descent_below";
+            if (!b.is_object())
+                input_error(wb, ": give a height and a max_descent (for example height_ft and max_descent_fpm).");
+            refuse_unknown(b, wb, {}, {{"height", &lengths}, {"max_descent", &rates}});
+            p.low_height = quantity(b, wb, "height", lengths, true);
+            p.low_max_descent_rate = quantity(b, wb, "max_descent", rates, true);
+            if (!(p.low_height > 0.0) || !(p.low_max_descent_rate > 0.0))
+                input_error(wb, ": height and max_descent must be positive.");
+        }
+        if (l.contains("min_power"))
+        {
+            const auto& mp = l["min_power"];
+            if (!mp.is_number() || !(mp.get<double>() >= 0.0 && mp.get<double>() < 1.0))
+                input_error(wl2, ": min_power is the share of the hover power (out of ground effect) the engine keeps, from 0 to under 1.");
+            p.min_power = mp.get<double>();
         }
         for (const double v : {p.max_path_angle, p.max_descent_rate, p.max_time})
             if (!std::isnan(v) && !(v > 0.0))
@@ -795,6 +820,57 @@ RouteDesign intercept_at_last_fix(const RouteProblem& p, RouteDesign d)
 
 } // namespace
 
+namespace {
+
+// Under limits.monotone, the altitude and speed ranges of each fix slot and of the intercept fix, walked
+// in order: from the floor (the final approach fix's altitude and the approach speed, or the range's low
+// end if higher) to the range's high end capped at the last flown fix's value (the start's for the
+// first).  A slot repeating its fix is not flown, nor, with the intercept at the last allowed fix, that
+// fix's own altitude and speed (the intercept's are flown there): neither caps what follows.
+struct MonotoneRanges
+{
+    std::vector<RouteRange> altitude, speed;
+    RouteRange intercept_altitude, intercept_speed;
+};
+
+MonotoneRanges monotone_ranges(const RouteProblem& p, const std::vector<double>& x)
+{
+    const std::size_t k = 4 * p.fixes;
+    const double approach_speed = p.approach_speed.at(x[k + 3]);
+    const double final_fix_altitude = p.landing_altitude + p.hover_height
+            + route_final_range(p).at(x[k + 5]) * std::tan(p.approach_angle.at(x[k + 4]));
+    const double altitude_floor = std::max(p.altitude.low, final_fix_altitude);
+    const double speed_floor = std::max(p.speed.low, approach_speed);
+    const auto capped = [](const RouteRange& r, double floor, double cap) {
+        return RouteRange {floor, std::max(floor, std::min(r.high, cap))};
+    };
+    const auto repeats = [&](std::size_t i) {
+        return !p.fix_sequence.empty() && i > 0 && p.fix_sequence[i] == p.fix_sequence[i - 1];
+    };
+    std::size_t intercept_slot = p.fixes; // the slot flown as the intercept, if any
+    if (p.intercept_at_allowed && !p.fix_sequence.empty())
+        for (std::size_t i = 0; i < p.fixes; i++)
+            if (!repeats(i))
+                intercept_slot = i;
+    MonotoneRanges m;
+    double altitude = p.start_altitude, speed = p.start_speed;
+    for (std::size_t i = 0; i < p.fixes; i++)
+    {
+        m.altitude.push_back(capped(p.altitude, altitude_floor, altitude));
+        m.speed.push_back(capped(p.speed, speed_floor, speed));
+        if (!repeats(i) && i != intercept_slot)
+        {
+            altitude = m.altitude.back().at(x[4 * i + 2]);
+            speed = m.speed.back().at(x[4 * i + 3]);
+        }
+    }
+    m.intercept_altitude = capped(p.altitude, altitude_floor, altitude);
+    m.intercept_speed = capped(p.speed, speed_floor, speed);
+    return m;
+}
+
+} // namespace
+
 RouteDesign niceops::decode_route(const RouteProblem& p, const std::vector<double>& x)
 {
     assert(x.size() == route_dimension(p));
@@ -814,9 +890,22 @@ RouteDesign niceops::decode_route(const RouteProblem& p, const std::vector<doubl
     d.final_fix.altitude = p.landing_altitude + p.hover_height + d.final_length * std::tan(d.approach_angle);
     d.final_fix.speed = d.approach_speed;
     const double intercept = p.intercept_length.at(x[k]);
-    const double low = std::max(p.altitude.low, d.final_fix.altitude);
-    d.intercept.altitude = low + (std::max(low, p.altitude.high) - low) * x[k + 1];
-    d.intercept.speed = p.speed.at(x[k + 2]);
+    MonotoneRanges mono;
+    if (p.monotone)
+        mono = monotone_ranges(p, x);
+    const auto fix_altitude = [&](std::size_t i) { return p.monotone ? mono.altitude[i].at(x[4 * i + 2]) : p.altitude.at(x[4 * i + 2]); };
+    const auto fix_speed = [&](std::size_t i) { return p.monotone ? mono.speed[i].at(x[4 * i + 3]) : p.speed.at(x[4 * i + 3]); };
+    if (p.monotone)
+    {
+        d.intercept.altitude = mono.intercept_altitude.at(x[k + 1]);
+        d.intercept.speed = mono.intercept_speed.at(x[k + 2]);
+    }
+    else
+    {
+        const double low = std::max(p.altitude.low, d.final_fix.altitude);
+        d.intercept.altitude = low + (std::max(low, p.altitude.high) - low) * x[k + 1];
+        d.intercept.speed = p.speed.at(x[k + 2]);
+    }
     if (p.final_turn != 0)
     {
         d.arc_radius = p.final_radius.at(x[k + 7]);
@@ -839,8 +928,8 @@ RouteDesign niceops::decode_route(const RouteProblem& p, const std::vector<doubl
             RouteDesign::Fix f;
             f.east = q.x;
             f.north = q.y;
-            f.altitude = p.altitude.at(x[4 * i + 2]);
-            f.speed = p.speed.at(x[4 * i + 3]);
+            f.altitude = fix_altitude(i);
+            f.speed = fix_speed(i);
             f.name = name;
             if (!d.fixes.empty() && d.fixes.back().name == f.name)
                 continue;
@@ -856,8 +945,8 @@ RouteDesign niceops::decode_route(const RouteProblem& p, const std::vector<doubl
         RouteDesign::Fix f;
         f.east = ae * along + an * cross; // right of the line, positive
         f.north = an * along - ae * cross;
-        f.altitude = p.altitude.at(v[2]);
-        f.speed = p.speed.at(v[3]);
+        f.altitude = fix_altitude(i);
+        f.speed = fix_speed(i);
         if (!p.allowed.empty())
         {
             double best = std::numeric_limits<double>::infinity();
@@ -1107,6 +1196,18 @@ std::vector<RouteMargin> niceops::prescreen(const RouteProblem& p, const RouteDe
         out.push_back({"final approach descent rate", 1.0 - d.approach_speed * std::sin(d.approach_angle) / p.max_descent_rate, 1.0});
     const double braking = d.approach_speed * d.approach_speed * std::cos(d.approach_angle) / (2.0 * d.deceleration);
     out.push_back({"deceleration fits the final approach", 1.0 - braking / d.final_length, 1.0});
+    // A monotone route never climbs to its final approach fix: that fix at most the start's altitude.
+    if (p.monotone)
+        out.push_back({"final approach fix below the start", p.start_altitude - d.final_fix.altitude, 100.0});
+    // Below the low height, the final's sink where braking starts (the steepest sink there).
+    if (!std::isnan(p.low_height))
+    {
+        const double braking = d.approach_speed * d.approach_speed * std::cos(d.approach_angle) / (2.0 * d.deceleration);
+        const double starts = p.hover_height + std::min(braking, d.final_length) * std::tan(d.approach_angle);
+        if (starts < p.low_height)
+            out.push_back({"final approach descent rate below the low height",
+                    1.0 - d.approach_speed * std::sin(d.approach_angle) / p.low_max_descent_rate, 1.0});
+    }
     // The time limits, against a lower bound: only a candidate that cannot meet them is refused here.
     if (!std::isnan(p.max_time) || (!std::isnan(p.max_added_time) && std::isfinite(baseline_time)))
     {
@@ -1125,10 +1226,22 @@ std::vector<RouteMargin> niceops::flown_margins(const RouteProblem& p, const std
     std::vector<RouteMargin> out;
     for (const auto& wind : check_winds(states, p.check_winds, p.check_tailwind))
     {
-        const auto m = margins(check_flight(states, v, wind));
+        const auto checked = check_flight(states, v, wind);
+        const auto m = margins(checked);
         out.push_back({"vortex ring state in " + wind.label, m.vortex_ring, 1.0});
         if (!std::isnan(m.rotor_energy))
             out.push_back({"rotor overspeed in " + wind.label, m.rotor_energy - p.overspeed_margin, 1.0});
+        if (!std::isnan(p.min_power) && checked.power_known && checked.hover_power > 0.0 && !states.empty())
+        {
+            // Before the braking to the hover (the last two segments).
+            const std::size_t braking = states.back().segment > 0 ? states.back().segment - 1 : 0;
+            double least = std::numeric_limits<double>::infinity();
+            for (std::size_t i = 0; i < states.size() && i < checked.samples.size(); i++)
+                if (states[i].segment < braking)
+                    least = std::min(least, checked.samples[i].engine_power / checked.hover_power);
+            if (std::isfinite(least))
+                out.push_back({"engine power in " + wind.label, least - p.min_power, 0.1});
+        }
     }
     const LocalFrame frame(p.start);
     std::vector<Ring> rings;
@@ -1145,7 +1258,7 @@ std::vector<RouteMargin> niceops::flown_margins(const RouteProblem& p, const std
     }
     double low = std::numeric_limits<double>::infinity();
     std::vector<double> area_margin(p.areas.size(), std::numeric_limits<double>::infinity());
-    double steepest = 0.0, fastest_sink = 0.0;
+    double steepest = 0.0, fastest_sink = 0.0, fastest_low_sink = 0.0;
     for (const auto& s : states)
     {
         const bool final_approach = s.segment > final_segment;
@@ -1172,6 +1285,8 @@ std::vector<RouteMargin> niceops::flown_margins(const RouteProblem& p, const std
         if (horizontal > 5.0)
             steepest = std::max(steepest, std::fabs(std::atan2(s.up, horizontal)));
         fastest_sink = std::max(fastest_sink, -s.up);
+        if (s.altitude - p.landing_altitude < p.low_height) // false where low_height is NaN
+            fastest_low_sink = std::max(fastest_low_sink, -s.up);
     }
     if (!std::isnan(p.min_height))
         out.push_back({"height before the final approach", low - p.min_height, 100.0});
@@ -1186,6 +1301,8 @@ std::vector<RouteMargin> niceops::flown_margins(const RouteProblem& p, const std
         out.push_back({"flown path angle", 1.0 - steepest / p.max_path_angle, 1.0});
     if (!std::isnan(p.max_descent_rate))
         out.push_back({"flown descent rate", 1.0 - fastest_sink / p.max_descent_rate, 1.0});
+    if (!std::isnan(p.low_height))
+        out.push_back({"flown descent rate below the low height", 1.0 - fastest_low_sink / p.low_max_descent_rate, 1.0});
     const double duration = states.empty() ? 0.0 : states.back().t;
     if (!std::isnan(p.max_time))
         out.push_back({"flight time", p.max_time - duration, 60.0});
@@ -1489,6 +1606,15 @@ std::vector<RouteCoordinate> niceops::route_coordinates(const RouteProblem& p)
 RouteRange niceops::route_coordinate_range(const RouteProblem& p, const std::vector<double>& x, std::size_t i)
 {
     const std::size_t k = 4 * p.fixes;
+    if (p.monotone && ((i < k && i % 4 >= 2) || i == k + 1 || i == k + 2))
+    {
+        const auto m = monotone_ranges(p, x);
+        if (i == k + 1)
+            return m.intercept_altitude;
+        if (i == k + 2)
+            return m.intercept_speed;
+        return i % 4 == 2 ? m.altitude[i / 4] : m.speed[i / 4];
+    }
     if (i < k)
     {
         switch (i % 4)
