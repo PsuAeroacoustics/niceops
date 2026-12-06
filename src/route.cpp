@@ -317,9 +317,11 @@ RouteProblem niceops::read_route_problem(const std::string& path)
         p.max_time = quantity(l, wl2, "max_time", times, false);
         if (l.contains("overspeed_margin"))
         {
-            if (!l["overspeed_margin"].is_number() || !(l["overspeed_margin"].get<double>() <= 1.0))
-                input_error(wl2, ": overspeed_margin is the least share of the rotor's energy margin a route keeps, at "
-                        "most 1 (0, the default, refuses any overspeed; negative values allow some).");
+            const auto& om = l["overspeed_margin"];
+            if (!om.is_number() || !(om.get<double>() >= 0.0 && om.get<double>() < 1.0))
+                input_error(wl2, ": overspeed_margin is the share of the rotor's energy margin to the power-off limit a "
+                        "route must keep unspent, from 0 (the default) to under 1. A route never overspeeds the rotor: "
+                        "the limit is not relaxed, though flown approaches have gone past the model's.");
             p.overspeed_margin = l["overspeed_margin"].get<double>();
         }
         if (l.contains("late_descent"))

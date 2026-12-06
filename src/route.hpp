@@ -160,8 +160,9 @@ struct RouteProblem
     // limits allow (0.9 of max_path_angle and of max_descent; 5 degrees where neither is given), rather
     // than spreading the descent over the leg.
     bool late_descent = false;
-    // The least overspeed margin (THEORY 12.2's m_Omega) a route keeps: 0 refuses any overspeed the power
-    // estimate predicts; a negative value allows that much (the estimate reads low in descents).
+    // The overspeed margin (THEORY 12.2's m_Omega) a route keeps unspent, in [0, 1): 0 refuses any overspeed
+    // the power estimate predicts; more keeps a reserve.  Never negative (the user's decision: routes stay
+    // within the limit, though flown test approaches went past the model's).
     double overspeed_margin = 0.0;
     std::vector<RouteArea> areas;
 
