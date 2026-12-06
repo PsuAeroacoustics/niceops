@@ -23,6 +23,7 @@ from pathlib import Path
 from niceops_mcp import config
 
 from .agent import UI_PREAMBLE, AgentSession, _summarize
+from .providers import DEFAULT_EFFORT, DEFAULT_MODEL
 from .bridge import NiceopsBridge, ToolOutcome
 
 PREFIX = "mcp__niceops__"
@@ -37,7 +38,8 @@ class _Label:
 
 class ClaudeCodeSession(AgentSession):
     def __init__(self, bridge: NiceopsBridge, log_dir: Path, knowledge: str, model: str | None = None):
-        model = model or os.environ.get("NICEOPS_UI_MODEL") or "claude-opus-5-5"
+        model = model or os.environ.get("NICEOPS_UI_MODEL") or DEFAULT_MODEL
+        self.effort = os.environ.get("NICEOPS_UI_EFFORT") or DEFAULT_EFFORT
         super().__init__(_Label(model), bridge, log_dir)
         self.model = model
         self.cc_session = str(uuid.uuid4())
@@ -52,7 +54,7 @@ class ClaudeCodeSession(AgentSession):
         self.mcp_config.write_text(json.dumps(mcp, indent=1))
 
     def _command(self, content: str) -> list[str]:
-        cmd = ["claude", "-p", content, "--model", self.model,
+        cmd = ["claude", "-p", content, "--model", self.model, "--effort", self.effort,
                "--mcp-config", str(self.mcp_config), "--strict-mcp-config",
                "--tools", "", "--allowedTools", "mcp__niceops", "--setting-sources", "",
                "--append-system-prompt", UI_PREAMBLE,

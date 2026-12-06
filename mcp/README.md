@@ -109,7 +109,9 @@ mcp/.venv/bin/python -m niceops_ui.app --provider claude-code   # the local Clau
 
 - **The model.** The agent loop is ours and provider-neutral (`niceops_ui/providers.py`): a
   provider keeps its own conversation and returns neutral turns. The Anthropic provider uses the
-  Messages API through the official SDK: Claude Opus 5.5 at high effort, adaptive thinking with
+  Messages API through the official SDK: Claude Sonnet 5.5 at medium effort (both providers; the
+  tools hold the deterministic judgment, so the model mostly picks tools and explains results; set
+  `NICEOPS_UI_MODEL=claude-opus-5-5` for review sessions), adaptive thinking with
   summaries shown in the chat, prompt caching, and server-side refusal fallbacks (`fallbacks:
   "default"`). Credentials come from `ANTHROPIC_API_KEY` or an `ant auth login` profile;
   `NICEOPS_UI_MODEL` and `NICEOPS_UI_EFFORT` override the model and effort. With `--provider claude-code` each message is a `claude -p` call (resumed across the

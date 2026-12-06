@@ -18,6 +18,13 @@ from dataclasses import dataclass, field
 
 from .bridge import ToolSpec
 
+# The planner's model.  The judgment that must be right (route search, flight limits, scoring) is
+# deterministic code behind the tools; the model chooses tools, reads their results and explains them
+# to a planner, which Sonnet does well at a fraction of Opus's cost.  Opus (NICEOPS_UI_MODEL=
+# claude-opus-5-5) for sessions that review or critique results; the evals keep their own model.
+DEFAULT_MODEL = "claude-sonnet-5-5"
+DEFAULT_EFFORT = "medium"
+
 
 @dataclass
 class ToolCall:
@@ -60,7 +67,7 @@ class Provider:
 class AnthropicProvider(Provider):
     """Claude through the Messages API (manual tool loop over our own tools).
 
-    Defaults: Claude Opus 5.5 at high effort with adaptive thinking, summaries of the reasoning
+    Defaults: Claude Sonnet 5.5 at medium effort (DEFAULT_MODEL, DEFAULT_EFFORT) with adaptive thinking, summaries of the reasoning
     returned for the UI to show, top-level prompt caching, and server-side refusal fallbacks
     ("default" routing), so a declined request is re-run on Anthropic's recommended fallback model
     inside the same call. Credentials come from the environment (ANTHROPIC_API_KEY, or an
@@ -74,8 +81,8 @@ class AnthropicProvider(Provider):
         import anthropic
 
         self.client = anthropic.AsyncAnthropic()
-        self.model = model or os.environ.get("NICEOPS_UI_MODEL", "claude-opus-5-5")
-        self.effort = effort or os.environ.get("NICEOPS_UI_EFFORT", "high")
+        self.model = model or os.environ.get("NICEOPS_UI_MODEL", DEFAULT_MODEL)
+        self.effort = effort or os.environ.get("NICEOPS_UI_EFFORT", DEFAULT_EFFORT)
         self.max_tokens = max_tokens
         self.messages: list[dict] = []
 
