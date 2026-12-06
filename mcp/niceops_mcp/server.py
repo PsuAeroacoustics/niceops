@@ -413,7 +413,8 @@ async def plan_route(name: Annotated[str, Field(description="a short name for th
        "ground_alt_ft": 0,
        "landing": {"lat": .., "lon": .., "alt_ft": 30, "course_deg": 103, "hover_height_ft": 50, "hover_s": 10,
                    "curved_final": "right"},               # optional: an RF arc onto the final course
-       "fixes": {"count": 1, "corridor_nm": 2, "allowed": [{"name": "N2", "lat": .., "lon": ..}]},
+       "fixes": {"count": 1, "corridor_nm": 2, "allowed": [{"name": "N2", "lat": .., "lon": ..}],
+                 "intercept": "on_final"},          # or "allowed": the last fix is the intercept
        "ranges": {"alt_ft": [1000, 3500], "speed_kt": [70, 120], "approach_speed_kt": [50, 80],
                   "approach_angle_deg": [3, 12], "final_nm": [1, 3], "intercept_nm": [1, 2.5],
                   "deceleration_kt_per_s": [0.5, 1.5], "final_radius_nm": [0.5, 1.5]},

@@ -149,6 +149,10 @@ in `history.csv` under its `phase`, and `best_objective` follows the search stag
   arc's length.
 - **The arc's prescreen keeps its nominal bank within 85 % of the limit**, the rest for the
   correction toward the arc; the leg refuses a nominal over the full limit.
+- **An allowed fix can be the intercept** (`fixes.intercept` `"allowed"`; `intercept_at_last_fix`,
+  `place_intercept`): the decoded route's last fix becomes the intercept, joined by the one arc
+  through it tangent at the final approach fix, so no coordinate is added. The other way, a fix
+  near the final course is passed and flown back to (the 90 s brief below).
 - **Late descent is a procedure key** (`descend_within`), not a coordinate: the angle comes from the
   limits, so the search spends nothing on it.
 
@@ -173,6 +177,7 @@ in `history.csv` under its `phase`, and `best_objective` follows the search stag
 
 | KJPX brief 1 over three weather days (calm; 6 kt and 9 kt with `--refraction stratified`), MADS, 4 workers, 200 clusters: 240 search candidates / the whole run with 40-evaluation polishes and one Pareto polish | 92 s / 5.5 min |
 | The allowed-fix brief (N2, N3, E1; two free fixes), 180 s added time: sequences N2 / N2, N3 feasible (63.01 / 65.78 dB), the rest not; best finalist via N2, 62.70 dB (-2.1 dB, +112 s). At 90 s added time no sequence is feasible: N2 and N3 lie where the intercept fix falls, and routes fly past them and back | 4 min |
+| The same brief at 90 s added time with `fixes.intercept` `"allowed"`, MADS, 960 evaluations, 200 clusters: sequences N2 / N2, N3 / N3 feasible (63.15 / 62.51 / 63.30 dB), those through E1 not; best finalist 62.67 dB (-2.2 dB, +83 s) | 62 s |
 
 | KJPX brief 1, MADS seed 1, 960 evaluations, 200 clusters, 100-evaluation polishes: straight final / curved final right / curved final left / straight with `late_descent` | 63.43 / 63.24 / none feasible (joining from the south needs a loop the 90 s limit refuses) / 62.42 dB; 409 / 420 / - / 408 s |
 

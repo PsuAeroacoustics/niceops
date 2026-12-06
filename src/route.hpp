@@ -138,6 +138,10 @@ struct RouteProblem
     // When given (indices into allowed, one per free fix), the free fixes are these allowed fixes, whatever
     // x's position coordinates say (route_fix_sequences; the tool enumerates them).
     std::vector<std::size_t> fix_sequence;
+    // fixes.intercept "allowed": the route's last allowed fix is its intercept fix, joined to the final
+    // approach fix by the RF arc through it tangent to the final course (straight where it lies on the
+    // extended final); the intercept distance coordinate then sets nothing.
+    bool intercept_at_allowed = false;
 
     // The ranges the search spans.
     RouteRange altitude {300.0, 1067.0};       // m, the free fixes' and the intercept fix's
@@ -210,6 +214,7 @@ struct RouteDesign
     Fix lead_in;
     double arc_radius = 0.0, arc_center_east = 0.0, arc_center_north = 0.0;
     bool arc_right = true;
+    bool intercept_allowed = false; // the intercept fix is an allowed fix (RouteProblem::intercept_at_allowed)
     double landing_east = 0.0, landing_north = 0.0;
     double approach_speed = 0.0, approach_angle = 0.0, deceleration = 0.0;
     double final_length = 0.0;
@@ -218,6 +223,8 @@ struct RouteDesign
 RouteDesign decode_route(const RouteProblem& problem, const std::vector<double>& x);
 // Places the intercept fix (and a curved final's lead-in and arc, d.arc_radius set) intercept_length
 // back from d.final_fix, as decode_route does; the intercept's altitude and speed are left as they are.
+// Where d.intercept_allowed, the intercept stays at its allowed fix and the join to d.final_fix (arc or
+// straight) is placed instead, intercept_length ignored.
 void place_intercept(const RouteProblem& problem, RouteDesign& d, double intercept_length);
 
 // The design as a procedure (the JSON niceops_procedure reads), and the index, from 1, of its final

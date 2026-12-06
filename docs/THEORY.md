@@ -3480,6 +3480,13 @@ the faster of the speeds into and out of the arc. An RF leg (`arc_to`) is flown 
 bank that closes the course error in 4 s, toward the course $\beta + \sigma(90° + \arctan(e/4V))$
 at a radial error $e$ (outward positive) and bearing $\beta$ from the center.
 
+**An allowed fix as the intercept.** With the intercept at a fix $P$, the arc tangent to the final
+course at $F$ through $P$ has the radius $R = |P - F|^2 / (2|d|)$, $d = (P - F)\cdot(\cos\psi, -\sin\psi)$
+the fix's offset to the right of the final course, and turns toward $P$'s side ($\sigma = \mathrm{sgn}\, d$).
+The intercept distance is the arc's length from $P$ to $F$, and the lead-in is as above. A fix within
+1 m of the extended final, or one giving $R$ over 30 km, is joined straight. The prescreen refuses a
+fix less than 200 m behind $F$ along the final course.
+
 **A late descent.** A leg with a fix altitude $z_f$ below its start $z_0$ holds $z_0$ until it is
 $(z_0 - z_f)/\tan\gamma_l + V^2\gamma_l/(g n)$ from its fix (the second term the pushover at the
 procedure's pull $n$ = 0.1 g, at the faster of the leg's speeds), then aims at the fix's altitude, with

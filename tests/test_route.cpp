@@ -637,3 +637,56 @@ TEST_CASE("the overspeed margin a route keeps is the problem's", "[route]")
         "observers": "../tests/data/route_points.csv"})");
     REQUIRE_THROWS_WITH(read_route_problem(bad), Catch::Matchers::ContainsSubstring("A route never overspeeds the rotor"));
 }
+
+TEST_CASE("an allowed fix can be the intercept, joined by the arc through it", "[route]")
+{
+    auto p = read_route_problem(problem_file);
+    // Allowed fixes north of the straight line, behind the final approach fix, and one on the extended final.
+    const LocalFrame start(p.start);
+    const Vec3 pad = start.to_local(p.landing);
+    p.allowed = {{"A", start.to_geodetic(Vec3(pad.x - 6000.0, pad.y + 1200.0, 0.0))},
+            {"B", start.to_geodetic(Vec3(pad.x - 5000.0, pad.y, 0.0))}};
+    p.intercept_at_allowed = true;
+    for (const std::size_t which : {0U, 1U})
+    {
+        p.fix_sequence = {which};
+        const auto d = decode_route(p, std::vector<double>(route_dimension(p), 0.5));
+        REQUIRE(d.fixes.empty());
+        REQUIRE(d.intercept_allowed);
+        CHECK(d.intercept.name == p.allowed[which].first);
+        const Vec3 fix = start.to_local(p.allowed[which].second);
+        CHECK(d.intercept.east == Catch::Approx(fix.x));
+        if (which == 0)
+        {
+            // Through the fix and the final approach fix, the center square to the final course at the latter.
+            REQUIRE(d.arc_radius > 0.0);
+            CHECK_FALSE(d.arc_right); // the fix is left of an eastbound final
+            CHECK(std::hypot(fix.x - d.arc_center_east, fix.y - d.arc_center_north) == Catch::Approx(d.arc_radius));
+            CHECK(std::hypot(d.final_fix.east - d.arc_center_east, d.final_fix.north - d.arc_center_north)
+                    == Catch::Approx(d.arc_radius));
+            CHECK(d.arc_center_east == Catch::Approx(d.final_fix.east).margin(1e-6));
+        }
+        else
+            CHECK(d.arc_radius == 0.0); // on the extended final: straight
+        std::size_t final_segment = 0;
+        const auto states = fly_design(p, d, final_segment);
+        const LocalFrame site(p.landing);
+        const Vec3 end = site.to_local(states.back().position);
+        CHECK(std::hypot(end.x, end.y) < 30.0);
+        double passed = 1e30;
+        for (const auto& s : states)
+        {
+            const Vec3 r = start.to_local(s.position);
+            passed = std::min(passed, std::hypot(r.x - fix.x, r.y - fix.y));
+        }
+        CHECK(passed < 30.0);
+    }
+    // A fix ahead of the final approach fix is a negative margin.
+    p.allowed = {{"C", start.to_geodetic(Vec3(pad.x - 300.0, pad.y + 800.0, 0.0))}};
+    p.fix_sequence = {0};
+    const auto ahead = decode_route(p, std::vector<double>(route_dimension(p), 0.5));
+    bool refused = false;
+    for (const auto& m : prescreen(p, ahead, b407()))
+        refused = refused || (m.name == "intercept fix behind the final approach fix" && m.value < 0.0);
+    CHECK(refused);
+}

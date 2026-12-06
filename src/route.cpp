@@ -242,7 +242,7 @@ RouteProblem niceops::read_route_problem(const std::string& path)
     {
         const auto& fixes = doc["fixes"];
         const std::string wf = w + ", fixes";
-        refuse_unknown(fixes, wf, {"count", "allowed"}, {{"corridor", &lengths}});
+        refuse_unknown(fixes, wf, {"count", "allowed", "intercept"}, {{"corridor", &lengths}});
         p.fixes = whole(fixes, wf, "count", 1, 0, 6);
         const double corridor = quantity(fixes, wf, "corridor", lengths, false);
         if (!std::isnan(corridor))
@@ -262,6 +262,19 @@ RouteProblem niceops::read_route_problem(const std::string& path)
                                                                                      : "fix " + std::to_string(k);
                 p.allowed.emplace_back(name, position(f, wa));
             }
+        }
+        if (fixes.contains("intercept"))
+        {
+            if (!fixes["intercept"].is_string()
+                    || (fixes["intercept"] != "allowed" && fixes["intercept"] != "on_final"))
+                input_error(wf, ": intercept is \"on_final\" (the default: an intercept fix on the extended final) or "
+                        "\"allowed\" (the route's last allowed fix).");
+            p.intercept_at_allowed = fixes["intercept"] == "allowed";
+            if (p.intercept_at_allowed && (p.allowed.empty() || p.fixes == 0))
+                input_error(wf, ": intercept \"allowed\" needs allowed fixes and a count of at least 1.");
+            if (p.intercept_at_allowed && p.final_turn != 0)
+                input_error(wf, ": intercept \"allowed\" joins the final by the arc through the fix; leave out "
+                        "landing curved_final.");
         }
     }
 
@@ -574,6 +587,40 @@ std::size_t niceops::route_dimension(const RouteProblem& p)
 void niceops::place_intercept(const RouteProblem& p, RouteDesign& d, double intercept)
 {
     const double ue = std::sin(p.final_course), un = std::cos(p.final_course);
+    if (d.intercept_allowed)
+    {
+        // The arc tangent to the final course at the final approach fix F through the fix P: its center is
+        // on P's side of the course, R = |P - F|^2 / (2 |offset|).  Nearly on the extended final, straight.
+        const double de = d.intercept.east - d.final_fix.east, dn = d.intercept.north - d.final_fix.north;
+        const double off = de * un - dn * ue; // right of the final course, positive
+        const double chord2 = de * de + dn * dn;
+        d.arc_radius = std::fabs(off) > 1.0 ? chord2 / (2.0 * std::fabs(off)) : 0.0;
+        if (d.arc_radius > 30000.0)
+            d.arc_radius = 0.0;
+        if (d.arc_radius > 0.0)
+        {
+            const double sense = off > 0.0 ? 1.0 : -1.0;
+            d.arc_right = off > 0.0;
+            d.arc_center_east = d.final_fix.east + sense * d.arc_radius * un;
+            d.arc_center_north = d.final_fix.north - sense * d.arc_radius * ue;
+            const double start = std::atan2(d.intercept.east - d.arc_center_east, d.intercept.north - d.arc_center_north);
+            const double end = std::atan2(d.final_fix.east - d.arc_center_east, d.final_fix.north - d.arc_center_north);
+            double sweep = sense * std::remainder(end - start, 2.0 * pi);
+            if (sweep < 0.0)
+                sweep += 2.0 * pi;
+            d.intercept_length = sweep * d.arc_radius;
+            const double tangent = start + sense * 0.5 * pi;
+            const double turn_radius = d.intercept.speed * d.intercept.speed / (standard_gravity * std::tan(p.bank));
+            const double lead = std::max(5.0 * turn_radius, 1000.0);
+            d.lead_in = d.intercept;
+            d.lead_in.name.clear();
+            d.lead_in.east -= lead * std::sin(tangent);
+            d.lead_in.north -= lead * std::cos(tangent);
+        }
+        else
+            d.intercept_length = std::sqrt(chord2);
+        return;
+    }
     d.intercept_length = intercept;
     if (!(d.arc_radius > 0.0))
     {
@@ -599,6 +646,27 @@ void niceops::place_intercept(const RouteProblem& p, RouteDesign& d, double inte
     d.lead_in.east -= lead * std::sin(tangent);
     d.lead_in.north -= lead * std::cos(tangent);
 }
+
+namespace {
+
+// fixes.intercept "allowed": the last allowed fix becomes the intercept fix (at the intercept
+// coordinates' altitude and speed), joined to the final approach fix by place_intercept.
+RouteDesign intercept_at_last_fix(const RouteProblem& p, RouteDesign d)
+{
+    if (!p.intercept_at_allowed || d.fixes.empty())
+        return d;
+    const RouteDesign::Fix last = d.fixes.back();
+    d.fixes.pop_back();
+    d.intercept.east = last.east;
+    d.intercept.north = last.north;
+    d.intercept.name = last.name;
+    d.intercept_allowed = true;
+    d.arc_radius = 0.0;
+    place_intercept(p, d, 0.0);
+    return d;
+}
+
+} // namespace
 
 RouteDesign niceops::decode_route(const RouteProblem& p, const std::vector<double>& x)
 {
@@ -651,7 +719,7 @@ RouteDesign niceops::decode_route(const RouteProblem& p, const std::vector<doubl
                 continue;
             d.fixes.push_back(f);
         }
-        return d;
+        return intercept_at_last_fix(p, std::move(d));
     }
     for (std::size_t i = 0; i < p.fixes; i++)
     {
@@ -683,7 +751,7 @@ RouteDesign niceops::decode_route(const RouteProblem& p, const std::vector<doubl
         }
         d.fixes.push_back(f);
     }
-    return d;
+    return intercept_at_last_fix(p, std::move(d));
 }
 
 RouteProcedure niceops::route_procedure(const RouteProblem& p, const RouteDesign& d)
@@ -882,6 +950,14 @@ std::vector<RouteMargin> niceops::prescreen(const RouteProblem& p, const RouteDe
         if (!std::isnan(p.max_descent_rate))
             out.push_back({name + " descent rate", 1.0 + b.speed * std::sin(gamma) / p.max_descent_rate, 1.0});
         course = leg_course;
+    }
+    // An allowed intercept fix must lie behind the final approach fix along the final course, or the arc
+    // through it loops round.
+    if (d.intercept_allowed)
+    {
+        const double along = (d.intercept.east - d.final_fix.east) * std::sin(p.final_course)
+                + (d.intercept.north - d.final_fix.north) * std::cos(p.final_course);
+        out.push_back({"intercept fix behind the final approach fix", -along - 200.0, 500.0});
     }
     // The final approach, steady at the approach speed, in calm air and in the tailwind.
     const double g = -d.approach_angle;

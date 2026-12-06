@@ -2041,7 +2041,12 @@ most 150° of it), and its radius is searched over `ranges.final_radius`. With `
 each leg before the final approach that descends holds its altitude and descends late, at the
 steepest the limits allow (nine tenths of `max_path_angle` and of `max_descent`, or 5° where neither
 is given), starting early enough for the pushover into that angle. With `fixes.allowed`, a list of named fixes, each free fix becomes the nearest allowed one
-(the same fix twice in a row is flown once). The search spans the `ranges`: every free fix's
+(the same fix twice in a row is flown once). With `fixes.intercept` `"allowed"`, the last of them is
+the intercept fix itself: the final course is joined by the arc tangent to it at the final approach
+fix that passes through that fix (straight in where the fix lies on the extended final), so a
+published fix near the final course is flown once rather than passed and doubled back on. It needs
+`fixes.allowed` and a `count` of at least 1, cannot be combined with `curved_final`, and refuses a
+fix ahead of the final approach fix. The search spans the `ranges`: every free fix's
 altitude and speed, the intercept fix's distance, altitude and speed, and the final approach's
 speed, path angle, length and deceleration.
 
@@ -2053,7 +2058,7 @@ procedure; files are found beside the problem file):
 | `start` | `lat`, `lon`, `alt`, `speed` (above 10 kt), `course` |
 | `ground_alt` | the ground's altitude on the track's datum (default 0) |
 | `landing` | `lat`, `lon`, `alt` (the site's surface), `course` (the final course), `hover_height` (default 50 ft), `hover` (default 10 s), `curved_final` (`"left"` or `"right"`) |
-| `fixes` | `count` (0 to 6, default 1), `corridor` (either side, default 3000 m), `allowed` (`name`, `lat`, `lon`) |
+| `fixes` | `count` (0 to 6, default 1), `corridor` (either side, default 3000 m), `allowed` (`name`, `lat`, `lon`), `intercept` (`"on_final"`, the default, or `"allowed"`) |
 | `ranges` | `[low, high]` each: `alt`, `speed`, `approach_speed`, `approach_angle` (a descent, under 28°), `final`, `intercept`, `deceleration`, and with a curved final `final_radius` (default 800 to 2,500 m) |
 | `limits` | `bank` (default 20°), `min_height` (above ground, before the final approach fix), `max_path_angle`, `max_descent` (for example `max_descent_fpm`), `max_time`, `max_added_time` (over the baseline), `late_descent` (true or false), `overspeed_margin` (a reserve, 0 to under 1, default 0), `areas` |
 | `limits.areas` | each a `polygon` of `[lat, lon]` corners and any of `min_alt` (a floor over it), `max_alt` (a ceiling over it, such as airspace above) and `"no_overflight": true`, with an optional `name` |
