@@ -23,6 +23,10 @@ std::vector<double> start_point(const RouteProblem& p, std::size_t n, std::size_
     const std::size_t sides = std::max<std::size_t>(p.search.restarts, 1);
     for (std::size_t k = 0; k < p.fixes; k++)
         mean[4 * k + 1] = (static_cast<double>(restart % sides) + 0.5) / static_cast<double>(sides);
+    // A two-angle final starts as the one-angle final (its lower angle at the approach angle), so the
+    // search leaves it only where a shallower braking pays.
+    if (p.two_angle_final)
+        mean[route_lower_angle_index(p)] = 1.0;
     return mean;
 }
 

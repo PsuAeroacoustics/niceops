@@ -285,7 +285,7 @@ RouteProblem niceops::read_route_problem(const std::string& path)
         refuse_unknown(r, wr, {},
                 {{"alt", &lengths}, {"speed", &speeds}, {"approach_speed", &speeds}, {"approach_angle", &angles},
                         {"final", &lengths}, {"intercept", &lengths}, {"deceleration", &accelerations},
-                        {"final_radius", &lengths}});
+                        {"final_radius", &lengths}, {"lower_approach_angle", &angles}});
         p.altitude = range(r, wr, "alt", lengths, p.altitude);
         p.speed = range(r, wr, "speed", speeds, p.speed);
         p.approach_speed = range(r, wr, "approach_speed", speeds, p.approach_speed);
@@ -293,6 +293,13 @@ RouteProblem niceops::read_route_problem(const std::string& path)
         p.final_length = range(r, wr, "final", lengths, p.final_length);
         p.intercept_length = range(r, wr, "intercept", lengths, p.intercept_length);
         p.deceleration = range(r, wr, "deceleration", accelerations, p.deceleration);
+        if (find_quantity(r, wr, "lower_approach_angle", angles).first != nullptr)
+        {
+            p.lower_approach_angle = range(r, wr, "lower_approach_angle", angles, p.lower_approach_angle);
+            p.two_angle_final = true;
+            if (!(p.lower_approach_angle.low > 0.0) || !(p.lower_approach_angle.high < 0.5))
+                input_error(wr, ": lower_approach_angle is a descent's, between 0 and 28 degrees.");
+        }
         if (find_quantity(r, wr, "final_radius", lengths).first != nullptr)
         {
             if (p.final_turn == 0)
@@ -656,6 +663,8 @@ RouteRange niceops::route_deceleration_range(const RouteProblem& p, double v, do
 std::vector<double> niceops::route_sequence_start(const RouteProblem& p)
 {
     std::vector<double> x(route_dimension(p), 0.5);
+    if (p.two_angle_final)
+        x[route_lower_angle_index(p)] = 1.0; // as start_point: the one-angle final first
     const std::size_t k = 4 * p.fixes;
     const RouteDesign d = decode_route(p, x);
     // The points flown through and the distance to each, by chords.
@@ -730,8 +739,71 @@ std::vector<bool> niceops::route_dead_coordinates(const RouteProblem& p)
 
 std::size_t niceops::route_dimension(const RouteProblem& p)
 {
-    return 4 * p.fixes + 3 + 4 + (p.final_turn != 0 ? 1 : 0);
+    return 4 * p.fixes + 3 + 4 + (p.final_turn != 0 ? 1 : 0) + (p.two_angle_final ? 1 : 0);
 }
+
+std::size_t niceops::route_lower_angle_index(const RouteProblem& p)
+{
+    assert(p.two_angle_final);
+    return 4 * p.fixes + 7 + (p.final_turn != 0 ? 1 : 0);
+}
+
+RouteRange niceops::route_lower_angle_range(const RouteProblem& p, double approach_angle)
+{
+    const double low = p.lower_approach_angle.low;
+    return {low, std::max(low, std::min(p.lower_approach_angle.high, approach_angle))};
+}
+
+double niceops::route_braking_run(double approach_speed, double braking_angle, double deceleration, double final_length)
+{
+    return std::min(approach_speed * approach_speed * std::cos(braking_angle) / (2.0 * deceleration), final_length);
+}
+
+double niceops::route_lower_run(const RouteProblem& p, double approach_speed, double braking_angle, double deceleration,
+        double final_length)
+{
+    double run = route_braking_run(approach_speed, braking_angle, deceleration, final_length);
+    if (!std::isnan(p.low_height) && p.low_height > p.hover_height)
+        run = std::max(run, (p.low_height - p.hover_height) / std::tan(braking_angle));
+    return std::min(run, final_length);
+}
+
+double niceops::route_final_fix_altitude(const RouteProblem& p, double approach_speed, double approach_angle,
+        double braking_angle, double deceleration, double final_length)
+{
+    if (braking_angle == approach_angle) // one angle: as it always was, to the bit
+        return p.landing_altitude + p.hover_height + final_length * std::tan(approach_angle);
+    const double run = route_lower_run(p, approach_speed, braking_angle, deceleration, final_length);
+    return p.landing_altitude + p.hover_height + run * std::tan(braking_angle) + (final_length - run) * std::tan(approach_angle);
+}
+
+namespace {
+
+// The final's values a coordinate vector gives, in their dependency order: approach speed, approach
+// angle, braking angle, final length, deceleration.
+struct FinalValues
+{
+    double speed, angle, braking, length, deceleration;
+};
+FinalValues final_values(const RouteProblem& p, const std::vector<double>& x)
+{
+    const std::size_t k = 4 * p.fixes;
+    FinalValues f;
+    f.speed = p.approach_speed.at(x[k + 3]);
+    f.angle = p.approach_angle.at(x[k + 4]);
+    f.braking = p.two_angle_final ? route_lower_angle_range(p, f.angle).at(x[route_lower_angle_index(p)]) : f.angle;
+    f.length = route_final_range(p).at(x[k + 5]);
+    f.deceleration = route_deceleration_range(p, f.speed, f.braking, f.length).at(x[k + 6]);
+    return f;
+}
+
+double final_fix_altitude(const RouteProblem& p, const std::vector<double>& x)
+{
+    const auto f = final_values(p, x);
+    return route_final_fix_altitude(p, f.speed, f.angle, f.braking, f.deceleration, f.length);
+}
+
+} // namespace
 
 // ---------------------------------------------------------------------------------------------
 // Decoding
@@ -837,9 +909,7 @@ MonotoneRanges monotone_ranges(const RouteProblem& p, const std::vector<double>&
 {
     const std::size_t k = 4 * p.fixes;
     const double approach_speed = p.approach_speed.at(x[k + 3]);
-    const double final_fix_altitude = p.landing_altitude + p.hover_height
-            + route_final_range(p).at(x[k + 5]) * std::tan(p.approach_angle.at(x[k + 4]));
-    const double altitude_floor = std::max(p.altitude.low, final_fix_altitude);
+    const double altitude_floor = std::max(p.altitude.low, final_fix_altitude(p, x));
     const double speed_floor = std::max(p.speed.low, approach_speed);
     const auto capped = [](const RouteRange& r, double floor, double cap) {
         return RouteRange {floor, std::max(floor, std::min(r.high, cap))};
@@ -881,13 +951,16 @@ RouteDesign niceops::decode_route(const RouteProblem& p, const std::vector<doubl
     d.landing_north = pad.y;
     const double ue = std::sin(p.final_course), un = std::cos(p.final_course);
     std::size_t k = 4 * p.fixes;
-    d.approach_speed = p.approach_speed.at(x[k + 3]);
-    d.approach_angle = p.approach_angle.at(x[k + 4]);
-    d.final_length = route_final_range(p).at(x[k + 5]);
-    d.deceleration = route_deceleration_range(p, d.approach_speed, d.approach_angle, d.final_length).at(x[k + 6]);
+    const auto fv = final_values(p, x);
+    d.approach_speed = fv.speed;
+    d.approach_angle = fv.angle;
+    d.braking_angle = fv.braking;
+    d.final_length = fv.length;
+    d.deceleration = fv.deceleration;
     d.final_fix.east = pad.x - ue * d.final_length;
     d.final_fix.north = pad.y - un * d.final_length;
-    d.final_fix.altitude = p.landing_altitude + p.hover_height + d.final_length * std::tan(d.approach_angle);
+    d.final_fix.altitude = route_final_fix_altitude(p, d.approach_speed, d.approach_angle, d.braking_angle,
+            d.deceleration, d.final_length);
     d.final_fix.speed = d.approach_speed;
     const double intercept = p.intercept_length.at(x[k]);
     MonotoneRanges mono;
@@ -1030,18 +1103,39 @@ RouteProcedure niceops::route_procedure(const RouteProblem& p, const RouteDesign
     // The final approach: guided down the final course to the point where braking starts (track_to's
     // altitude guidance aims at that point, so the path angle holds), then decelerating along the path
     // angle to stop over the site at the hover height.
-    const double cg = std::cos(d.approach_angle);
+    const double cg = std::cos(d.braking_angle);
     const double braking = d.approach_speed * d.approach_speed * cg / (2.0 * d.deceleration);
+    // A two-angle final changing angle above the braking's start: guided to that point on the steep
+    // path, then on along the lower path to the braking's start.
+    const double lower = d.braking_angle != d.approach_angle
+            ? route_lower_run(p, d.approach_speed, d.braking_angle, d.deceleration, d.final_length) : braking;
+    const auto flare_loss = [&] {
+        // The flare from the approach angle to the lower angle, at the procedure's pull (0.1 g, fly()'s
+        // default), takes about V^2 dgamma / (g n) and flies the steeper path half of it, so the change
+        // aims that much higher to end on the lower path.
+        const double flare = d.approach_speed * d.approach_speed * (d.approach_angle - d.braking_angle) / (standard_gravity * 0.1);
+        return 0.5 * flare * (std::tan(d.approach_angle) - std::tan(d.braking_angle));
+    };
+    if (lower > braking + 1.0 && d.final_length - lower > 1.0)
+    {
+        RouteDesign::Fix change;
+        change.east = d.landing_east - std::sin(p.final_course) * lower;
+        change.north = d.landing_north - std::cos(p.final_course) * lower;
+        change.altitude = p.landing_altitude + p.hover_height + lower * std::tan(d.braking_angle) + flare_loss();
+        fix_to("track_to", change, d.approach_speed, false);
+    }
     if (d.final_length - braking > 1.0)
     {
         RouteDesign::Fix brake;
         brake.east = d.landing_east - std::sin(p.final_course) * braking;
         brake.north = d.landing_north - std::cos(p.final_course) * braking;
-        brake.altitude = p.landing_altitude + p.hover_height + braking * std::tan(d.approach_angle);
+        brake.altitude = p.landing_altitude + p.hover_height + braking * std::tan(d.braking_angle);
+        if (d.braking_angle != d.approach_angle && !(lower > braking + 1.0))
+            brake.altitude += flare_loss(); // the angle changes here
         fix_to("track_to", brake, d.approach_speed, false);
     }
     segs.push_back({{"type", "speed"}, {"to_speed_mps", 0.0}, {"rate_mps2", d.deceleration},
-            {"angle_deg", -d.approach_angle * rad_to_deg}});
+            {"angle_deg", -d.braking_angle * rad_to_deg}});
     segs.push_back({{"type", "hover"}, {"duration_s", p.hover_time}});
     out.json = std::move(j);
     return out;
@@ -1089,7 +1183,7 @@ double niceops::route_time_bound(const RouteProblem& p, const RouteDesign& d)
         leg(d.lead_in.east, d.lead_in.north, d.lead_in.speed);
     leg(d.intercept.east, d.intercept.north, d.intercept.speed);
     leg(d.final_fix.east, d.final_fix.north, d.approach_speed);
-    const double braking = d.approach_speed * d.approach_speed * std::cos(d.approach_angle) / (2.0 * d.deceleration);
+    const double braking = d.approach_speed * d.approach_speed * std::cos(d.braking_angle) / (2.0 * d.deceleration);
     const double ue = std::sin(p.final_course), un = std::cos(p.final_course);
     leg(d.landing_east - ue * braking, d.landing_north - un * braking, d.approach_speed);
     leg(d.landing_east, d.landing_north, d.approach_speed);
@@ -1194,7 +1288,7 @@ std::vector<RouteMargin> niceops::prescreen(const RouteProblem& p, const RouteDe
         out.push_back({"final approach path angle", 1.0 - d.approach_angle / p.max_path_angle, 1.0});
     if (!std::isnan(p.max_descent_rate))
         out.push_back({"final approach descent rate", 1.0 - d.approach_speed * std::sin(d.approach_angle) / p.max_descent_rate, 1.0});
-    const double braking = d.approach_speed * d.approach_speed * std::cos(d.approach_angle) / (2.0 * d.deceleration);
+    const double braking = d.approach_speed * d.approach_speed * std::cos(d.braking_angle) / (2.0 * d.deceleration);
     out.push_back({"deceleration fits the final approach", 1.0 - braking / d.final_length, 1.0});
     // A monotone route never climbs to its final approach fix: that fix at most the start's altitude.
     if (p.monotone)
@@ -1202,11 +1296,16 @@ std::vector<RouteMargin> niceops::prescreen(const RouteProblem& p, const RouteDe
     // Below the low height, the final's sink where braking starts (the steepest sink there).
     if (!std::isnan(p.low_height))
     {
-        const double braking = d.approach_speed * d.approach_speed * std::cos(d.approach_angle) / (2.0 * d.deceleration);
-        const double starts = p.hover_height + std::min(braking, d.final_length) * std::tan(d.approach_angle);
+        const double run = d.braking_angle != d.approach_angle
+                ? route_lower_run(p, d.approach_speed, d.braking_angle, d.deceleration, d.final_length)
+                : route_braking_run(d.approach_speed, d.braking_angle, d.deceleration, d.final_length);
+        const double starts = p.hover_height + run * std::tan(d.braking_angle);
+        // Above the braking, the steady final sinks at its angle, below it at the braking angle at most.
+        const double steady = d.final_length > run ? d.approach_speed * std::sin(d.approach_angle) : 0.0;
+        const bool steady_low = d.final_length > run && starts < p.low_height;
         if (starts < p.low_height)
             out.push_back({"final approach descent rate below the low height",
-                    1.0 - d.approach_speed * std::sin(d.approach_angle) / p.low_max_descent_rate, 1.0});
+                    1.0 - std::max(steady_low ? steady : 0.0, d.approach_speed * std::sin(d.braking_angle)) / p.low_max_descent_rate, 1.0});
     }
     // The time limits, against a lower bound: only a candidate that cannot meet them is refused here.
     if (!std::isnan(p.max_time) || (!std::isnan(p.max_added_time) && std::isfinite(baseline_time)))
@@ -1600,6 +1699,8 @@ std::vector<RouteCoordinate> niceops::route_coordinates(const RouteProblem& p)
     out.push_back({"deceleration", "deceleration", "kt/s", knot});
     if (p.final_turn != 0)
         out.push_back({"final arc radius", "final_radius", "nm", 1852.0});
+    if (p.two_angle_final)
+        out.push_back({"braking angle", "lower_approach_angle", "deg", deg_to_rad});
     return out;
 }
 
@@ -1635,9 +1736,7 @@ RouteRange niceops::route_coordinate_range(const RouteProblem& p, const std::vec
         return p.intercept_length;
     case 1:
     {
-        const double final_alt = p.landing_altitude + p.hover_height
-                + route_final_range(p).at(x[k + 5]) * std::tan(p.approach_angle.at(x[k + 4]));
-        const double low = std::max(p.altitude.low, final_alt);
+        const double low = std::max(p.altitude.low, final_fix_altitude(p, x));
         return {low, std::max(low, p.altitude.high)};
     }
     case 2:
@@ -1649,9 +1748,14 @@ RouteRange niceops::route_coordinate_range(const RouteProblem& p, const std::vec
     case 5:
         return route_final_range(p);
     case 6:
-        return route_deceleration_range(p, p.approach_speed.at(x[k + 3]), p.approach_angle.at(x[k + 4]),
-                route_final_range(p).at(x[k + 5]));
+    {
+        const double angle = p.approach_angle.at(x[k + 4]);
+        const double braking = p.two_angle_final ? route_lower_angle_range(p, angle).at(x[route_lower_angle_index(p)]) : angle;
+        return route_deceleration_range(p, p.approach_speed.at(x[k + 3]), braking, route_final_range(p).at(x[k + 5]));
+    }
     default:
+        if (p.two_angle_final && i == route_lower_angle_index(p))
+            return route_lower_angle_range(p, p.approach_angle.at(x[k + 4]));
         return p.final_radius;
     }
 }
@@ -1666,9 +1770,16 @@ std::vector<double> niceops::route_reencode(const RouteProblem& from, const Rout
         const double value = a.at(x[i]);
         y[i] = b.high > b.low ? std::clamp((value - b.low) / (b.high - b.low), 0.0, 1.0) : 0.0;
     };
-    // The final approach's coordinates first: the intercept altitude's range depends on them.
-    for (std::size_t i = k + 3; i < x.size(); i++)
-        encode(i);
+    // The final approach's coordinates first: the intercept altitude's range depends on them; and in
+    // their own order (a two-angle final's lower angle, last of all, after the approach angle and before
+    // the deceleration, whose range it sets).
+    encode(k + 3);
+    encode(k + 4);
+    if (from.two_angle_final)
+        encode(route_lower_angle_index(from));
+    for (std::size_t i = k + 5; i < x.size(); i++)
+        if (!from.two_angle_final || i != route_lower_angle_index(from))
+            encode(i);
     for (std::size_t i = 0; i < k + 3; i++)
         encode(i);
     return y;

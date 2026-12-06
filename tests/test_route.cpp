@@ -968,3 +968,69 @@ TEST_CASE("the low-height sink and the power floor are limits on the flown route
         "metric": {"kind": "energy_mean", "level": "sel"}, "observers": "../tests/data/route_points.csv"})");
     REQUIRE_THROWS_WITH(read_route_problem(bad), Catch::Matchers::ContainsSubstring("needs max_descent"));
 }
+
+TEST_CASE("a two-angle final brakes on its lower angle, and at the approach angle is the one-angle final", "[route]")
+{
+    const auto base = read_route_problem(problem_file);
+    auto p = base;
+    p.two_angle_final = true;
+    p.lower_approach_angle = {2.0 * deg_to_rad, 9.0 * deg_to_rad};
+    REQUIRE(route_dimension(p) == route_dimension(base) + 1);
+    REQUIRE(route_coordinates(p).back().range == "lower_approach_angle");
+    const std::size_t k = 4 * p.fixes;
+    std::vector<double> x(route_dimension(base), 0.5);
+    x[k + 4] = 1.0; // the steepest approach, 9 deg here
+    // The lower angle at its top, capped at the approach angle: the one-angle route, to the bit.
+    auto y = x;
+    y.push_back(1.0);
+    const auto one = decode_route(base, x), two = decode_route(p, y);
+    REQUIRE(two.braking_angle == two.approach_angle);
+    CHECK(route_procedure(p, two).json.dump() == route_procedure(base, one).json.dump());
+    // A lower angle of 4 deg: the braking flown on it from where it starts, the rest of the final steeper.
+    y.back() = (4.0 - 2.0) / (two.approach_angle * rad_to_deg - 2.0);
+    const auto d = decode_route(p, y);
+    REQUIRE(d.braking_angle == Catch::Approx(4.0 * deg_to_rad));
+    const double run = route_braking_run(d.approach_speed, d.braking_angle, d.deceleration, d.final_length);
+    REQUIRE(run < d.final_length);
+    CHECK(d.final_fix.altitude == Catch::Approx(p.landing_altitude + p.hover_height + run * std::tan(d.braking_angle)
+                                                + (d.final_length - run) * std::tan(d.approach_angle)));
+    const auto proc = route_procedure(p, d);
+    const auto& segs = proc.json["segments"];
+    CHECK(segs[segs.size() - 2]["angle_deg"].get<double>() == Catch::Approx(-4.0));
+    std::size_t final_segment = 0;
+    const auto states = fly_design(p, d, final_segment);
+    const LocalFrame frame(p.landing);
+    const Vec3 end = frame.to_local(states.back().position);
+    CHECK(std::hypot(end.x, end.y) < 30.0);
+    CHECK(states.back().altitude == Catch::Approx(p.landing_altitude + p.hover_height).margin(3.0));
+    // Re-encoded on itself, the same route; and the deceleration still fits the final.
+    const auto again = decode_route(p, route_reencode(p, p, y));
+    CHECK(again.braking_angle == Catch::Approx(d.braking_angle));
+    CHECK(again.deceleration == Catch::Approx(d.deceleration));
+    for (const auto& m : prescreen(p, d, b407()))
+        if (m.name == "deceleration fits the final approach")
+            CHECK(m.value >= 0.0);
+    // With a low height above the braking's start, the angle changes there: below it the route sinks
+    // no faster than the lower angle at the approach speed, and still stops at the hover height.
+    p.low_height = 120.0;
+    p.low_max_descent_rate = 1e3;
+    const auto dl = decode_route(p, y);
+    const double lower = route_lower_run(p, dl.approach_speed, dl.braking_angle, dl.deceleration, dl.final_length);
+    REQUIRE(lower > route_braking_run(dl.approach_speed, dl.braking_angle, dl.deceleration, dl.final_length) + 10.0);
+    const auto low_states = fly_design(p, dl, final_segment);
+    double sink = 0.0;
+    for (const auto& s : low_states)
+        if (s.altitude - p.landing_altitude < p.low_height - 10.0) // past the flare
+            sink = std::max(sink, -s.up);
+    CHECK(sink <= dl.approach_speed * std::sin(dl.braking_angle) * 1.05); // the flare's allowance steepens it a little
+    CHECK(low_states.back().altitude == Catch::Approx(p.landing_altitude + p.hover_height).margin(3.0));
+    p.low_height = std::numeric_limits<double>::quiet_NaN();
+    // Read from a problem file.
+    const auto file = write_problem("route_two_angle.json", R"({"start": {"lat": 40, "lon": -75.1, "alt_ft": 2500,
+        "speed_kt": 110, "course_deg": 90}, "landing": {"lat": 40, "lon": -75, "alt_ft": 0, "course_deg": 90},
+        "ranges": {"lower_approach_angle_deg": [3, 7]}, "metric": {"kind": "energy_mean", "level": "sel"},
+        "observers": "../tests/data/route_points.csv"})");
+    const auto read = read_route_problem(file);
+    CHECK(read.two_angle_final);
+    CHECK(read.lower_approach_angle.high == Catch::Approx(7.0 * deg_to_rad));
+}

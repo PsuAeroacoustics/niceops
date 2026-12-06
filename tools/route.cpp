@@ -216,6 +216,13 @@ nlohmann::json design_json(const RouteProblem& p, const RouteDesign& d)
     nlohmann::json j = {{"fixes", fixes}, {"intercept_fix", fix(d.intercept)}, {"final_approach_fix", fix(d.final_fix)},
             {"approach_speed_kt", d.approach_speed / knot}, {"approach_angle_deg", d.approach_angle * rad_to_deg},
             {"final_nm", d.final_length / 1852.0}, {"deceleration_kt_per_s", d.deceleration / knot}};
+    if (d.braking_angle != d.approach_angle)
+    {
+        // Where the angle changes: the braking's start, its height above the site and distance to it.
+        const double run = route_lower_run(p, d.approach_speed, d.braking_angle, d.deceleration, d.final_length);
+        j["braking_angle_deg"] = d.braking_angle * rad_to_deg;
+        j["angle_change"] = {{"height_ft", (p.hover_height + run * std::tan(d.braking_angle)) / ft2m}, {"distance_nm", run / 1852.0}};
+    }
     if (d.arc_radius > 0.0)
     {
         const Geodetic c = frame.to_geodetic(Vec3(d.arc_center_east, d.arc_center_north, 0.0));
@@ -296,7 +303,7 @@ std::size_t rounded_values(const RouteDesign& d)
     std::size_t n = 0;
     for (const auto& f : d.fixes)
         n += f.name.empty() ? 4 : 2;
-    return n + 6 + (d.arc_radius > 0.0 ? 1 : 0) + 1;
+    return n + 6 + (d.arc_radius > 0.0 ? 1 : 0) + 1 + (d.braking_angle != d.approach_angle ? 1 : 0);
 }
 
 RouteDesign rounded(const RouteProblem& p, RouteDesign d, const std::vector<int>& offsets = {})
@@ -324,14 +331,19 @@ RouteDesign rounded(const RouteProblem& p, RouteDesign d, const std::vector<int>
     }
     const double intercept = d.intercept_length;
     d.approach_speed = round_to(d.approach_speed, 5.0 * knot);
+    const bool two_angles = d.braking_angle != d.approach_angle;
     d.approach_angle = round_to(d.approach_angle * rad_to_deg, 0.5) * deg_to_rad;
+    // A two-angle final's braking angle to 0.5 deg as well, never above the approach angle.
+    d.braking_angle = two_angles ? std::min(round_to(d.braking_angle * rad_to_deg, 0.5) * deg_to_rad, d.approach_angle)
+                                 : d.approach_angle;
     d.final_length = std::max(round_to(d.final_length / 1852.0, 0.1), 0.1) * 1852.0;
     d.deceleration = std::max(round_to(d.deceleration / knot, 0.1), 0.1) * knot;
     // The final approach fix and the intercept fix follow from the final course, as decode_route places them.
     const double ue = std::sin(p.final_course), un = std::cos(p.final_course);
     d.final_fix.east = d.landing_east - ue * d.final_length;
     d.final_fix.north = d.landing_north - un * d.final_length;
-    d.final_fix.altitude = p.landing_altitude + p.hover_height + d.final_length * std::tan(d.approach_angle);
+    d.final_fix.altitude = route_final_fix_altitude(p, d.approach_speed, d.approach_angle, d.braking_angle,
+            d.deceleration, d.final_length);
     d.final_fix.speed = d.approach_speed;
     d.intercept.speed = round_to(d.intercept.speed, 5.0 * knot);
     d.intercept.altitude = std::max(round_to(d.intercept.altitude, 100.0 * ft2m), d.final_fix.altitude);
@@ -394,6 +406,7 @@ std::vector<Relaxation> relaxations(const RouteProblem& p, const std::vector<dou
                 : c.range == "intercept_length"      ? &q.intercept_length
                 : c.range == "deceleration"          ? &q.deceleration
                 : c.range == "final_radius"          ? &q.final_radius
+                : c.range == "lower_approach_angle"  ? &q.lower_approach_angle
                                                      : nullptr;
         if (target == nullptr)
             continue;

@@ -163,6 +163,10 @@ struct RouteProblem
     RouteRange intercept_length {1500.0, 4000.0}; // m, intercept fix to the final approach fix
     RouteRange deceleration {0.25, 0.75};      // m/s^2, on the final approach
     RouteRange final_radius {800.0, 2500.0};   // m, the curved final's arc (a coordinate only when curved)
+    // A two-angle final: the braking flown on a second, shallower angle (at most the approach angle),
+    // searched over this range; a coordinate (the last) only where given (two_angle_final).
+    RouteRange lower_approach_angle {0.05, 0.24}; // rad
+    bool two_angle_final = false;
 
     // The operator's limits: NaN where not given.
     double bank = 20.0 * 3.14159265358979323846 / 180.0; // rad, the most a fix leg banks
@@ -277,10 +281,28 @@ struct RouteDesign
     bool intercept_allowed = false; // the intercept fix is an allowed fix (RouteProblem::intercept_at_allowed)
     double landing_east = 0.0, landing_north = 0.0;
     double approach_speed = 0.0, approach_angle = 0.0, deceleration = 0.0;
+    // The angle the braking is flown on: the approach angle, or a two-angle final's lower angle.
+    double braking_angle = 0.0;
     double final_length = 0.0;
     double intercept_length = 0.0; // m, the intercept fix to the final approach fix: along the arc where curved
 };
 RouteDesign decode_route(const RouteProblem& problem, const std::vector<double>& x);
+
+// The final: the braking run (to the hover over the site, at `deceleration`, on `braking_angle`) and,
+// before it, the rest of the final on `approach_angle`.  The run is at most the final's length.
+double route_braking_run(double approach_speed, double braking_angle, double deceleration, double final_length);
+// A two-angle final's run on its lower angle: the braking run, or where a low height is given
+// (max_descent_below) and lies above the braking's start, the run from that height, so the steep part
+// stays above it.  At most the final's length.
+double route_lower_run(const RouteProblem& problem, double approach_speed, double braking_angle, double deceleration,
+        double final_length);
+// The final approach fix's altitude: the hover height, the lower run on its angle and the rest of the
+// final on the approach angle.
+double route_final_fix_altitude(const RouteProblem& problem, double approach_speed, double approach_angle,
+        double braking_angle, double deceleration, double final_length);
+// The index of a two-angle final's lower angle coordinate (the last), and its range given the approach angle.
+std::size_t route_lower_angle_index(const RouteProblem& problem);
+RouteRange route_lower_angle_range(const RouteProblem& problem, double approach_angle);
 // Places the intercept fix (and a curved final's lead-in and arc, d.arc_radius set) intercept_length
 // back from d.final_fix, as decode_route does; the intercept's altitude and speed are left as they are.
 // Where d.intercept_allowed, the intercept stays at its allowed fix and the join to d.final_fix (arc or
