@@ -937,7 +937,12 @@ TEST_CASE("the time to the ground is a limit on the flown route and on the final
                 return m.value;
         return std::numeric_limits<double>::quiet_NaN();
     };
-    CHECK(std::isnan(margin(p0, "flown time to the ground")));
+    // On by default, at 15 s; NaN is off.
+    CHECK(p0.min_time_to_ground == route_default_time_to_ground);
+    CHECK(route_default_time_to_ground == 15.0);
+    auto off = p0;
+    off.min_time_to_ground = std::numeric_limits<double>::quiet_NaN();
+    CHECK(std::isnan(margin(off, "flown time to the ground")));
     // The flown route's least height over sink, by hand.
     const double surface = std::max(p0.ground_altitude, p0.landing_altitude);
     double least = std::numeric_limits<double>::infinity();
@@ -963,6 +968,17 @@ TEST_CASE("the time to the ground is a limit on the flown route and on the final
     const auto read = read_route_problem(file);
     CHECK(read.monotone);
     CHECK(read.min_time_to_ground == 20.0);
+    // 0 turns it off; a negative time is refused.
+    const auto none = write_problem("route_guards_none.json", R"({"start": {"lat": 40, "lon": -75.1, "alt_ft": 2500,
+        "speed_kt": 110, "course_deg": 90}, "landing": {"lat": 40, "lon": -75, "alt_ft": 0, "course_deg": 90},
+        "limits": {"min_time_to_ground_s": 0},
+        "metric": {"kind": "energy_mean", "level": "sel"}, "observers": "../tests/data/route_points.csv"})");
+    CHECK(std::isnan(read_route_problem(none).min_time_to_ground));
+    const auto negative = write_problem("route_guards_negative.json", R"({"start": {"lat": 40, "lon": -75.1, "alt_ft": 2500,
+        "speed_kt": 110, "course_deg": 90}, "landing": {"lat": 40, "lon": -75, "alt_ft": 0, "course_deg": 90},
+        "limits": {"min_time_to_ground_s": -5},
+        "metric": {"kind": "energy_mean", "level": "sel"}, "observers": "../tests/data/route_points.csv"})");
+    REQUIRE_THROWS_WITH(read_route_problem(negative), Catch::Matchers::ContainsSubstring("0 for no limit"));
     const auto bad = write_problem("route_guards_bad.json", R"({"start": {"lat": 40, "lon": -75.1, "alt_ft": 2500,
         "speed_kt": 110, "course_deg": 90}, "landing": {"lat": 40, "lon": -75, "alt_ft": 0, "course_deg": 90},
         "limits": {"min_power": 0.15},
@@ -972,7 +988,8 @@ TEST_CASE("the time to the ground is a limit on the flown route and on the final
 
 TEST_CASE("a two-angle final brakes on its lower angle, and at the approach angle is the one-angle final", "[route]")
 {
-    const auto base = read_route_problem(problem_file);
+    auto base = read_route_problem(problem_file);
+    base.min_time_to_ground = std::numeric_limits<double>::quiet_NaN(); // the angle changes where braking starts
     auto p = base;
     p.two_angle_final = true;
     p.lower_approach_angle = {2.0 * deg_to_rad, 9.0 * deg_to_rad};

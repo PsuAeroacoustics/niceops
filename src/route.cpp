@@ -357,10 +357,17 @@ RouteProblem niceops::read_route_problem(const std::string& path)
                 input_error(wl2, ": monotone is true or false.");
             p.monotone = l["monotone"].get<bool>();
         }
-        p.min_time_to_ground = quantity(l, wl2, "min_time_to_ground", times, false);
-        for (const double v : {p.max_path_angle, p.max_descent_rate, p.max_time, p.min_time_to_ground})
+        const double time_to_ground = quantity(l, wl2, "min_time_to_ground", times, false);
+        for (const double v : {p.max_path_angle, p.max_descent_rate, p.max_time})
             if (!std::isnan(v) && !(v > 0.0))
-                input_error(wl2, ": max_path_angle, max_descent, max_time and min_time_to_ground must be positive.");
+                input_error(wl2, ": max_path_angle, max_descent and max_time must be positive.");
+        if (!std::isnan(time_to_ground))
+        {
+            if (!(time_to_ground >= 0.0))
+                input_error(wl2, ": min_time_to_ground is positive, or 0 for no limit (the default is "
+                        + std::to_string(int(route_default_time_to_ground)) + " s).");
+            p.min_time_to_ground = time_to_ground > 0.0 ? time_to_ground : std::numeric_limits<double>::quiet_NaN();
+        }
         if (l.contains("areas"))
         {
             if (!l["areas"].is_array())

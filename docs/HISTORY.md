@@ -4,6 +4,13 @@ How NICEOPS got to its current form, and why old results differ from new ones. F
 tool does now, see the [README](../README.md) and the [manual](MANUAL.md); for how accurate it
 is, see [FIDELITY](FIDELITY.md).
 
+## Routes keep 15 s to the ground while descending (December 2026)
+
+`niceops_route` now holds every descending state's height over its sink rate to at least 15 s by
+default (`limits.min_time_to_ground`; 0 gives the old, unlimited search), so a pilot has time to react
+to a sink. On brief 1's curved final the best route had left 14 s, late in the braking; with the
+limit it is 0.06 dB louder ([internals](internals/route.md#measured)).
+
 ## Allowed fixes searched by sequence; late descent left off the final (December 2026)
 
 With allowed fixes, `niceops_route` searched once over all of them, each candidate's fixes snapped to

@@ -223,7 +223,15 @@ in `history.csv` under its `phase`, and `best_objective` follows the search stag
   coordinates stay dead. The final approach fix above the start (a long steep final) is a prescreen
   margin, since the final's coordinates come first. The time to the ground is measured over the higher
   of `ground_altitude` and the landing site's surface, at every descending state (prescreened on the
-  final at the foot of its steady part and the top of its lower part).
+  final at the foot of its steady part and the top of its lower part). It is on by default at 15 s
+  (`route_default_time_to_ground`; 0 turns it off), the SME's choice from the published timelines:
+  a pilot's reaction assumed at 5 s for a TCAS advisory and 1-3 s by the TAWS standard; time safety
+  margins over 8 s are routine for flight-test crews, with more expected of line operations
+  (FAA Auto GCAS certification roadmap, DOT/FAA/TC-23/24, 5.10); and the TAWS "must not alert"
+  criterion, a 20 s projected trajectory clear of 250 ft in the terminal area (same report, 6.2.3).
+  The limit is height over sink with no recovery taken off, so it has to hold the reaction, the
+  arrest of the sink and the margin. 15 s cost nothing on brief 1; 20 s cost 0.8 dB with two angles
+  (measurement table below).
 - **A two-angle final is one coordinate, appended last** (`lower_approach_angle`,
   `route_lower_angle_index`), so other problems keep their coordinates. Its range is capped at the
   approach angle (`route_lower_angle_range`), it is decoded after the approach angle and before the

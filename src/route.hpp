@@ -121,6 +121,9 @@ struct RouteWeather
     std::vector<std::string> args;
 };
 
+// The default least time to the ground while descending (s).
+inline constexpr double route_default_time_to_ground = 15.0;
+
 struct RouteProblem
 {
     std::string path; // where it was read from, for messages
@@ -183,7 +186,7 @@ struct RouteProblem
     // the power estimate predicts; more keeps a reserve.  Never negative (the user's decision: routes stay
     // within the limit, though flown test approaches went past the model's).
     double overspeed_margin = 0.0;
-    // Flyability guards, each off where not given.
+    // Flyability guards.
     // Never climb after a descent or speed up after slowing: each fix's, and the intercept fix's,
     // altitude and speed range capped at the fix before's (the start's for the first) and floored at
     // the final approach fix's (route_coordinate_range walks the chain), so every decoded route obeys.
@@ -191,7 +194,9 @@ struct RouteProblem
     // A pilot's time to react: while descending, the height above the ground (the higher of
     // ground_altitude and the landing site's surface) over the sink rate is at least this (s).  The
     // overspeed limit is the only power limit: a torque floor is about the overspeed it would prevent.
-    double min_time_to_ground = std::numeric_limits<double>::quiet_NaN();
+    // On by default (the reaction and recovery timelines behind 15 s are in docs/internals/route.md);
+    // NaN is off, which a problem file asks for with 0.
+    double min_time_to_ground = route_default_time_to_ground;
     std::vector<RouteArea> areas;
 
     std::vector<std::string> check_winds;  // as --check_wind takes them
