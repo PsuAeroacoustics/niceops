@@ -2711,6 +2711,11 @@ add_test(NAME route_end_to_end COMMAND ${CMAKE_COMMAND}
   -DNICEOPS=$<TARGET_FILE:niceops> -DOUT=${CMAKE_CURRENT_BINARY_DIR}/route_end_to_end
   -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_route.cmake
   WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+# search.seeds: the first of several searches is the one-seed search, each with the whole budget.
+add_test(NAME route_seeds COMMAND ${CMAKE_COMMAND}
+  -DROUTE=$<TARGET_FILE:niceops_route> -DOUT=${CMAKE_CURRENT_BINARY_DIR}/route_seeds
+  -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_route_seeds.cmake
+  WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 # A refusal from a candidate's run (here: the spectral path without a humidity) reaches stderr, though
 # the search quiets the log while it runs.
 add_test(NAME route_reports_a_run_refusal COMMAND niceops_route tests/data/route_problem.json

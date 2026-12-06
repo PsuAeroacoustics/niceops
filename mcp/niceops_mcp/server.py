@@ -426,7 +426,7 @@ async def plan_route(name: Annotated[str, Field(description="a short name for th
        "metric": {"kind": "energy_mean", "level": "sel"},     # or energy_sum, max, above (with threshold_db)
        "observers": "scenarios/east-hampton/route/blocks.csv", # name,lat,lon,weight
        "baseline": "a procedure JSON to compare with",
-       "search": {"method": "mads", "evaluations": 960, "cluster_points": 200, "finalists": 4,
+       "search": {"method": "mads", "evaluations": 960, "seeds": 3, "cluster_points": 200, "finalists": 4,
                   "polish": 100, "sensitivity": 100, "pareto_added_time_s": [30, 60, 90]},
        "weather": {"robust": "mean", "days": [{"name": "calm", "weight": 0.3, "niceops": ["--temperature", "296"]},
                                               {"name": "SW 9 kt", "weight": 0.7,

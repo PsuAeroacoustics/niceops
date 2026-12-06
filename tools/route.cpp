@@ -855,13 +855,15 @@ int main(int argc, char* argv[])
                 double key;
                 bool feasible;
                 double objective, energy_mean, best;
+                std::size_t seed;
             };
             std::vector<Row> history;
             std::vector<Candidate> archive; // every feasible candidate
             Candidate least;                // the lowest key of all, feasible or not (for a start when none is)
             bool have_least = false;
             double search_best = std::numeric_limits<double>::infinity();
-            const auto record = [&](const std::vector<Candidate>& batch, std::size_t restart, const std::string& phase) {
+            const auto record = [&](const std::vector<Candidate>& batch, std::size_t restart, const std::string& phase,
+                                        std::size_t seed_index = 0) {
                 for (const auto& c : batch)
                 {
                     evaluated++;
@@ -879,7 +881,7 @@ int main(int argc, char* argv[])
                         search_best = std::min(search_best, c.levels.score.objective);
                     history.push_back({elapsed(), restart, phase, c.key, c.feasible,
                             c.feasible ? c.levels.score.objective : not_a_number, c.feasible ? c.levels.score.energy_mean : not_a_number,
-                            search_best});
+                            search_best, seed_index});
                     if (!have_least || c.key < least.key)
                     {
                         least = c;
@@ -941,39 +943,87 @@ int main(int argc, char* argv[])
                 return best;
             };
 
-            // ---- The search.
+            // ---- The search: search.seeds independent searches, each with the whole budget, their
+            // asks pooled into one batch so the workers stay busy (a MADS poll is 2n points, and a
+            // batch's last candidates leave workers idle).
             const std::size_t budget = route_budget(problem);
-            std::size_t restart = 0, generation = 0, asks = 0, search_evaluated = 0;
-            auto optimizer = make_route_optimizer(problem, n, restart);
-            while (search_evaluated < budget)
+            struct Seeded
             {
-                auto asked = optimizer->ask();
-                const bool last = search_evaluated + asked.size() >= budget;
-                if (search_evaluated + asked.size() > budget)
-                    asked.resize(budget - search_evaluated);
-                const auto batch = evaluate_all(asked, problem);
-                search_evaluated += batch.size();
-                std::size_t ok = 0;
-                for (const auto& c : batch)
-                    ok += c.feasible ? 1 : 0;
-                record(batch, restart, "search");
-                asks++;
-                generation++;
-                if (asked.size() > 1 || asks % 20 == 0 || last)
-                    std::fprintf(stderr, "restart %zu, generation %zu: %zu of %zu feasible, best %.3f, %s, %zu of %zu evaluated, %.0f s\n",
-                            restart + 1, generation, ok, asked.size(), search_best, optimizer->state().c_str(),
-                            search_evaluated, budget, elapsed());
-                if (last)
-                    break;
-                optimizer->tell(asked, outcomes(batch));
-                if (optimizer->converged())
+                RouteProblem problem;
+                std::unique_ptr<RouteOptimizer> optimizer;
+                std::size_t restart = 0, generation = 0, asks = 0, evaluated = 0;
+                double best = std::numeric_limits<double>::infinity();
+                bool done = false;
+            };
+            std::vector<Seeded> seeded(s.seeds);
+            for (std::size_t k = 0; k < s.seeds; k++)
+            {
+                seeded[k].problem = problem;
+                seeded[k].problem.search.seed = s.seed + 104729U * static_cast<std::uint32_t>(k);
+                seeded[k].optimizer = make_route_optimizer(seeded[k].problem, n, k);
+            }
+            std::size_t search_evaluated = 0;
+            while (true)
+            {
+                std::vector<std::vector<double>> pooled;
+                std::vector<std::pair<std::size_t, std::size_t>> span(s.seeds, {0, 0}); // each seed's [from, to)
+                std::vector<bool> last(s.seeds, false);
+                for (std::size_t k = 0; k < s.seeds; k++)
                 {
-                    restart++;
-                    generation = 0;
-                    optimizer = make_route_optimizer(problem, n, restart);
+                    Seeded& q = seeded[k];
+                    span[k] = {pooled.size(), pooled.size()};
+                    if (q.done)
+                        continue;
+                    auto asked = q.optimizer->ask();
+                    last[k] = q.evaluated + asked.size() >= budget;
+                    if (q.evaluated + asked.size() > budget)
+                        asked.resize(budget - q.evaluated);
+                    pooled.insert(pooled.end(), asked.begin(), asked.end());
+                    span[k].second = pooled.size();
+                }
+                if (pooled.empty())
+                    break;
+                const auto all = evaluate_all(pooled, problem);
+                search_evaluated += all.size();
+                for (std::size_t k = 0; k < s.seeds; k++)
+                {
+                    Seeded& q = seeded[k];
+                    if (q.done)
+                        continue;
+                    const std::vector<std::vector<double>> asked(pooled.begin() + span[k].first, pooled.begin() + span[k].second);
+                    const std::vector<Candidate> batch(all.begin() + span[k].first, all.begin() + span[k].second);
+                    q.evaluated += batch.size();
+                    std::size_t ok = 0;
+                    for (const auto& c : batch)
+                    {
+                        ok += c.feasible ? 1 : 0;
+                        if (c.feasible)
+                            q.best = std::min(q.best, c.levels.score.objective);
+                    }
+                    record(batch, q.restart, "search", k);
+                    q.asks++;
+                    q.generation++;
+                    if (asked.size() > 1 || q.asks % 20 == 0 || last[k])
+                        std::fprintf(stderr, "%srestart %zu, generation %zu: %zu of %zu feasible, best %.3f, %s, %zu of %zu evaluated, %.0f s\n",
+                                s.seeds > 1 ? ("seed " + std::to_string(k + 1) + ", ").c_str() : "", q.restart + 1,
+                                q.generation, ok, asked.size(), q.best, q.optimizer->state().c_str(), q.evaluated, budget,
+                                elapsed());
+                    if (last[k])
+                    {
+                        q.done = true;
+                        continue;
+                    }
+                    q.optimizer->tell(asked, outcomes(batch));
+                    if (q.optimizer->converged())
+                    {
+                        q.restart++;
+                        q.generation = 0;
+                        q.optimizer = make_route_optimizer(q.problem, n, q.restart + k);
+                    }
                 }
             }
             const double search_seconds = elapsed();
+            const std::size_t restart = seeded.front().restart;
 
             // ---- With allowed fixes, every sequence of them: the free fixes held on the sequence, the
             // rest polished from the search's best (its altitudes, speeds and final approach).
@@ -1319,6 +1369,36 @@ int main(int argc, char* argv[])
                     {"restarts_used", restart + 1}, {"seconds", search_seconds}, {"workers", workers},
                     {"threads_per_worker", worker_threads}, {"points", search_points.size()},
                     {"clustered", clustered}, {"polish", s.polish}, {"sensitivity", s.sensitivity}};
+            if (s.seeds > 1)
+            {
+                // Each search's best at the search's points (clusters, where given), and their spread: how
+                // settled the search's answer is before the stages after it.
+                nlohmann::json list = nlohmann::json::array();
+                double lo = std::numeric_limits<double>::infinity(), hi = -lo;
+                std::size_t found = 0;
+                for (std::size_t k = 0; k < s.seeds; k++)
+                {
+                    const auto& q = seeded[k];
+                    nlohmann::json e = {{"seed", q.problem.search.seed}, {"restarts_used", q.restart + 1},
+                            {"evaluations", q.evaluated}};
+                    if (std::isfinite(q.best))
+                    {
+                        e["best_objective"] = q.best;
+                        lo = std::min(lo, q.best);
+                        hi = std::max(hi, q.best);
+                        found++;
+                    }
+                    else
+                        e["best_objective"] = nullptr;
+                    list.push_back(e);
+                }
+                report["search"]["seeds"] = list;
+                report["search"]["seeds_feasible"] = found;
+                if (found > 0)
+                    report["search"]["seed_spread_db"] = hi - lo;
+                std::fprintf(stderr, "seeds: %zu of %zu found a feasible route; best %.3f, spread %.3f dB\n", found,
+                        s.seeds, found > 0 ? lo : not_a_number, found > 0 ? hi - lo : not_a_number);
+            }
             if (!cluster_check.is_null())
                 report["search"]["cluster_check"] = cluster_check;
             nlohmann::json day_list = nlohmann::json::array();
@@ -1328,12 +1408,18 @@ int main(int argc, char* argv[])
             {
                 std::ofstream h(out / "history.csv");
                 h.precision(10);
-                h << "evaluation,seconds,restart,phase,key,feasible,objective,energy_mean_db,best_objective\n";
+                // The seed column only where there are several (a one-seed history is as before).
+                const bool by_seed = s.seeds > 1;
+                h << "evaluation,seconds,restart,phase,key,feasible,objective,energy_mean_db,best_objective"
+                  << (by_seed ? ",seed\n" : "\n");
                 for (std::size_t i = 0; i < history.size(); i++)
                 {
                     const auto& e = history[i];
                     h << i + 1 << ',' << e.seconds << ',' << e.restart + 1 << ',' << e.phase << ',' << e.key << ','
-                      << (e.feasible ? 1 : 0) << ',' << e.objective << ',' << e.energy_mean << ',' << e.best << '\n';
+                      << (e.feasible ? 1 : 0) << ',' << e.objective << ',' << e.energy_mean << ',' << e.best;
+                    if (by_seed)
+                        h << ',' << e.seed + 1;
+                    h << '\n';
                 }
             }
             Logger::instance().set_level(saved);

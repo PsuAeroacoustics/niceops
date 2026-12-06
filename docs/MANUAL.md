@@ -2066,7 +2066,7 @@ procedure; files are found beside the problem file):
 | `metric` | `kind`: `energy_mean` (the weighted energy mean, people-weighted for a population), `above` (the weight at or above `threshold_db`), `max` (the loudest point) or `energy_sum`; `level`: `sel` (default) or `lamax` |
 | `observers` | the points: a CSV with a header naming `name`, `lat`, `lon` and `weight` (or `population`) |
 | `baseline` | a procedure to compare against (optional): scored and reported, and the reference for `max_added_time` |
-| `search` | `method` (`mads`, the default; `cmaes`, `cmaes_mads`, `de`, `bo` or `random`), `evaluations` (the budget; default restarts x generations x population, 1,920), `seed`, `population` (per generation, default 16), `generations` (per restart, CMA-ES; with `restarts` and `population` it sets the default budget, default 40), `restarts` (default 3), `finalists` (default 4), `separation` (default 500 m); and the stages below: `workers`, `cluster_points`, `polish` (default 100), `sensitivity` (default 100), `pareto_added_time` (for example `pareto_added_time_s`, a list), `enumerate_fixes` (default true), `sequence_evaluations` (default 200) |
+| `search` | `method` (`mads`, the default; `cmaes`, `cmaes_mads`, `de`, `bo` or `random`), `evaluations` (the budget; default restarts x generations x population, 1,920, per seed), `seed`, `seeds` (independent searches, default 1, up to 16), `population` (per generation, default 16), `generations` (per restart, CMA-ES; with `restarts` and `population` it sets the default budget, default 40), `restarts` (default 3), `finalists` (default 4), `separation` (default 500 m); and the stages below: `workers`, `cluster_points`, `polish` (default 100), `sensitivity` (default 100), `pareto_added_time` (for example `pareto_added_time_s`, a list), `enumerate_fixes` (default true), `sequence_evaluations` (default 200) |
 | `weather` | `days`, each `name`, `weight` and `niceops` (a list of niceops options for that day, such as `--wind` and `--temperature`), and `robust`: `mean` (default) or `worst` |
 
 **Constraints.** A candidate is kept only if all of these hold:
@@ -2096,8 +2096,12 @@ same budget:
   most of the ones it spends are infeasible; for a budget of a few hundred.
 - `random`, uniform: only as a reference.
 
-Whatever the method, run two or three seeds and keep the best: the seeds' best routes can differ by
-tenths of a decibel ([internals](internals/route.md#optimizers)). The finalists are the best feasible candidates that differ by at least
+Whatever the method, search with two or three seeds (`seeds`): the seeds' best routes can differ
+by tenths of a decibel ([internals](internals/route.md#optimizers)). Each search spends the whole
+budget, so three seeds cost three times the evaluations, but their candidates are scored side by
+side, which keeps the workers busier than one search does. The stages after the search start from
+the best of all of them, and the report gives each seed's best and their spread, a measure of how
+settled the answer is. The first seed's search is the one-seed search, candidate for candidate. The finalists are the best feasible candidates that differ by at least
 `separation`, as the mean of their tracks' horizontal and vertical separation along the way.
 
 **After the search**, in order:

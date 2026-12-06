@@ -34,10 +34,11 @@ def _resolve_problem_paths(problem: dict) -> dict:
 
 def _budget(problem: dict) -> int | None:
     s = problem.get("search") or {}
-    if "evaluations" in s:
-        return int(s["evaluations"])
     try:
-        return int(s.get("restarts", 4)) * int(s.get("generations", 30)) * int(s.get("population", 16))
+        seeds = int(s.get("seeds", 1))
+        if "evaluations" in s:
+            return seeds * int(s["evaluations"])
+        return seeds * int(s.get("restarts", 3)) * int(s.get("generations", 40)) * int(s.get("population", 16))
     except (TypeError, ValueError):
         return None
 

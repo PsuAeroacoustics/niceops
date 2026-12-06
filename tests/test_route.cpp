@@ -398,6 +398,11 @@ TEST_CASE("a route problem names its search method and its budget", "[route]")
             == RouteSearch::Method::mads);
     CHECK_THROWS_WITH(read_route_problem(write_problem("route_method_bad.json", base + R"("search": {"method": "astar"}})")),
             Catch::Matchers::ContainsSubstring("method must be one of"));
+    // Seeds: one by default, up to 16.
+    CHECK(read_route_problem(write_problem("route_seeds_default.json", base + R"("search": {}})")).search.seeds == 1);
+    CHECK(read_route_problem(write_problem("route_seeds.json", base + R"("search": {"seeds": 3}})")).search.seeds == 3);
+    CHECK_THROWS(read_route_problem(write_problem("route_seeds_bad.json", base + R"("search": {"seeds": 17}})")));
+    CHECK_THROWS(read_route_problem(write_problem("route_seeds_zero.json", base + R"("search": {"seeds": 0}})")));
 }
 
 TEST_CASE("the flight time's lower bound is below the time flown, and refuses only what cannot meet a limit", "[route]")

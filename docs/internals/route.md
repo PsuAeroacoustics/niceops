@@ -89,6 +89,12 @@ ranking are in [THEORY §12.2](../THEORY.md#122-margins-for-a-route-search).
   fewer than 30 coordinates), so the tool adds no dependency. It is seeded, so a search repeats.
 - **Restarts start from each side of the line**, the free fixes' cross-track coordinates at
   (r + ½)/R, so the restarts explore distinct lateral options.
+- **Seeds are whole searches, pooled** (`search.seeds`): search k seeds its optimizer with
+  seed + 104729 k (restart r's seed is seed + r, so the offset keeps them apart) and starts its
+  restarts k slots on, so the seeds also start on different sides. Each round asks every seed,
+  scores the pooled batch, and tells each its own outcomes; a seed sees nothing of the others', so
+  the first is the one-seed search candidate for candidate (`route_seeds`). The history gains a
+  seed column only with several.
 - **niceops's stdout** (its per-trajectory physics line) and its log are quieted after the
   baseline's evaluation, which is made at the run's own log level so its warnings are seen once.
 

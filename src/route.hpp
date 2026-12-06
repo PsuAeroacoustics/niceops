@@ -86,6 +86,10 @@ struct RouteSearch
     };
     Method method = Method::mads; // the default (route_search.hpp)
     std::uint32_t seed = 1;
+    // Independent searches, each with the whole budget, their candidates scored side by side; the
+    // stages after take the best of all of them.  Search k seeds its optimizer with seed + 104729 k
+    // and starts its restarts k slots on, so the first search is the one-seed search.
+    std::size_t seeds = 1;
     std::size_t population = 16;   // candidates per generation
     std::size_t generations = 40;  // per restart (CMA-ES)
     std::size_t restarts = 3;      // each from its own lateral start

@@ -446,7 +446,7 @@ RouteProblem niceops::read_route_problem(const std::string& path)
     {
         const auto& s = doc["search"];
         const std::string wsr = w + ", search";
-        refuse_unknown(s, wsr, {"method", "seed", "population", "generations", "restarts", "evaluations", "finalists",
+        refuse_unknown(s, wsr, {"method", "seed", "seeds", "population", "generations", "restarts", "evaluations", "finalists",
                                        "workers", "cluster_points", "polish", "sensitivity", "pareto_added_time_s",
                                        "enumerate_fixes", "sequence_evaluations"},
                 {{"separation", &lengths}});
@@ -488,6 +488,7 @@ RouteProblem niceops::read_route_problem(const std::string& path)
         }
         p.search.evaluations = whole(s, wsr, "evaluations", 0, 1, 10000000);
         p.search.seed = static_cast<std::uint32_t>(whole(s, wsr, "seed", p.search.seed, 0, 4294967295ULL));
+        p.search.seeds = whole(s, wsr, "seeds", p.search.seeds, 1, 16);
         p.search.population = whole(s, wsr, "population", p.search.population, 4, 256);
         p.search.generations = whole(s, wsr, "generations", p.search.generations, 1, 10000);
         p.search.restarts = whole(s, wsr, "restarts", p.search.restarts, 1, 64);
