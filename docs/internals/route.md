@@ -95,6 +95,11 @@ ranking are in [THEORY §12.2](../THEORY.md#122-margins-for-a-route-search).
   scores the pooled batch, and tells each its own outcomes; a seed sees nothing of the others', so
   the first is the one-seed search candidate for candidate (`route_seeds`). The history gains a
   seed column only with several.
+- **Independent polishes run side by side** (`polish_all`): the fix sequences, the families and the
+  relaxations each pool their MADS polls into one batch a round, each polish told only its own
+  outcomes, so each finds what it would alone (the allowed-fix brief's finalists, front and
+  sequences are unchanged, and its history holds the same rows in another order). The front's
+  polishes stay one at a time: each starts from the archive the one before it grew.
 - **niceops's stdout** (its per-trajectory physics line) and its log are quieted after the
   baseline's evaluation, which is made at the run's own log level so its warnings are seen once.
 
@@ -191,6 +196,7 @@ in `history.csv` under its `phase`, and `best_objective` follows the search stag
 | The same search, CMA-ES seed 1, 1 / 2 / 4 / 8 workers dividing 8 threads (no polish or sensitivity) | 247 / 160 / 128 / 125 s, identical routes |
 | One evaluation at -j1 / 2 / 4 / 8 | 0.91 / 0.46 / 0.37 / 0.31 s |
 | KJPX brief 1, MADS, 480 evaluations, 4 workers, 200 clusters, no polish or sensitivity, before / with the kept ground tables and spectra / and bounds / and tracks as text (outputs byte-identical) | 35.3 / 19.1 / 15.3 / 14.1 s; the acoustics are then about 70 % of the busy time. The ground table, rebuilt for every candidate, had been a third |
+| The allowed-fix brief at 90 s added time (sequences, polishes, sensitivity, front), whole run: before / with the kept tables, spectra, bounds and text tracks / and pooled polishes | 60.6 / 20.7 / 17.8 s, results unchanged |
 | The same search, 4 workers, `cluster_points` 100 / 200 / 400 (1,060 points) | 66 / 74 / 85 s; best route 62.17 / 62.21 / 62.39 dB against 62.27 unclustered; cluster check rank correlation 0.981 / 0.997 / 1.000, bias +0.77 / +0.47 / +0.14 dB |
 
 | KJPX brief 1 over three weather days (calm; 6 kt and 9 kt with `--refraction stratified`), MADS, 4 workers, 200 clusters: 240 search candidates / the whole run with 40-evaluation polishes and one Pareto polish | 92 s / 5.5 min |

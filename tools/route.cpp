@@ -812,8 +812,9 @@ int main(int argc, char* argv[])
                 assess(c, p, moved, worker);
                 return c;
             };
-            // A batch, side by side, returned in the batch's order.
-            const auto evaluate_all = [&](const std::vector<std::vector<double>>& xs, const RouteProblem& p) {
+            // A batch, side by side, returned in the batch's order, each candidate under its own problem.
+            const auto evaluate_each = [&](const std::vector<std::vector<double>>& xs,
+                                               const std::vector<const RouteProblem*>& ps) {
                 std::vector<Candidate> batch(xs.size());
                 std::atomic<std::size_t> next {0};
                 std::exception_ptr failure;
@@ -823,7 +824,7 @@ int main(int argc, char* argv[])
                     {
                         try
                         {
-                            batch[i] = evaluate(xs[i], p, worker);
+                            batch[i] = evaluate(xs[i], *ps[i], worker);
                         }
                         catch (...)
                         {
@@ -843,6 +844,9 @@ int main(int argc, char* argv[])
                 if (failure)
                     std::rethrow_exception(failure);
                 return batch;
+            };
+            const auto evaluate_all = [&](const std::vector<std::vector<double>>& xs, const RouteProblem& p) {
+                return evaluate_each(xs, std::vector<const RouteProblem*>(xs.size(), &p));
             };
 
             std::size_t evaluated = 0, screened = 0, unflyable = 0, infeasible = 0, scored = 0;
@@ -901,46 +905,111 @@ int main(int argc, char* argv[])
                     o.push_back({c.key, c.feasible, c.feasible ? c.levels.score.objective : 0.0, c.margin});
                 return o;
             };
-            // A MADS polish from a candidate under a problem (the study's, or one relaxed or tightened):
-            // the best feasible candidate it finds, the start included where it is feasible there.
+            // MADS polishes, each from a candidate under a problem (the study's, or one relaxed or
+            // tightened): the best feasible candidate each finds, its start included where it is feasible
+            // there.  Several run side by side, their polls pooled into one batch a round; each sees only
+            // its own outcomes, so each finds what it would alone.
+            struct PolishJob
+            {
+                const Candidate* from;
+                RouteProblem problem;
+                std::size_t budget;
+                std::string phase;
+                std::uint32_t seed;
+                std::vector<bool> frozen;
+                double poll = 1.0 / 16.0;
+            };
+            const auto polish_all = [&](std::vector<PolishJob> jobs) {
+                struct Live
+                {
+                    RouteProblem p;
+                    std::unique_ptr<RouteOptimizer> mads;
+                    Candidate best;
+                    std::size_t used = 1;
+                    bool done = false;
+                };
+                std::vector<Live> live(jobs.size());
+                std::vector<std::vector<double>> starts;
+                std::vector<const RouteProblem*> start_problems;
+                for (std::size_t j = 0; j < jobs.size(); j++)
+                {
+                    // A route on a held fix sequence stays on it, its fixes' position coordinates frozen.
+                    RouteProblem& p = live[j].p;
+                    p = jobs[j].problem;
+                    if (p.fix_sequence.empty() && !jobs[j].from->fix_sequence.empty())
+                        p.fix_sequence = jobs[j].from->fix_sequence;
+                    if (!p.fix_sequence.empty() && jobs[j].frozen.empty())
+                    {
+                        jobs[j].frozen.assign(n, false);
+                        for (std::size_t k = 0; k < problem.fixes; k++)
+                            jobs[j].frozen[4 * k] = jobs[j].frozen[4 * k + 1] = true;
+                    }
+                    starts.push_back(route_reencode(problem, p, jobs[j].from->x));
+                    start_problems.push_back(&p);
+                }
+                const auto started = evaluate_each(starts, start_problems);
+                for (std::size_t j = 0; j < jobs.size(); j++)
+                {
+                    std::vector<Candidate> one {started[j]};
+                    record(one, 0, jobs[j].phase);
+                    live[j].best = started[j];
+                    live[j].mads = make_route_polish(n, starts[j], started[j].key, jobs[j].poll, jobs[j].seed,
+                            std::move(jobs[j].frozen));
+                    live[j].done = live[j].used >= jobs[j].budget || live[j].mads->converged();
+                }
+                while (true)
+                {
+                    std::vector<std::vector<double>> pooled;
+                    std::vector<const RouteProblem*> pooled_problems;
+                    std::vector<std::pair<std::size_t, std::size_t>> span(jobs.size(), {0, 0});
+                    std::vector<bool> last(jobs.size(), false);
+                    for (std::size_t j = 0; j < jobs.size(); j++)
+                    {
+                        span[j] = {pooled.size(), pooled.size()};
+                        if (live[j].done)
+                            continue;
+                        auto asked = live[j].mads->ask();
+                        last[j] = live[j].used + asked.size() >= jobs[j].budget;
+                        if (live[j].used + asked.size() > jobs[j].budget)
+                            asked.resize(jobs[j].budget - live[j].used);
+                        pooled.insert(pooled.end(), asked.begin(), asked.end());
+                        pooled_problems.insert(pooled_problems.end(), asked.size(), &live[j].p);
+                        span[j].second = pooled.size();
+                    }
+                    if (pooled.empty())
+                        break;
+                    const auto all = evaluate_each(pooled, pooled_problems);
+                    for (std::size_t j = 0; j < jobs.size(); j++)
+                    {
+                        Live& l = live[j];
+                        if (l.done)
+                            continue;
+                        const std::vector<std::vector<double>> asked(pooled.begin() + span[j].first, pooled.begin() + span[j].second);
+                        const std::vector<Candidate> batch(all.begin() + span[j].first, all.begin() + span[j].second);
+                        l.used += batch.size();
+                        for (const auto& c : batch)
+                            if (c.feasible ? !l.best.feasible || c.levels.score.objective < l.best.levels.score.objective
+                                           : !l.best.feasible && c.key < l.best.key)
+                                l.best = c;
+                        record(batch, 0, jobs[j].phase);
+                        if (last[j])
+                        {
+                            l.done = true;
+                            continue;
+                        }
+                        l.mads->tell(asked, outcomes(batch));
+                        l.done = l.mads->converged();
+                    }
+                }
+                std::vector<Candidate> found;
+                for (auto& l : live)
+                    found.push_back(std::move(l.best));
+                return found;
+            };
             const auto polish = [&](const Candidate& from, const RouteProblem& given, std::size_t budget,
                                         const std::string& phase, std::uint32_t seed, std::vector<bool> frozen = {},
                                         double poll = 1.0 / 16.0) {
-                // A route on a held fix sequence stays on it, its fixes' position coordinates frozen.
-                RouteProblem p = given;
-                if (p.fix_sequence.empty() && !from.fix_sequence.empty())
-                    p.fix_sequence = from.fix_sequence;
-                if (!p.fix_sequence.empty() && frozen.empty())
-                {
-                    frozen.assign(n, false);
-                    for (std::size_t k = 0; k < problem.fixes; k++)
-                        frozen[4 * k] = frozen[4 * k + 1] = true;
-                }
-                const std::vector<double> x0 = route_reencode(problem, p, from.x);
-                Candidate start = evaluate(x0, p, 0);
-                std::vector<Candidate> one {start};
-                record(one, 0, phase);
-                Candidate best = start;
-                auto mads = make_route_polish(n, x0, start.key, poll, seed, std::move(frozen));
-                std::size_t used = 1;
-                while (used < budget && !mads->converged())
-                {
-                    auto asked = mads->ask();
-                    const bool last = used + asked.size() >= budget;
-                    if (used + asked.size() > budget)
-                        asked.resize(budget - used);
-                    const auto batch = evaluate_all(asked, p);
-                    used += batch.size();
-                    for (const auto& c : batch)
-                        if (c.feasible ? !best.feasible || c.levels.score.objective < best.levels.score.objective
-                                       : !best.feasible && c.key < best.key)
-                            best = c;
-                    record(batch, 0, phase);
-                    if (last)
-                        break;
-                    mads->tell(asked, outcomes(batch));
-                }
-                return best;
+                return polish_all({PolishJob {&from, given, budget, phase, seed, std::move(frozen), poll}}).front();
             };
 
             // ---- The search: search.seeds independent searches, each with the whole budget, their
@@ -1042,6 +1111,7 @@ int main(int argc, char* argv[])
                 std::vector<bool> frozen(n, false);
                 for (std::size_t k = 0; k < problem.fixes; k++)
                     frozen[4 * k] = frozen[4 * k + 1] = true;
+                std::vector<PolishJob> jobs;
                 for (std::size_t q = 0; q < all.size(); q++)
                 {
                     RouteProblem fixed = problem;
@@ -1049,8 +1119,13 @@ int main(int argc, char* argv[])
                     fixed.fix_sequence = all[q];
                     while (fixed.fix_sequence.size() < problem.fixes)
                         fixed.fix_sequence.push_back(fixed.fix_sequence.back());
-                    Candidate c = polish(seed_route, fixed, s.sequence_evaluations, "fix sequence",
-                            s.seed + 13001U + static_cast<std::uint32_t>(q), frozen, sequence_poll);
+                    jobs.push_back({&seed_route, fixed, s.sequence_evaluations, "fix sequence",
+                            s.seed + 13001U + static_cast<std::uint32_t>(q), frozen, sequence_poll});
+                }
+                const auto polished = polish_all(std::move(jobs));
+                for (std::size_t q = 0; q < all.size(); q++)
+                {
+                    const Candidate& c = polished[q];
                     std::string names;
                     for (const auto i : all[q])
                         names += (names.empty() ? "" : ", ") + problem.allowed[i].first;
@@ -1144,16 +1219,21 @@ int main(int argc, char* argv[])
                 for (const auto* c : distinct(pool, count, false))
                     families.push_back(*c);
             }
-            // Each polished, and rescored at the points themselves.
-            for (std::size_t f = 0; f < families.size(); f++)
+            // Each polished (side by side), and rescored at the points themselves.
+            if (s.polish > 0 && !families.empty())
             {
-                if (s.polish > 0)
+                std::vector<PolishJob> jobs;
+                for (std::size_t f = 0; f < families.size(); f++)
+                    jobs.push_back({&families[f], problem, s.polish, "polish", s.seed + 7001U + static_cast<std::uint32_t>(f), {}});
+                auto polished = polish_all(std::move(jobs));
+                for (std::size_t f = 0; f < families.size(); f++)
                 {
-                    families[f] = polish(families[f], problem, s.polish, "polish", s.seed + 7001U + static_cast<std::uint32_t>(f));
+                    families[f] = std::move(polished[f]);
                     std::fprintf(stderr, "polished route %zu: %.3f, %.0f s\n", f + 1, families[f].levels.score.objective, elapsed());
                 }
-                rescore(families[f]);
             }
+            for (auto& family : families)
+                rescore(family);
             std::vector<Candidate> finalists;
             {
                 std::vector<const Candidate*> pool;
@@ -1183,10 +1263,14 @@ int main(int argc, char* argv[])
                         {"time_change_s", nullptr}, {"note", "the best route is this polish's where it gained"}});
                 std::fprintf(stderr, "polish continued: %+.3f, %.0f s\n", control_gain, elapsed());
                 const auto items = relaxations(problem, best.x, best.margins);
+                std::vector<PolishJob> jobs;
+                for (std::size_t k = 0; k < items.size(); k++)
+                    jobs.push_back({&best, items[k].problem, s.sensitivity, "sensitivity",
+                            s.seed + 9002U + static_cast<std::uint32_t>(k), {}});
+                auto relaxed = polish_all(std::move(jobs));
                 for (std::size_t k = 0; k < items.size(); k++)
                 {
-                    Candidate c = polish(best, items[k].problem, s.sensitivity, "sensitivity",
-                            s.seed + 9002U + static_cast<std::uint32_t>(k));
+                    Candidate& c = relaxed[k];
                     rescore(c);
                     sensitivity.push_back({{"relax", items[k].what},
                             {"objective_change", c.best_levels().score.objective - base_objective},
