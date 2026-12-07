@@ -32,8 +32,11 @@ Since December 2026 every brief 1 problem also has a two-angle final (`lower_app
   still the rotor overspeed in calm air, with the time limit close.
 - **A's search ended on a poorer family** (1.0 dB worse than before). Its clusters ranked candidates
   worst of the three (rank correlation 0.94, against 0.99-1.00 for B and C), and its polish stalled;
-  the publishing grid, scored at the points, then found a route 0.54 dB quieter than the finalist
-  (approach speed 63 -> 75 kt). Search variance (the extra coordinate) and the limit, near
+  the publishing grid (which also steps on the clusters, chasing feasibility first) then landed on a
+  route 0.54 dB quieter at the points than the finalist (approach speed 63 -> 75 kt): the finalist
+  was not at an optimum of the points. A polish of the finalist at the points (200 evaluations,
+  `runs/point-polish/`) gained only 0.03 dB on A and 0.02 dB on C: the published route is another
+  basin the local polish does not reach, so A's gap is the search's. Search variance (the extra coordinate) and the limit, near
   A's route, both may contribute; a rerun with more seeds would separate them.
 - Cost: 49, 49 and 52 minutes at 6 threads.
 

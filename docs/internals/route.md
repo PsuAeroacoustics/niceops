@@ -263,6 +263,12 @@ in `history.csv` under its `phase`, and `best_objective` follows the search stag
   62.52 against 62.49 / 62.53 at 90 / 180 s) for 10-25 s more a run: the cluster bias is nearly a
   constant offset among the routes one search compares, and the rescoring before the finalists
   already removes it.
+- **A polish of the best finalist at the points** (`search.point_polish`, every candidate scored at
+  all the points, one at a time with all the threads). On the brief 1 study, 200 evaluations moved
+  A by -0.03 dB and C by -0.02 dB for 10-12 minutes a run. A's finalist was 0.5 dB louder at the
+  points than its published route, but that route (approach 63 -> 75 kt, several values moved
+  together on the grid) is another basin, which a local polish does not reach: the gap is the
+  search's, not the clusters'. The patch is kept with the scenario (`route/study/runs/point-polish/`).
 - **A proxy model for the search** (straight-line spreading, no ground). A score that is not a run's
   would have to be rescored, and finalists chosen on the proxy are not the run's best.
 
