@@ -40,6 +40,24 @@ Since December 2026 every brief 1 problem also has a two-angle final (`lower_app
   A's route, both may contribute; a rerun with more seeds would separate them.
 - Cost: 49, 49 and 52 minutes at 6 threads.
 
+### Seeds 4-6 (`seeds-4-6/`, `runs/seeds-4-6/`)
+
+The same problems with seeds 4-6 in place of 1-3:
+
+| Variant | Seeds 1-3: best / published | Seeds 4-6: best / published | Seeds 4-6 design |
+| --- | --- | --- | --- |
+| A: straight final | 63.38 / 62.84 | **62.03 / 62.02** | 12.3° at 78 kt, then 10.3° from 762 ft; +86 s |
+| C: curved final right | **61.86 / 61.89** | 61.99 / 62.05 | 12.4° at 78 kt, then 8.8° from 573 ft; +80 s |
+
+- **A run of three seeds is not converged.** A's best moved 1.35 dB between the two sets of seeds,
+  more than any option this study compares; C's moved 0.13 dB. The best of six seeds is A 62.02 dB
+  and C 61.89 dB published (3.13 and 3.26 dB below the baseline), so the curved final's advantage
+  over the straight one is about 0.1 dB, not the 0.7 dB of the first study.
+- **The steep two-angle family is the quiet one.** Every seed-4-6 finalist flies about 12.3° at 78 kt
+  and brakes on a lower angle (8.8-10.3°) from 570-760 ft; seeds 1-3 of A settled on 9.5° at 63 kt
+  instead. The time to the ground holds every best route within 0.6-1.5 s of 15 s.
+- C's seed-4-6 route is bound by the overspeed in the checked 10 kt tailwind, not in calm air.
+
 Tables by route: `summary_tables.md`.
 
 ## Before: one-angle final, no time to the ground
