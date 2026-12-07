@@ -1,0 +1,81 @@
+# KJPX brief 1: combined study
+
+S-76D arrival to KJPX runway 29 area (landing course 111°), from the west at 3,500 ft and 140 kt, one
+free fix, limits as brief 1 (bank 20°, 500 ft minimum height, 14° maximum path angle, 90 s added time,
+overspeed held strict). Scored as people-weighted SEL at the 1,060 Census blocks, the energy mean over
+three weather days (calm 0.15; 6 kt from 207° 0.5; afternoon sea breeze 9 kt from 215° 0.35; both
+windy days with stratified refraction). MADS, three seeds of 960 evaluations each, the search on 200
+clusters, polish and sensitivity 100, the noise-time front at 30/60/90/120 s. Files: `*.json`
+(problems), `run.sh`, `runs/<variant>/report.json`, `analyze.py` -> `summary_tables.md`, `front.png`.
+Since December 2026 every brief 1 problem also has a two-angle final (`lower_approach_angle_deg`
+3-14°) and runs under the default 15 s time to the ground; the runs before that are in
+`runs/one-angle-unlimited/`, and their summary follows below. `run.sh` now runs at 6 threads.
+
+## Two-angle final, 15 s to the ground
+
+| Variant | Best route | Change | Max | Time added | Seeds' best at the clusters (spread) | Published | Before (best / published) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Baseline (Volpe-style) | 65.15 dB | | 84.88 dB | 330 s | | | |
+| A: straight final | 63.38 | -1.77 | 82.19 | +89 s | 62.58, 62.82, 62.95 (0.37) | 62.84 | 62.39 / none |
+| B: straight, late descent | 62.07 | -3.08 | 79.72 | +65 s | 62.84, 61.86, 62.55 (0.98) | 62.18 | 62.41 / none |
+| C: curved final right, late descent | **61.86** | **-3.29** | 79.91 | +90 s | 61.43, 61.70, 61.91 (0.47) | **61.89** | 61.70 / 62.06 |
+
+- **The time to the ground is close on A and C**: the best routes' least height over sink is
+  15.6 s (A), 16.5 s (C) and 19.3 s (B), against the 15 s limit. It is not listed as binding, and C
+  and B came out about where they were, so its cost here is small; for A it may be part of the loss.
+- **The two-angle final is used, gently.** B brakes on 7.0° below 473 ft after a 10.4° final, C on
+  8.4° below 565 ft after 10.6°; A's lower angle stayed at its approach angle (9.4° vs 9.5°).
+- **Publishable procedures improved**: every variant's rounded route now holds (before, A and B had
+  none), and C's published route is 61.89 dB, 0.17 dB quieter than before and 3.26 dB below the
+  baseline. B gained 0.34 dB over the old straight late-descent route.
+- **C's best is 0.17 dB louder than before**, inside its seed spread (0.47 dB); the binding limit is
+  still the rotor overspeed in calm air, with the time limit close.
+- **A's search ended on a poorer family** (1.0 dB worse than before). Its clusters ranked candidates
+  worst of the three (rank correlation 0.94, against 0.99-1.00 for B and C), and its polish stalled;
+  the publishing grid, scored at the points, then found a route 0.54 dB quieter than the finalist
+  (approach speed 63 -> 75 kt). Search variance (the extra coordinate) and the limit, near
+  A's route, both may contribute; a rerun with more seeds would separate them.
+- Cost: 49, 49 and 52 minutes at 6 threads.
+
+Tables by route: `summary_tables.md`.
+
+## Before: one-angle final, no time to the ground
+
+| Variant | Best route | Change | Max | Time added | Seeds' best at the clusters (spread) | Binding |
+| --- | --- | --- | --- | --- | --- | --- |
+| Baseline (Volpe-style) | 65.15 dB | | 84.88 dB | 330 s | | trips overspeed |
+| A: straight final | 62.39 | -2.76 | 80.35 | +90 s | 62.94, 62.47, 62.20 (0.74) | time limit |
+| B: straight, late descent | 62.41 | -2.74 | 80.47 | +68 s | 62.81, 63.01, 62.19 (0.82) | overspeed |
+| C: curved final right, late descent | **61.70** | **-3.46** | 80.92 | +82 s | 62.79, 61.59, 62.15 (1.21) | overspeed |
+| C published (rounded, re-checked) | 62.06 | -3.09 | | +83 s | | |
+
+![noise against time](front.png)
+
+## Findings
+
+- **How quiet it gets: 3.5 dB below the baseline** in the three-day people-weighted SEL (3.1 dB
+  as a publishable procedure), and 4 dB off the loudest block, for 82 s more flying. The route turns
+  onto final on a right-hand arc, holds altitude late and flies a 12° final at 78 kt.
+- **The windy days gain most**: route C is 3.5-3.6 dB quieter on the two windy days and 2.8 dB on
+  the calm one, against the baseline flown in the same weather.
+- **Late descent buys time, not noise, here.** On the calm day alone it gained 1.0 dB; over the
+  three days the straight routes with and without it end within 0.02 dB, but the late-descent route
+  needs 68 s added instead of 90. Without it the time limit binds; with it the rotor overspeed does.
+- **The curved final adds 0.7 dB** on top of late descent (alone, on the calm day, it gave 0.2).
+- **Overspeed is the limit that holds the quiet routes**: every relaxation the sensitivity tried
+  gained 0.02 dB or less, and the best routes keep 0.6-1.5 % of the overspeed margin. A steeper or
+  slower final would be quieter but takes the rotor past the model's limit, which stays strict.
+- **The front** (figure): route C's quiet family needs about 58 s added; below that the straight
+  late-descent routes are the quietest, 0.9 dB below the baseline with only 13 s added and 2.2 dB
+  with 59 s.
+- **Seeds matter.** The three seeds' best routes differ by 0.7-1.2 dB at the search stage, more than
+  the gains of most options. With one seed, the search stage could have handed the polishes a route C family at 62.8 dB instead of 61.6.
+- **Publishing needed a search.** Every finalist 1 failed at the nearest publishable values (the time
+  limit for A, overspeed for B and C), since each sat on its limit. With the grid search (now in the
+  tool) all three of C's published routes hold, the best at 62.06 dB; A and B were run before it.
+
+## Cost
+
+A, B and the first C run took 31, 27 and 18 minutes (about 4,000 candidates each, three days per
+candidate, 8 threads); the C rerun with the grid search 19 minutes. The clusters ranked candidates as
+the points did (rank correlation 0.94-0.99, a bias of +0.36 to +0.49 dB, which the rescoring removes).

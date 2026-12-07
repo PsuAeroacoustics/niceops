@@ -1,0 +1,49 @@
+{
+  "start": {
+    "lat": 40.956111,
+    "lon": -72.451389,
+    "alt_ft": 3500,
+    "speed_kt": 140,
+    "course_deg": 78,
+    "ground_alt_ft": 45
+  },
+  "segments": [
+    {
+      "type": "direct_to",
+      "lat": 40.973056,
+      "lon": -72.340833,
+      "alt_ft": 3000
+    },
+    {
+      "type": "speed",
+      "to_speed_kt": 120
+    },
+    {
+      "type": "direct_to",
+      "lat": 40.971111,
+      "lon": -72.291944,
+      "alt_ft": 2750
+    },
+    {
+      "type": "speed",
+      "to_speed_kt": 67,
+      "rate_kt_per_s": 1.2,
+      "angle_deg": -13
+    },
+    {
+      "type": "descent",
+      "angle_deg": 13,
+      "until_alt_ft": 300
+    },
+    {
+      "type": "speed",
+      "to_speed_kt": 0,
+      "rate_kt_per_s": 2,
+      "angle_deg": -2
+    },
+    {
+      "type": "hover",
+      "duration_s": 10
+    }
+  ]
+}

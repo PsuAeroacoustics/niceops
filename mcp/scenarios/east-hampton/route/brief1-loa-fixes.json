@@ -1,0 +1,96 @@
+{
+  "start": {
+    "lat": 40.956111,
+    "lon": -72.451389,
+    "alt_ft": 3500,
+    "speed_kt": 140,
+    "course_deg": 78
+  },
+  "ground_alt_ft": 45,
+  "landing": {
+    "lat": 40.959417,
+    "lon": -72.251667,
+    "alt_ft": 55,
+    "course_deg": 111,
+    "hover_height_ft": 50,
+    "hover_s": 10
+  },
+  "fixes": {
+    "count": 2,
+    "corridor_nm": 2.0,
+    "allowed": [
+      {
+        "name": "N2",
+        "lat": 40.973055555555554,
+        "lon": -72.34083333333332
+      },
+      {
+        "name": "N3",
+        "lat": 40.971111111111114,
+        "lon": -72.29194444444444
+      },
+      {
+        "name": "E1",
+        "lat": 40.98638888888889,
+        "lon": -72.27638888888889
+      }
+    ]
+  },
+  "ranges": {
+    "alt_ft": [
+      1000,
+      3500
+    ],
+    "speed_kt": [
+      70,
+      140
+    ],
+    "approach_speed_kt": [
+      50,
+      80
+    ],
+    "approach_angle_deg": [
+      3,
+      14
+    ],
+    "lower_approach_angle_deg": [
+      3,
+      14
+    ],
+    "final_nm": [
+      0.6,
+      3
+    ],
+    "intercept_nm": [
+      0.8,
+      2.5
+    ],
+    "deceleration_kt_per_s": [
+      0.5,
+      1.5
+    ]
+  },
+  "limits": {
+    "bank_deg": 20,
+    "min_height_ft": 500,
+    "max_path_angle_deg": 14,
+    "max_added_time_s": 90
+  },
+  "check_winds": [
+    "6kt,207"
+  ],
+  "metric": {
+    "kind": "energy_mean",
+    "level": "sel"
+  },
+  "observers": "blocks.csv",
+  "baseline": "baseline-volpe.json",
+  "search": {
+    "method": "mads",
+    "seed": 1,
+    "evaluations": 960,
+    "finalists": 4,
+    "separation_ft": 1500,
+    "sequence_evaluations": 200
+  }
+}

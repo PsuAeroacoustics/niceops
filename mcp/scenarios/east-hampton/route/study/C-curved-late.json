@@ -1,0 +1,134 @@
+{
+ "start": {
+  "lat": 40.956111,
+  "lon": -72.451389,
+  "alt_ft": 3500,
+  "speed_kt": 140,
+  "course_deg": 78
+ },
+ "ground_alt_ft": 45,
+ "landing": {
+  "lat": 40.959417,
+  "lon": -72.251667,
+  "alt_ft": 55,
+  "course_deg": 111,
+  "hover_height_ft": 50,
+  "hover_s": 10,
+  "curved_final": "right"
+ },
+ "fixes": {
+  "count": 1,
+  "corridor_nm": 1.5
+ },
+ "ranges": {
+  "alt_ft": [
+   1000,
+   3500
+  ],
+  "speed_kt": [
+   70,
+   140
+  ],
+  "approach_speed_kt": [
+   50,
+   80
+  ],
+  "approach_angle_deg": [
+   3,
+   14
+  ],
+  "lower_approach_angle_deg": [
+   3,
+   14
+  ],
+  "final_nm": [
+   0.6,
+   3
+  ],
+  "intercept_nm": [
+   0.8,
+   2.5
+  ],
+  "deceleration_kt_per_s": [
+   0.5,
+   1.5
+  ]
+ },
+ "limits": {
+  "bank_deg": 20,
+  "min_height_ft": 500,
+  "max_path_angle_deg": 14,
+  "max_added_time_s": 90,
+  "late_descent": true
+ },
+ "check_winds": [
+  "6kt,207"
+ ],
+ "metric": {
+  "kind": "energy_mean",
+  "level": "sel"
+ },
+ "observers": "../blocks.csv",
+ "baseline": "../baseline-volpe.json",
+ "search": {
+  "method": "mads",
+  "seed": 1,
+  "seeds": 3,
+  "evaluations": 960,
+  "cluster_points": 200,
+  "workers": 4,
+  "finalists": 4,
+  "separation_ft": 1500,
+  "polish": 100,
+  "sensitivity": 100,
+  "pareto_added_time_s": [
+   30,
+   60,
+   90,
+   120
+  ]
+ },
+ "weather": {
+  "robust": "mean",
+  "days": [
+   {
+    "name": "calm, 22.7 C, 73 % RH",
+    "weight": 0.15,
+    "niceops": [
+     "--temperature",
+     "295.85",
+     "--humidity",
+     "73"
+    ]
+   },
+   {
+    "name": "6 kt from 207, 22.7 C, 73 % RH",
+    "weight": 0.5,
+    "niceops": [
+     "--wind",
+     "6kt,207",
+     "--refraction",
+     "stratified",
+     "--temperature",
+     "295.85",
+     "--humidity",
+     "73"
+    ]
+   },
+   {
+    "name": "afternoon sea breeze 9 kt from 215, 24.1 C, 67 % RH",
+    "weight": 0.35,
+    "niceops": [
+     "--wind",
+     "9kt,215",
+     "--refraction",
+     "stratified",
+     "--temperature",
+     "297.25",
+     "--humidity",
+     "67"
+    ]
+   }
+  ]
+ }
+}
