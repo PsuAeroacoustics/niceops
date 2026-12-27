@@ -697,6 +697,49 @@ TEST_CASE("an area's ceiling is a margin below it while over the area", "[route]
     CHECK(found);
 }
 
+TEST_CASE("a protected place's margin is its limit over the baseline's level", "[route]")
+{
+    nlohmann::json doc = nlohmann::json::parse(std::ifstream(problem_file));
+    doc["limits"]["protect"] = {{{"name", "school"}, {"lat", 40.0}, {"lon", -75.02}, {"max_increase_db", 1.0}},
+            {{"name", "park"}, {"lat", 40.01}, {"lon", -75.02}, {"max_increase_db", -2.0}, {"ignore_below_db", 50.0}}};
+    // A change from the baseline needs one.
+    CHECK_THROWS_WITH(read_route_problem(write_problem("route_protect_alone.json", doc.dump())),
+            Catch::Matchers::ContainsSubstring("limits.protect is a change from the baseline"));
+    doc["baseline"] = "baseline.json";
+    const auto p = read_route_problem(write_problem("route_protect.json", doc.dump()));
+    REQUIRE(p.protect.size() == 2);
+    const auto pts = protected_points(p);
+    REQUIRE(pts.size() == 2);
+    CHECK(pts[0].name == "school");
+    CHECK(pts[1].latitude == 40.01);
+    CHECK(pts[0].weight == 0.0); // counted in no metric
+    // The school: 60 + 1 dB allowed. The park must be 2 dB quieter, unless under 50 dB.
+    auto m = protected_margins(p, {60.5, 58.5}, {60.0, 60.0});
+    CHECK(m[0].value == Catch::Approx(0.5));
+    CHECK(m[1].value == Catch::Approx(-0.5));
+    CHECK_FALSE(feasible(m));
+    m = protected_margins(p, {61.0, 49.5}, {60.0, 48.0});
+    CHECK(m[1].value == Catch::Approx(0.5));
+    CHECK(feasible(m));
+    // Weight 0 leaves every metric as it was, the loudest point too.
+    std::vector<RoutePoint> scored {{"a", 40.0, -75.0, 3.0}, {"b", 40.1, -75.0, 1.0}};
+    for (const auto kind : {RouteMetric::Kind::energy_mean, RouteMetric::Kind::max, RouteMetric::Kind::above})
+    {
+        RouteMetric metric;
+        metric.kind = kind;
+        metric.threshold = 55.0;
+        const auto alone = score_route(metric, {60.0, 50.0}, scored);
+        auto with = scored;
+        with.push_back(pts[0]);
+        const auto both = score_route(metric, {60.0, 50.0, 90.0}, with);
+        CHECK(both.objective == alone.objective);
+        CHECK(both.max == alone.max);
+    }
+    doc["limits"]["protect"][0]["name"] = "a, b";
+    CHECK_THROWS_WITH(read_route_problem(write_problem("route_protect_name.json", doc.dump())),
+            Catch::Matchers::ContainsSubstring("must not hold a comma"));
+}
+
 TEST_CASE("clusters of points keep the points' weight, at their weighted centers", "[route]")
 {
     std::vector<RoutePoint> pts;

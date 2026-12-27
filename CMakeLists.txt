@@ -3125,6 +3125,11 @@ add_test(NAME route_seeds COMMAND ${CMAKE_COMMAND}
   -DROUTE=$<TARGET_FILE:niceops_route> -DOUT=${CMAKE_CURRENT_BINARY_DIR}/route_seeds
   -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_route_seeds.cmake
   WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+# limits.protect: a place kept within its limit over the baseline, which the search otherwise breaks.
+add_test(NAME route_protect COMMAND ${CMAKE_COMMAND}
+  -DROUTE=$<TARGET_FILE:niceops_route> -DOUT=${CMAKE_CURRENT_BINARY_DIR}/route_protect
+  -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_route_protect.cmake
+  WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 # search.by_sequence: each allowed-fix sequence searched, the budget shared by successive halving.
 add_test(NAME route_by_sequence COMMAND ${CMAKE_COMMAND}
   -DROUTE=$<TARGET_FILE:niceops_route> -DOUT=${CMAKE_CURRENT_BINARY_DIR}/route_by_sequence

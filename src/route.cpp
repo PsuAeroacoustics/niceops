@@ -322,7 +322,7 @@ RouteProblem niceops::read_route_problem(const std::string& path)
     {
         const auto& l = doc["limits"];
         const std::string wl2 = w + ", limits";
-        refuse_unknown(l, wl2, {"areas", "late_descent", "overspeed_margin", "monotone"},
+        refuse_unknown(l, wl2, {"areas", "protect", "late_descent", "overspeed_margin", "monotone"},
                 {{"bank", &angles}, {"min_height", &lengths}, {"max_path_angle", &angles}, {"max_descent", &rates},
                         {"min_time_to_ground", &times},
                         {"max_added_time", &times}, {"max_time", &times}});
@@ -401,6 +401,31 @@ RouteProblem niceops::read_route_problem(const std::string& path)
                 p.areas.push_back(area);
             }
         }
+        if (l.contains("protect"))
+        {
+            if (!l["protect"].is_array())
+                input_error(wl2, ": protect must be a list of places.");
+            const std::map<std::string, double> db = {{"db", 1.0}};
+            std::size_t k = 0;
+            for (const auto& a : l["protect"])
+            {
+                const std::string wa = wl2 + ", protected place " + std::to_string(++k);
+                refuse_unknown(a, wa, {"name", "lat", "lon"}, {{"max_increase", &db}, {"ignore_below", &db}});
+                const Geodetic g = position(a, wa);
+                RouteProtected place;
+                place.name = a.contains("name") && a["name"].is_string() ? a["name"].get<std::string>()
+                                                                         : "protected place " + std::to_string(k);
+                if (place.name.find_first_of(",\"\r\n") != std::string::npos) // it is written to CSV files
+                    input_error(wa, ": a name must not hold a comma, a quote or a line break.");
+                place.latitude = g.latitude;
+                place.longitude = g.longitude;
+                place.max_increase = quantity(a, wa, "max_increase", db, true);
+                const double quiet = quantity(a, wa, "ignore_below", db, false);
+                if (!std::isnan(quiet))
+                    place.ignore_below = quiet;
+                p.protect.push_back(place);
+            }
+        }
     }
     if (doc.contains("check_winds"))
     {
@@ -463,6 +488,8 @@ RouteProblem niceops::read_route_problem(const std::string& path)
     }
     if (!std::isnan(p.max_added_time) && p.baseline.empty())
         input_error(w, ": limits.max_added_time is over the baseline, which is not given.");
+    if (!p.protect.empty() && p.baseline.empty())
+        input_error(w, ": limits.protect is a change from the baseline's level, which is not given.");
 
     if (doc.contains("search"))
     {
@@ -1576,8 +1603,30 @@ RoutePower niceops::route_peak_power(const RouteProblem& p, const std::vector<Pr
     return most;
 }
 
+std::vector<RouteMargin> niceops::protected_margins(const RouteProblem& p, const std::vector<double>& levels,
+        const std::vector<double>& baseline_levels)
+{
+    assert(levels.size() == p.protect.size() && baseline_levels.size() == p.protect.size());
+    std::vector<RouteMargin> out;
+    for (std::size_t i = 0; i < p.protect.size(); i++)
+    {
+        // A place no state reaches (-infinity) is within any limit; the margin stays finite for the search.
+        const double margin = p.protect[i].limit(baseline_levels[i]) - levels[i];
+        out.push_back({"noise at " + p.protect[i].name, std::clamp(margin, -1000.0, 1000.0), 3.0});
+    }
+    return out;
+}
+
 // ---------------------------------------------------------------------------------------------
 // Points and scores
+
+std::vector<RoutePoint> niceops::protected_points(const RouteProblem& p)
+{
+    std::vector<RoutePoint> out;
+    for (const auto& place : p.protect)
+        out.push_back({place.name, place.latitude, place.longitude, 0.0});
+    return out;
+}
 
 std::vector<RoutePoint> niceops::read_route_points(const std::string& path)
 {

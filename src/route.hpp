@@ -55,6 +55,20 @@ struct RouteArea
     bool no_overflight = false;
 };
 
+// A place the route may not make louder than the baseline by more than a given change.
+struct RouteProtected
+{
+    std::string name;
+    double latitude = 0.0, longitude = 0.0;
+    double max_increase = 0.0; // dB over the baseline's level there; negative asks for that much less
+    double ignore_below = -std::numeric_limits<double>::infinity(); // dB: a level under this is always allowed
+    // The highest level allowed there, given the baseline's.
+    double limit(double baseline_level) const
+    {
+        return std::max(baseline_level + max_increase, ignore_below);
+    }
+};
+
 // What the search minimizes, over the points' weights.
 struct RouteMetric
 {
@@ -199,6 +213,7 @@ struct RouteProblem
     // NaN is off, which a problem file asks for with 0.
     double min_time_to_ground = route_default_time_to_ground;
     std::vector<RouteArea> areas;
+    std::vector<RouteProtected> protect; // needs a baseline
 
     std::vector<std::string> check_winds;  // as --check_wind takes them
     std::string check_tailwind = "10kt";  // along the final course
@@ -398,6 +413,12 @@ struct RoutePoint
     double latitude = 0.0, longitude = 0.0;
     double weight = 1.0;
 };
+// The protected places as points of weight 0: scored with the others and counted in no metric.
+std::vector<RoutePoint> protected_points(const RouteProblem& problem);
+// Each protected place's margin: its limit (RouteProtected::limit) less the route's level there, dB.
+// `levels` and `baseline_levels` are in problem.protect's order.
+std::vector<RouteMargin> protected_margins(const RouteProblem& problem, const std::vector<double>& levels,
+        const std::vector<double>& baseline_levels);
 // Reads a CSV with a header naming name, lat, lon and optionally weight (or population).
 std::vector<RoutePoint> read_route_points(const std::string& path);
 

@@ -23,8 +23,9 @@
 // niceops_procedure); route_<n>.csv, its track; route_<n>_points.csv, its level at each point (over the
 // weather days); route_<n>_LAE.csv (or _LAmax.csv), the first day's levels as niceops writes them, which
 // niceops reproduces from the track at scratch/points.csv; route_<n>_published.json, the rounded
-// procedure; with a baseline, the same for it as baseline*; history.csv, every candidate evaluated;
-// pareto.csv, the noise-time front (with a baseline); clusters.csv, the search's points when clustered.
+// procedure, and where it holds its limits its track and levels, route_<n>_published.csv and
+// route_<n>_published_points.csv; with a baseline, the same for it as baseline*; history.csv, every candidate evaluated; pareto.csv, the noise-time front (with a
+// baseline); clusters.csv, the search's points when clustered.
 
 #include <CLI/CLI.hpp>
 
@@ -449,6 +450,16 @@ std::vector<Relaxation> relaxations(const RouteProblem& p, const std::vector<dou
                                q.max_descent_rate / ft2m * 60.0),
                 q});
     }
+    for (std::size_t i = 0; i < p.protect.size(); i++)
+    {
+        if (!tight("noise at " + p.protect[i].name))
+            continue;
+        RouteProblem q = p;
+        q.protect[i].max_increase += 1.0;
+        q.protect[i].ignore_below += 1.0;
+        out.push_back({"noise at " + p.protect[i].name + format(" up to %+.1f -> %+.1f dB over the baseline",
+                               p.protect[i].max_increase, q.protect[i].max_increase), q});
+    }
     return out;
 }
 
@@ -488,7 +499,7 @@ int main(int argc, char* argv[])
     try
     {
         const RouteProblem problem = read_route_problem(problem_file);
-        const auto points = read_route_points(problem.observers);
+        auto points = read_route_points(problem.observers);
         for (const char* owned : {"-t", "--trajectory", "-o", "--output", "-b", "--observer", "--origin", "--lamax_file",
                      "--operations", "--manifest"})
             if (has(niceops_args, {owned}))
@@ -536,9 +547,14 @@ int main(int argc, char* argv[])
 
         // The observers at the points (and their clusters), in the frame about the landing site.
         const LocalFrame frame(problem.landing);
-        write_observers(points_file, points, frame, unit);
         const bool clustered = s.cluster_points > 0 && s.cluster_points < points.size();
-        const std::vector<RoutePoint> search_points = clustered ? cluster_route_points(points, s.cluster_points, s.seed) : points;
+        std::vector<RoutePoint> search_points = clustered ? cluster_route_points(points, s.cluster_points, s.seed) : points;
+        // The protected places last in both, at their own positions (never clustered), with no weight: every
+        // evaluation has their levels and no metric counts them.
+        const auto guarded = protected_points(problem);
+        points.insert(points.end(), guarded.begin(), guarded.end());
+        search_points.insert(search_points.end(), guarded.begin(), guarded.end());
+        write_observers(points_file, points, frame, unit);
         if (clustered)
         {
             write_observers(clusters_file, search_points, frame, unit);
@@ -728,6 +744,18 @@ int main(int argc, char* argv[])
 
             // The baseline, at the run's own log level, so its warnings are seen once.
             Levels baseline_levels;
+            const auto at_protected = [&](const Levels& l) {
+                return std::vector<double>(l.combined.end() - static_cast<std::ptrdiff_t>(guarded.size()), l.combined.end());
+            };
+            // The protected places under a route: the baseline's level, the route's, the change and the limit.
+            const auto protected_json = [&](const Levels& l) {
+                const auto before = at_protected(baseline_levels), after = at_protected(l);
+                nlohmann::json out = nlohmann::json::array();
+                for (std::size_t i = 0; i < guarded.size(); i++)
+                    out.push_back({{"name", guarded[i].name}, {"baseline_db", before[i]}, {"level_db", after[i]},
+                            {"change_db", after[i] - before[i]}, {"limit_db", problem.protect[i].limit(before[i])}});
+                return out;
+            };
             if (!problem.baseline.empty())
             {
                 baseline_levels = score_states(baseline_states, true, 0, true);
@@ -842,8 +870,20 @@ int main(int argc, char* argv[])
                     c.key = infeasible_key + 1.0e3 * violation(c.margins) + 1.0e3 * moved;
                     return;
                 }
-                c.feasible = true;
                 c.levels = score_procedure(c, !clustered, worker);
+                if (!p.protect.empty())
+                {
+                    const auto noise = protected_margins(p, at_protected(c.levels), at_protected(baseline_levels));
+                    c.margins.insert(c.margins.end(), noise.begin(), noise.end());
+                    c.margin = smallest(c.margins);
+                    if (!feasible(noise))
+                    {
+                        c.rejected = rejected_name(noise);
+                        c.key = infeasible_key + 1.0e3 * violation(noise) + 1.0e3 * moved;
+                        return;
+                    }
+                }
+                c.feasible = true;
                 c.key = route_key(problem.metric, c.levels.score.objective, search_points) + 1.0e2 * moved;
             };
             const auto evaluate = [&](const std::vector<double>& raw, const RouteProblem& p, std::size_t worker) {
@@ -1857,6 +1897,11 @@ int main(int argc, char* argv[])
                         published["source_coverage"] = coverage_json(r.best_levels().coverage);
                         published_warnings = route_warnings("Route " + std::to_string(rank) + " as published",
                                 r.best_levels().coverage, power);
+                        published["track"] = stem + "_published.csv";
+                        write_procedure_track((out / (stem + "_published.csv")).string(), r.states, unit);
+                        write_points((out / (stem + "_published_points.csv")).string(), points, r.best_levels().combined, level_name);
+                        if (!guarded.empty())
+                            published["protected"] = protected_json(r.best_levels());
                     }
                     else
                         published["rejected_by"] = r.failure.empty() ? r.rejected : r.failure;
@@ -1887,6 +1932,8 @@ int main(int argc, char* argv[])
                         names.push_back(problem.allowed[i].first);
                     entry["fix_sequence"] = names;
                 }
+                if (!guarded.empty())
+                    entry["protected"] = protected_json(l);
                 if (rank == 1 && !sensitivity.empty())
                     entry["relaxations"] = sensitivity;
                 if (!problem.baseline.empty())

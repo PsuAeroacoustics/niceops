@@ -130,6 +130,15 @@ ranking are in [THEORY §12.2](../THEORY.md#122-margins-for-a-route-search).
   separation at 50 equal fractions of their path lengths), so the report offers alternatives, not
   copies of one.
 
+- **Protected places are points of weight 0** (`protected_points`), after the scored points and after
+  the clusters, so their levels are the run's at their own positions and every metric is unchanged to
+  the bit (`score_route` counts no weight-0 point, in the maximum either). Their margins are known only
+  after scoring: `assess` ranks a candidate that breaks one with the infeasible, so it must never reach
+  the archive, whose every member is a possible finalist. `route_protect` holds a search to the limit
+  that the same search breaks by 13 dB without it.
+- **What is reported as published is what is drawn**: the published route has its own track and levels
+  (`route_<n>_published.csv`, `_published_points.csv`). The finalist's track is another route.
+
 ## Design
 
 - **Coordinates.** Each free fix lies in its own share of the line from the start to the intercept
