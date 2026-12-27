@@ -58,6 +58,25 @@ The same problems with seeds 4-6 in place of 1-3:
   instead. The time to the ground holds every best route within 0.6-1.5 s of 15 s.
 - C's seed-4-6 route is bound by the overspeed in the checked 10 kt tailwind, not in calm air.
 
+### A different start per seed (rejected)
+
+Without free fixes every seed's MADS starts in the middle of the cube, so the seeds differ only in
+their polls' directions. A trial started seeds 2, 3, 5, 6 (and any restart) at their own Halton
+points in [0.1, 0.9]; seeds 1 and 4 kept the middle and repeated their searches exactly
+(`spread-starts/`, runs in `runs/spread-starts/`, patch `spread_starts.patch`). Search bests at the
+clusters:
+
+| Variant | Seeds | From the middle | Spread starts |
+| --- | --- | --- | --- |
+| A | 2, 3 | 62.82, 62.95 | 63.08, 62.87 |
+| A | 5, 6 | 61.84, 62.54 | 63.66, 62.95 |
+| C | 2, 3 | 61.70, 61.91 | none feasible in 960 |
+
+Spread starts were worse on A and lost C's feasible region entirely; the middle is a good start, and
+the seeds' spread is among basins near it. The A seeds 4-6 run published 61.66 dB (12.6° at 80 kt,
+then 11.0°), 0.36 dB below the earlier run from the same seed-4 search: the stages after the search
+(families picked from a different field, polished) also move the answer by a few tenths.
+
 Tables by route: `summary_tables.md`.
 
 ## Before: one-angle final, no time to the ground

@@ -269,6 +269,15 @@ in `history.csv` under its `phase`, and `best_objective` follows the search stag
   points than its published route, but that route (approach 63 -> 75 kt, several values moved
   together on the grid) is another basin, which a local polish does not reach: the gap is the
   search's, not the clusters'. The patch is kept with the scenario (`route/study/runs/point-polish/`).
+- **A different MADS start for each seed and restart** (restart r > 0 at Halton point r in
+  [0.1, 0.9], the cross-track coordinates kept on their sides). Without free fixes every seed starts
+  in the middle, so seeds differ only in their polls' directions, and brief 1's straight final spread
+  1.3 dB over six seeds. Spread starts did worse: on the straight final the four seeds that moved
+  ended at 63.08, 62.87, 63.66 and 62.95 dB at the clusters against 62.82, 62.95, 61.84 and 62.54
+  from the middle; on the curved final both found no feasible route in 960 evaluations, the
+  feasible region being small and away from the middle's neighborhood only through infeasible
+  ground. The middle is a good start; the spread is the basins near it. The patch is kept with the
+  scenario (`route/study/runs/spread-starts/`).
 - **A proxy model for the search** (straight-line spreading, no ground). A score that is not a run's
   would have to be rescored, and finalists chosen on the proxy are not the run's best.
 

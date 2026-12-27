@@ -1,0 +1,100 @@
+diff --git a/src/route_search.cpp b/src/route_search.cpp
+index a91c561..8ebabb9 100644
+--- a/src/route_search.cpp
++++ b/src/route_search.cpp
+@@ -4,6 +4,7 @@
+ #include <cassert>
+ #include <cmath>
+ #include <cstdio>
++#include <iterator>
+ #include <limits>
+ #include <numeric>
+ #include <random>
+@@ -30,6 +31,37 @@ std::vector<double> start_point(const RouteProblem& p, std::size_t n, std::size_
+     return mean;
+ }
+ 
++// The radical inverse of i in base b: the Halton sequence's coordinate.
++double radical_inverse(std::size_t i, std::size_t b)
++{
++    double x = 0.0, f = 1.0 / static_cast<double>(b);
++    for (; i > 0; i /= b, f /= static_cast<double>(b))
++        x += f * static_cast<double>(i % b);
++    return x;
++}
++
++// MADS's start for restart r: start_point at r = 0 (so the one-seed search is unchanged); after it,
++// every coordinate but the free fixes' cross-track ones (which keep their side) at Halton point r,
++// within [0.1, 0.9].  MADS settles in the basin it starts in, and from one start the seeds differ only
++// in their polls' directions: a family reached by moving two coordinates together (a steeper approach
++// with a shallower braking) was found by some seeds and not others.
++std::vector<double> mads_start(const RouteProblem& p, std::size_t n, std::size_t restart)
++{
++    std::vector<double> x = start_point(p, n, restart);
++    if (restart == 0)
++        return x;
++    static constexpr std::size_t primes[] = {2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61,
++            67, 71, 73, 79, 83, 89, 97, 101, 103, 107, 109, 113};
++    std::size_t d = 0;
++    for (std::size_t j = 0; j < n; j++)
++    {
++        if (j < 4 * p.fixes && j % 4 == 1)
++            continue;
++        x[j] = 0.1 + 0.8 * radical_inverse(restart, primes[d++ % std::size(primes)]);
++    }
++    return x;
++}
++
+ std::uint32_t restart_seed(const RouteProblem& p, std::size_t restart)
+ {
+     return p.search.seed + static_cast<std::uint32_t>(restart);
+@@ -228,7 +260,7 @@ class MadsSearch final : public RouteOptimizer
+ {
+ public:
+     MadsSearch(const RouteProblem& p, std::size_t n, std::size_t restart)
+-        : n_(n), x0_(start_point(p, n, restart)), rng_(restart_seed(p, restart))
++        : n_(n), x0_(mads_start(p, n, restart)), rng_(restart_seed(p, restart))
+     {
+     }
+     // From a point already evaluated (its key known), at a given poll size: a polish, in the coordinates
+diff --git a/tests/test_route.cpp b/tests/test_route.cpp
+index 7bacfb8..f887c89 100644
+--- a/tests/test_route.cpp
++++ b/tests/test_route.cpp
+@@ -333,6 +333,36 @@ TEST_CASE("each route optimizer finds a quadratic's minimum in the cube", "[rout
+     }
+ }
+ 
++TEST_CASE("MADS starts each restart after the first somewhere else", "[route]")
++{
++    // Restart 0 starts in the middle (the free fix's cross-track coordinate on its side, as before);
++    // each later restart (and so each seed after the first) at its own Halton point in [0.1, 0.9],
++    // the cross-track coordinate still on its side.
++    RouteProblem p = search_problem(RouteSearch::Method::mads, 1);
++    const std::size_t n = 11;
++    std::vector<std::vector<double>> starts;
++    for (std::size_t r = 0; r < 4; r++)
++    {
++        const auto asked = make_route_optimizer(p, n, r)->ask();
++        REQUIRE(asked.size() == 1);
++        starts.push_back(asked.front());
++    }
++    for (std::size_t j = 0; j < n; j++)
++        if (j != 1)
++            CHECK(starts[0][j] == 0.5);
++    for (std::size_t r = 0; r < 4; r++)
++        CHECK(starts[r][1] == Catch::Approx((static_cast<double>(r % 3) + 0.5) / 3.0));
++    CHECK(starts[1][0] == Catch::Approx(0.5));      // 0.1 + 0.8 / 2, base 2
++    CHECK(starts[1][2] == Catch::Approx(0.1 + 0.8 / 3.0)); // base 3
++    for (std::size_t r = 1; r < 4; r++)
++    {
++        for (const double v : starts[r])
++            CHECK((v >= 0.1 && v <= 0.9));
++        for (std::size_t q = 0; q < r; q++)
++            CHECK(starts[r] != starts[q]);
++    }
++}
++
+ TEST_CASE("the route optimizers keep to the feasible side of a constraint", "[route]")
+ {
+     // The unconstrained minimum at the center; feasible where x0 + x1 >= 1.3, so the constrained one is
