@@ -77,6 +77,25 @@ the seeds' spread is among basins near it. The A seeds 4-6 run published 61.66 d
 then 11.0°), 0.36 dB below the earlier run from the same seed-4 search: the stages after the search
 (families picked from a different field, polished) also move the answer by a few tenths.
 
+### The lower angle started partway down (adopted)
+
+The quiet family needs the approach angle up and the braking angle down together, and every search
+started the braking coordinate at its cap (the one-angle final). Started at 0.7 of its range instead
+(`braking-start/`, runs in `runs/braking-start/`, every seed affected):
+
+| Variant | Seeds | One-angle start: search best | 0.7 start: search best | Published (before / now) | Now: design |
+| --- | --- | --- | --- | --- | --- |
+| A | 1-3 | 62.58, 62.82, 62.95 | 61.59, 62.88, 62.78 | 62.84 / 62.05 | 12.8° at 80 kt, then 10.6° |
+| A | 4-6 | 61.65, 61.84, 62.54 | 61.83, 61.50, 62.37 | 62.02 / 61.91 | 12.3° at 80 kt, then 11.0° |
+| C | 1-3 | 61.43, 61.70, 61.91 | 61.52, 61.20, 62.54 | 61.89 / 61.48 | 13.1° at 80 kt, then 6.9° |
+
+- **Each run's answer is steadier and quieter; the seeds are not.** Both A runs now publish in the
+  steep family, 0.14 dB apart (they were 0.82 dB apart), and C publishes 0.41 dB quieter. The six A
+  seeds still spread 1.38 dB (1.30 before), so a run still needs its three seeds.
+- The best routes are bound by the flown time to the ground and the time limit, no longer by the
+  overspeed in calm air.
+- The A runs took 98-103 min at 3 threads each, beside another job; C took 54 min at 6.
+
 Tables by route: `summary_tables.md`.
 
 ## Before: one-angle final, no time to the ground

@@ -654,7 +654,7 @@ std::vector<double> niceops::route_sequence_start(const RouteProblem& p)
 {
     std::vector<double> x(route_dimension(p), 0.5);
     if (p.two_angle_final)
-        x[route_lower_angle_index(p)] = 1.0; // as start_point: the one-angle final first
+        x[route_lower_angle_index(p)] = route_lower_angle_start; // as start_point
     const std::size_t k = 4 * p.fixes;
     const RouteDesign d = decode_route(p, x);
     // The points flown through and the distance to each, by chords.

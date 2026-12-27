@@ -4,6 +4,14 @@ How NICEOPS got to its current form, and why old results differ from new ones. F
 tool does now, see the [README](../README.md) and the [manual](MANUAL.md); for how accurate it
 is, see [FIDELITY](FIDELITY.md).
 
+## Two-angle finals start partway down (December 2026)
+
+`niceops_route` starts a two-angle final's lower angle at 0.7 of its range rather than at the approach
+angle, so the steep approach with a shallower braking is near the start. On brief 1 both straight-final
+runs now find that family (published 62.05 and 61.91 dB, where one run had settled on a one-angle
+9.5° final at 62.84), and the curved final publishes 61.48 dB rather than 61.89; the seeds' spread is
+unchanged ([internals](internals/route.md#measured)).
+
 ## Routes keep 15 s to the ground while descending (December 2026)
 
 `niceops_route` now holds every descending state's height over its sink rate to at least 15 s by

@@ -302,6 +302,9 @@ double route_lower_run(const RouteProblem& problem, double approach_speed, doubl
 // final on the approach angle.
 double route_final_fix_altitude(const RouteProblem& problem, double approach_speed, double approach_angle,
         double braking_angle, double deceleration, double final_length);
+// Where the searches start a two-angle final's lower angle coordinate: partway down its range, so the
+// steep approach with a shallower braking (two coordinates moving together) is near the start.
+inline constexpr double route_lower_angle_start = 0.7;
 // The index of a two-angle final's lower angle coordinate (the last), and its range given the approach angle.
 std::size_t route_lower_angle_index(const RouteProblem& problem);
 RouteRange route_lower_angle_range(const RouteProblem& problem, double approach_angle);
