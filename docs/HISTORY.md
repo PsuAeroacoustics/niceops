@@ -11,7 +11,9 @@ at its own degree, in place of modes fitted to the grid; panam's fitted hexacopt
 fit had stopped at 4 (0.6–0.9 % rms at the nodes), and a hover's held-out segments moved by 0.011 dB rms, up to 1 dB in
 the nulls. Every tone read from its modes now takes its near-field term from them, exactly, in place of the grid's
 differences, which were zero for a tone only the modes resolve. A source may be in the airframe's axes (`frame =
-body`), read in the attitude `--attitude` gives; without it nothing changes.
+body`), read in the attitude `--attitude` gives; without it nothing changes. Such a database is format 3, which a
+NICEOPS without body axes refuses. Where a condition lacks a tone its neighbors hold, the near-field term and its cap
+are now renormalized over those that hold it, as the level is; they had been their weight of it, too small.
 
 ## Tones between grid nodes from rotating modes (November 2026)
 

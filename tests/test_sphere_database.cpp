@@ -3210,8 +3210,8 @@ TEST_CASE("a format 2 database that cannot be read as written is refused, naming
         std::filesystem::remove(path);
     };
     ToneFixture unknown_version;
-    unknown_version.version = 3;
-    refused(unknown_version, "database_version 3");
+    unknown_version.version = 4;
+    refused(unknown_version, "database_version 4; this NICEOPS reads formats up to 3");
     ToneFixture off_order;
     off_order.frequency = [](std::size_t s, std::size_t k) {
         return k == 1 && s == 0 ? 26.0 : (k == 0 ? 2.0 : 4.0) * 40.0 / (2.0 * pi);
@@ -3245,7 +3245,7 @@ TEST_CASE("a format 2 database that cannot be read as written is refused, naming
     // A format 1 file listing sources is not one this loader can trust.
     ToneFixture version_one;
     version_one.version = 1;
-    refused(version_one, "a database with sources is format 2");
+    refused(version_one, "a database with sources is format 2 or 3");
 }
 
 // ---- Format 2 tones in a run (milestone 2): tones.hpp.
@@ -4997,6 +4997,96 @@ TEST_CASE("a condition without a stored tone drops out of the modes' blend", "[s
     std::filesystem::remove(path);
 }
 
+TEST_CASE("a condition without a tone drops out of its near field and the near field's cap",
+        "[sphere_database][format2][tones]")
+{
+    // Condition 1 lacks the tones.  Between conditions 0 and 1 the lookup is condition 0's, all of it: the level, the
+    // near-field term and the peak that caps it.  Unnormalized, the term and the cap would be their weight of it, and
+    // a near arrival would be capped too low.  Read from the grid in every blend, and from the stored modes.
+    constexpr int degree = 4;
+    auto fixture = stored_modes_fixture(degree);
+    const auto level = fixture.amplitude;
+    fixture.condition_amplitude = [level](std::size_t i, std::size_t s, std::size_t m, std::size_t n, std::size_t k) {
+        return i == 1 ? std::numeric_limits<double>::quiet_NaN() : level(s, m, n, k);
+    };
+    const auto path = write_tone_test_database("niceops_tone_near_empty_condition.nod", fixture);
+    add_stored_modes(path, degree, 2, 1.0, "", [](std::size_t i) { return i == 1 ? 0.0 : 1.0; });
+    for (const auto& [modes, blend] : {std::pair {true, ToneBlend::complex}, std::pair {false, ToneBlend::complex},
+                 std::pair {false, ToneBlend::energy}, std::pair {false, ToneBlend::db}})
+    {
+        DatabaseLoadOptions load;
+        load.tone_near_field = true;
+        load.tone_modes = modes;
+        load.tone_blend = blend;
+        const Database database(path, load);
+        REQUIRE((database.tone_sources()[0].mode_degree.empty() || database.tone_sources()[0].mode_degree[0] == 0)
+                == !modes);
+        const auto at = [&](double mu) {
+            return database.source_state(Vec3(0.0, 0.0, 100.0), Vec3(10.0, 0.0, 0.0), Vec3(0.0, 0.0, 1.0), mu, 0.0,
+                    test_ct_reference);
+        };
+        const auto between = at(0.3), alone = at(0.0);
+        REQUIRE(weight_on(between.blend, 1) > 0.1);
+        REQUIRE(weight_on(alone.blend, 0) > 1.0 - 1e-9);
+        double near = 0.0;
+        for (double phi = -83.0; phi <= 83.0; phi += 11.0)
+            for (double theta = 7.0; theta <= 173.0; theta += 13.0)
+            {
+                const auto g = grid_direction(phi, theta);
+                const Vec3 d = (between.frame.nose * g.forward + between.frame.starboard * g.starboard
+                        + between.frame.normal * g.up).normalized();
+                Database::ToneLookup a[2], b[2];
+                database.tone_directivity(0, between, d, a);
+                database.tone_directivity(0, alone, d, b);
+                for (std::size_t k = 0; k < 2; k++)
+                {
+                    REQUIRE(b[k].peak_amplitude > 0.0);
+                    REQUIRE(std::fabs(a[k].peak_amplitude / b[k].peak_amplitude - 1.0) < 1e-9);
+                    REQUIRE(std::fabs(a[k].level_db - b[k].level_db) < 1e-6);
+                    REQUIRE(std::abs(a[k].near_field - b[k].near_field) < 1e-6 * b[k].peak_amplitude);
+                    near = std::max(near, std::abs(b[k].near_field) / b[k].peak_amplitude);
+                }
+            }
+        REQUIRE(near > 0.1);
+    }
+    std::filesystem::remove(path);
+}
+
+TEST_CASE("a stored directivity must match its grid where the grid is quiet or empty too",
+        "[sphere_database][format2][tones]")
+{
+    constexpr int degree = 4;
+    const auto fixture = stored_modes_fixture(degree);
+    const auto level = fixture.amplitude;
+    // One grid row 60 dB down where the stored directivity is not: every loud cell agrees.
+    auto quiet = fixture;
+    quiet.condition_amplitude = [level](std::size_t, std::size_t s, std::size_t m, std::size_t n, std::size_t k) {
+        return level(s, m, n, k) - (m == 2 ? 60.0 : 0.0);
+    };
+    const auto quiet_path = write_tone_test_database("niceops_tone_stored_quiet.nod", quiet);
+    add_stored_modes(quiet_path, degree, 2);
+    REQUIRE_THROWS_WITH(Database(quiet_path), Catch::Matchers::ContainsSubstring("differs from its grid"));
+    std::filesystem::remove(quiet_path);
+    // A condition with an empty grid and a directivity that is not zero.
+    auto empty = fixture;
+    empty.condition_amplitude = [level](std::size_t i, std::size_t s, std::size_t m, std::size_t n, std::size_t k) {
+        return i == 1 ? -std::numeric_limits<double>::infinity() : level(s, m, n, k);
+    };
+    const auto empty_path = write_tone_test_database("niceops_tone_stored_empty_grid.nod", empty);
+    add_stored_modes(empty_path, degree, 2);
+    REQUIRE_THROWS_WITH(Database(empty_path), Catch::Matchers::ContainsSubstring("grid holds nothing at shaft order"));
+    std::filesystem::remove(empty_path);
+    // An empty cell is no data, and is not judged.
+    auto hole = fixture;
+    hole.condition_amplitude = [level](std::size_t, std::size_t s, std::size_t m, std::size_t n, std::size_t k) {
+        return m == 2 && n == 1 ? -std::numeric_limits<double>::infinity() : level(s, m, n, k);
+    };
+    const auto hole_path = write_tone_test_database("niceops_tone_stored_hole.nod", hole);
+    add_stored_modes(hole_path, degree, 2);
+    REQUIRE(Database(hole_path).tone_sources()[0].mode_degree == std::vector<int> {degree, degree});
+    std::filesystem::remove(hole_path);
+}
+
 TEST_CASE("a source in body axes turns with the airframe's attitude", "[tones][attitude]")
 {
     // A database whose sources are in body axes (frame = body), its tones stored modes of degree 6.  Along the nose
@@ -5007,6 +5097,12 @@ TEST_CASE("a source in body axes turns with the airframe's attitude", "[tones][a
     // Shaft orders 80 and 320 of 40 rad/s: 509 and 2037 Hz, in the fixture's two bands.
     auto fixture = stored_modes_fixture(degree);
     fixture.harmonics = {80, 320};
+    // Body axes are format 3: a reader of format 2 would take the source as level.
+    const auto old_path = write_tone_test_database("niceops_tone_body_format_2.nod", fixture);
+    add_stored_modes(old_path, degree, 2, 1.0, "body");
+    REQUIRE_THROWS_WITH(Database(old_path), Catch::Matchers::ContainsSubstring("body axes need format 3"));
+    std::filesystem::remove(old_path);
+    fixture.version = 3;
     const auto path = write_tone_test_database("niceops_tone_body.nod", fixture);
     add_stored_modes(path, degree, 2, 1.0, "body");
     DatabaseLoadOptions load;

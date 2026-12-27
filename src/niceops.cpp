@@ -6211,6 +6211,8 @@ int run(int argc, char* argv[])
         request.manifest.add_input("ground_classes", ground_classes_file);
         request.manifest.add_input("plate_table", plate_table);
         request.manifest.add_input("propagation_table", propagation_table);
+        request.manifest.add_input("rotor_history", rotor_history_file);
+        request.manifest.add_input("attitude", attitude_file);
         request.manifest.refuse_overwriting_an_input(manifest_file);
         request.manifest.start_hashing();
         manifest_request().emplace(std::move(request));
@@ -6238,6 +6240,18 @@ int run(int argc, char* argv[])
     const std::size_t path_count = path_files.size();
     if (path_count == 0)
         input_error("No trajectory file given.");
+    // A log is one flight's, on its trajectory's clock: another trajectory whose
+    // times happen to lie within it would be flown with the wrong rotors or axes.
+    for (const auto& [option, file] : {std::pair {"--rotor_history", &rotor_history_file},
+                 std::pair {"--attitude", &attitude_file}})
+    {
+        if (file->empty())
+            continue;
+        for (const auto& path : path_files)
+            if (!same_file(path, path_files.front()))
+                input_error(option, " is one flight's log, on its trajectory's clock, and the run has different "
+                        "trajectories (", path_files.front(), " and ", path, "): run each with its own.");
+    }
     auto expand_per_path = [path_count](auto& list, const char* what) {
         if (list.size() == path_count)
             return;

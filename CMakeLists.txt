@@ -569,6 +569,14 @@ add_test(NAME manifest_victim COMMAND ${CMAKE_COMMAND} -E copy databases/S-76D.j
 set_tests_properties(manifest_victim PROPERTIES FIXTURES_SETUP manifest_victim)
 add_test(NAME manifest_refuses_overwriting_an_input COMMAND niceops -v integrated/manifest_victim.json --manifest integrated/manifest_victim.json WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(manifest_refuses_overwriting_an_input PROPERTIES FIXTURES_REQUIRED manifest_victim PASS_REGULAR_EXPRESSION "--manifest would overwrite the vehicle")
+# The tones' logs are inputs too, so they are hashed and never overwritten; and each is one flight's,
+# so a run over different trajectories refuses one.  (The victim's contents are never read.)
+foreach(log rotor_history attitude)
+  add_test(NAME manifest_refuses_overwriting_${log} COMMAND niceops --${log} integrated/manifest_victim.json --manifest integrated/manifest_victim.json WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+  set_tests_properties(manifest_refuses_overwriting_${log} PROPERTIES FIXTURES_REQUIRED manifest_victim PASS_REGULAR_EXPRESSION "--manifest would overwrite the ${log} ")
+  add_test(NAME ${log}_refuses_different_trajectories COMMAND niceops -t tracks/S-76D/197421AC.csv -t tracks/S-76D/197420AC.csv --${log} tests/data/attitude_level.csv -o integrated/never.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+  set_tests_properties(${log}_refuses_different_trajectories PROPERTIES PASS_REGULAR_EXPRESSION "--${log} is one flight's log")
+endforeach()
 # --config: a file of options is the command line it spells.
 add_test(NAME config_demo COMMAND niceops --config tests/data/demo_options.toml -L warn -o integrated/config_demo.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(config_demo PROPERTIES FIXTURES_SETUP config_demo_run)

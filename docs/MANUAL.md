@@ -599,7 +599,7 @@ stays one-sided.
 
 ### Pure-tone sources (format 2)
 
-A database of format 2 (`database_version = 2`) may carry pure-tone sources beside its spheres:
+A database of format 2 or 3 (`database_version`) may carry pure-tone sources beside its spheres:
 one subgroup per source (a rotor) in every condition group, named in the root attribute
 `sources`, each holding its hub position, shaft rate, sync group and shaft-order tones, with
 their amplitude and phase over the sphere grid.
@@ -636,13 +636,16 @@ sphere radius as orthonormal spherical harmonics to the variable's `degree` attr
 most), polar angle from the down axis and azimuth from the nose toward starboard. Under
 `--tone_interpolation modes` its phased tones are then read from it as stored, exact between the
 grid's nodes whatever their degree, in place of a fit to the grid. The grid must be that
-directivity evaluated: a database whose two differ by more than 0.1 % is refused. A source gives it
-at every condition or at none.
+directivity evaluated: a database whose two differ by more than 0.1 % rms over the directions the
+grid holds is refused, as is one storing a directivity where a condition's grid holds nothing. A
+source gives it at every condition or at none.
 
 A source whose group attribute `frame` is `body` is in the airframe's axes: its grid, its stored
 directivity and its hub turn with the vehicle's attitude, given by `--attitude`. The default,
-`sphere`, is the database's sphere frame, which follows the flight. A run without `--attitude` reads
-a body-axes source in the sphere frame, as if the airframe were level along its nose, and warns.
+`sphere`, is the database's sphere frame, which follows the flight. Body axes need format 3
+(`database_version = 3`), which a NICEOPS that does not know them refuses. A run without
+`--attitude` reads a body-axes source in the sphere frame, as if the airframe were level along its
+nose, and warns.
 
 | Option | What it does |
 | --- | --- |
@@ -682,14 +685,15 @@ is slower than the same run without tones. The near field is corrected to first 
 Refused, naming why: `--no-spectral`, `--db_cutoff`, `--buildings` and `--gpu`,
 `--export_sphere` and `--export_aam` (which would leave the tones out), a sync group whose rotors
 turn at different rates, a `--sync_group`, `--rotor_azimuth` or `--rotor_history` naming a rotor
-the database does not carry, and a `--sync_group` or `--rotor_history` rotor whose phases are not
-tied to its azimuth.
+the database does not carry, a `--sync_group` or `--rotor_history` rotor whose phases are not
+tied to its azimuth, and a `--rotor_history` or `--attitude` in a run over different trajectories
+(each is one flight's log).
 
 The loader refuses a source missing from any condition, a tone that is not a whole shaft order of
 its source's shaft rate, a rotor whose sense of rotation changes between conditions, a source
 without `phase_reference` (`rotor_azimuth`, `relative` or `none`), tones beside bands with no
-`band_content`, and a format above 2. A shaft-order tone's phase turns around its rotor's shaft,
-and it is interpolated with that turn taken out, which lets a coarse grid resolve far higher
+`band_content`, a source in body axes in format 2, and a format above 3. A shaft-order tone's phase
+turns around its rotor's shaft, and it is interpolated with that turn taken out, which lets a coarse grid resolve far higher
 orders. A tone whose phase still steps more than 90° between neighboring grid cells within 20 dB
 of its peak is reported: the grid does not resolve it, and it is summed in energy.
 
@@ -1610,7 +1614,8 @@ others:
   on (`--version` prints the version alone);
 - the command line, and the options given on it or in a `--config` file (the rest are the
   build's defaults);
-- every input (the operations file, trajectories, databases, vehicle, observer, atmosphere, terrain and table files)
+- every input (the operations file, trajectories, databases, vehicle, observer, atmosphere,
+  terrain, table, rotor history and attitude files)
   and every output, figures included, each with its size and SHA-256, which `shasum -a 256`
   reproduces; the log file is named only, since runs append to it;
 - each database's root attributes and scalar variables, which record how it was built;

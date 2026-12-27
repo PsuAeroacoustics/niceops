@@ -1194,12 +1194,13 @@ Database::Database(const std::string& datafile_path, const DatabaseLoadOptions& 
     // described in repair_legacy_hover_directivity().
     const int database_version = get_int_scalar(file_ncid, "database_version", 0);
     info("Database format version: ", database_version);
-    // Format 2 adds pure-tone sources beside the spheres (load_tone_sources);
-    // a later one may change what an existing variable means, so it is refused
-    // rather than read as this one.
-    if (database_version > 2)
+    // Format 2 adds pure-tone sources beside the spheres (load_tone_sources),
+    // and format 3 lets a source be in body axes (frame = body), which a reader
+    // of format 2 would ignore; a later one may change what an existing variable
+    // means, so it is refused rather than read as this one.
+    if (database_version > 3)
         input_error("Database ", datafile_path, " has database_version ", database_version,
-                "; this NICEOPS reads formats up to 2. Use a newer NICEOPS or rebuild it.");
+                "; this NICEOPS reads formats up to 3. Use a newer NICEOPS or rebuild it.");
     database_version_ = database_version;
 
     // Check for "same_grid" flag to determine if interpolation is required.
@@ -1941,7 +1942,7 @@ Database::Database(const std::string& datafile_path, const DatabaseLoadOptions& 
     }
     else if (read_root_text(file_ncid, "sources"))
         input_error("Database ", datafile_path, " lists pure-tone sources but has database_version ",
-                database_version_, "; a database with sources is format 2.");
+                database_version_, "; a database with sources is format 2 or 3.");
     // A caller that does not evaluate the tones (every tool but niceops's run,
     // tones.hpp): a band spectrum without them would run a footprint that leaves
     // them out, so that is refused; one that holds them runs on its bands, as any
@@ -2595,6 +2596,12 @@ void Database::load_tone_sources(int file_ncid, const std::vector<int>& group_id
                 if (frame != "sphere" && frame != "body")
                     input_error(what, " has frame '", frame, "'; expected sphere (the database's sphere frame) or "
                             "body (the airframe's axes).");
+                // Format 3 is what stops a reader without body axes, which would
+                // take the source as level; the file has to say so.
+                if (frame == "body" && database_version_ < 3)
+                    input_error(what, " is in body axes (frame = body) in a database of database_version ",
+                            database_version_, "; body axes need format 3, which a NICEOPS that does not know them "
+                            "refuses. Rebuild it with a panam that writes it.");
                 if (i == 0)
                     source.body_frame = frame == "body";
                 else if (source.body_frame != (frame == "body"))
@@ -2819,7 +2826,15 @@ void Database::fit_tone_modes(ToneBlend blend)
                     peak = std::max(peak,
                             static_cast<double>(std::abs(source.amplitudes[(c * n_cells + cell) * tones + k])));
                 if (!(peak > 0.0))
+                {
+                    // No tone at this condition: its coefficients say so too, or
+                    // the two are not one field.
+                    if (std::any_of(coef, coef + n, [](const auto& x) { return x != 0.0; }))
+                        input_error("Database source ", source.tag, ": sphere ", c, "'s grid holds nothing at shaft "
+                                "order ", source.harmonics[k], ", and its stored directivity (directivity_real, "
+                                "directivity_imag) is not zero there; the grid must be the directivity evaluated.");
                     continue;
+                }
                 any = true;
                 source.mode_present[c * tones + k] = 1;
                 double err = 0.0, norm = 0.0;
@@ -2827,7 +2842,10 @@ void Database::fit_tone_modes(ToneBlend blend)
                 {
                     const auto a = source.amplitudes[(c * n_cells + cell) * tones + k];
                     const std::complex<double> truth(a.real(), a.imag());
-                    if (!(std::abs(truth) >= peak * 0.0316227766))   // within 30 dB
+                    // Every cell with data, however quiet: a directivity loud where
+                    // the grid is quiet is the same disagreement.  An empty cell is
+                    // no data, not silence.
+                    if (truth == 0.0)
                         continue;
                     spherical_harmonics(degree, shaft_polar(phis[cell / n_theta], thetas[cell % n_theta]),
                             cell_shaft_azimuth_[cell], y.data());
@@ -2844,7 +2862,7 @@ void Database::fit_tone_modes(ToneBlend blend)
             if (worst > 1e-3)
                 input_error("Database source ", source.tag, ": its stored directivity (directivity_real, "
                         "directivity_imag) differs from its grid by ", 100.0 * worst, " % rms at shaft order ",
-                        source.harmonics[k], " (within 30 dB of the peak); the grid must be the directivity "
+                        source.harmonics[k], "; the grid must be the directivity "
                         "evaluated, in the same frame and units.");
             source.mode_degree[k] = degree;
             source.energy_only[k] = 0;
@@ -3735,7 +3753,7 @@ void Database::tone_directivity(std::size_t source, const SourceState& state, co
                     const double magnitude = std::abs(ad);
                     v[c] = magnitude > 0.0 ? 20.0 * std::log10(magnitude) : no_energy_floor_db;
                 }
-                else if (w[c] != 0.0 && ad != 0.0)
+                if (w[c] != 0.0 && ad != 0.0)
                 {
                     if (mode == ToneBlend::energy)
                     {
@@ -3768,7 +3786,9 @@ void Database::tone_directivity(std::size_t source, const SourceState& state, co
                 corner_near *= unwind;
             }
             sum += sw[corner] * corner_sum;
-            near_sum += sw[corner] * corner_near;
+            // Renormalized over the conditions that hold the tone, as its level is.
+            if (present_weight > 0.0)
+                near_sum += sw[corner] * corner_near / present_weight;
         }
         const double level = blend_db(corner_level, sw);
         out[k].level_db = no_energy_floor_db;
@@ -3866,10 +3886,17 @@ void Database::tone_directivity(std::size_t source, const SourceState& state, co
             // In the amplitude's units, the blend's load-factor correction with it.
             const double scale = std::pow(10.0, blend.level_correction_db / 20.0);
             out[k].near_field = near_sum * scale;
-            double peak = 0.0;
+            // Its cap's peak, over the conditions that hold the tone, as the level is.
+            double peak = 0.0, present_weight = 0.0;
             for (std::size_t c = 0; c < 4; c++)
-                peak += w[c] * s.peak_amplitude[blend.indices[c] * tones + k];
-            out[k].peak_amplitude = peak * scale;
+            {
+                const double p = s.peak_amplitude[blend.indices[c] * tones + k];
+                if (w[c] == 0.0 || !(p > 0.0))
+                    continue;
+                peak += w[c] * p;
+                present_weight += w[c];
+            }
+            out[k].peak_amplitude = present_weight > 0.0 ? peak / present_weight * scale : 0.0;
         }
         else
         {

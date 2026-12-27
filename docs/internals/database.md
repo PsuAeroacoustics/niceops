@@ -224,8 +224,11 @@ the fix-up unnecessary; the loader then trusts the file as written.
 ## Format 2: frames, lossless spheres, density and pure-tone sources
 
 The root attributes are read in any version;
-the sources only in format 2. Things to keep:
+the sources only in format 2 and 3. Things to keep:
 
+- **Body axes are format 3**, and `frame = body` in a format 2 file is refused, though it could be
+  read: the version is all that stops a NICEOPS without body axes, which ignores the attribute and
+  reads the source as level.
 - **The frame is chosen once, in `source_state`** (`sphere_frame_kind_`), so every path that
   reads a sphere (the hot loop, the bounds, buildings, the GPU) gets the right frame through
   `SourceState::frame`. `flight_path_sphere_frame` takes the nose as given, climb included,
@@ -292,16 +295,19 @@ the sources only in format 2. Things to keep:
 - **A stored directivity is the tone's modes as they stand** (`ToneSource::stored_modes`, read in
   `load_tone_sources`, taken in `fit_tone_modes` before any fit). Keep:
   - **The conversion** from panam's frame and units: polar angle from down, so (-1)^(l + k), and
-    peak Pa to rms over 20 uPa. The check against the grid (0.1 % rms within 30 dB of the peak, else
-    refused) is what catches a convention slip; panam's fitted hexacopter databases reproduce their
-    grids to 6e-8.
+    peak Pa to rms over 20 uPa. The check against the grid (0.1 % rms over every cell with data, else
+    refused; a quiet cell counts, or a directivity loud there would pass; an empty cell is no data; a
+    condition with an empty grid must store zeros) is what catches a convention slip; panam's fitted
+    hexacopter databases reproduce their grids to 6e-8.
   - **Its degree, not the fit's.** Those databases store degree 11; the fit to their 5° grids
     stopped at 4, the first even degree within 1 % (0.6-0.9 %). Over a hover's held-out segments
     the two differ by 0.011 dB rms, up to 1 dB in the nulls. A degree past `max_mode_degree` falls
     back to the fit with a warning.
   - **A condition whose grid lacks the tone drops out of the modes' blend** (`mode_present`), and
     the rest renormalize, amplitude and near-field term alike, as empty grid entries do; summing
-    the weights without it read a tone 3 dB low between a full and an empty condition. A fitted
+    the weights without it read a tone 3 dB low between a full and an empty condition. The grid's
+    near-field term and the cap's peak amplitude renormalize the same way (`a condition without a
+    tone drops out of its near field and the near field's cap`). A fitted
     tone holds every condition (the fit needs them all).
   - **The degree attribute is read as a number**, whole and at most 1000, before any arithmetic on
     it: `(degree + 1)^2` overflowed an int, and an int read truncated 4.5 to 4.
