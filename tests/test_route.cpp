@@ -6,11 +6,14 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <filesystem>
 #include <limits>
 #include <fstream>
+#include <random>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "flight_checks.hpp"
@@ -196,6 +199,55 @@ TEST_CASE("an allowed fix set replaces each free fix by the nearest", "[route]")
     CHECK(d.fixes[0].name == "ALPHA");
     CHECK(d.fixes[0].east == Catch::Approx(3000.0).margin(1e-6));
     CHECK(d.fixes[0].north == Catch::Approx(800.0).margin(1e-6));
+}
+
+TEST_CASE("the nearest allowed fix is the nearest to the free fix, whatever order they are given in", "[route]")
+{
+    auto p = read_route_problem(problem_file);
+    const LocalFrame frame(p.start);
+    const std::vector<double> x(route_dimension(p), 0.5);
+    const auto free = decode_route(p, x).fixes.at(0);
+    // The first is 1000 m off; the second 900 m off the other way, and so 1900 m from the first; the third
+    // 950 m off, but only 50 m from the first.
+    const auto off = [&](const char* name, double north) {
+        return std::make_pair(std::string(name), frame.to_geodetic(Vec3(free.east, free.north + north, 0.0)));
+    };
+    p.allowed = {off("FIRST", 1000.0), off("NEAREST", -900.0), off("BESIDE", 950.0)};
+    std::sort(p.allowed.begin(), p.allowed.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+    do
+    {
+        const auto d = decode_route(p, x);
+        REQUIRE(d.fixes.size() == 1);
+        INFO(p.allowed[0].first << ", " << p.allowed[1].first << ", " << p.allowed[2].first);
+        CHECK(d.fixes[0].name == "NEAREST");
+        CHECK(d.fixes[0].north == Catch::Approx(free.north - 900.0).margin(1e-3));
+    } while (std::next_permutation(p.allowed.begin(), p.allowed.end(),
+            [](const auto& a, const auto& b) { return a.first < b.first; }));
+}
+
+TEST_CASE("the route's points refuse a cell that is not wholly a number", "[route]")
+{
+    const auto read = [](const std::string& rows) {
+        return read_route_points(write_problem("route_points_cells.csv", "name,lat,lon,weight\n" + rows));
+    };
+    const auto good = read("a, 40.5 ,\t-72.25,1.2e3\r\n");
+    REQUIRE(good.size() == 1);
+    CHECK(good[0].latitude == 40.5);
+    CHECK(good[0].longitude == -72.25);
+    CHECK(good[0].weight == 1200.0);
+    const auto refused = [&](const std::string& row, const std::string& column, const std::string& cell) {
+        INFO(row);
+        using Catch::Matchers::ContainsSubstring;
+        CHECK_THROWS_WITH(read("a,40.5,-72.25,1\n" + row + "\n"), ContainsSubstring("route_points_cells.csv")
+                        && ContainsSubstring("row 3") && ContainsSubstring(column) && ContainsSubstring("\"" + cell + "\""));
+    };
+    refused("b,40.5,72.25W,1", "lon", "72.25W");
+    refused("b,40.5N,-72.25,1", "lat", "40.5N");
+    refused("b,40.5,-72.25,1 200", "weight", "1 200");
+    refused("b,40 30,-72.25,1", "lat", "40 30");
+    refused("b,40.5,,1", "lon", "");
+    refused("b,nan,-72.25,1", "lat", "nan");
+    refused("b,40.5,-72.25,inf", "weight", "inf");
 }
 
 TEST_CASE("route scores are the weighted metrics", "[route]")
@@ -1052,4 +1104,145 @@ TEST_CASE("a two-angle final brakes on its lower angle, and at the approach angl
     const auto read = read_route_problem(file);
     CHECK(read.two_angle_final);
     CHECK(read.lower_approach_angle.high == Catch::Approx(7.0 * deg_to_rad));
+}
+
+TEST_CASE("a published route keeps to the problem's ranges and stays monotone", "[route]")
+{
+    std::mt19937 rng(11);
+    std::uniform_real_distribution<double> u(0.0, 1.0);
+    std::uniform_int_distribution<int> step(-3, 3);
+    enum Final
+    {
+        straight,
+        curved,
+        two_angles,
+        allowed_intercept
+    };
+    for (const bool monotone : {false, true})
+        for (const bool narrow : {false, true})
+            for (const Final final : {straight, curved, two_angles, allowed_intercept})
+            {
+                auto p = read_route_problem(problem_file);
+                p.fixes = 2;
+                p.monotone = monotone;
+                // Off the publishing grid at every end.
+                p.start_altitude = 2480.0 * ft2m;
+                p.start_speed = 108.0 * knot;
+                p.altitude = {1020.0 * ft2m, 2470.0 * ft2m};
+                p.speed = {71.0 * knot, 107.0 * knot};
+                p.approach_speed = {52.0 * knot, 78.0 * knot};
+                p.approach_angle = {4.2 * deg_to_rad, 8.8 * deg_to_rad};
+                p.deceleration = {0.83 * knot, 1.37 * knot};
+                p.final_length = {1500.0, 3000.0};
+                p.intercept_length = {1200.0, 2000.0};
+                p.corridor = 1500.0;
+                p.final_radius = {900.0, 1700.0};
+                if (narrow) // no value of the grid inside, or one value alone
+                {
+                    p.approach_speed = {61.0 * knot, 63.0 * knot};
+                    p.approach_angle = {6.2 * deg_to_rad, 6.2 * deg_to_rad};
+                    p.corridor = 0.0;
+                }
+                const LocalFrame start(p.start);
+                const Vec3 pad = start.to_local(p.landing);
+                if (final == curved)
+                    p.final_turn = 1;
+                if (final == two_angles)
+                {
+                    p.two_angle_final = true;
+                    p.lower_approach_angle = {3.1 * deg_to_rad, 6.1 * deg_to_rad};
+                }
+                if (final == allowed_intercept)
+                {
+                    p.allowed = {{"A", start.to_geodetic(Vec3(pad.x - 6000.0, pad.y + 1200.0, 0.0))},
+                            {"B", start.to_geodetic(Vec3(pad.x - 4000.0, pad.y + 300.0, 0.0))}};
+                    p.fix_sequence = {0, 1};
+                    p.intercept_at_allowed = true;
+                }
+                const auto within = [](double v, const RouteRange& r) {
+                    const double slack = 1e-6 * std::max(1.0, std::fabs(r.high));
+                    return v >= r.low - slack && v <= r.high + slack;
+                };
+                for (int trial = 0; trial < 300; trial++)
+                {
+                    std::vector<double> x(route_dimension(p));
+                    for (auto& v : x) // the ends often: the best routes sit there
+                        v = std::clamp(1.4 * u(rng) - 0.2, 0.0, 1.0);
+                    const auto d = decode_route(p, x);
+                    std::vector<int> offsets(trial % 3 == 0 ? 0 : route_published_values(d));
+                    for (auto& k : offsets)
+                        k = step(rng);
+                    const auto r = publish_route(p, d, offsets);
+                    INFO("monotone " << monotone << ", narrow " << narrow << ", final " << final << ", trial " << trial);
+                    REQUIRE(r.fixes.size() == d.fixes.size());
+                    CHECK(within(r.approach_speed, p.approach_speed));
+                    CHECK(within(r.approach_angle, p.approach_angle));
+                    CHECK(within(r.final_length, p.final_length));
+                    CHECK(within(r.deceleration, p.deceleration));
+                    CHECK(within(r.intercept.speed, p.speed));
+                    CHECK(r.intercept.altitude >= std::max(p.altitude.low, r.final_fix.altitude) - 1e-6);
+                    CHECK(r.intercept.altitude <= std::max(p.altitude.high, r.final_fix.altitude) + 1e-6);
+                    if (final == two_angles)
+                    {
+                        CHECK(within(r.braking_angle, p.lower_approach_angle));
+                        CHECK(r.braking_angle <= r.approach_angle + 1e-9);
+                    }
+                    else
+                        CHECK(r.braking_angle == r.approach_angle);
+                    if (final == curved)
+                        CHECK(within(r.arc_radius, p.final_radius));
+                    if (final != allowed_intercept)
+                        CHECK(within(r.intercept_length, p.intercept_length));
+                    const auto& joined = r.arc_radius > 0.0 ? r.lead_in : r.intercept;
+                    const double length = std::hypot(joined.east, joined.north);
+                    for (std::size_t i = 0; i < r.fixes.size(); i++)
+                    {
+                        const auto& f = r.fixes[i];
+                        CHECK(within(f.speed, p.speed));
+                        CHECK((monotone || within(f.altitude, p.altitude)));
+                        CHECK(f.altitude >= p.altitude.low - 1e-6);
+                        if (!f.name.empty())
+                        {
+                            CHECK((f.east == d.fixes[i].east && f.north == d.fixes[i].north));
+                            continue;
+                        }
+                        const double cross = (f.east * joined.north - f.north * joined.east) / length;
+                        CHECK(std::fabs(cross) <= p.corridor + 0.01);
+                    }
+                    if (!monotone || r.final_fix.altitude > p.start_altitude) // the prescreen refuses that one
+                        continue;
+                    double altitude = p.start_altitude, speed = p.start_speed;
+                    auto flown = r.fixes;
+                    flown.push_back(r.intercept);
+                    flown.push_back(r.final_fix);
+                    for (const auto& f : flown)
+                    {
+                        CHECK(f.altitude <= altitude + 1e-6);
+                        CHECK(f.speed <= speed + 1e-6);
+                        altitude = f.altitude;
+                        speed = f.speed;
+                    }
+                }
+            }
+}
+
+TEST_CASE("a published route's values are on the publishing grid where the ranges allow", "[route]")
+{
+    const auto p = read_route_problem(problem_file); // every range's end on the grid but the lengths'
+    std::vector<double> x(route_dimension(p), 0.43);
+    const auto d = decode_route(p, x);
+    std::vector<int> offsets(route_published_values(d), 0);
+    offsets[0] = 1; // the free fix's altitude
+    const auto r = publish_route(p, d, offsets);
+    const auto on_grid = [](double v, double step) { return std::fabs(v / step - std::round(v / step)) < 1e-9; };
+    CHECK(r.fixes.at(0).altitude == Catch::Approx((std::round(d.fixes.at(0).altitude / (100.0 * ft2m)) + 1.0) * 100.0 * ft2m));
+    CHECK(on_grid(r.fixes[0].speed, 5.0 * knot));
+    CHECK(on_grid(r.approach_speed, 5.0 * knot));
+    CHECK(on_grid(r.approach_angle * rad_to_deg, 0.5));
+    CHECK(on_grid(r.final_length / 1852.0, 0.1));
+    CHECK(on_grid(r.intercept_length / 1852.0, 0.1));
+    CHECK(on_grid(r.deceleration / knot, 0.1));
+    const Geodetic g = LocalFrame(p.start).to_geodetic(Vec3(r.fixes[0].east, r.fixes[0].north, 0.0));
+    CHECK(std::fabs(g.latitude * 1e3 - std::round(g.latitude * 1e3)) < 1e-4);
+    CHECK(std::fabs(g.longitude * 1e3 - std::round(g.longitude * 1e3)) < 1e-4);
 }

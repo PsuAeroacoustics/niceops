@@ -80,8 +80,8 @@ ranking are in [THEORY §12.2](../THEORY.md#122-margins-for-a-route-search).
 
 - **Coordinates.** Each free fix lies in its own share of the line from the start to the intercept
   fix (15 to 85 % of the share), so the fixes stay in order without a constraint; its cross-track
-  offset spans the corridor. An allowed-fix set snaps each to the nearest, and a repeated fix is
-  flown once.
+  offset spans the corridor. An allowed-fix set snaps each to the nearest (from the free fix's
+  own place, so the set's order does not matter), and a repeated fix is flown once.
 - **The final approach fix's altitude is set by the path angle and the final length**, not searched:
   the hover height plus the final length times tan γ. The intercept fix's altitude is searched from
   there up.
@@ -103,7 +103,14 @@ ranking are in [THEORY §12.2](../THEORY.md#122-margins-for-a-route-search).
   relaxations each pool their MADS polls into one batch a round, each polish told only its own
   outcomes, so each finds what it would alone (the allowed-fix brief's finalists, front and
   sequences are unchanged, and its history holds the same rows in another order). The front's
-  polishes stay one at a time: each starts from the archive the one before it grew.
+  polishes stay one at a time: each starts from what the ones before it found.
+- **The archive holds only routes within the study's own limits** (`PolishJob::kept`): the stages
+  after the search choose from it. A relaxation's candidates are feasible under its limit, not the
+  study's, and are kept nowhere; a front limit past `max_added_time` keeps its own list, which starts only
+  the other front limits it is within. `route_front` finds a relaxed route on the front.
+- **`history.csv` is written a row at a time** and flushed, by the study's thread alone (the workers
+  only evaluate): the MCP server counts its rows for progress, and a killed run leaves whole rows
+  (`route_history`).
 - **niceops's stdout** (its per-trajectory physics line) and its log are quieted after the
   baseline's evaluation, which is made at the run's own log level so its warnings are seen once.
 
@@ -162,9 +169,15 @@ control polish and the relaxations of finalist 1 (`relaxations()`: a range end w
 its span, kept positive, or a tight limit eased by one step; each problem re-encodes the route with
 `route_reencode`, final-approach coordinates first because the intercept altitude's range depends on
 them); the Pareto front and its epsilon polishes; the published routes (a coordinate search on the
-publishing grid, `rounded()` with offsets in `rounded_values` order: in the brief 1 study every
+publishing grid, `publish_route` with offsets in `route_published_values` order: in the brief 1 study every
 finalist 1 failed at the nearest values, on the time limit or the overspeed margin it sat on;
-once feasible, two rounds more; at most 200 candidates). Each stage's evaluations are
+once feasible, two rounds more; at most 200 candidates). `publish_route` holds each value to its range
+rather than the margins refusing it, because a range may hold no grid value at all (61-63 kt, or one
+angle): the range's end is then what is published. Only the planner's own ranges are held; those the
+decoding tightens for the search's sake (the final's cap, the deceleration's floor) are the prescreen's
+margins, and an end of theirs is no value to publish. `monotone` is walked down the published fixes as
+`monotone_ranges` walks the decoded ones, and a free fix that rounding takes out of the corridor of the
+published line goes to its edge. Each stage's evaluations are
 in `history.csv` under its `phase`, and `best_objective` follows the search stage only.
 
 ## Curved finals and late descents
@@ -329,5 +342,9 @@ saving (1.5-1.9x) is worth having only on large point sets, and unclustered scor
   but random on the feasible side of a linear constraint, at its constrained minimum; the Gaussian
   process interpolating its data and widening away from it; the reader's `method` and `evaluations`.
 - `[run_library]`: the evaluator against a plain run.
+- `[route]` for the published routes: every value in its range, the corridor and `monotone` over random
+  routes and grid steps, with ranges off the grid and ranges of one value, on each kind of final.
 - `route_end_to_end` (`tests/check_route.cmake`): a short search, then the finalist re-flown and
-  rescored, byte for byte.
+  rescored, byte for byte; and the published approach angles within their range.
+- `route_front`: no searched point of the front quieter than the best route, where a relaxation is.
+- `route_history`: a killed run's history.

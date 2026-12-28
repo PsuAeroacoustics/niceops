@@ -4,6 +4,17 @@ How NICEOPS got to its current form, and why old results differ from new ones. F
 tool does now, see the [README](../README.md) and the [manual](MANUAL.md); for how accurate it
 is, see [FIDELITY](FIDELITY.md).
 
+## Published routes keep to the ranges; the front keeps to the limits (December 2026)
+
+`niceops_route` rounded each finalist to publishable values, and stepped them along that grid, without
+regard to the problem's ranges, corridor or `monotone`, and called the result feasible: a route on the 9°
+end of its approach angle was published at 9.5° or 10°. A published route now keeps to them, and is
+0.2 to 0.5 dB louder for it on the test problem. The Pareto front, and the routes its polishes started from, took in
+candidates the sensitivity stage had found under relaxed limits; they are now only the study's own. With
+allowed fixes searched all at once (`by_sequence` false), a free fix could take an allowed fix that was
+not its nearest, depending on the order they were given in. The points file's numbers were read up to
+the first character that was not part of one ("72.25W" as +72.25); such a cell is now refused.
+
 ## Two-angle finals start partway down (December 2026)
 
 `niceops_route` starts a two-angle final's lower angle at 0.7 of its range rather than at the approach
