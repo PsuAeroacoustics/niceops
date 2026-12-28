@@ -64,7 +64,7 @@
   "observers": "route_points.csv",
   "search": {
     "seed": 3,
-    "population": 8,
+    "population": 48,
     "generations": 2,
     "restarts": 1,
     "finalists": 2,

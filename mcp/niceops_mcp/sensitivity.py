@@ -101,17 +101,20 @@ def sensitivity(run_ids: list[str], variations: list[dict], points=None, levels_
         if r["request"].get("observers") is not None:
             raise runs.RunRequestError(f"run {r['run_id']} used an observer file: sensitivity needs grid runs "
                                        "(give named places in points)")
+    # Each run's own name for the level file: a revised track's (lo, lo-2) differs from the base's.
+    pairs = [results.paired_metric(originals[0], r, metric) for r in originals[1:]]
+    metrics = [pairs[0][0] if pairs else metric] + [alt for _, alt in pairs]
     grids = {str((r["request"].get("options") or {}).get("grid")) + str((r["request"].get("options") or {}).get("gridstep"))
              for r in originals}
     expected = sum(float(r.get("wall_time_s") or 0) for r in originals) * len(variations)
 
     cases = [{"case": "as run", "variation": {}, "run_ids": run_ids,
-              "values": [_case_values(r, metric, places, levels_db) for r in originals]}]
+              "values": [_case_values(r, m, places, levels_db) for r, m in zip(originals, metrics)]}]
     done = 0
     for var in variations:
         label = _label(var)
         case = {"case": label, "variation": var, "run_ids": [], "values": [], "errors": []}
-        for r in originals:
+        for r, own_metric in zip(originals, metrics):
             req = r["request"]
             def prog(f, m, _done=done):
                 if progress:
@@ -126,7 +129,7 @@ def sensitivity(run_ids: list[str], variations: list[dict], points=None, levels_
                 case["errors"].append({"run_id": new["run_id"], "status": new["status"], "errors": new["errors"][:3]})
                 case["values"].append(None)
             else:
-                case["values"].append(_case_values(new, metric, places, levels_db))
+                case["values"].append(_case_values(new, own_metric, places, levels_db))
         if not case["errors"]:
             del case["errors"]
         cases.append(case)

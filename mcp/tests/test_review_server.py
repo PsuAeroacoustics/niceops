@@ -9,7 +9,7 @@ import threading
 
 import pytest
 
-from niceops_mcp import config, frame, options, plots, population, results, route_plan, runs
+from niceops_mcp import config, frame, options, plots, population, results, route_plan, runs, sensitivity
 
 COMMON = dict(database="databases/B407_fixed_load_factor.nod", vehicle="databases/B407.json")
 ARP = (40.8, -77.85)
@@ -378,6 +378,15 @@ def test_differences_and_population_meet_a_revised_track_as_a_comparison_does(tr
                     lambda: population.population_exposure(a, people, metric=m, compare_run_id=b)):
         with pytest.raises(runs.RunRequestError, match="place-low-3_LAE"):
             refused()
+
+
+def test_sensitivity_reruns_each_run_with_its_own_flight(tracks):
+    revised = runs.create_procedure("place-low", _procedure(alt=3000))["track"]
+    base, alt = _two_track_run(*tracks), _two_track_run(revised, tracks[1])
+    out = sensitivity.sensitivity([base, alt], [{"flow_resistance": 650}], metric="sel:place-low_LAE",
+                                  points=[{"name": "p", "lat": ARP[0], "lon": ARP[1]}])
+    change = out["comparisons"][0]["places"][0]["change_db"]
+    assert len(change["by_case"]) == 2 and all(v < -3 for v in change["by_case"].values())
 
 
 def test_frames_are_compared_by_their_values():
