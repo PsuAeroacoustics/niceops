@@ -498,7 +498,9 @@ int main(int argc, char* argv[])
         const bool lamax = problem.metric.level == RouteMetric::Level::lamax;
         const char* level_name = lamax ? "lamax" : "sel";
 
-        // The baseline, or else the middle of the ranges, flown first: niceops needs a -t to set up with.
+        // niceops needs a -t to set up with, though it reads none until a trajectory is scored: the baseline,
+        // or else ten seconds flown level from the start.  Not a design, which may be unflyable where
+        // others are not.
         std::vector<ProcedureState> setup_states;
         double baseline_time = not_a_number;
         std::vector<ProcedureState> baseline_states;
@@ -510,20 +512,16 @@ int main(int argc, char* argv[])
         }
         else
         {
-            try
-            {
-                const auto proc = route_procedure(problem, decode_route(problem, std::vector<double>(n, 0.5)));
-                const std::string f = (scratch / "middle.json").string();
-                std::ofstream(f) << proc.json.dump(2);
-                setup_states = fly(read_procedure(f));
-            }
-            catch (const std::exception&)
-            {
-                setup_states.clear();
-            }
-            if (setup_states.empty())
-                input_error("The middle of the ranges cannot be flown, and there is no baseline to set niceops up "
-                            "with: give a baseline procedure.");
+            Procedure ahead;
+            ahead.start = problem.start;
+            ahead.altitude = problem.start_altitude;
+            ahead.speed = problem.start_speed;
+            ahead.course = problem.start_course;
+            ahead.ground_altitude = problem.ground_altitude;
+            ProcedureSegment level;
+            level.duration = 10.0;
+            ahead.segments = {level};
+            setup_states = fly(ahead);
         }
 
         // The setups: for each day, the workers at the search's points; and one at the points themselves
@@ -759,6 +757,7 @@ int main(int argc, char* argv[])
                             + (what.find("circles its fix") != std::string::npos      ? std::string("circles a fix")
                                     : what.find("passes its fix") != std::string::npos ? std::string("misses the final course")
                                     : what.find("not its alt") != std::string::npos    ? std::string("misses a fix's altitude")
+                                    : what.find("not its to_speed") != std::string::npos ? std::string("misses a fix's speed")
                                     : what.find("below the ground") != std::string::npos ? std::string("below the ground")
                                                                                          : std::string("other"));
                     c.key = infeasible_key + 1.0e4 + 1.0e3 * moved;

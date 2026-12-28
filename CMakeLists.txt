@@ -2738,3 +2738,9 @@ add_test(NAME route_reports_a_run_refusal COMMAND niceops_route tests/data/route
   WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 set_tests_properties(route_reports_a_run_refusal PROPERTIES
   PASS_REGULAR_EXPRESSION "Stopping: Relative humidity is not set")
+# With no baseline, niceops is set up without flying a design: here the middle of the ranges is unflyable
+# (it misses a fix's speed) and routes elsewhere are not.
+add_test(NAME route_without_a_flyable_middle COMMAND ${CMAKE_COMMAND}
+  -DROUTE=$<TARGET_FILE:niceops_route> -DOUT=${CMAKE_CURRENT_BINARY_DIR}/route_unflyable_middle
+  -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_route_unflyable_middle.cmake
+  WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})

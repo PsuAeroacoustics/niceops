@@ -68,8 +68,10 @@ with exit status 0. Know these before adding a reader, and follow the same rules
   `--units` (`check_declared_units`). `-D` on a geodetic track with no clock needs
   `--start_utc`, rather than defaulting to UTC midnight and so to the night penalty.
 - **CSV layout.** A text line *after* the first row of data is an error (`CsvReport`; text above
-  it is a header). Observer files keep one width, and an observer file that yields no observers
-  is an error. A sixth observer column is the microphone's ground class, which must be a whole
+  it is a header). `niceops_procedure --track` holds to the same, and more strictly: a line above the
+  data with a number in a column it reads is a broken first row, not a header, and a row must be as
+  wide as the header (an unquoted `1,000` shifts the columns after it). Observer files keep one width, and
+  an observer file that yields no observers is an error. A sixth observer column is the microphone's ground class, which must be a whole
   number from 0 to 2^31 − 1 and is checked against `--ground_classes` in `run()`; it needs the
   height column, so no width is ambiguous. `--atmosphere` rejects non-finite cells. `--trim`
   past the crop is diagnosed.

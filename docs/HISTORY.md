@@ -15,6 +15,18 @@ allowed fixes searched all at once (`by_sequence` false), a free fix could take 
 not its nearest, depending on the order they were given in. The points file's numbers were read up to
 the first character that was not part of one ("72.25W" as +72.25); such a cell is now refused.
 
+## A leg to a fix must make its speed (December 2026)
+
+A `direct_to`, `track_to` or `arc_to` leg whose `to_speed` could not be reached by its fix ended at
+whatever speed it had, with no message; `niceops_procedure` now refuses it beyond 1 kt, as it did a
+missed `alt`. `niceops_route` ranks such a candidate as unflyable. No procedure in the repository is
+affected, but some routes found earlier are: they named a speed the aircraft did not fly
+([internals](internals/route.md#things-to-preserve)). Their levels were those of the speeds flown. An
+`arc_to` past 270° never ended, and now flies; one to the fix it starts at is refused by name. `--track`
+dropped rows that were not numbers and checked the rest, and now refuses them, as it does rows not as
+wide as the header. `niceops_route` without a baseline no longer needs the middle of its ranges to be
+flyable.
+
 ## Two-angle finals start partway down (December 2026)
 
 `niceops_route` starts a two-angle final's lower angle at 0.7 of its range rather than at the approach

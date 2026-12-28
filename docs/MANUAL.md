@@ -1958,13 +1958,16 @@ its altitude until it is that far from its fix (along the leg), then makes the f
   Each overflies its fix rather than turning short of it, so a sharp change of course at a fix
   overshoots the next leg before it is captured. With an `alt`, the path angle is steered so that
   the fix is reached at that altitude. A fix inside the turn circle, a leg too short to capture
-  (passed more than 30 m off), and an altitude the pull limit cannot reach (missed by more than
-  3 m) are refused, each with what to change.
+  (passed more than 30 m off), an altitude the pull limit cannot reach (missed by more than 3 m) and
+  a `to_speed` the leg is too short for at its `rate` (missed by more than 1 kt) are refused, each
+  with what to change.
 - **RF legs** (`arc_to`) fly a constant radius about their center to their fix, the radius being the
   fix's distance from the center. The leg starts on its arc, where the previous leg left it (within
   30 m or 2 % of the radius) and on its tangent (within 10°); otherwise it is refused, as is an arc
   whose bank at its speed exceeds the leg's `bank`. It banks for the arc and corrects toward it, and
-  ends where it passes its fix.
+  ends where it passes its fix, up to nearly a full circle on. A fix where the leg starts, or up to
+  30 m behind it (a tenth of the radius, if less), is refused. Its `alt` and `to_speed` are held to as
+  the other legs' are.
 - **The end** is flown on to the next written step, so the last state is written.
 - **Calm air**: the heading is the course and the ground speed the airspeed. `step_s` (default
   0.2) is the spacing of the written states.
@@ -2005,6 +2008,8 @@ its altitude until it is that far from its fix (along the leg), then makes the f
     without its radius, tip speed and solidity.
   - **`--track TRACK`** checks a track in the format the tool writes (time, lat, lon, `alt_ft` or
     `alt_m`, vE, vN, vUp), such as a measured flight's, in place of a procedure; nothing is written.
+    A row that is not all numbers, or not as wide as the header, is refused; a units line may stand
+    under the header.
   - **Limits.** The power is a momentum and blade-element estimate for approaches and steep descents.
     It reads low, increasingly with speed: in autorotation by about a tenth of hover power at
     minimum-descent speed and more at 90 kt and above, so a torque margin is optimistic and

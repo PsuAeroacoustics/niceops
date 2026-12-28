@@ -48,6 +48,17 @@ ranking are in [THEORY §12.2](../THEORY.md#122-margins-for-a-route-search).
 - **The prescreen approximates fly()'s refusals; fly() decides.** The turn onto a fix (outside the
   turn circle by 30 % of a radius) and the intercept of the final course (a radius per right angle
   turned, plus a radius) only spare flights; a candidate fly() refuses is ranked as unflyable.
+- **A leg that cannot make its speed by its fix is unflyable** (fly() refuses it beyond 1 kt), or
+  the route's procedure would name a speed nobody flies. The prescreen does not look for it. Of
+  uniformly sampled candidates that pass every other limit, it refuses 11 % on
+  `tests/data/route_problem.json` and 19 % on brief 1, but 57 % (44 of 77) with brief 1's curved
+  final and late descent. On brief 1's calm day (3 seeds of 480 evaluations, two sets), the best
+  route went from 62.96 and 62.49 to 63.03 and 62.57 dB with a straight final, and from 62.54 and
+  62.49 to 62.54 and 63.00 dB with a curved one; the last had come out 23 kt short of its first
+  fix's speed, and one of its three seeds then found no feasible route.
+- **Without a baseline, niceops is set up with a level stretch from the start**, not with a design:
+  the setup reads no trajectory, and the middle of the ranges may be unflyable where other routes are
+  not (`route_without_a_flyable_middle`).
 - **The search ranks infeasible candidates by how far they miss**, after every feasible one, so it
   is drawn toward the feasible region rather than lost in it. The unflyable rank below all of them.
 - **Results do not depend on `workers`.** Each worker has its own niceops setup (nested
