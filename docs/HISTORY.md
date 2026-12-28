@@ -4,6 +4,15 @@ How NICEOPS got to its current form, and why old results differ from new ones. F
 tool does now, see the [README](../README.md) and the [manual](MANUAL.md); for how accurate it
 is, see [FIDELITY](FIDELITY.md).
 
+## Routes that miss a fix's speed are ranked by how far (December 2026)
+
+`niceops_route` gave every candidate that missed a `to_speed` one flat rank. It now refuses most of them
+from the design, before flying, and ranks all of them by how far they miss, so a search may visit other
+candidates than before; the scores of the routes it finds are unchanged
+([internals](internals/route.md#things-to-preserve)). A negative added time in `pareto_added_time` was
+accepted, and is refused. A row of the points file with more cells than its header ("1,200" for 1200) was
+read without the extra ones, and is refused.
+
 ## Published routes keep to the ranges; the front keeps to the limits (December 2026)
 
 `niceops_route` rounded each finalist to publishable values, and stepped them along that grid, without

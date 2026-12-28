@@ -3400,12 +3400,25 @@ $X = V\cos\gamma/v_h$, $Z = V\sin\gamma/v_h$ at its speed $V$ and the path angle
 altitudes set, and the final approach also in the tailwind $w$ along its course, where the air sees
 $(V\cos\gamma - w,\ V\sin\gamma)$: a glide shallower than about 28° stays out of the ellipse in calm
 air, and it is the tailwind that brings a steep, slow final into it. The operator's limits (height,
-areas, path angle, descent rate, time) are margins in their own units. A candidate's violation is
+areas, path angle, descent rate, time) are margins in their own units. A leg flown to a fix changes speed
+from $V_0$ to $V_1$ on the way at the acceleration $a$ (0.5 m/s²), and must come within
+$\delta$ = 1 kt of $V_1$; its margin is
+
+$$m_V = 1 - \frac{|V_1'^2 - V_0'^2|}{2 a \ell}, \qquad \ell = \sqrt{c^2 + \Delta z^2} + R\,[\theta - \sin\theta + (\sqrt 2 - 1)(1 - \cos\theta)] + V\tau(1 - \cos\theta) + \ell_0,$$
+
+with $V_1'$ the speed $\delta$ short of $V_1$ and $V_0'$ the start's $\delta$ nearer $V_1$ (after another
+leg, which may have missed by as much), $c$ the leg's length and $\Delta z$ its climb, $\theta$ the turn onto
+it, $V$ the faster of the two speeds, $R = V^2/(g \tan\phi_{max})$, $\tau$ = 6 s and $\ell_0$ = 50 m; an arc has
+no turn onto it ($\theta = 0$), and a leg whose fix lies within 1.3 $R$ of that turn's center has $2\pi R$ more, a
+circle about the fix. $\ell$ is a generous estimate of the path flown, so that $m_V < 0$ only where the leg cannot
+make its speed. A leg it passes that still misses its speed when flown has the same margin with
+the distance flown for $\ell$. A candidate's violation is
 
 $$v = \sum_i \max\Big(0, -\frac{m_i}{s_i}\Big),$$
 
-each margin over its scale $s_i$ (1 for the checks and the ratios, 100 m for heights, 500 m for a
-no-overflight area's distance, 60 s for times). The search ranks a feasible candidate by its metric
+each margin over its scale $s_i$ (1 for the checks and the ratios, 0.03 for $m_V$, 100 m for heights,
+500 m for a no-overflight area's distance, 60 s for times); a candidate that cannot be flown for any
+other reason has $v = 10$. The search ranks a feasible candidate by its metric
 $J$ and puts every infeasible one after all feasible ones, in order of $v$: key $J$, or $10^6 + 10^3 v$.
 
 **The metrics**, over points of weight $w_k$ (people, or 1 for a place) at levels $L_k$ (SEL or
@@ -3437,7 +3450,7 @@ The methods take the same budget of evaluations and the same keys:
 - **Bayesian optimization** [94, 95]: Gaussian processes with the Matérn 5/2 kernel and a length per
   coordinate, their hyperparameters at the marginal likelihood's maximum, model the objective $f$ over
   the feasible points and the smallest scaled margin $c = \min_j m_j / s_j$ (clipped to $\pm 2$; an
-  unflyable candidate $-1$) over all of them. Each next point maximizes
+  unflyable candidate $-1$, unless it missed a speed) over all of them. Each next point maximizes
   $\mathrm{EI}(x)\,P(c(x) > 0)$, with $\mathrm{EI} = \sigma (z \Phi(z) + \phi(z))$,
   $z = (f^* - \mu)/\sigma$, $f^*$ the best feasible objective; before any feasible point, $P(c > 0)$
   alone. The first $2(n + 1)$ points are a Latin hypercube.

@@ -760,7 +760,14 @@ int main(int argc, char* argv[])
                                     : what.find("not its to_speed") != std::string::npos ? std::string("misses a fix's speed")
                                     : what.find("below the ground") != std::string::npos ? std::string("below the ground")
                                                                                          : std::string("other"));
-                    c.key = infeasible_key + 1.0e4 + 1.0e3 * moved;
+                    // A speed missed is ranked by how far, as the prescreen's "speed change" margin is.
+                    if (const auto* missed = dynamic_cast<const SpeedMissed*>(&e))
+                    {
+                        c.margin = missed->margin / route_speed_change_scale;
+                        c.key = infeasible_key + 1.0e3 * -c.margin + 1.0e3 * moved;
+                    }
+                    else
+                        c.key = infeasible_key + 1.0e4 + 1.0e3 * moved;
                     return;
                 }
                 c.margins = pre;

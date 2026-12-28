@@ -351,15 +351,24 @@ std::vector<ProcedureState> niceops::fly(const Procedure& p)
         return std::clamp(std::atan2(s.fix_altitude - z, std::max(to_go, 1.0)), -0.5, 0.5);
     };
     // What a fix leg must have made by its fix: its altitude and its speed.
+    double leg_start_speed = speed;
     const auto check_at_fix = [&](const ProcedureSegment& s, const std::string& w) {
         if (!std::isnan(s.fix_altitude) && std::fabs(z - s.fix_altitude) > 3.0)
             input_error(w, " reaches its fix at ", z, " m, not its alt of ", s.fix_altitude, " m: the descent or climb "
                     "is too steep to fly at limits.pull_g. Start it from farther out.");
         if (!std::isnan(s.target_speed) && std::fabs(speed - s.target_speed) > 1.0 * knot)
-            input_error(w, " reaches its fix at ", speed / knot, " kt, not its to_speed of ", s.target_speed / knot,
-                    " kt: the leg is too short to change speed at ",
-                    (std::isnan(s.acceleration) ? p.acceleration : s.acceleration) / knot,
+        {
+            const double rate = std::isnan(s.acceleration) ? p.acceleration : s.acceleration;
+            const std::string message = detail::format_message(w, " reaches its fix at ", speed / knot,
+                    " kt, not its to_speed of ", s.target_speed / knot, " kt: the leg is too short to change speed at ", rate / knot,
                     " kt/s. Give it a higher rate, a to_speed it can reach, or start the change on an earlier leg.");
+            error(message);
+            const auto distance_to = [&](double v) {
+                return std::fabs(v * v - leg_start_speed * leg_start_speed) / (2.0 * rate);
+            };
+            const double enough = s.target_speed + (speed > s.target_speed ? knot : -knot);
+            throw SpeedMissed(message, 1.0 - distance_to(enough) / std::max(distance_to(speed), 1.0));
+        }
     };
     write();
     std::size_t index = 0;
@@ -376,6 +385,7 @@ std::vector<ProcedureState> niceops::fly(const Procedure& p)
         const std::string w = "Procedure segment " + std::to_string(index);
         const std::size_t before = states.size();
         const double start_t = t;
+        leg_start_speed = speed;
         // A safety net: no segment flies longer than this.
         const double limit = 4.0 * 3600.0;
         switch (s.kind)

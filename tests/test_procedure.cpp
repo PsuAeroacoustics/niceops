@@ -446,6 +446,15 @@ TEST_CASE("a leg to a fix that cannot make its speed by the fix is refused", "[p
                         && Catch::Matchers::ContainsSubstring("higher rate"));
         // Speeding up as well.
         REQUIRE_THROWS_WITH(fly(leg_of(kind, 1900.0, 160.0)), Catch::Matchers::ContainsSubstring("not its to_speed of 160 kt"));
+        // By how far: 120 kt to within 1 kt of 40 takes 3,366 m, in 1,900.
+        try
+        {
+            fly(leg_of(kind, 1900.0, 40.0));
+        }
+        catch (const SpeedMissed& missed)
+        {
+            CHECK(missed.margin == Catch::Approx(1.0 - 3366.0 / 1900.0).margin(0.03));
+        }
         // With room for it, flown.
         const auto states = fly(leg_of(kind, 4000.0, 40.0));
         CHECK(std::hypot(states.back().east, states.back().north) == Catch::Approx(40.0 * knot).epsilon(1e-9));

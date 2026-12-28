@@ -344,12 +344,17 @@ struct RouteMargin
     double value = 0.0;
     double scale = 1.0;
 };
+// The scale of a leg's "speed change" margin (1 less the distance the change needs over the leg's): a leg
+// 3 % too short counts as much as any other limit missed whole, so the search leaves such routes before
+// it trades them against the other limits (docs/internals/route.md).
+inline constexpr double route_speed_change_scale = 0.03;
 bool feasible(const std::vector<RouteMargin>& margins);
 // Sum of the shortfalls, each over its scale: 0 when feasible.
 double violation(const std::vector<RouteMargin>& margins);
 
 // The margins found from the design alone: the turn onto each fix and the intercept of the final
-// course (approximations of fly()'s refusals, for screening; fly() decides), the steady vortex ring
+// course (approximations of fly()'s refusals, for screening; fly() decides), the room on each leg to a fix
+// to change to its speed (refusing none that fly() would accept), the steady vortex ring
 // state on each leg and on the final approach (in calm air and in the tailwind), the path angle and
 // descent rate limits, and the deceleration fitting the final approach.
 // `baseline_time` is the baseline's duration (NaN without one): with a time limit, a lower bound on the

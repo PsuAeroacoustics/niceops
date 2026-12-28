@@ -46,21 +46,36 @@ ranking are in [THEORY §12.2](../THEORY.md#122-margins-for-a-route-search).
   descent after the final approach fix, a candidate still turning there flew off on its heading and
   stopped 0.3 to 7.6 km from the site; "stops over the landing site" then rejected most candidates.
 - **The prescreen approximates fly()'s refusals; fly() decides.** The turn onto a fix (outside the
-  turn circle by 30 % of a radius) and the intercept of the final course (a radius per right angle
-  turned, plus a radius) only spare flights; a candidate fly() refuses is ranked as unflyable.
+  turn circle by 30 % of a radius), the intercept of the final course (a radius per right angle
+  turned, plus a radius) and the speed changes only spare flights; a candidate fly() refuses is ranked
+  as unflyable, or by its miss where that is a speed.
 - **A leg that cannot make its speed by its fix is unflyable** (fly() refuses it beyond 1 kt), or
-  the route's procedure would name a speed nobody flies. The prescreen does not look for it. Of
-  uniformly sampled candidates that pass every other limit, it refuses 11 % on
-  `tests/data/route_problem.json` and 19 % on brief 1, but 57 % (44 of 77) with brief 1's curved
-  final and late descent. On brief 1's calm day (3 seeds of 480 evaluations, two sets), the best
-  route went from 62.96 and 62.49 to 63.03 and 62.57 dB with a straight final, and from 62.54 and
-  62.49 to 62.54 and 63.00 dB with a curved one; the last had come out 23 kt short of its first
-  fix's speed, and one of its three seeds then found no feasible route.
+  the route's procedure would name a speed nobody flies. Of uniformly sampled candidates that pass
+  every other limit, it refuses 11 % on `tests/data/route_problem.json` and 19 % on brief 1, but 57 %
+  (44 of 77) with brief 1's curved final and late descent. On brief 1's calm day (3 seeds of 480
+  evaluations, two sets), refusing them took the best route from 62.96 and 62.49 to 63.03 and 62.57 dB
+  with a straight final, and from 62.54 and 62.49 to 62.54 and 63.00 dB with a curved one; the last had
+  come out 23 kt short of its first fix's speed, and one of its three seeds then found no feasible route.
+- **Such candidates are ranked by how far they miss**, twice over. The prescreen's "leg N speed change"
+  margin is 1 less the distance the change needs at `Procedure`'s acceleration over the longest path
+  fly() could take on that leg (`longest_leg`), so it refuses nothing fly() accepts: none of 116,000
+  accepted among 280,000 sampled designs of seven problems. Its allowances are measured, and the circle
+  is needed: a leg begun too fast to turn inside its fix flies round it once, and makes its speed on
+  the way (2.5 % of a sample of the accepted routes of `route_problem_unflyable_middle.json`). Being
+  generous, it leaves 12 to 50 % of the misses to fly(), whose `SpeedMissed` carries the same margin over the
+  distance flown; without it the nearest misses had the flat rank, below the worse ones.
+- **The speed margin's scale is 0.03, not 1** (`route_speed_change_scale`), so a short leg weighs like
+  an unflyable one. At 1, MADS settled at violations near zero without a feasible route:
+  on brief 1's curved final (calm day, 360 evaluations) 1 seed of 6 found a feasible route,
+  against 5 with the flat rank; at 0.1, 6 of 14, against 10. At 0.03, 9 of 14, with the same best route
+  in each, and the straight final's four seeds unchanged. The gradient has not made a search better in
+  these runs. Because of the scale the margin is not among a report's `binding` until it is under 0.0015.
 - **Without a baseline, niceops is set up with a level stretch from the start**, not with a design:
   the setup reads no trajectory, and the middle of the ranges may be unflyable where other routes are
   not (`route_without_a_flyable_middle`).
 - **The search ranks infeasible candidates by how far they miss**, after every feasible one, so it
-  is drawn toward the feasible region rather than lost in it. The unflyable rank below all of them.
+  is drawn toward the feasible region rather than lost in it. The unflyable (but for a missed speed,
+  above) share one rank, 10 on the violation's scale.
 - **Results do not depend on `workers`.** Each worker has its own niceops setup (nested
   `RunHooks::drive` calls, one per weather day and worker, so every setup is alive at once), its own
   track and procedure files, and scores whatever candidate it is handed; a run's levels do not depend

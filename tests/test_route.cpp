@@ -248,6 +248,10 @@ TEST_CASE("the route's points refuse a cell that is not wholly a number", "[rout
     refused("b,40.5,,1", "lon", "");
     refused("b,nan,-72.25,1", "lat", "nan");
     refused("b,40.5,-72.25,inf", "weight", "inf");
+    // A comma inside the last number is a cell past the header; empty cells past it hold nothing.
+    CHECK_THROWS_WITH(read("a,40.5,-72.25,1\nb,40.5,-72.25,1,200\n"),
+            Catch::Matchers::ContainsSubstring("row 3: more cells than the header's 4 columns"));
+    CHECK(read("a,40.5,-72.25,12,\nb,40.5,-72.25,3,,\n").size() == 2);
 }
 
 TEST_CASE("route scores are the weighted metrics", "[route]")
@@ -484,6 +488,73 @@ TEST_CASE("the flight time's lower bound is below the time flown, and refuses on
     CHECK_FALSE(feasible(prescreen(p, d, b407())));
 }
 
+TEST_CASE("the speed-change margins refuse most routes that miss a fix's speed, and none that fly", "[route]")
+{
+    const auto vehicle = b407();
+    // A straight final, one whose fast starts circle a first fix inside their turn (which fly() accepts, the
+    // speed made on the way round), and a curved final.
+    auto curved = read_route_problem(problem_file);
+    curved.final_turn = 1;
+    curved.late_descent = true;
+    for (const auto& p : {read_route_problem(problem_file),
+                 read_route_problem("tests/data/route_problem_unflyable_middle.json"), curved})
+    {
+        std::mt19937 rng(11);
+        std::size_t flew = 0, missed = 0, screened = 0;
+        for (int k = 0; k < 600; k++)
+        {
+            std::vector<double> x(route_dimension(p));
+            for (auto& u : x)
+                u = static_cast<double>(rng()) / 4294967295.0;
+            const auto d = decode_route(p, x);
+            double least = 1.0;
+            bool others = true;
+            for (const auto& m : prescreen(p, d, vehicle))
+            {
+                if (m.name.find("speed change") != std::string::npos)
+                    least = std::min(least, m.value);
+                else
+                    others = others && feasible({m});
+            }
+            if (!others)
+                continue;
+            try
+            {
+                fly(read_procedure(route_procedure(p, d).json, "sampled"));
+                flew++;
+                INFO("candidate " << k);
+                CHECK(least >= 0.0);
+            }
+            catch (const SpeedMissed& e)
+            {
+                missed++;
+                screened += least < 0.0;
+                CHECK(e.margin < 0.0);
+            }
+            catch (const InputError&)
+            {
+            }
+        }
+        INFO(flew << " flew, " << missed << " missed a speed, " << screened << " of them screened");
+        CHECK(flew > 50);
+        CHECK(missed > 20);
+        CHECK(2 * screened > missed);
+    }
+    // Slower asked for at the first fix, on the same leg: the miss grows.
+    const auto p = read_route_problem(problem_file);
+    auto d = decode_route(p, std::vector<double>(route_dimension(p), 0.5));
+    const auto first = [&](double knots) {
+        d.fixes[0].speed = knots * knot;
+        for (const auto& m : prescreen(p, d, vehicle))
+            if (m.name == "leg 1 speed change")
+                return m.value;
+        return std::numeric_limits<double>::quiet_NaN();
+    };
+    CHECK(first(110.0) == 1.0);
+    CHECK(first(100.0) < 1.0);
+    CHECK(first(30.0) < first(60.0));
+}
+
 TEST_CASE("an area's ceiling is a margin below it while over the area", "[route]")
 {
     auto p = read_route_problem(problem_file);
@@ -596,6 +667,9 @@ TEST_CASE("a route problem reads its weather days and its search's stages", "[ro
     CHECK_THROWS_WITH(read_route_problem(write_problem("route_weather_bad.json", base + R"(
         "weather": {"robust": "median", "days": [{"name": "calm"}]}})")),
             Catch::Matchers::ContainsSubstring("robust must be mean"));
+    CHECK_THROWS_WITH(read_route_problem(write_problem("route_pareto_bad.json", base + R"(
+        "search": {"pareto_added_time_s": [30, -60]}})")),
+            Catch::Matchers::ContainsSubstring("pareto_added_time_s holds -60 s"));
 }
 
 TEST_CASE("a curved final flies its arc onto the final course, and late descents hold their altitude", "[route]")

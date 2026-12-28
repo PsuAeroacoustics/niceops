@@ -496,7 +496,12 @@ RouteProblem niceops::read_route_problem(const std::string& path)
             if (!s["pareto_added_time_s"].is_array() || s["pareto_added_time_s"].empty())
                 input_error(wsr, ": pareto_added_time_s must be a list of added times in seconds.");
             for (const auto& v : s["pareto_added_time_s"])
+            {
                 p.search.pareto_added_time.push_back(number(v, wsr, "pareto_added_time_s"));
+                if (p.search.pareto_added_time.back() < 0.0)
+                    input_error(wsr, ": pareto_added_time_s holds ", p.search.pareto_added_time.back(),
+                            " s; an added time must not be negative.");
+            }
         }
         if (s.contains("method"))
         {
@@ -1292,6 +1297,33 @@ double niceops::route_time_bound(const RouteProblem& p, const RouteDesign& d)
     return t + p.hover_time;
 }
 
+namespace {
+
+// The least distance a fix leg needs to come within fly()'s 1 kt of the speed asked for at its fix, at the
+// acceleration a procedure flies where it names none (route_procedure's fix legs name none).  A leg after
+// another may start 1 kt nearer, where the one before missed its own by as much.
+double speed_change_distance(double from, double to, bool after_a_leg)
+{
+    const double change = to > from ? 1.0 : -1.0;
+    if (after_a_leg)
+        from += change * knot;
+    to -= change * knot;
+    return std::max(change * (to * to - from * from), 0.0) / (2.0 * Procedure {}.acceleration);
+}
+
+// The longest path fly() takes over a leg `length` long and `climb` high, begun `turn` off its course: the
+// turn at the bank limit, back to the leg at 45 degrees (fly()'s intercept), 6 s to roll and settle, and
+// 50 m for where and on what course the leg before ended; and a whole circle where the leg `circles` its
+// fix, begun too fast to turn inside it.  Generous, so that no route fly() accepts is refused for it.
+double longest_leg(double length, double climb, double speed, double radius, double turn, bool circles)
+{
+    const double t = std::fabs(turn), across = 1.0 - std::cos(t);
+    return std::hypot(length, climb) + radius * (t - std::sin(t) + (std::sqrt(2.0) - 1.0) * across) + 6.0 * speed * across
+            + 50.0 + (circles ? 2.0 * pi * radius : 0.0);
+}
+
+} // namespace
+
 std::vector<RouteMargin> niceops::prescreen(const RouteProblem& p, const RouteDesign& d, const RotorcraftPerformance& v,
         double baseline_time)
 {
@@ -1332,13 +1364,15 @@ std::vector<RouteMargin> niceops::prescreen(const RouteProblem& p, const RouteDe
         const double turn = wrap_angle(leg_course - course);
         const double radius = b.speed * b.speed / (standard_gravity * std::tan(p.bank));
         const std::string name = "leg " + std::to_string(i);
-        if (std::string(b.kind) == "direct_to")
-        {
-            // The fix must lie outside the turn circle on its side, with room to roll in.
+        const bool direct = std::string(b.kind) == "direct_to";
+        // The fix must lie outside the turn circle (of radius r) on its side, with room to roll in.
+        const auto clear_of_turn = [&](double r) {
             const double side = turn >= 0.0 ? 1.0 : -1.0;
-            const double ce = a.e + side * radius * std::cos(course), cn = a.n - side * radius * std::sin(course);
-            out.push_back({name + " turn onto its fix", std::hypot(b.e - ce, b.n - cn) / radius - 1.3, 1.0});
-        }
+            const double ce = a.e + side * r * std::cos(course), cn = a.n - side * r * std::sin(course);
+            return std::hypot(b.e - ce, b.n - cn) / r - 1.3;
+        };
+        if (direct)
+            out.push_back({name + " turn onto its fix", clear_of_turn(radius), 1.0});
         else if (arc)
         {
             // The arc's own bank, at the faster of its two speeds, within 85 % of the bank limit (the rest
@@ -1356,6 +1390,13 @@ std::vector<RouteMargin> niceops::prescreen(const RouteProblem& p, const RouteDe
             out.push_back({lead ? "intercept of the curved final's lead-in" : "intercept of the final course",
                     leg / (radius * (1.0 + onto / (0.5 * pi)) + radius) - 1.0, 1.0});
         }
+        // The speed flown to the fix has to be made on the way there.
+        const double fastest = std::max(a.speed, b.speed);
+        const double widest = fastest * fastest / (standard_gravity * std::tan(p.bank));
+        const double room = longest_leg(leg, b.z - a.z, fastest, widest, arc ? 0.0 : turn,
+                direct && clear_of_turn(widest) < 0.0);
+        out.push_back({name + " speed change", 1.0 - speed_change_distance(a.speed, b.speed, i > 1) / room,
+                route_speed_change_scale});
         const double gamma = std::atan2(b.z - a.z, std::max(leg, 1.0));
         if (std::fabs(gamma) > 0.5)
             out.push_back({name + " path angle (fly() holds 28 deg)", 1.0 - std::fabs(gamma) / 0.5, 1.0});
@@ -1554,6 +1595,11 @@ std::vector<RoutePoint> niceops::read_route_points(const std::string& path)
         const auto need = static_cast<std::size_t>(std::max({ci_lat, ci_lon, ci_w, ci_name})) + 1;
         if (cells.size() < need)
             input_error("The route's points ", path, ", row ", row, ": too few columns.");
+        // Cells past the header are a comma inside a number ("1,200") or a shifted row; empty ones hold nothing.
+        for (std::size_t i = header.size(); i < cells.size(); i++)
+            if (!cells[i].empty())
+                input_error("The route's points ", path, ", row ", row, ": more cells than the header's ", header.size(),
+                        " columns (a comma inside a number?).");
         // The whole cell, or "72.25W" would read as +72.25 and "1 200" as 1.
         const auto value = [&](long column) {
             const auto& cell = cells[static_cast<std::size_t>(column)];

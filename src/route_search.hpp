@@ -30,7 +30,7 @@ struct RouteOutcome
     double key = 0.0;       // the rank key (lower better): feasible < infeasible < unflyable
     bool feasible = false;
     double objective = 0.0; // the smooth objective, where feasible
-    double margin = 0.0;    // the smallest margin over its scale (> 0 where feasible); NaN where unflyable
+    double margin = 0.0;    // the smallest margin over its scale (> 0 where feasible); NaN where unflyable (but for a missed speed)
 };
 
 class RouteOptimizer

@@ -20,6 +20,7 @@
 
 #include "geodetic.hpp"
 #include "util/constants.hpp"
+#include "util/logger.hpp"
 
 namespace niceops {
 
@@ -90,6 +91,14 @@ Procedure read_procedure(const std::string& path);
 // The same from a document already parsed, `path` naming it in messages (a tool that writes
 // procedures flies them without a file).
 Procedure read_procedure(const nlohmann::json& doc, const std::string& path);
+
+// What fly() throws for a fix leg that does not make its to_speed: `margin` is 1 less the distance the
+// change needs (to within the 1 kt allowed) over the distance flown, negative, for a search to rank by.
+struct SpeedMissed : InputError
+{
+    SpeedMissed(const std::string& message, double by) : InputError(message), margin(by) {}
+    double margin;
+};
 
 // Flies the procedure, returning a state every `step` seconds.  Throws
 // input_error for a segment that cannot be flown (a hover not at rest, a turn
