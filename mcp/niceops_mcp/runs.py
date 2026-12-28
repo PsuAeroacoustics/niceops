@@ -7,16 +7,18 @@ a timeout, and a record of each run (its request, command line, log, frame and w
 
 from __future__ import annotations
 
+import copy
 import csv
 import io
 import json
 import math
 import re
 import subprocess
+import tempfile
 import time
 from pathlib import Path
 
-from . import catalog, config
+from . import catalog, config, options as option_list
 
 
 class RunRequestError(ValueError):
@@ -100,7 +102,19 @@ def _normalize_key(key: str) -> str:
     return _SHORT.get(k, k)
 
 
-def _argv_for(key: str, value) -> list[str]:
+_OPTION_NAME = re.compile(r"[A-Za-z][A-Za-z0-9_-]*")
+_NEGATIVE_NUMBER = re.compile(r"-[0-9]")
+
+
+def _argv_for(key: str, value, program: str = "niceops") -> list[str]:
+    """One option's arguments. The key must be a bare name and no value may read as an option: a key
+    "output=/x" or a value "-o/x" would otherwise reach the program as an option nobody checked."""
+    if not _OPTION_NAME.fullmatch(key):
+        raise RunRequestError(f"{key!r} is not an option name: give the long name alone, with its value beside it")
+    if value is True or (isinstance(value, (list, tuple)) and not value):
+        known = option_list.find(key, program)
+        if known and known["type"]:  # without one it would take the next option as its value
+            raise RunRequestError(f"Option {key!r} needs a value ({known['type']})")
     if isinstance(value, bool):
         return [f"--{key}"] if value else [f"--no-{key}"]
     if isinstance(value, (list, tuple)):
@@ -109,9 +123,51 @@ def _argv_for(key: str, value) -> list[str]:
 
 
 def _fmt(v) -> str:
-    if isinstance(v, float):
-        return repr(v)
-    return str(v)
+    s = repr(v) if isinstance(v, float) else str(v)
+    if s.startswith("-") and not _NEGATIVE_NUMBER.match(s):
+        raise RunRequestError(f"The value {s!r} would be read as an option: values may not start with '-' "
+                              "unless they are numbers")
+    return s
+
+
+def parse_command_line(args: list[str], where: str) -> list[tuple[str, list[str]]]:
+    """A list of niceops arguments as (option, values) pairs, read as niceops's parser reads them:
+    --name value..., --name=value, -xvalue, and clustered short flags. The options come back by their
+    long names, so a check on a name holds for every spelling. An option niceops does not have, a
+    value no option takes and an option without its value are refused."""
+    out: list[tuple[str, list[str]]] = []
+    rest = list(args)
+    while rest:
+        token = rest.pop(0)
+        if not isinstance(token, str):
+            raise RunRequestError(f"{where}: {token!r} is not a string; give every argument as one (\"--wind\", \"6kt,207\")")
+        if token.startswith("--"):
+            name, _, attached = token[2:].partition("=")
+            option = option_list.find(name)
+        elif len(token) > 1 and token[0] == "-" and not token[1].isdigit():
+            option = next((e for e in option_list._parse() if token[:2] in e["aliases"]), None)
+            name, attached = (option["name"] if option else ""), token[2:]
+        else:
+            raise RunRequestError(f"{where}: {token!r} is not an option, and no option before it takes it")
+        if option is None:
+            raise RunRequestError(f"{where}: niceops has no option {token.partition('=')[0]!r} (list_options names them)")
+        if not option["type"]:  # a flag
+            if attached and not token.startswith("--"):
+                rest.insert(0, "-" + attached)
+            elif attached:
+                other = option["name"] if name != option["name"] else next(iter(option["negation"]), None)
+                if attached not in ("true", "false") or (attached == "false" and other is None):
+                    raise RunRequestError(f"{where}: --{name} is a flag: give it alone, or leave it out")
+                name = name if attached == "true" else other
+            out.append((name, []))
+            continue
+        values = [attached] if attached else []
+        while rest and isinstance(rest[0], str) and (not rest[0].startswith("-") or _NEGATIVE_NUMBER.match(rest[0])):
+            values.append(rest.pop(0))
+        if not values:
+            raise RunRequestError(f"{where}: --{name} needs a value ({option['type']})")
+        out.append((name, [_fmt(v) for v in values]))
+    return out
 
 
 def _first_position(track: Path) -> tuple[float, float] | None:
@@ -139,12 +195,48 @@ def _new_run_dir(name: str) -> tuple[str, Path]:
     stamp = time.strftime("%Y%m%d-%H%M%S")
     run_id = f"{base}-{stamp}"
     n = 1
-    while (config.RUNS / run_id).exists():
-        n += 1
-        run_id = f"{base}-{stamp}-{n}"
-    d = config.RUNS / run_id
-    d.mkdir(parents=True)
-    return run_id, d
+    while True:
+        try:  # mkdir is the claim: two calls in one second must not share a folder
+            (config.RUNS / run_id).mkdir()
+            return run_id, config.RUNS / run_id
+        except FileExistsError:
+            n += 1
+            run_id = f"{base}-{stamp}-{n}"
+
+
+def run_folder(run_id: str) -> Path:
+    """A run's folder, whose id is a folder name in the workspace and nothing that leads out of it."""
+    if not isinstance(run_id, str) or run_id in ("", ".", "..") or Path(run_id).name != run_id:
+        raise RunRequestError(f"{run_id!r} is not a run id; list_runs gives the runs there are.")
+    return config.RUNS / run_id
+
+
+def _publish(folder: Path, slug: str, files: dict[str, bytes]) -> dict[str, Path]:
+    """Write files ({suffix: contents}) under one name in folder, never over an earlier file: a run
+    refers to its inputs by path, so a path must keep its contents. The name is slug, or slug-2, slug-3,
+    ... where that is taken; the same contents again give the earlier files."""
+    folder.mkdir(parents=True, exist_ok=True)
+    n = 1
+    while True:
+        stem = slug if n == 1 else f"{slug}-{n}"
+        paths = {suffix: folder / (stem + suffix) for suffix in files}
+        if all(p.is_file() and p.read_bytes() == files[suffix] for suffix, p in paths.items()):
+            return paths
+        made = []
+        try:
+            for suffix, p in paths.items():
+                with p.open("xb") as f:  # exclusive: two calls at once cannot both take a name
+                    made.append(p)
+                    f.write(files[suffix])
+            return paths
+        except FileExistsError:
+            for p in made:
+                p.unlink()
+            n += 1
+        except BaseException:
+            for p in made:
+                p.unlink()
+            raise
 
 
 def _parse_log(text: str) -> dict:
@@ -207,6 +299,8 @@ def run_analysis(name: str, database: str | list[str] | None, tracks: list[str] 
                 "and the server picks their paths; threads are capped by the server.")
         if k in ("trajectoryfile", "operations", "database", "vehicle", "observer"):
             raise RunRequestError(f"Give {k} through its own argument, not in options.")
+        if k not in PATH_OPTIONS:
+            _argv_for(k, value)  # refuses a key or a value niceops would read as another option
         args[k] = value
     weighted = [o for o in outputs if o in ("lamax", "nax", "ta")]
     if weighted and "step" not in args:
@@ -227,7 +321,10 @@ def run_analysis(name: str, database: str | list[str] | None, tracks: list[str] 
             "vehicle_recorded values; niceops refuses one that disagrees with the database by more than 2 percent and says which value.")
 
     def files(v):
-        return [str(resolve_input(x)) for x in ([v] if isinstance(v, str) else v)]
+        v = [v] if isinstance(v, str) else v
+        if not isinstance(v, (list, tuple)) or not v or not all(isinstance(x, str) for x in v):
+            raise RunRequestError(f"{v!r} is not a file's path, or a list of them")
+        return [str(resolve_input(x)) for x in v]
 
     if places is not None and observers is not None:
         raise RunRequestError("Give places or an observer file, not both: places are evaluated in a second pass beside the grid.")
@@ -236,6 +333,7 @@ def run_analysis(name: str, database: str | list[str] | None, tracks: list[str] 
         args["trajectoryfile"] = files(tracks)
     if operations:
         args["operations"] = files(operations)[0]
+        _check_operations(Path(args["operations"]))
     if database is not None:
         args["database"] = files(database)
     if vehicle is not None:
@@ -245,7 +343,7 @@ def run_analysis(name: str, database: str | list[str] | None, tracks: list[str] 
     for k in [k for k in args if k in PATH_OPTIONS]:
         if k in ("trajectoryfile", "operations", "database", "vehicle", "observer"):
             continue
-        args[k] = files(args[k]) if isinstance(args[k], list) else files(args[k])[0]
+        args[k] = files(args[k]) if isinstance(args[k], (list, tuple)) else files(args[k])[0]
 
     n_threads = max(1, min(int(threads or config.MAX_THREADS), config.MAX_THREADS))
     estimate = estimate_run_time(args, n_threads, len(place_list) if place_list else 0)
@@ -532,7 +630,7 @@ def _execute(argv: list[str], run_dir: Path, estimate: dict, progress=None) -> t
 
 
 def run_progress(run_id: str) -> dict:
-    p = config.RUNS / run_id / "progress.json"
+    p = run_folder(run_id) / "progress.json"
     if not p.exists():
         raise RunRequestError(f"No progress for {run_id!r}")
     return json.loads(p.read_text())
@@ -685,7 +783,7 @@ def _resolve_places(places) -> list[dict]:
     """A scenario's places.json (by scenario name or path) or a list of {name, lat, lon[, height]}."""
     if isinstance(places, str):
         p = config.DATA_DIRS["scenarios"] / places / "places.json"
-        p = p if p.exists() else resolve_input(places)
+        p = p if Path(places).name == places and p.exists() else resolve_input(places)
         data = json.loads(p.read_text())
         items = list(data.get("places", []))
         arp = data.get("airport_reference_point")
@@ -736,6 +834,8 @@ def _run_places(args: dict, run_dir: Path, places: list[dict], units: str, outpu
             opt, fname = OUTPUTS[o]
             a[opt.lstrip("-")] = str(d / fname)
             level_files[o] = d / fname
+    if "epnl_file" in a:  # not a level file read here, but the grid's must not be written over
+        a["epnl_file"] = str(d / OUTPUTS["epnl"][1])
     a["metricfile"] = str(d / "summary.csv")
     a["logfile"] = str(d / "niceops.log")
     a["manifest"] = str(d / "manifest.json")
@@ -752,19 +852,55 @@ def _run_places(args: dict, run_dir: Path, places: list[dict], units: str, outpu
     if code not in (0, 1):
         return {"error": f"the places pass failed (exit {code})", "errors": _parse_log(out)["errors"][:5]}
     table = [{"name": q["name"], "lat": q["lat"], "lon": q["lon"]} for q in places]
-    for o, f in level_files.items():
+    names = _track_names(args)
+    problems = []
+
+    def place_values(f: Path) -> list[float] | None:
         if not f.exists():
-            continue
+            problems.append(f"niceops wrote no {f.name}")
+            return None
         vals = []
         for line in f.read_text().splitlines()[1:]:
             parts = line.split(",")
             if len(parts) >= 3:
                 vals.append(round(float(parts[-1]), 1))
-        for q, v in zip(table, vals):
-            q[f"{o}_db"] = v
+        if len(vals) != len(table):
+            problems.append(f"{f.name} holds {len(vals)} levels for {len(table)} places")
+            return None
+        return vals
+
+    for o, f in level_files.items():
+        if len(names) > 1 and o in _PER_TRACK:  # one file per track, named after it
+            for name in names:
+                for q, v in zip(table, place_values(d / (name + _PER_TRACK[o])) or []):
+                    q.setdefault("by_track", {}).setdefault(name, {})[f"{o}_db"] = v
+        else:
+            for q, v in zip(table, place_values(f) or []):
+                q[f"{o}_db"] = v
+    result = {"levels": table, "wall_time_s": round(time.time() - t0, 2),
+              "note": "each place evaluated at its own position, on the ground, in a second pass of the same run"}
+    if len(names) > 1:
+        result["note"] += ("; by_track gives the levels niceops writes per trajectory (sel, csel), and the others are "
+                           "over every trajectory")
+    if problems:
+        result["error"] = "levels are missing at the places: " + "; ".join(problems)
+        result["errors"] = _parse_log(out)["errors"][:5]
+        if not has_place_levels({"places": result}):
+            del result["levels"]
+            return result
     (d / "places.json").write_text(json.dumps(table, indent=1))
-    return {"levels": table, "wall_time_s": round(time.time() - t0, 2),
-            "note": "each place evaluated at its own position, on the ground, in a second pass of the same run"}
+    return result
+
+
+# Level files niceops writes per trajectory; with several, each is <track><suffix> beside the given name.
+_PER_TRACK = {"sel": "_LAE.csv", "csel": "_LCE.csv"}
+
+
+def _track_names(args: dict) -> list[str]:
+    """The run's trajectories as niceops names their files: the track's stem, or an operation's name."""
+    if "operations" in args:
+        return [r.get("name") or Path(r.get("track", "")).stem for _, r in _operations_rows(Path(args["operations"]))]
+    return [Path(t).stem for t in args["trajectoryfile"]]
 
 
 def _read_summary(path: Path, units: str) -> list[dict] | None:
@@ -791,8 +927,20 @@ def _read_summary(path: Path, units: str) -> list[dict] | None:
     return rows
 
 
+def has_place_levels(record: dict) -> bool:
+    """Whether a run's places carry a level: one per place, or one per track at each place."""
+    return any(k.endswith("_db") or k == "by_track" for q in ((record.get("places") or {}).get("levels") or []) for k in q)
+
+
+def _wrote_sel(record: dict) -> bool:
+    """Whether a run wrote its SEL: one file, or with several tracks one per track beside it."""
+    return "sel" in (record.get("outputs") or {}) or any(
+        Path(f).name.endswith(_PER_TRACK["sel"]) and Path(f).parent.name == record["run_id"]
+        for f in record.get("other_files") or [])
+
+
 def load_run(run_id: str) -> dict:
-    p = config.RUNS / run_id / "run.json"
+    p = run_folder(run_id) / "run.json"
     if not p.exists():
         raise RunRequestError(f"No run {run_id!r}; list_runs gives the runs there are.")
     return json.loads(p.read_text())
@@ -808,8 +956,8 @@ def list_runs() -> list[dict]:
                     "exit_status": r.get("exit_status"),
                     "database": r["request"]["database"], "tracks": r["request"]["tracks"],
                     "operations": r["request"]["operations"],
-                    "has_grid": r["request"].get("observers") is None and "sel" in (r.get("outputs") or {}),
-                    "has_places": bool((r.get("places") or {}).get("levels")),
+                    "has_grid": r["request"].get("observers") is None and _wrote_sel(r),
+                    "has_places": has_place_levels(r),
                     "wind": (r["request"].get("options") or {}).get("wind"),
                     "created": p.stat().st_mtime})
     return out
@@ -831,25 +979,69 @@ _OPS_PATH_COLUMNS = {"track", "database", "vehicle", "atmosphere"}
 def write_input_file(kind: str, name: str, content: str) -> dict:
     if kind not in INPUT_KINDS:
         raise RunRequestError(f"kind must be one of {sorted(INPUT_KINDS)} (procedures go through create_procedure)")
-    d = config.RUNS / "inputs"
-    d.mkdir(parents=True, exist_ok=True)
     suffix = INPUT_KINDS[kind]
     if kind == "population" and content.lstrip().startswith("{"):
         suffix = ".geojson"
-    path = d / f"{_slug(name)}{suffix}"
     notes = []
     if kind == "operations":
         content, notes = _resolve_operations_paths(content)
-    path.write_text(content if content.endswith("\n") else content + "\n")
+    data = (content if content.endswith("\n") else content + "\n").encode()
     if kind == "population":
         from . import population
-        try:
-            pop = population.read_population(path)
-        except (ValueError, KeyError, TypeError) as e:
-            path.unlink()
-            raise RunRequestError(f"the population file was not written: {e}")
+        with tempfile.TemporaryDirectory() as tmp:
+            draft = Path(tmp) / f"population{suffix}"
+            draft.write_bytes(data)
+            try:
+                pop = population.read_population(draft)
+            except (ValueError, KeyError, TypeError) as e:
+                raise RunRequestError(f"the population file was not written: {e}")
         notes.append(f"{len(pop['items'])} {pop['kind']} holding {sum(q['population'] for q in pop['items']):.0f} people")
+    slug = _slug(name)
+    path = _publish(config.RUNS / "inputs", slug, {suffix: data})[suffix]
+    if path.stem != slug:
+        notes.append(_RENAMED.format(slug=slug, stem=path.stem))
     return {"path": catalog.rel(path), "kind": kind, "notes": notes}
+
+
+_RENAMED = "the name {slug} was taken by an earlier file with other contents, which is kept: this one is {stem}"
+
+
+def _operations_column(cell: str) -> str:
+    """A header cell as niceops matches it: letters and digits up to a unit's bracket, in lower case."""
+    return "".join(c for c in re.split(r"[(\[]", cell, maxsplit=1)[0] if c.isascii() and c.isalnum()).lower()
+
+
+def _operations_rows(path: Path) -> list[tuple[int, dict[str, str]]]:
+    """An operations file's rows, each its line number and its cells by column."""
+    cols, rows = None, []
+    for i, line in enumerate(path.read_bytes().decode(errors="surrogateescape").split("\n"), 1):
+        line = line.strip(" \t\r\f\v")
+        if not line or line.startswith("#"):
+            continue
+        fields = [f.strip(" \t\r\f\v") for f in line.split(",")]
+        if cols is None:
+            cols = [_operations_column(c) for c in fields]
+        else:
+            rows.append((i, dict(zip(cols, fields))))
+    return rows
+
+
+def _refuse_operations_output(row: dict[str, str], line: int) -> None:
+    if row.get("output"):
+        raise RunRequestError(f"operations line {line} names an output file: the server chooses where a run writes. "
+                              "Leave the output column out")
+
+
+def _check_operations(path: Path) -> None:
+    """The files an operations file names, held to what a run may read, and none of them an output."""
+    for line, row in _operations_rows(path):
+        _refuse_operations_output(row, line)
+        for column in _OPS_PATH_COLUMNS:
+            if row.get(column):
+                # Relative to the file, as niceops takes it; one that does not exist is niceops's to refuse.
+                named = path.parent / row[column]
+                if named.exists():
+                    resolve_input(str(named))
 
 
 def _resolve_operations_paths(content: str) -> tuple[str, list[str]]:
@@ -862,13 +1054,14 @@ def _resolve_operations_paths(content: str) -> tuple[str, list[str]]:
         if header_idx is None:
             if stripped and not stripped.startswith("#"):
                 header_idx = i
-                cols = [re.sub(r"\(.*?\)|\[.*?\]|[^a-z]", "", c.lower()) for c in stripped.split(",")]
+                cols = [_operations_column(c) for c in stripped.split(",")]
             out.append(line)
             continue
         if not stripped or stripped.startswith("#"):
             out.append(line)
             continue
         fields = [f.strip() for f in line.split(",")]
+        _refuse_operations_output(dict(zip(cols, fields)), i + 1)
         for j, c in enumerate(cols):
             if c in _OPS_PATH_COLUMNS and j < len(fields) and fields[j]:
                 fields[j] = str(resolve_input(fields[j]))
@@ -885,79 +1078,118 @@ def _last_position(track: Path) -> tuple[float, float]:
     return float(rows[-1][col["lat"]]), float(rows[-1][col["lon"]])
 
 
+# niceops_procedure's options that create_procedure sets from its own arguments.
+_PROCEDURE_OWNED = {"help", "output", "track", "units", "check", "vehicle", "flight_check", "check_wind",
+                    "check_tailwind", "wind"}
+
+
+def _procedure_check_options(check_options: dict | None) -> list[str]:
+    argv = []
+    for k, v in (check_options or {}).items():
+        key = _normalize_key(k)
+        if option_list.find(key, "niceops_procedure") is None:
+            raise RunRequestError(f"check_options: niceops_procedure has no option {k!r}")
+        if key in _PROCEDURE_OWNED:
+            raise RunRequestError(f"check_options: {k!r} is set by the server or has its own argument; leave it out")
+        argv += _argv_for(key, v, "niceops_procedure")
+    return argv
+
+
 def create_procedure(name: str, procedure: dict, check_database: str | None = None,
                      vehicle: str | None = None, units: str = "ft", check_options: dict | None = None,
                      end_at: dict | None = None, flight_check: bool | None = None,
                      check_tailwind: str | None = None, check_winds: list[str] | None = None,
-                     wind: str | None = None) -> dict:
+                     wind: str | None = None, publish: bool = True) -> dict:
     """With end_at = {lat, lon}, the procedure is flown once, then its start is moved so that the
     track ends there: a horizontal translation of the whole flight, nothing else changed.
+
+    The procedure and its track are written together, once it has flown, as procedures/<name>.json and
+    .csv; a name an earlier procedure holds is given a number, since runs refer to that one's files.
+    Without publish it is only flown and checked, and nothing is written.
 
     flight_check (default: on whenever a vehicle is given) runs niceops_procedure --flight_check:
     vortex ring state (refused), engine power and rotor overspeed (warned), in calm air and a tailwind on the final
     course (check_tailwind, default 10kt) and each of check_winds ("SPEED,DIRECTION")."""
-    import copy
-    import math
-    if end_at is not None:
-        procedure = copy.deepcopy(procedure)
-        for _ in range(3):
-            trial = create_procedure(name, procedure, units=units)
-            if trial["exit_status"] != 0:
-                trial["note"] = "the procedure failed before it could be moved to end_at"
-                return trial
-            lat, lon = _last_position(config.REPO / trial["track"] if not Path(trial["track"]).is_absolute() else Path(trial["track"]))
-            dlat, dlon = end_at["lat"] - lat, end_at["lon"] - lon
-            if math.hypot(dlat * 111000, dlon * 111000 * math.cos(math.radians(lat))) < 0.5:
-                break
-            procedure["start"]["lat"] += dlat
-            procedure["start"]["lon"] += dlon
-    d = config.RUNS / "procedures"
-    d.mkdir(parents=True, exist_ok=True)
-    slug = _slug(name)
-    src = d / f"{slug}.json"
-    track = d / f"{slug}.csv"
-    src.write_text(json.dumps(procedure, indent=2))
-    argv = [str(config.niceops_binary("niceops_procedure")), str(src), "-o", str(track), "--units", units]
     if flight_check is None:
         flight_check = vehicle is not None
     if flight_check and not vehicle:
         raise RunRequestError("flight_check needs a vehicle file: the checks need the rotor, the mass and the air density")
     if (check_tailwind or check_winds) and not flight_check:
         raise RunRequestError("check_tailwind and check_winds shape the flight check, which is off")
+    checks = []
     if check_database:
-        argv += ["--check", str(resolve_input(check_database))]
-        for k, v in (check_options or {}).items():
-            argv += _argv_for(_normalize_key(k), v)
+        checks += ["--check", str(resolve_input(check_database)), *_procedure_check_options(check_options)]
     if vehicle and (check_database or flight_check):
-        argv += ["--vehicle", str(resolve_input(vehicle))]
+        checks += ["--vehicle", str(resolve_input(vehicle))]
     if flight_check:
-        argv += ["--flight_check"]
+        checks += ["--flight_check"]
         if check_tailwind is not None:
-            argv += ["--check_tailwind", str(check_tailwind)]
+            checks += ["--check_tailwind", _fmt(check_tailwind)]
         for w in check_winds or []:
-            argv += ["--check_wind", str(w)]
+            checks += ["--check_wind", _fmt(w)]
     if wind:
-        argv += ["--wind", str(wind)]
-    proc = subprocess.run(argv, cwd=config.REPO, capture_output=True, text=True, timeout=120)
-    text = proc.stdout + proc.stderr
-    lines = [_TIMESTAMP.sub("", l) for l in text.splitlines() if l.strip()]
-    result = {
-        "exit_status": proc.returncode,
-        "output": lines,
-        "procedure_file": catalog.rel(src),
-    }
-    if flight_check and proc.returncode != 0 and any("The procedure is refused" in l for l in lines):
-        result["refused"] = True
-        result["note"] = ("The flight check refused the procedure and no track was written. Change the segments "
-                          "it names (a shallower or faster descent, a gentler deceleration) and try again.")
-    if proc.returncode == 0 and track.exists():
-        result["track"] = catalog.rel(track)
-        result["track_summary"] = summarize_wgs84_track(track, units)
+        checks += ["--wind", _fmt(wind)]
+
+    slug = _slug(name)
+    config.RUNS.mkdir(parents=True, exist_ok=True)
+    # Flown in a folder of its own: a refused procedure leaves nothing behind, and calls at once do not meet.
+    with tempfile.TemporaryDirectory(prefix=".procedure-", dir=config.RUNS) as tmp:
+        src, track = Path(tmp) / f"{slug}.json", Path(tmp) / f"{slug}.csv"
+
+        def fly(proc: dict, extra: list[str]) -> dict:
+            src.write_text(json.dumps(proc, indent=2))
+            track.unlink(missing_ok=True)
+            done = subprocess.run([str(config.niceops_binary("niceops_procedure")), str(src), "-o", str(track),
+                                   "--units", _fmt(units), *extra], cwd=config.REPO, capture_output=True, text=True,
+                                  timeout=120)
+            lines = [_TIMESTAMP.sub("", l) for l in (done.stdout + done.stderr).splitlines() if l.strip()]
+            return {"exit_status": done.returncode, "output": lines}
+
+        def without_folder(lines: list[str]) -> list[str]:
+            return [l.replace(f"{tmp}/", "") for l in lines]
+
         if end_at is not None:
-            result["moved_to_end_at"] = {"start_used": {"lat": procedure["start"]["lat"], "lon": procedure["start"]["lon"]},
-                                         "end": dict(zip(("lat", "lon"), _last_position(track)))}
-        result["note"] = ("Pass 'track' to run_analysis. niceops takes the first position of the first track as "
-                          "the origin unless --origin is given: give every variant the same --origin to compare them.")
+            procedure = copy.deepcopy(procedure)
+            for _ in range(3):
+                trial = fly(procedure, [])
+                if trial["exit_status"] != 0:
+                    return {**trial, "output": without_folder(trial["output"]),
+                            "note": "the procedure failed before it could be moved to end_at; nothing was written"}
+                lat, lon = _last_position(track)
+                dlat, dlon = end_at["lat"] - lat, end_at["lon"] - lon
+                if math.hypot(dlat * 111000, dlon * 111000 * math.cos(math.radians(lat))) < 0.5:
+                    break
+                procedure["start"]["lat"] += dlat
+                procedure["start"]["lon"] += dlon
+        result = fly(procedure, checks)
+        lines = result["output"]
+        if result["exit_status"] != 0 or not track.exists():
+            result["output"] = without_folder(lines)
+            result["note"] = "No procedure or track was written."
+            if flight_check and any("The procedure is refused" in l for l in lines):
+                result["refused"] = True
+                result["note"] = ("The flight check refused the procedure and no track was written. Change the segments "
+                                  "it names (a shallower or faster descent, a gentler deceleration) and try again.")
+            return result
+        if not publish:
+            result["output"] = without_folder(lines)
+            result["track_summary"] = summarize_wgs84_track(track, units)
+            result["note"] = "Checked only: no procedure or track was written."
+            return result
+        files = _publish(config.RUNS / "procedures", slug, {".json": src.read_bytes(), ".csv": track.read_bytes()})
+    track = files[".csv"]
+    # The tool names the files it was given: name them where they are now.
+    result["output"] = [l.replace(f"{tmp}/{slug}.", f"{track.parent}/{track.stem}.") for l in lines]
+    result["procedure_file"] = catalog.rel(files[".json"])
+    result["track"] = catalog.rel(track)
+    result["track_summary"] = summarize_wgs84_track(track, units)
+    if end_at is not None:
+        result["moved_to_end_at"] = {"start_used": {"lat": procedure["start"]["lat"], "lon": procedure["start"]["lon"]},
+                                     "end": dict(zip(("lat", "lon"), _last_position(track)))}
+    result["note"] = ("Pass 'track' to run_analysis. niceops takes the first position of the first track as "
+                      "the origin unless --origin is given: give every variant the same --origin to compare them.")
+    if track.stem != slug:
+        result["note"] += " Note: " + _RENAMED.format(slug=slug, stem=track.stem) + "."
     return result
 
 

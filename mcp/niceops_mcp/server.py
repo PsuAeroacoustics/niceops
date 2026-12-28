@@ -154,12 +154,14 @@ def write_input_file(kind: Annotated[str, Field(description="operations | observ
                      name: Annotated[str, Field(description="a short name; the file is written in the run workspace")],
                      content: Annotated[str, Field(description="the file's text (CSV), as the NICEOPS manual describes it; for population, CSV or GeoJSON")]) -> dict:
     """Write an input file for runs: an operations file (--operations), an observer file (-b), an
-    atmosphere profile (--atmosphere), a track, or a vehicle file (-v, JSON as databases/*.json). Returns its path, to pass to run_analysis.
+    atmosphere profile (--atmosphere), a track, or a vehicle file (-v, JSON as databases/*.json). Returns its path, to pass to run_analysis:
+    a file is never replaced, so a name already used with other contents gets a number.
     A population file (for population_exposure) is CSV with a header naming name, lat, lon and
     population (decimal degrees WGS84, people), or GeoJSON whose Polygon/MultiPolygon or Point
     features carry a 'population' property; it is checked as it is written.
     File columns of an operations file (track, database, vehicle, atmosphere) may name files
-    relative to the repository; they are resolved to absolute paths."""
+    relative to the repository; they are resolved to absolute paths. An output column is refused:
+    the server chooses where a run writes."""
     return runs.write_input_file(kind, name, content)
 
 
@@ -177,7 +179,9 @@ def create_procedure(name: Annotated[str, Field(description="a short name for th
                      check_winds: Annotated[list[str] | None, Field(description="other winds for the flight check, each 'SPEED,DIRECTION' (e.g. '15kt,270', the bearing it blows from)")] = None,
                      wind: Annotated[str | None, Field(description="'SPEED,DIRECTION' (e.g. '15kt,270'): report each segment's airspeed, ground speed, tailwind or headwind and crosswind, warn of a descent with a tailwind, and add it to the flight check. The track is still flown over the ground")] = None) -> dict:
     """Fly a procedure into a WGS84 track with niceops_procedure, and optionally check it against
-    a database. Returns the tool's output verbatim, the track's path and a summary of it.
+    a database. Returns the tool's output verbatim, the track's path and a summary of it. A
+    procedure's files are never replaced: a name already used gets a number, so pass on the
+    returned track, not one made from the name. A refused procedure writes nothing.
 
     The procedure is JSON; every length, speed, rate, angle and time names its unit in its key
     (_ft or _m; _kt, _mps or _fps; _kt_per_s or _mps2; _deg; _s), and a bare number is refused:
@@ -232,7 +236,8 @@ async def run_analysis(name: Annotated[str, Field(description="a short name for 
     """Run niceops. SEL per observer, the run summary and the state file are always written; ask
     for others by name in outputs (their options, such as contour levels or DNL's clock, go in
     options). With places, the same run is also evaluated at each named place, projected exactly
-    as niceops projects, and the levels come back by name. Returns the exit status, niceops's
+    as niceops projects, and the levels come back by name; with several trajectories, SEL and C-SEL
+    come per track (by_track), as niceops writes them. Returns the exit status, niceops's
     physics line, warnings and errors verbatim, the summary, the place levels, the frame, the files
     written, server notes (settings the server made, such as the time step LAmax needs), the wall
     time, the estimate made before it started, and its cost (observers, states, threads).
@@ -266,7 +271,7 @@ def show_on_map(run_ids: Annotated[list[str], Field(description="one run for its
     for rid in run_ids:
         r = runs.load_run(rid)
         grid = r["request"].get("observers") is None
-        info.append({"run_id": rid, "has_footprint": grid, "has_places": bool((r.get("places") or {}).get("levels"))})
+        info.append({"run_id": rid, "has_footprint": grid, "has_places": runs.has_place_levels(r)})
     return {"shown": run_ids, "metric": metric, "runs": info,
             "note": "the UI draws this when it receives the call; outside the UI nothing is drawn"}
 
@@ -293,7 +298,9 @@ def compare_runs(base_run_id: str, alternative_run_id: str,
                  metrics: Annotated[list[str] | None, Field(description="which level files to compare (default every one both runs have)")] = None) -> dict:
     """Compare two runs on the same observers: change in energy-mean level, share of the area
     quieter or louder by 1 dB or more, largest decrease and increase and where, areas at or above
-    each level, levels at named places, and contour areas when both runs wrote them."""
+    each level, levels at named places, and contour areas when both runs wrote them. A track
+    revised under its own name (lo, then lo-2) is compared with the one it revises, as paired says;
+    not_compared lists the level files, places and tracks only one run has."""
     return results.compare_runs(base_run_id, alternative_run_id, levels_db, points, floor_db, metrics)
 
 
@@ -400,7 +407,7 @@ async def plan_route(name: Annotated[str, Field(description="a short name for th
                      problem: Annotated[dict[str, Any], Field(description="the route problem niceops_route reads: start, landing, fixes, ranges, limits, check_winds, metric, observers, baseline?, search?, weather?")],
                      database: Annotated[str, Field(description="the .nod database")],
                      vehicle: Annotated[str, Field(description="the vehicle file (the flight checks need it)")],
-                     options: Annotated[dict[str, Any] | None, Field(description="other niceops options for scoring, by long name, e.g. {\"humidity\": 73, \"wind\": \"6kt,207\"}; not tracks, observers, outputs or threads")] = None,
+                     options: Annotated[dict[str, Any] | None, Field(description="other niceops options for scoring, by long name, e.g. {\"humidity\": 73, \"wind\": \"6kt,207\"}; not tracks, observers, outputs or threads, which are refused here and in the weather days' lists")] = None,
                      threads: Annotated[int | None, Field(description="threads, capped by the server")] = None,
                      ctx: Context | None = None) -> dict:
     """Search for a quieter arrival route with niceops_route. Every candidate is flown, checked against
@@ -443,7 +450,8 @@ async def plan_route(name: Annotated[str, Field(description="a short name for th
 @mcp.tool()
 @_tool_errors
 def route_history(run_id: Annotated[str, Field(description="a plan_route run")]) -> dict:
-    """A route search's convergence: the best feasible objective against evaluations and seconds."""
+    """A route search's convergence: the best feasible objective against evaluations and seconds. It
+    can be read while the search runs, and after one the server stopped at its timeout (see status)."""
     return route_plan.route_history(run_id)
 
 

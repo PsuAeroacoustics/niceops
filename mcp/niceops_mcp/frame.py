@@ -82,3 +82,8 @@ def run_frame(record: dict) -> tuple[tuple[float, float], float | None, str] | N
     except (TypeError, ValueError):
         bearing = None
     return (float(f["origin"][0]), float(f["origin"][1])), bearing, f.get("units", "ft")
+
+
+def same_frame(a: dict, b: dict) -> bool:
+    """Whether two runs' x/y are the same places: their frames' values, not where the origin came from."""
+    return (run_frame(a) or a["frame"]) == (run_frame(b) or b["frame"])

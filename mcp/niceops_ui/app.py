@@ -12,6 +12,7 @@ import argparse
 import asyncio
 import json
 import os
+import subprocess
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -187,7 +188,7 @@ async def run_overview(rid: str):
         except Exception:
             flight = None
     return {"run_id": rid, "name": r["name"], "status": r["status"], "levels": levels,
-            "places": (r.get("places") or {}).get("levels"), "flight": flight,
+            "places": (r.get("places") or {}).get("levels"), "places_error": (r.get("places") or {}).get("error"), "flight": flight,
             "source_envelope": r.get("source_envelope"), "warnings": r.get("warnings", [])[:8],
             "server_notes": r.get("server_notes", []), "physics": r.get("physics"),
             "database": r["request"].get("database"), "options": r["request"].get("options")}
@@ -283,17 +284,16 @@ class Check(BaseModel):
 
 @app.post("/api/procedure/check")
 async def procedure_check(body: Check):
-    """Fly a procedure and check it (flight check, the database's envelope, the wind report) without a run."""
-    args = {"name": "ui_check", "procedure": body.procedure,
-            **({"vehicle": body.vehicle} if body.vehicle else {}),
-            **({"check_database": body.database} if body.database else {}),
-            **({"wind": body.wind} if body.wind else {})}
-    out = await STATE["bridge"].call("create_procedure", args)
-    data = out.data() or {}
-    if out.is_error:
-        return {"refused": True, "output": [out.text]}
-    return {"refused": bool(data.get("refused")) or data.get("exit_status") not in (0, None),
-            "output": data.get("output", []), "summary": data.get("track_summary") or data.get("summary")}
+    """Fly a procedure and check it (flight check, the database's envelope, the wind report) without a run.
+    Not through the create_procedure tool, which writes the procedure's files: a check leaves none."""
+    try:
+        data = await asyncio.to_thread(runs.create_procedure, "ui_check", body.procedure, publish=False,
+                                       vehicle=body.vehicle or None, check_database=body.database or None,
+                                       wind=body.wind or None)
+    except (ValueError, KeyError, OSError, subprocess.TimeoutExpired) as e:
+        return {"refused": True, "output": [str(e).strip("'\"")]}
+    return {"refused": bool(data.get("refused")) or data["exit_status"] != 0,
+            "output": data["output"], "summary": data.get("track_summary")}
 
 
 @app.get("/api/difference")
@@ -324,9 +324,13 @@ async def action_compare(sid: str, body: Compare):
     if outcome.is_error:
         raise HTTPException(422, outcome.text)
     data = outcome.data() or {}
-    sel = (data.get("metrics") or {}).get("sel") or {}
-    change = (sel.get("energy_mean_db") or {}).get("change")
-    s.note_ui_action(f"compared {body.base} (base) with {body.alternative}: energy-mean SEL change {change} dB "
+    # One SEL level file, or one per track (sel:<track>_LAE).
+    changes = {m: (v.get("energy_mean_db") or {}).get("change") for m, v in (data.get("metrics") or {}).items()
+               if m.split(":")[0] == "sel" and isinstance(v, dict)}
+    revised = {p["base"]: p["alternative"] for p in data.get("paired") or []}
+    track = lambda m: m[4:].removesuffix("_LAE")  # noqa: E731
+    change = ", ".join(f"{c} dB" + (f" ({track(m)}{f' to {track(revised[m])}' if m in revised else ''})" if m != "sel" else "") for m, c in changes.items()) or "None dB"
+    s.note_ui_action(f"compared {body.base} (base) with {body.alternative}: energy-mean SEL change {change} "
                      "over the region where either is at least 55 dB")
     await s.emit({"type": "ui_action", "text": f"Compared {body.base} with {body.alternative}"})
     return data
@@ -339,6 +343,13 @@ class Rerun(BaseModel):
     wind: str | None = None  # the flight check's and the report's; the run keeps its own air
 
 
+def _only(v) -> str | None:
+    """A file given by itself or as a list of one (a run of one track may name its database either way)."""
+    if isinstance(v, list) and len(v) == 1:
+        v = v[0]
+    return v if isinstance(v, str) else None
+
+
 @app.post("/api/sessions/{sid}/actions/rerun")
 async def action_rerun(sid: str, body: Rerun):
     s = _session(sid)
@@ -349,20 +360,28 @@ async def action_rerun(sid: str, body: Rerun):
     old_track = runs.resolve_input(req["tracks"][0])
     end_lat, end_lon = runs._last_position(old_track)
     name = body.name or f"{src['name']}_edit"
+    # The checks take one database and one vehicle, and the track is written in the run's unit.
+    database, vehicle = _only(req.get("database")), _only(req.get("vehicle"))
+    options = dict(req.get("options") or {})
+    units = next((v for k, v in options.items() if runs._normalize_key(k) == "units"), "ft")
+    # Without an --origin the run's frame starts at its track's first position, which the edit may move:
+    # the rerun is given that origin, so that the two runs stay in one frame.
+    origin = runs.load_run(body.run_id)["frame"].get("origin")
+    if origin and not any(runs._normalize_key(k) == "origin" for k in options):
+        options["origin"] = origin
     # A procedure with fixes is flown where its fixes are; one without is shifted to end where the original did.
     has_fix = any(sg.get("type") in ("direct_to", "track_to") for sg in body.procedure.get("segments", []))
     proc = await STATE["bridge"].call("create_procedure", {
-        "name": name, "procedure": body.procedure, **({} if has_fix else {"end_at": {"lat": end_lat, "lon": end_lon}}),
+        "name": name, "procedure": body.procedure, "units": units, **({} if has_fix else {"end_at": {"lat": end_lat, "lon": end_lon}}),
         **({"wind": body.wind} if body.wind else {}),
-        **({"check_database": req["database"]} if isinstance(req.get("database"), str) else {}),
-        **({"vehicle": req["vehicle"]} if isinstance(req.get("vehicle"), str) else {})})
+        **({"check_database": database} if database else {}), **({"vehicle": vehicle} if vehicle else {})})
     pdata = proc.data() or {}
     if proc.is_error or pdata.get("exit_status") != 0:
         msg = proc.text if proc.is_error else "; ".join(pdata.get("output", [])[-3:])
         s.note_ui_action(f"tried to rerun {body.run_id} with an edited procedure, which was refused: {msg}")
         raise HTTPException(422, f"the edited procedure was refused: {msg}")
     args = {"name": name, "database": req["database"], "tracks": [pdata["track"]], "vehicle": req.get("vehicle"),
-            "observers": req.get("observers"), "options": req.get("options") or {},
+            "observers": req.get("observers"), "places": req.get("places"), "options": options,
             "outputs": [o for o in (req.get("outputs") or []) if o not in ("sel", "summary", "state")]}
     run = await STATE["bridge"].call("run_analysis", {k: v for k, v in args.items() if v is not None})
     rdata = run.data() or {}

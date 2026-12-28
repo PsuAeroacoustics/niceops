@@ -13,8 +13,10 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
+from matplotlib.path import Path  # noqa: E402
 
 from niceops_mcp import config, results, runs  # noqa: E402
+from niceops_mcp.frame import same_frame  # noqa: E402
 
 FOOTPRINT_STEP_DB = 5.0
 FOOTPRINT_FLOOR_DB = 55.0  # bands start here (or lower when the whole footprint is quiet)
@@ -44,16 +46,22 @@ def _signed_area(ring: np.ndarray) -> float:
     return 0.5 * float(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1)))
 
 
-def _inside(pt, ring) -> bool:
-    x, y = pt
-    inside = False
-    n = len(ring)
-    for i in range(n):
-        x1, y1 = ring[i]
-        x2, y2 = ring[(i + 1) % n]
-        if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1 + 1e-300) + x1:
-            inside = not inside
-    return inside
+def _nest_rings(rings: list[np.ndarray]) -> list[list[np.ndarray]]:
+    """Closed rings as polygons, each [outer, hole, ...]: counterclockwise rings are outers, and a hole
+    belongs to the smallest outer around it, since bands nest (a ring inside another ring's hole)."""
+    outers = [r for r in rings if _signed_area(r) > 0]
+    holes = [r for r in rings if _signed_area(r) <= 0]
+    if not outers:  # orientation flipped: take the largest rings as outer
+        outers, holes = holes, []
+    polys = sorted(([r] for r in outers), key=lambda p: abs(_signed_area(p[0])))
+    paths = [Path(p[0]) for p in polys]
+    for h in holes:
+        for p, path in zip(polys, paths):
+            # Most of its vertices: rings may touch at one, which alone would decide nothing.
+            if path.contains_points(h).mean() > 0.5:
+                p.append(h)
+                break
+    return polys
 
 
 def _bands_geojson(x, y, z, edges, to_lonlat, props) -> dict:
@@ -65,18 +73,8 @@ def _bands_geojson(x, y, z, edges, to_lonlat, props) -> dict:
         rings = [r for r in path.to_polygons() if len(r) >= 4]
         if not rings:
             continue
-        outers = [r for r in rings if _signed_area(r) > 0]
-        holes = [r for r in rings if _signed_area(r) <= 0]
-        if not outers:  # orientation flipped: take the largest rings as outer
-            outers, holes = holes, []
-        polys = [[r] for r in outers]
-        for h in holes:
-            for p in polys:
-                if _inside(h[0], p[0]):
-                    p.append(h)
-                    break
         coords = []
-        for p in polys:
+        for p in _nest_rings(rings):
             poly = []
             for ring in p:
                 lon, lat = to_lonlat(ring[:, 0], ring[:, 1])
@@ -117,15 +115,17 @@ def scattered(run_id: str, metric: str = "sel") -> dict:
 
 def difference(base_id: str, alt_id: str, metric: str = "sel", floor_db: float = 55.0) -> dict:
     a, b = runs.load_run(base_id), runs.load_run(alt_id)
-    if a["frame"] != b["frame"]:
+    if not same_frame(a, b):
         raise ValueError("the runs are in different frames; rerun with the same --origin and --frame_bearing")
-    la, lb = _metric(a, metric), _metric(b, metric)
+    metric, other = results.paired_metric(a, b, metric)
+    la, lb = _metric(a, metric), _metric(b, other)
     if la.kind != "grid" or la.z.shape != lb.z.shape or not np.allclose(la.x, lb.x) or not np.allclose(la.y, lb.y):
         raise ValueError("difference maps need both runs on the same grid")
     d = lb.z - la.z
     d = np.where(np.isfinite(d) & (np.maximum(la.z, lb.z) >= floor_db), d, np.nan)
     gj = _bands_geojson(la.x, la.y, d, DIFFERENCE_EDGES, _frame(la), {"metric": metric, "base": base_id, "alternative": alt_id})
-    gj["meta"] = {"kind": "difference", "metric": metric, "edges": DIFFERENCE_EDGES, "floor_db": floor_db}
+    gj["meta"] = {"kind": "difference", "metric": metric, "alternative_metric": other, "edges": DIFFERENCE_EDGES,
+                  "floor_db": floor_db}
     return gj
 
 

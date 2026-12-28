@@ -42,8 +42,11 @@ def test_scripted_agent_runs_and_maps(tmp_path):
     # The UI action is prepended to what the model receives, not to what the planner typed.
     user = next(e for e in later if e["type"] == "user")
     assert user["text"] == "What changed?" and "compared two runs" in user["sent_to_model"]
-    # Every event is in the session log.
-    assert len(s.log_path.read_text().splitlines()) >= len(events) + len(later)
+    # Every event is in the session log, in order, except progress, which is only shown live.
+    logged = [json.loads(line)["type"] for line in s.log_path.read_text().splitlines()]
+    assert logged.count("session_start") == logged.count("ui_action") == 1  # the log's own, not events
+    assert ([t for t in logged if t not in ("session_start", "ui_action")]
+            == [e["type"] for e in events + later if e["type"] != "progress"])
 
     fp = geo.footprint(run_id)
     assert fp["features"] and fp["meta"]["edges"][0] <= 55
