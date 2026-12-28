@@ -169,8 +169,11 @@ left of travel; converted at the `--units` seam). The equations are in
   atan(cross-track / R): with 2R the 90° course change at a fix left a 2 km leg 98 m off at its
   end. Legs overfly (no fly-by anticipation): turning short would put the aircraft off the fix
   the next leg starts from. A leg ends when the fix is behind (`direct_to`, within 2 V h) or its
-  square line is crossed (`track_to`); misses beyond 30 m, altitudes beyond 3 m and more than 1.5
-  circles are refused, not flown into a plausible track.
+  square line is crossed (`track_to`); misses beyond 30 m, altitudes beyond 3 m, speeds
+  beyond 1 kt of `to_speed` and more than 1.5 circles are refused, not flown into a plausible track.
+- **An RF leg's sweep is followed step to step**: the bearing from the center gives it only to within
+  whole turns, and the turn nearest the last step's is taken. Unwrapped by a fixed threshold instead,
+  an arc past 270° never ends.
 - **A fix leg can change speed on the way** (`to_speed`, `rate`), guided as the leg is. A speed
   segment flies straight on, so a deceleration between legs drifts off the course and eats the
   distance the next leg needs to descend; `niceops_route` (route.md) flies all its speed changes
