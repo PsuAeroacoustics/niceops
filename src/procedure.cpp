@@ -657,7 +657,7 @@ std::vector<ProcedureState> niceops::read_procedure_track(const std::string& pat
     for (std::size_t number = 1; std::getline(in, line); number++)
     {
         detail::strip_carriage_return(line);
-        if (line.empty())
+        if (detail::blank(line))
             continue;
         if (std::exchange(header, false))
             continue;
@@ -693,9 +693,16 @@ std::vector<ProcedureState> niceops::read_procedure_track(const std::string& pat
     for (std::size_t i = 0; i < csv.rows.size(); i++)
     {
         const auto& r = csv.rows[i];
-        if (r.size() != csv.header.size())
+        if (r.size() > csv.header.size())
             input_error("Track ", path, ", state ", i + 1, ": ", r.size(), " values under a header of ", csv.header.size(),
                     " columns (a comma inside a number?).");
+        // An empty last cell is dropped, so an unread last column may be missing, but then in every row: one wider
+        // than the rest has a comma inside a number, with its last cell empty.
+        if (r.size() != csv.rows.front().size() || r.size() <= std::max({t, lat, lon, alt, e, n, u}))
+            input_error("Track ", path, ", state ", i + 1, ": ", r.size(), " values, ",
+                    r.size() != csv.rows.front().size() ? "not the first state's " + std::to_string(csv.rows.front().size())
+                                                        : "too few for the columns read",
+                    " (a value missing, or a comma inside a number?).");
         for (const std::size_t k : {t, lat, lon, alt, e, n, u})
             if (!std::isfinite(r[k]))
                 input_error("Track ", path, ", state ", i + 1, ": a value is not finite.");

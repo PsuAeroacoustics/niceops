@@ -58,12 +58,16 @@ ranking are in [THEORY §12.2](../THEORY.md#122-margins-for-a-route-search).
   come out 23 kt short of its first fix's speed, and one of its three seeds then found no feasible route.
 - **Such candidates are ranked by how far they miss**, twice over. The prescreen's "leg N speed change"
   margin is 1 less the distance the change needs at `Procedure`'s acceleration over the longest path
-  fly() could take on that leg (`longest_leg`), so it refuses nothing fly() accepts: none of 116,000
-  accepted among 280,000 sampled designs of seven problems. Its allowances are measured, and the circle
-  is needed: a leg begun too fast to turn inside its fix flies round it once, and makes its speed on
-  the way (2.5 % of a sample of the accepted routes of `route_problem_unflyable_middle.json`). Being
-  generous, it leaves 12 to 50 % of the misses to fly(), whose `SpeedMissed` carries the same margin over the
-  distance flown; without it the nearest misses had the flat rank, below the worse ones.
+  fly() could take on that leg (`longest_leg`), so as to refuse nothing fly() accepts: none of 82,531
+  accepted among 288,000 sampled designs of 16 problems, some starting away from the landing, some with
+  three or four fixes. Its allowances are measured, not proved, and the circle is needed: a leg begun too fast to turn inside its fix flies round it once, and makes its speed on
+  the way (2.5 % of a sample of the accepted routes of `route_problem_unflyable_middle.json`). A leg
+  short for its turn ends still turning, up to the turn circle's width as seen from its fix off its chord
+  (any course, if the fix is inside): the next leg's turn is the largest from there (`off_course`). Taken
+  from the chord, 34 of 13,770 accepted designs were refused, up to 2.5 % for a start away from
+  the landing. Being generous, it leaves 18 to 58 % of the misses to fly(), and up to 98 % after a
+  start away from the landing; fly()'s `SpeedMissed` carries the same margin over the
+  distance flown, so they are ranked as well, for the price of a flight.
 - **The speed margin's scale is 0.03, not 1** (`route_speed_change_scale`), so a short leg weighs like
   an unflyable one. At 1, MADS settled at violations near zero without a feasible route:
   on brief 1's curved final (calm day, 360 evaluations) 1 seed of 6 found a feasible route,

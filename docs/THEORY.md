@@ -3407,11 +3407,13 @@ $\delta$ = 1 kt of $V_1$; its margin is
 $$m_V = 1 - \frac{|V_1'^2 - V_0'^2|}{2 a \ell}, \qquad \ell = \sqrt{c^2 + \Delta z^2} + R\,[\theta - \sin\theta + (\sqrt 2 - 1)(1 - \cos\theta)] + V\tau(1 - \cos\theta) + \ell_0,$$
 
 with $V_1'$ the speed $\delta$ short of $V_1$ and $V_0'$ the start's $\delta$ nearer $V_1$ (after another
-leg, which may have missed by as much), $c$ the leg's length and $\Delta z$ its climb, $\theta$ the turn onto
+leg, which may have missed by as much), $c$ the leg's length and $\Delta z$ its climb, $\theta$ the largest turn onto
 it, $V$ the faster of the two speeds, $R = V^2/(g \tan\phi_{max})$, $\tau$ = 6 s and $\ell_0$ = 50 m; an arc has
 no turn onto it ($\theta = 0$), and a leg whose fix lies within 1.3 $R$ of that turn's center has $2\pi R$ more, a
-circle about the fix. $\ell$ is a generous estimate of the path flown, so that $m_V < 0$ only where the leg cannot
-make its speed. A leg it passes that still misses its speed when flown has the same margin with
+circle about the fix. A leg may end still turning, off its own course by up to $\min(\theta,\ 2\arcsin(R/D))$,
+with $D$ the distance from its fix to that center (by any angle where $D < 1.3 R$; an arc ends on its tangent), and
+$\theta$ and $D$ for the next leg are the worst over those courses. $\ell$ is a generous estimate of the path
+flown, meant to make $m_V < 0$ only where the leg cannot make its speed. A leg it passes that still misses its speed when flown has the same margin with
 the distance flown for $\ell$. A candidate's violation is
 
 $$v = \sum_i \max\Big(0, -\frac{m_i}{s_i}\Big),$$

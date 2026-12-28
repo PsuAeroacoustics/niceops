@@ -6,7 +6,7 @@ is, see [FIDELITY](FIDELITY.md).
 
 ## Routes that miss a fix's speed are ranked by how far (December 2026)
 
-`niceops_route` gave every candidate that missed a `to_speed` one flat rank. It now refuses most of them
+`niceops_route` gave every candidate that missed a `to_speed` one flat rank. It now refuses about half of them
 from the design, before flying, and ranks all of them by how far they miss, so a search may visit other
 candidates than before; the scores of the routes it finds are unchanged
 ([internals](internals/route.md#things-to-preserve)). A negative added time in `pareto_added_time` was
@@ -32,8 +32,8 @@ missed `alt`. `niceops_route` ranks such a candidate as unflyable. No procedure 
 affected, but some routes found earlier are: they named a speed the aircraft did not fly
 ([internals](internals/route.md#things-to-preserve)). Their levels were those of the speeds flown. An
 `arc_to` past 270° never ended, and now flies; one to the fix it starts at is refused by name. `--track`
-dropped rows that were not numbers and checked the rest, and now refuses them, as it does rows not as
-wide as the header. `niceops_route` without a baseline no longer needs the middle of its ranges to be
+dropped rows that were not numbers and checked the rest, and now refuses them, as it does rows wider than
+the header or not as wide as each other. `niceops_route` without a baseline no longer needs the middle of its ranges to be
 flyable.
 
 ## Two-angle finals start partway down (December 2026)

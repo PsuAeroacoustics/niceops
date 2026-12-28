@@ -572,6 +572,21 @@ TEST_CASE("a track read back refuses a row that is not numbers", "[procedure]")
     const auto units = write_text("niceops_track_units.csv",
             header + "s,deg,deg,ft,ft/s,ft/s,ft/s,deg\n" + row(0, "1000") + row(1, "1000") + row(2, "1000"));
     CHECK(read_procedure_track(units).size() == 3);
-    for (const auto& f : {one, three, units, first, first_time, comma})
+    // An unread last column may be empty, and a line of white space is blank; a comma inside a number still shows.
+    const std::string noted = "time,lat,lon,alt_ft,vE,vN,vUp,heading,note\n";
+    const auto with_note = [&](int t, const char* alt) {
+        auto r = row(t, alt);
+        r.back() = ',';
+        return r + "\n";
+    };
+    const auto empty = write_text("niceops_track_empty_last.csv",
+            noted + with_note(0, "1000") + "  \t\n" + with_note(1, "1000") + with_note(2, "1000") + "  \n");
+    CHECK(read_procedure_track(empty).size() == 3);
+    const auto empty_comma = write_text("niceops_track_empty_comma.csv",
+            noted + with_note(0, "1000") + with_note(1, "1,000") + with_note(2, "1000"));
+    REQUIRE_THROWS_WITH(read_procedure_track(empty_comma), Catch::Matchers::ContainsSubstring("state 2: 9 values, not the first state's 8"));
+    const auto narrow = write_text("niceops_track_narrow.csv", header + "0,40,-75,1000,0,100\n1,40,-75,1000,0,100\n2,40,-75,1000,0,100\n");
+    REQUIRE_THROWS_WITH(read_procedure_track(narrow), Catch::Matchers::ContainsSubstring("state 1: 6 values, too few for the columns read"));
+    for (const auto& f : {one, three, units, first, first_time, comma, empty, empty_comma, narrow})
         std::filesystem::remove(f);
 }

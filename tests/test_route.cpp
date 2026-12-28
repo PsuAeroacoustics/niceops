@@ -492,16 +492,34 @@ TEST_CASE("the speed-change margins refuse most routes that miss a fix's speed, 
 {
     const auto vehicle = b407();
     // A straight final, one whose fast starts circle a first fix inside their turn (which fly() accepts, the
-    // speed made on the way round), and a curved final.
+    // speed made on the way round), and a curved final; then legs begun still turning, the leg before being short
+    // for its turn: a start away from the landing, at 20 and at 15 degrees of bank, and four fixes.
     auto curved = read_route_problem(problem_file);
     curved.final_turn = 1;
     curved.late_descent = true;
-    for (const auto& p : {read_route_problem(problem_file),
-                 read_route_problem("tests/data/route_problem_unflyable_middle.json"), curved})
+    auto turned_back = read_route_problem(problem_file);
+    turned_back.start_course = 270.0 * deg_to_rad;
+    turned_back.start_speed = 140.0 * knot;
+    turned_back.speed = {50.0 * knot, 140.0 * knot};
+    auto less_bank = turned_back;
+    less_bank.bank = 15.0 * deg_to_rad;
+    auto four_fixes = read_route_problem("mcp/scenarios/east-hampton/route/brief1.json");
+    four_fixes.fixes = 4;
+    struct Sampled
+    {
+        const char* name;
+        RouteProblem problem;
+        int draws;
+        double least_screened; // the least share of the misses the prescreen is to refuse
+    };
+    for (const auto& [name, p, draws, least_screened] : {Sampled {"straight", read_route_problem(problem_file), 600, 0.4},
+                 Sampled {"unflyable middle", read_route_problem("tests/data/route_problem_unflyable_middle.json"), 600, 0.5},
+                 Sampled {"curved", curved, 600, 0.5}, Sampled {"turned back", turned_back, 1500, 0.1},
+                 Sampled {"turned back, 15 degrees", less_bank, 1500, 0.0}, Sampled {"four fixes", four_fixes, 1500, 0.3}})
     {
         std::mt19937 rng(11);
         std::size_t flew = 0, missed = 0, screened = 0;
-        for (int k = 0; k < 600; k++)
+        for (int k = 0; k < draws; k++)
         {
             std::vector<double> x(route_dimension(p));
             for (auto& u : x)
@@ -522,7 +540,7 @@ TEST_CASE("the speed-change margins refuse most routes that miss a fix's speed, 
             {
                 fly(read_procedure(route_procedure(p, d).json, "sampled"));
                 flew++;
-                INFO("candidate " << k);
+                INFO(name << ", candidate " << k);
                 CHECK(least >= 0.0);
             }
             catch (const SpeedMissed& e)
@@ -535,10 +553,10 @@ TEST_CASE("the speed-change margins refuse most routes that miss a fix's speed, 
             {
             }
         }
-        INFO(flew << " flew, " << missed << " missed a speed, " << screened << " of them screened");
+        INFO(name << ": " << flew << " flew, " << missed << " missed a speed, " << screened << " of them screened");
         CHECK(flew > 50);
         CHECK(missed > 20);
-        CHECK(2 * screened > missed);
+        CHECK(static_cast<double>(screened) >= least_screened * static_cast<double>(missed));
     }
     // Slower asked for at the first fix, on the same leg: the miss grows.
     const auto p = read_route_problem(problem_file);

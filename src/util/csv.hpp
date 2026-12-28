@@ -29,6 +29,12 @@ inline void strip_carriage_return(std::string& line)
         line.pop_back();
 }
 
+// Whether a line holds nothing but white space.
+inline bool blank(const std::string& line)
+{
+    return line.find_first_not_of(" \t\r\n\f\v") == std::string::npos;
+}
+
 // Split one line on commas into doubles, returning false if any field is not a
 // number.  Both readers below parse rows identically, so they share this.
 //
@@ -195,7 +201,7 @@ struct LabeledCsv
     }
 };
 
-// Read `path` as a labeled CSV: the first non-empty line names the columns and
+// Read `path` as a labeled CSV: the first line not blank names the columns and
 // every fully numeric line after it is a row.  Non-numeric lines are dropped as
 // read_numeric_csv drops them, so a file with a units line under its header
 // still reads.
@@ -210,7 +216,7 @@ inline LabeledCsv read_labeled_csv(std::istream& in, CsvReport* report = nullptr
     {
         line_number++;
         detail::strip_carriage_return(line);
-        if (line.empty())
+        if (detail::blank(line))
             continue;
         if (first)
         {

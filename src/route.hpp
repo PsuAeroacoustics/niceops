@@ -354,7 +354,7 @@ double violation(const std::vector<RouteMargin>& margins);
 
 // The margins found from the design alone: the turn onto each fix and the intercept of the final
 // course (approximations of fly()'s refusals, for screening; fly() decides), the room on each leg to a fix
-// to change to its speed (refusing none that fly() would accept), the steady vortex ring
+// to change to its speed (generous, to refuse none that fly() would accept), the steady vortex ring
 // state on each leg and on the final approach (in calm air and in the tailwind), the path angle and
 // descent rate limits, and the deceleration fitting the final approach.
 // `baseline_time` is the baseline's duration (NaN without one): with a time limit, a lower bound on the

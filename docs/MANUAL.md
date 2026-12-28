@@ -2008,8 +2008,8 @@ its altitude until it is that far from its fix (along the leg), then makes the f
     without its radius, tip speed and solidity.
   - **`--track TRACK`** checks a track in the format the tool writes (time, lat, lon, `alt_ft` or
     `alt_m`, vE, vN, vUp), such as a measured flight's, in place of a procedure; nothing is written.
-    A row that is not all numbers, or not as wide as the header, is refused; a units line may stand
-    under the header.
+    A row that is not all numbers, is wider than the header or is not as wide as the other rows is
+    refused; a units line may stand under the header, and an unread last column may be empty.
   - **Limits.** The power is a momentum and blade-element estimate for approaches and steep descents.
     It reads low, increasingly with speed: in autorotation by about a tenth of hover power at
     minimum-descent speed and more at 90 kt and above, so a torque margin is optimistic and

@@ -1350,6 +1350,8 @@ std::vector<RouteMargin> niceops::prescreen(const RouteProblem& p, const RouteDe
         pts.push_back({d.final_fix.east, d.final_fix.north, d.final_fix.altitude, d.approach_speed, "track_to"});
     }
     double course = p.start_course;
+    // How far off the last leg's course it may have ended, still turning onto it.
+    double off_course = 0.0;
     for (std::size_t i = 1; i < pts.size(); i++)
     {
         const auto& a = pts[i - 1];
@@ -1365,14 +1367,13 @@ std::vector<RouteMargin> niceops::prescreen(const RouteProblem& p, const RouteDe
         const double radius = b.speed * b.speed / (standard_gravity * std::tan(p.bank));
         const std::string name = "leg " + std::to_string(i);
         const bool direct = std::string(b.kind) == "direct_to";
-        // The fix must lie outside the turn circle (of radius r) on its side, with room to roll in.
-        const auto clear_of_turn = [&](double r) {
-            const double side = turn >= 0.0 ? 1.0 : -1.0;
-            const double ce = a.e + side * r * std::cos(course), cn = a.n - side * r * std::sin(course);
-            return std::hypot(b.e - ce, b.n - cn) / r - 1.3;
-        };
         if (direct)
-            out.push_back({name + " turn onto its fix", clear_of_turn(radius), 1.0});
+        {
+            // The fix must lie outside the turn circle on its side, with room to roll in.
+            const double side = turn >= 0.0 ? 1.0 : -1.0;
+            const double ce = a.e + side * radius * std::cos(course), cn = a.n - side * radius * std::sin(course);
+            out.push_back({name + " turn onto its fix", std::hypot(b.e - ce, b.n - cn) / radius - 1.3, 1.0});
+        }
         else if (arc)
         {
             // The arc's own bank, at the faster of its two speeds, within 85 % of the bank limit (the rest
@@ -1393,8 +1394,16 @@ std::vector<RouteMargin> niceops::prescreen(const RouteProblem& p, const RouteDe
         // The speed flown to the fix has to be made on the way there.
         const double fastest = std::max(a.speed, b.speed);
         const double widest = fastest * fastest / (standard_gravity * std::tan(p.bank));
-        const double room = longest_leg(leg, b.z - a.z, fastest, widest, arc ? 0.0 : turn,
-                direct && clear_of_turn(widest) < 0.0);
+        // The turn onto it is within off_course of the one from the last leg's course; the fix is nearest the
+        // turn circle's center for the turn nearest a right angle.
+        const double least = std::max(std::fabs(turn) - off_course, 0.0), most = std::min(std::fabs(turn) + off_course, pi);
+        const double abeam = std::sin(std::clamp(0.5 * pi, least, most));
+        const double center = std::sqrt(std::max(widest * widest + leg * leg - 2.0 * widest * leg * abeam, 0.0));
+        const bool inside = center < 1.3 * widest; // as the turn onto a fix, above
+        const double room = longest_leg(leg, b.z - a.z, fastest, widest, arc ? 0.0 : most, direct && inside);
+        // Seen from the fix, the turn circle, and so where the leg came from and the line it arrives on, is
+        // this wide.  An arc ends on its tangent.
+        off_course = arc ? 0.0 : inside ? pi : std::min(most, 2.0 * std::asin(widest / center));
         out.push_back({name + " speed change", 1.0 - speed_change_distance(a.speed, b.speed, i > 1) / room,
                 route_speed_change_scale});
         const double gamma = std::atan2(b.z - a.z, std::max(leg, 1.0));
