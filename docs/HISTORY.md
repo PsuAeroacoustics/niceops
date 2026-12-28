@@ -11,8 +11,10 @@ whatever speed it had, with no message; `niceops_procedure` now refuses it beyon
 missed `alt`. `niceops_route` ranks such a candidate as unflyable. No procedure in the repository is
 affected, but some routes found earlier are: they named a speed the aircraft did not fly
 ([internals](internals/route.md#things-to-preserve)). Their levels were those of the speeds flown. An
-`arc_to` past 270° never ended, and now flies; `--track` dropped rows that were not numbers and
-checked the rest, and now refuses them.
+`arc_to` past 270° never ended, and now flies; one to the fix it starts at is refused by name. `--track`
+dropped rows that were not numbers and checked the rest, and now refuses them, as it does rows not as
+wide as the header. `niceops_route` without a baseline no longer needs the middle of its ranges to be
+flyable.
 
 ## Two-angle finals start partway down (December 2026)
 

@@ -173,7 +173,9 @@ left of travel; converted at the `--units` seam). The equations are in
   beyond 1 kt of `to_speed` and more than 1.5 circles are refused, not flown into a plausible track.
 - **An RF leg's sweep is followed step to step**: the bearing from the center gives it only to within
   whole turns, and the turn nearest the last step's is taken. Unwrapped by a fixed threshold instead,
-  an arc past 270° never ends.
+  an arc past 270° never ends. A fix at the arc's start is refused, within 30 m behind (a tenth of a
+  small radius): the leg before overflies its fix by up to a step, and a repeated fix would otherwise
+  be flown as a full circle.
 - **A fix leg can change speed on the way** (`to_speed`, `rate`), guided as the leg is. A speed
   segment flies straight on, so a deceleration between legs drifts off the course and eats the
   distance the next leg needs to descend; `niceops_route` (route.md) flies all its speed changes

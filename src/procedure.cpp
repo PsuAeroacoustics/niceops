@@ -527,6 +527,13 @@ std::vector<ProcedureState> niceops::fly(const Procedure& p)
             double sweep = sense * std::remainder(end_bearing - start_bearing, 2.0 * pi);
             if (sweep < 0.0)
                 sweep += 2.0 * pi;
+            // A fix the aircraft is on, or has just passed, is no arc: a step's overshoot would make it a full
+            // circle.  Behind it by more (30 m, or a tenth of a small radius), that circle is asked for.
+            const double behind = (2.0 * pi - sweep) * radius;
+            if ((last_fix && std::hypot(to.x - last_fix_east, to.y - last_fix_north) < 1.0) || sweep * radius < 1.0
+                    || behind < std::min(30.0, 0.1 * radius))
+                input_error(w, " (arc_to) has no arc: its fix is where the arc starts, or just behind it. Give the "
+                        "fix at the arc's end.");
             const double tangent = start_bearing + sense * 0.5 * pi;
             if (std::fabs(std::remainder(tangent - course, 2.0 * pi)) > 10.0 * deg_to_rad)
                 input_error(w, " (arc_to) starts on a course ", std::remainder(course - tangent, 2.0 * pi) * rad_to_deg,
@@ -631,6 +638,28 @@ std::vector<ProcedureState> niceops::read_procedure_track(const std::string& pat
     {
         input_error("Track ", path, ": ", problem.what());
     }
+    // Text above the first row of data is a header or its units, unless a column read holds a number there:
+    // then it is a broken first row, which would leave the start out of the checks.
+    std::ifstream in(path);
+    std::string line;
+    bool header = true;
+    std::vector<double> numbers;
+    for (std::size_t number = 1; std::getline(in, line); number++)
+    {
+        detail::strip_carriage_return(line);
+        if (line.empty())
+            continue;
+        if (std::exchange(header, false))
+            continue;
+        if (detail::parse_numeric_row(line, numbers))
+            break;
+        std::istringstream fields(line);
+        std::string field;
+        for (std::size_t k = 0; std::getline(fields, field, ','); k++)
+            if (k < csv.header.size() && csv.column_matches(k, {"time", "lat", "lon", "alt_ft", "alt_m", "vE", "vN", "vUp"})
+                    && detail::parse_numeric_row(field, numbers))
+                input_error("Track ", path, ": line ", number, " is not a row of numbers.");
+    }
     if (report.dropped > 0)
         input_error("Track ", path, ": line ", report.first_dropped_line, " is not a row of numbers",
                 report.dropped > 1 ? " (and " + std::to_string(report.dropped - 1) + " more are not)" : std::string(),
@@ -654,9 +683,12 @@ std::vector<ProcedureState> niceops::read_procedure_track(const std::string& pat
     for (std::size_t i = 0; i < csv.rows.size(); i++)
     {
         const auto& r = csv.rows[i];
+        if (r.size() != csv.header.size())
+            input_error("Track ", path, ", state ", i + 1, ": ", r.size(), " values under a header of ", csv.header.size(),
+                    " columns (a comma inside a number?).");
         for (const std::size_t k : {t, lat, lon, alt, e, n, u})
-            if (k >= r.size() || !std::isfinite(r[k]))
-                input_error("Track ", path, ", state ", i + 1, ": a value is missing or not finite.");
+            if (!std::isfinite(r[k]))
+                input_error("Track ", path, ", state ", i + 1, ": a value is not finite.");
         if (!states.empty() && !(r[t] > states.back().t))
             input_error("Track ", path, ", state ", i + 1, ": time ", r[t], " does not increase.");
         ProcedureState s;

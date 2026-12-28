@@ -56,6 +56,9 @@ ranking are in [THEORY §12.2](../THEORY.md#122-margins-for-a-route-search).
   route went from 62.96 and 62.49 to 63.03 and 62.57 dB with a straight final, and from 62.54 and
   62.49 to 62.54 and 63.00 dB with a curved one; the last had come out 23 kt short of its first
   fix's speed, and one of its three seeds then found no feasible route.
+- **Without a baseline, niceops is set up with a level stretch from the start**, not with a design:
+  the setup reads no trajectory, and the middle of the ranges may be unflyable where other routes are
+  not (`route_without_a_flyable_middle`).
 - **The search ranks infeasible candidates by how far they miss**, after every feasible one, so it
   is drawn toward the feasible region rather than lost in it. The unflyable rank below all of them.
 - **Results do not depend on `workers`.** Each worker has its own niceops setup (nested

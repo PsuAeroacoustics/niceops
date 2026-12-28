@@ -493,6 +493,49 @@ TEST_CASE("an RF leg flies past three quarters of a circle, either way", "[proce
     CHECK(fly(p).back().t == Catch::Approx(radius * sweep / (80.0 * knot)).margin(3.0));
 }
 
+TEST_CASE("an RF leg to the fix it starts at is refused, not flown as a full circle", "[procedure]")
+{
+    // The leg before overflies its fix by less than a step, which leaves the arc's fix just behind.
+    for (const double lead : {300.0, 500.3, 1234.0})
+        for (const double ahead : {0.0, -3.0, -20.0})
+        {
+            CAPTURE(lead, ahead);
+            auto p = start_at(80.0, 0.0, 1500.0);
+            const LocalFrame frame(p.start);
+            ProcedureSegment to;
+            to.kind = ProcedureSegment::Kind::direct_to;
+            to.bank = 25.0 * deg_to_rad;
+            to.fix = frame.to_geodetic(Vec3(0.0, lead, 0.0));
+            ProcedureSegment arc = to;
+            arc.kind = ProcedureSegment::Kind::arc_to;
+            const double angle = ahead / 1000.0;
+            arc.center = frame.to_geodetic(Vec3(1000.0, lead, 0.0));
+            arc.fix = frame.to_geodetic(Vec3(1000.0 - 1000.0 * std::cos(angle), lead + 1000.0 * std::sin(angle), 0.0));
+            p.segments = {to, arc};
+            REQUIRE_THROWS_WITH(fly(p), Catch::Matchers::ContainsSubstring("segment 2 (arc_to) has no arc"));
+        }
+    // As the first segment, starting on its fix.
+    auto p = start_at(80.0, 0.0, 1500.0);
+    const LocalFrame frame(p.start);
+    ProcedureSegment arc;
+    arc.kind = ProcedureSegment::Kind::arc_to;
+    arc.bank = 25.0 * deg_to_rad;
+    arc.fix = p.start;
+    arc.center = frame.to_geodetic(Vec3(1000.0, 0.0, 0.0));
+    p.segments = {arc};
+    REQUIRE_THROWS_WITH(fly(p), Catch::Matchers::ContainsSubstring("has no arc"));
+    // A short arc ahead is flown, and so are 350 degrees of a small radius (17 m short of its circle).
+    arc.fix = frame.to_geodetic(Vec3(0.2, 20.0, 0.0));
+    p.segments = {arc};
+    CHECK(fly(p).back().t < 1.0);
+    p.speed = 30.0 * knot;
+    const double sweep = 350.0 * deg_to_rad;
+    arc.center = frame.to_geodetic(Vec3(100.0, 0.0, 0.0));
+    arc.fix = frame.to_geodetic(Vec3(100.0 - 100.0 * std::cos(sweep), 100.0 * std::sin(sweep), 0.0));
+    p.segments = {arc};
+    CHECK(fly(p).back().t == Catch::Approx(100.0 * sweep / (30.0 * knot)).margin(1.0));
+}
+
 TEST_CASE("a track read back refuses a row that is not numbers", "[procedure]")
 {
     // The bad rows used to be left out, and the rest checked as if the track were whole.
@@ -506,10 +549,20 @@ TEST_CASE("a track read back refuses a row that is not numbers", "[procedure]")
     const auto three = write_text("niceops_track_bad_rows.csv",
             header + row(0, "1000") + row(1, "") + row(2, "x") + row(3, "1000") + row(4, "1000") + row(5, "x"));
     REQUIRE_THROWS_WITH(read_procedure_track(three), Catch::Matchers::ContainsSubstring("line 3 is not a row of numbers (and 2 more are not)"));
+    // A broken first row is not a units line, whichever of its columns is broken.
+    const auto first = write_text("niceops_track_bad_first.csv",
+            header + "s,deg,deg,ft,ft/s,ft/s,ft/s,deg\n" + row(0, "10o0") + row(1, "1000") + row(2, "1000") + row(3, "1000"));
+    REQUIRE_THROWS_WITH(read_procedure_track(first), Catch::Matchers::ContainsSubstring("line 3 is not a row of numbers"));
+    const auto first_time = write_text("niceops_track_bad_first_time.csv",
+            header + "O,40,-75,1000,0,100,0,0\n" + row(1, "1000") + row(2, "1000") + row(3, "1000"));
+    REQUIRE_THROWS_WITH(read_procedure_track(first_time), Catch::Matchers::ContainsSubstring("line 2 is not a row of numbers"));
+    // An unquoted thousands separator shifts the columns after it.
+    const auto comma = write_text("niceops_track_comma.csv", header + row(0, "1000") + row(1, "1,000") + row(2, "1000"));
+    REQUIRE_THROWS_WITH(read_procedure_track(comma), Catch::Matchers::ContainsSubstring("state 2: 9 values under a header of 8 columns"));
     // Text above the first row of data is a header.
     const auto units = write_text("niceops_track_units.csv",
             header + "s,deg,deg,ft,ft/s,ft/s,ft/s,deg\n" + row(0, "1000") + row(1, "1000") + row(2, "1000"));
     CHECK(read_procedure_track(units).size() == 3);
-    for (const auto& f : {one, three, units})
+    for (const auto& f : {one, three, units, first, first_time, comma})
         std::filesystem::remove(f);
 }
