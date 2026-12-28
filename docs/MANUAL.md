@@ -1958,13 +1958,16 @@ its altitude until it is that far from its fix (along the leg), then makes the f
   Each overflies its fix rather than turning short of it, so a sharp change of course at a fix
   overshoots the next leg before it is captured. With an `alt`, the path angle is steered so that
   the fix is reached at that altitude. A fix inside the turn circle, a leg too short to capture
-  (passed more than 30 m off), and an altitude the pull limit cannot reach (missed by more than
-  3 m) are refused, each with what to change.
+  (passed more than 30 m off), an altitude the pull limit cannot reach (missed by more than 3 m) and
+  a `to_speed` the leg is too short for at its `rate` (missed by more than 1 kt) are refused, each
+  with what to change.
 - **RF legs** (`arc_to`) fly a constant radius about their center to their fix, the radius being the
   fix's distance from the center. The leg starts on its arc, where the previous leg left it (within
   30 m or 2 % of the radius) and on its tangent (within 10°); otherwise it is refused, as is an arc
   whose bank at its speed exceeds the leg's `bank`. It banks for the arc and corrects toward it, and
-  ends where it passes its fix.
+  ends where it passes its fix, up to nearly a full circle on. A fix where the leg starts, or up to
+  30 m behind it (a tenth of the radius, if less), is refused. Its `alt` and `to_speed` are held to as
+  the other legs' are.
 - **The end** is flown on to the next written step, so the last state is written.
 - **Calm air**: the heading is the course and the ground speed the airspeed. `step_s` (default
   0.2) is the spacing of the written states.
@@ -2005,6 +2008,8 @@ its altitude until it is that far from its fix (along the leg), then makes the f
     without its radius, tip speed and solidity.
   - **`--track TRACK`** checks a track in the format the tool writes (time, lat, lon, `alt_ft` or
     `alt_m`, vE, vN, vUp), such as a measured flight's, in place of a procedure; nothing is written.
+    A row that is not all numbers, is wider than the header or is not as wide as the other rows is
+    refused; a units line may stand under the header, and an unread last column may be empty.
   - **Limits.** The power is a momentum and blade-element estimate for approaches and steep descents.
     It reads low, increasingly with speed: in autorotation by about a tenth of hover power at
     minimum-descent speed and more at 90 kt and above, so a torque margin is optimistic and
@@ -2090,9 +2095,9 @@ procedure; files are found beside the problem file):
 | `limits.areas` | each a `polygon` of `[lat, lon]` corners and any of `min_alt` (a floor over it), `max_alt` (a ceiling over it, such as airspace above) and `"no_overflight": true`, with an optional `name` |
 | `check_winds`, `check_tailwind` | the flight checks' winds, as `niceops_procedure`'s `--check_wind` and `--check_tailwind` (default 10 kt) |
 | `metric` | `kind`: `energy_mean` (the weighted energy mean, people-weighted for a population), `above` (the weight at or above `threshold_db`), `max` (the loudest point) or `energy_sum`; `level`: `sel` (default) or `lamax` |
-| `observers` | the points: a CSV with a header naming `name`, `lat`, `lon` and `weight` (or `population`) |
+| `observers` | the points: a CSV with a header naming `name`, `lat`, `lon` and `weight` (or `population`). Positions are signed decimal degrees (-72.25, not 72.25W); a cell that is not wholly a number is refused, as is a row with more cells than the header (a comma inside a number) |
 | `baseline` | a procedure to compare against (optional): scored and reported, and the reference for `max_added_time` |
-| `search` | `method` (`mads`, the default; `cmaes`, `cmaes_mads`, `de`, `bo` or `random`), `evaluations` (the budget; default restarts x generations x population, 1,920, per seed), `seed`, `seeds` (independent searches, default 1, up to 16), `population` (per generation, default 16), `generations` (per restart, CMA-ES; with `restarts` and `population` it sets the default budget, default 40), `restarts` (default 3), `finalists` (default 4), `separation` (default 500 m); and the stages below: `workers`, `cluster_points`, `polish` (default 100), `sensitivity` (default 100), `pareto_added_time` (for example `pareto_added_time_s`, a list), `enumerate_fixes` (default true), `sequence_evaluations` (default 200), `by_sequence` (default: on with allowed fixes, up to 32 sequences) |
+| `search` | `method` (`mads`, the default; `cmaes`, `cmaes_mads`, `de`, `bo` or `random`), `evaluations` (the budget; default restarts x generations x population, 1,920, per seed), `seed`, `seeds` (independent searches, default 1, up to 16), `population` (per generation, default 16), `generations` (per restart, CMA-ES; with `restarts` and `population` it sets the default budget, default 40), `restarts` (default 3), `finalists` (default 4), `separation` (default 500 m); and the stages below: `workers`, `cluster_points`, `polish` (default 100), `sensitivity` (default 100), `pareto_added_time` (for example `pareto_added_time_s`, a list, none negative), `enumerate_fixes` (default true), `sequence_evaluations` (default 200), `by_sequence` (default: on with allowed fixes, up to 32 sequences) |
 | `weather` | `days`, each `name`, `weight` and `niceops` (a list of niceops options for that day, such as `--wind` and `--temperature`), and `robust`: `mean` (default) or `worst` |
 
 **Constraints.** A candidate is kept only if all of these hold:
@@ -2104,8 +2109,9 @@ procedure; files are found beside the problem file):
 - it stops within 100 m of the landing site.
 
 Most infeasible candidates are rejected before they are flown, from the design alone: the turn onto
-each fix, the steady vortex ring state on each leg and on the final approach (calm and tailwind), the
-path angle and descent rate limits, and the braking fitting the final approach. The search ranks the
+each fix, the room on each leg to change to its speed, the steady vortex ring state on each leg and on
+the final approach (calm and tailwind), the path angle and descent rate limits, and the braking fitting
+the final approach. The search ranks the
 infeasible ones by how far they miss, so it is drawn toward the feasible region.
 
 **The search** is a mesh adaptive direct search (MADS) by default: it polls around the best route so
@@ -2152,13 +2158,17 @@ settled the answer is. The first seed's search is the one-seed search, candidate
   Each relaxation is polished from the best route with `sensitivity` evaluations, and the report
   gives what it gains. A route already improved by the control polish (the same budget, nothing
   eased) is taken as the best first, so each gain is the relaxation's own.
-- **The Pareto front.** The feasible candidates that no other is both quieter and quicker than, by
-  time, and with `pareto_added_time` a polished route for each added-time limit given.
+- **The Pareto front.** The candidates feasible under the problem's own limits that no other is both
+  quieter and quicker than, by time, and with `pareto_added_time` a polished route for each added-time
+  limit given. That limit stands in for `max_added_time`, so one past it gives a route the problem
+  itself does not allow, marked in the front by its limit.
 - **Published.** Each finalist is rounded to what a procedure would publish (altitudes to 100 ft,
   speeds to 5 kt, the path angle to 0.5°, lengths to 0.1 nm, the arc radius to 0.05 nm, decelerations
   to 0.1 kt/s, free fixes to 0.001°), flown, checked and scored again. The best routes sit on a
   limit, so the nearest values often fail it; from there each value is stepped along that grid, one
-  step at a time and at most three from the nearest, toward feasibility and then lower noise. The
+  step at a time and at most three from the nearest, toward feasibility and then lower noise. A
+  published route keeps to the problem's ranges, its corridor and `monotone`: a value the grid would
+  take past the end of its range is published at that end (78 kt, for a range that stops there). The
   report says whether the nearest values held, and for a published route that still fails, its
   tightest limits.
 
@@ -2189,7 +2199,9 @@ before it is flown.
 - `pareto.csv`: the Pareto front, time against the objective.
 - `history.csv`: every candidate evaluated, in order: the seconds since the search began, the restart,
   the stage (`phase`: search, sequence, polish, sensitivity, pareto), the rank key, whether it was
-  feasible, its objective and energy mean, and the best of the search stage so far.
+  feasible (for a relaxation or a front limit, under that limit), its objective and energy mean, and
+  the best of the search stage so far. It is written as the search goes, so it shows a run's progress,
+  and a run that is stopped leaves the candidates it had evaluated.
 
 **Limits.**
 - The search finds good routes, not the best one. Rerun with other seeds, more restarts or more

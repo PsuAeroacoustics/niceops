@@ -20,6 +20,7 @@
 
 #include "geodetic.hpp"
 #include "util/constants.hpp"
+#include "util/logger.hpp"
 
 namespace niceops {
 
@@ -91,10 +92,19 @@ Procedure read_procedure(const std::string& path);
 // procedures flies them without a file).
 Procedure read_procedure(const nlohmann::json& doc, const std::string& path);
 
+// What fly() throws for a fix leg that does not make its to_speed: `margin` is 1 less the distance the
+// change needs (to within the 1 kt allowed) over the distance flown, negative, for a search to rank by.
+struct SpeedMissed : InputError
+{
+    SpeedMissed(const std::string& message, double by) : InputError(message), margin(by) {}
+    double margin;
+};
+
 // Flies the procedure, returning a state every `step` seconds.  Throws
 // input_error for a segment that cannot be flown (a hover not at rest, a turn
 // at no speed, a climb that never reaches its altitude, a fix inside the turn
-// circle or missed, a segment that takes the aircraft below the ground).
+// circle or missed, or passed off its altitude or speed, a segment that takes the
+// aircraft below the ground).
 std::vector<ProcedureState> fly(const Procedure& procedure);
 
 // Writes the WGS84 track niceops reads: time, lat, lon, alt, vE, vN, vUp,

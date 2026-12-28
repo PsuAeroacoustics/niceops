@@ -314,6 +314,19 @@ RouteRange route_lower_angle_range(const RouteProblem& problem, double approach_
 // straight) is placed instead, intercept_length ignored.
 void place_intercept(const RouteProblem& problem, RouteDesign& d, double intercept_length);
 
+// The design at the values a procedure would publish: altitudes to 100 ft, speeds to 5 kt, free fixes to
+// 0.001 deg (about 100 m; allowed fixes stay where they are), the path angles to 0.5 deg, lengths to
+// 0.1 nm (the arc's radius to 0.05 nm) and the deceleration to 0.1 kt/s, each the nearest plus `offsets`
+// steps (none where empty), so a search can step along the publishing grid.  It stays a route the problem
+// allows: a value off its range (decode_route's, limits.monotone's among them, at the published values
+// before it) takes the range's end, and a free fix outside the corridor its edge.
+RouteDesign publish_route(const RouteProblem& problem, RouteDesign design, const std::vector<int>& offsets = {});
+// How many values `offsets` steps, in its order: each free fix's altitude and speed (and latitude and
+// longitude, unless an allowed fix), the approach speed and angle, a two-angle final's lower angle, the
+// final length, the deceleration, the intercept's speed and altitude, the arc's radius where there is
+// one, and the intercept distance.
+std::size_t route_published_values(const RouteDesign& design);
+
 // The design as a procedure (the JSON niceops_procedure reads), and the index, from 1, of its final
 // approach fix's segment: the states of later segments are the final approach.
 struct RouteProcedure
@@ -331,12 +344,17 @@ struct RouteMargin
     double value = 0.0;
     double scale = 1.0;
 };
+// The scale of a leg's "speed change" margin (1 less the distance the change needs over the leg's): a leg
+// 3 % too short counts as much as any other limit missed whole, so the search leaves such routes before
+// it trades them against the other limits (docs/internals/route.md).
+inline constexpr double route_speed_change_scale = 0.03;
 bool feasible(const std::vector<RouteMargin>& margins);
 // Sum of the shortfalls, each over its scale: 0 when feasible.
 double violation(const std::vector<RouteMargin>& margins);
 
 // The margins found from the design alone: the turn onto each fix and the intercept of the final
-// course (approximations of fly()'s refusals, for screening; fly() decides), the steady vortex ring
+// course (approximations of fly()'s refusals, for screening; fly() decides), the room on each leg to a fix
+// to change to its speed (generous, to refuse none that fly() would accept), the steady vortex ring
 // state on each leg and on the final approach (in calm air and in the tailwind), the path angle and
 // descent rate limits, and the deceleration fitting the final approach.
 // `baseline_time` is the baseline's duration (NaN without one): with a time limit, a lower bound on the

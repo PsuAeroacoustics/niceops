@@ -2721,6 +2721,16 @@ add_test(NAME route_by_sequence COMMAND ${CMAKE_COMMAND}
   -DROUTE=$<TARGET_FILE:niceops_route> -DOUT=${CMAKE_CURRENT_BINARY_DIR}/route_by_sequence
   -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_route_by_sequence.cmake
   WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+# The noise-time front holds only routes within the study's own limits, not the relaxations'.
+add_test(NAME route_front COMMAND ${CMAKE_COMMAND}
+  -DROUTE=$<TARGET_FILE:niceops_route> -DOUT=${CMAKE_CURRENT_BINARY_DIR}/route_front
+  -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_route_front.cmake
+  WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+# history.csv grows as the search goes, and a killed run leaves whole rows.
+add_test(NAME route_history COMMAND ${CMAKE_COMMAND}
+  -DROUTE=$<TARGET_FILE:niceops_route> -DOUT=${CMAKE_CURRENT_BINARY_DIR}/route_history
+  -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_route_history.cmake
+  WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 # A refusal from a candidate's run (here: the spectral path without a humidity) reaches stderr, though
 # the search quiets the log while it runs.
 add_test(NAME route_reports_a_run_refusal COMMAND niceops_route tests/data/route_problem.json
@@ -2728,3 +2738,9 @@ add_test(NAME route_reports_a_run_refusal COMMAND niceops_route tests/data/route
   WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 set_tests_properties(route_reports_a_run_refusal PROPERTIES
   PASS_REGULAR_EXPRESSION "Stopping: Relative humidity is not set")
+# With no baseline, niceops is set up without flying a design: here the middle of the ranges is unflyable
+# (it misses a fix's speed) and routes elsewhere are not.
+add_test(NAME route_without_a_flyable_middle COMMAND ${CMAKE_COMMAND}
+  -DROUTE=$<TARGET_FILE:niceops_route> -DOUT=${CMAKE_CURRENT_BINARY_DIR}/route_unflyable_middle
+  -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_route_unflyable_middle.cmake
+  WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})

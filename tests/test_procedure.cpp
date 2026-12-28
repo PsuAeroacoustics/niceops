@@ -415,3 +415,178 @@ TEST_CASE("an RF leg flies its arc to its fix, and a fix leg can descend late", 
     for (const auto& f : {path, across, off, tight, no_turn, late, no_alt})
         std::filesystem::remove(f);
 }
+
+TEST_CASE("a leg to a fix that cannot make its speed by the fix is refused", "[procedure]")
+{
+    // 120 kt to 40 kt at the default 0.5 m/s^2 takes about 3.4 km.
+    const Geodetic start {40.95, -72.25, 0.0};
+    const LocalFrame frame(start);
+    const auto leg_of = [&](ProcedureSegment::Kind kind, double length, double to_speed_kt) {
+        auto p = start_at(120.0, 0.0, 1500.0);
+        p.start = start;
+        ProcedureSegment leg;
+        leg.kind = kind;
+        leg.bank = 35.0 * deg_to_rad;
+        leg.target_speed = to_speed_kt * knot;
+        leg.fix = frame.to_geodetic(Vec3(0.0, length, 0.0));
+        if (kind == ProcedureSegment::Kind::arc_to)
+        {
+            // A right quarter turn of that length.
+            const double radius = length / (0.5 * pi);
+            leg.center = frame.to_geodetic(Vec3(radius, 0.0, 0.0));
+            leg.fix = frame.to_geodetic(Vec3(radius, radius, 0.0));
+        }
+        p.segments = {leg};
+        return p;
+    };
+    for (const auto kind : {ProcedureSegment::Kind::direct_to, ProcedureSegment::Kind::track_to,
+                 ProcedureSegment::Kind::arc_to})
+    {
+        REQUIRE_THROWS_WITH(fly(leg_of(kind, 1900.0, 40.0)), Catch::Matchers::ContainsSubstring("not its to_speed of 40 kt")
+                        && Catch::Matchers::ContainsSubstring("higher rate"));
+        // Speeding up as well.
+        REQUIRE_THROWS_WITH(fly(leg_of(kind, 1900.0, 160.0)), Catch::Matchers::ContainsSubstring("not its to_speed of 160 kt"));
+        // By how far: 120 kt to within 1 kt of 40 takes 3,366 m, in 1,900.
+        try
+        {
+            fly(leg_of(kind, 1900.0, 40.0));
+        }
+        catch (const SpeedMissed& missed)
+        {
+            CHECK(missed.margin == Catch::Approx(1.0 - 3366.0 / 1900.0).margin(0.03));
+        }
+        // With room for it, flown.
+        const auto states = fly(leg_of(kind, 4000.0, 40.0));
+        CHECK(std::hypot(states.back().east, states.back().north) == Catch::Approx(40.0 * knot).epsilon(1e-9));
+    }
+    // Within 1 kt of its speed at the fix is close enough: 120 to 100 kt takes 1.17 km.
+    CHECK_NOTHROW(fly(leg_of(ProcedureSegment::Kind::direct_to, 1150.0, 100.0)));
+    REQUIRE_THROWS_WITH(fly(leg_of(ProcedureSegment::Kind::direct_to, 1050.0, 100.0)),
+            Catch::Matchers::ContainsSubstring("not its to_speed"));
+}
+
+TEST_CASE("an RF leg flies past three quarters of a circle, either way", "[procedure]")
+{
+    // North from (0, 0) about a center 1000 m to one side.
+    const double radius = 1000.0;
+    for (const double sense : {1.0, -1.0})
+        for (const double sweep_deg : {60.0, 185.0, 265.0, 275.0, 300.0, 350.0})
+        {
+            CAPTURE(sense, sweep_deg);
+            auto p = start_at(80.0, 0.0, 1500.0);
+            const LocalFrame frame(p.start);
+            ProcedureSegment arc;
+            arc.kind = ProcedureSegment::Kind::arc_to;
+            arc.bank = 25.0 * deg_to_rad;
+            arc.right = sense > 0.0;
+            const double sweep = sweep_deg * deg_to_rad;
+            arc.center = frame.to_geodetic(Vec3(sense * radius, 0.0, 0.0));
+            arc.fix = frame.to_geodetic(Vec3(sense * radius * (1.0 - std::cos(sweep)), radius * std::sin(sweep), 0.0));
+            p.segments = {arc};
+            const auto states = fly(p);
+            const Vec3 end = frame.to_local(states.back().position), fix = frame.to_local(arc.fix);
+            CHECK(std::hypot(end.x - fix.x, end.y - fix.y) < 15.0);
+            CHECK(states.back().t == Catch::Approx(radius * sweep / (80.0 * knot)).margin(1.0));
+        }
+    // From a start 20 m off the arc and 8 degrees off its tangent, as well.
+    auto p = start_at(80.0, 0.0, 1500.0);
+    const LocalFrame frame(p.start);
+    ProcedureSegment arc;
+    arc.kind = ProcedureSegment::Kind::arc_to;
+    arc.bank = 25.0 * deg_to_rad;
+    arc.center = frame.to_geodetic(Vec3(1020.0, 0.0, 0.0));
+    const double sweep = 300.0 * deg_to_rad;
+    arc.fix = frame.to_geodetic(Vec3(1020.0 - radius * std::cos(sweep), radius * std::sin(sweep), 0.0));
+    p.course = -8.0 * deg_to_rad;
+    p.segments = {arc};
+    CHECK(fly(p).back().t == Catch::Approx(radius * sweep / (80.0 * knot)).margin(3.0));
+}
+
+TEST_CASE("an RF leg to the fix it starts at is refused, not flown as a full circle", "[procedure]")
+{
+    // The leg before overflies its fix by less than a step, which leaves the arc's fix just behind.
+    for (const double lead : {300.0, 500.3, 1234.0})
+        for (const double ahead : {0.0, -3.0, -20.0})
+        {
+            CAPTURE(lead, ahead);
+            auto p = start_at(80.0, 0.0, 1500.0);
+            const LocalFrame frame(p.start);
+            ProcedureSegment to;
+            to.kind = ProcedureSegment::Kind::direct_to;
+            to.bank = 25.0 * deg_to_rad;
+            to.fix = frame.to_geodetic(Vec3(0.0, lead, 0.0));
+            ProcedureSegment arc = to;
+            arc.kind = ProcedureSegment::Kind::arc_to;
+            const double angle = ahead / 1000.0;
+            arc.center = frame.to_geodetic(Vec3(1000.0, lead, 0.0));
+            arc.fix = frame.to_geodetic(Vec3(1000.0 - 1000.0 * std::cos(angle), lead + 1000.0 * std::sin(angle), 0.0));
+            p.segments = {to, arc};
+            REQUIRE_THROWS_WITH(fly(p), Catch::Matchers::ContainsSubstring("segment 2 (arc_to) has no arc"));
+        }
+    // As the first segment, starting on its fix.
+    auto p = start_at(80.0, 0.0, 1500.0);
+    const LocalFrame frame(p.start);
+    ProcedureSegment arc;
+    arc.kind = ProcedureSegment::Kind::arc_to;
+    arc.bank = 25.0 * deg_to_rad;
+    arc.fix = p.start;
+    arc.center = frame.to_geodetic(Vec3(1000.0, 0.0, 0.0));
+    p.segments = {arc};
+    REQUIRE_THROWS_WITH(fly(p), Catch::Matchers::ContainsSubstring("has no arc"));
+    // A short arc ahead is flown, and so are 350 degrees of a small radius (17 m short of its circle).
+    arc.fix = frame.to_geodetic(Vec3(0.2, 20.0, 0.0));
+    p.segments = {arc};
+    CHECK(fly(p).back().t < 1.0);
+    p.speed = 30.0 * knot;
+    const double sweep = 350.0 * deg_to_rad;
+    arc.center = frame.to_geodetic(Vec3(100.0, 0.0, 0.0));
+    arc.fix = frame.to_geodetic(Vec3(100.0 - 100.0 * std::cos(sweep), 100.0 * std::sin(sweep), 0.0));
+    p.segments = {arc};
+    CHECK(fly(p).back().t == Catch::Approx(100.0 * sweep / (30.0 * knot)).margin(1.0));
+}
+
+TEST_CASE("a track read back refuses a row that is not numbers", "[procedure]")
+{
+    // The bad rows used to be left out, and the rest checked as if the track were whole.
+    const std::string header = "time,lat,lon,alt_ft,vE,vN,vUp,heading\n";
+    const auto row = [](int t, const char* alt) {
+        return std::to_string(t) + ",40,-75," + alt + ",0,100,0,0\n";
+    };
+    const auto one = write_text("niceops_track_bad_row.csv",
+            header + row(0, "1000") + row(1, "1000") + row(2, "10o0") + row(3, "1000") + row(4, "1000"));
+    REQUIRE_THROWS_WITH(read_procedure_track(one), Catch::Matchers::ContainsSubstring("niceops_track_bad_row.csv: line 4 is not a row of numbers. "));
+    const auto three = write_text("niceops_track_bad_rows.csv",
+            header + row(0, "1000") + row(1, "") + row(2, "x") + row(3, "1000") + row(4, "1000") + row(5, "x"));
+    REQUIRE_THROWS_WITH(read_procedure_track(three), Catch::Matchers::ContainsSubstring("line 3 is not a row of numbers (and 2 more are not)"));
+    // A broken first row is not a units line, whichever of its columns is broken.
+    const auto first = write_text("niceops_track_bad_first.csv",
+            header + "s,deg,deg,ft,ft/s,ft/s,ft/s,deg\n" + row(0, "10o0") + row(1, "1000") + row(2, "1000") + row(3, "1000"));
+    REQUIRE_THROWS_WITH(read_procedure_track(first), Catch::Matchers::ContainsSubstring("line 3 is not a row of numbers"));
+    const auto first_time = write_text("niceops_track_bad_first_time.csv",
+            header + "O,40,-75,1000,0,100,0,0\n" + row(1, "1000") + row(2, "1000") + row(3, "1000"));
+    REQUIRE_THROWS_WITH(read_procedure_track(first_time), Catch::Matchers::ContainsSubstring("line 2 is not a row of numbers"));
+    // An unquoted thousands separator shifts the columns after it.
+    const auto comma = write_text("niceops_track_comma.csv", header + row(0, "1000") + row(1, "1,000") + row(2, "1000"));
+    REQUIRE_THROWS_WITH(read_procedure_track(comma), Catch::Matchers::ContainsSubstring("state 2: 9 values under a header of 8 columns"));
+    // Text above the first row of data is a header.
+    const auto units = write_text("niceops_track_units.csv",
+            header + "s,deg,deg,ft,ft/s,ft/s,ft/s,deg\n" + row(0, "1000") + row(1, "1000") + row(2, "1000"));
+    CHECK(read_procedure_track(units).size() == 3);
+    // An unread last column may be empty, and a line of white space is blank; a comma inside a number still shows.
+    const std::string noted = "time,lat,lon,alt_ft,vE,vN,vUp,heading,note\n";
+    const auto with_note = [&](int t, const char* alt) {
+        auto r = row(t, alt);
+        r.back() = ',';
+        return r + "\n";
+    };
+    const auto empty = write_text("niceops_track_empty_last.csv",
+            noted + with_note(0, "1000") + "  \t\n" + with_note(1, "1000") + with_note(2, "1000") + "  \n");
+    CHECK(read_procedure_track(empty).size() == 3);
+    const auto empty_comma = write_text("niceops_track_empty_comma.csv",
+            noted + with_note(0, "1000") + with_note(1, "1,000") + with_note(2, "1000"));
+    REQUIRE_THROWS_WITH(read_procedure_track(empty_comma), Catch::Matchers::ContainsSubstring("state 2: 9 values, not the first state's 8"));
+    const auto narrow = write_text("niceops_track_narrow.csv", header + "0,40,-75,1000,0,100\n1,40,-75,1000,0,100\n2,40,-75,1000,0,100\n");
+    REQUIRE_THROWS_WITH(read_procedure_track(narrow), Catch::Matchers::ContainsSubstring("state 1: 6 values, too few for the columns read"));
+    for (const auto& f : {one, three, units, first, first_time, comma, empty, empty_comma, narrow})
+        std::filesystem::remove(f);
+}

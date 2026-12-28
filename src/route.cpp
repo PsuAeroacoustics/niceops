@@ -496,7 +496,12 @@ RouteProblem niceops::read_route_problem(const std::string& path)
             if (!s["pareto_added_time_s"].is_array() || s["pareto_added_time_s"].empty())
                 input_error(wsr, ": pareto_added_time_s must be a list of added times in seconds.");
             for (const auto& v : s["pareto_added_time_s"])
+            {
                 p.search.pareto_added_time.push_back(number(v, wsr, "pareto_added_time_s"));
+                if (p.search.pareto_added_time.back() < 0.0)
+                    input_error(wsr, ": pareto_added_time_s holds ", p.search.pareto_added_time.back(),
+                            " s; an added time must not be negative.");
+            }
         }
         if (s.contains("method"))
         {
@@ -1016,11 +1021,12 @@ RouteDesign niceops::decode_route(const RouteProblem& p, const std::vector<doubl
         f.speed = fix_speed(i);
         if (!p.allowed.empty())
         {
+            const double east = f.east, north = f.north; // the free fix's own place, which every distance is from
             double best = std::numeric_limits<double>::infinity();
             for (const auto& [name, g] : p.allowed)
             {
                 const Vec3 q = frame.to_local(g);
-                const double dist = std::hypot(q.x - f.east, q.y - f.north);
+                const double dist = std::hypot(q.x - east, q.y - north);
                 if (dist < best)
                 {
                     best = dist;
@@ -1035,6 +1041,113 @@ RouteDesign niceops::decode_route(const RouteProblem& p, const std::vector<doubl
         d.fixes.push_back(f);
     }
     return intercept_at_last_fix(p, std::move(d));
+}
+
+std::size_t niceops::route_published_values(const RouteDesign& d)
+{
+    std::size_t n = 0;
+    for (const auto& f : d.fixes)
+        n += f.name.empty() ? 4 : 2;
+    return n + 6 + (d.arc_radius > 0.0 ? 1 : 0) + 1 + (d.braking_angle != d.approach_angle ? 1 : 0);
+}
+
+RouteDesign niceops::publish_route(const RouteProblem& p, RouteDesign d, const std::vector<int>& offsets)
+{
+    // v, or the end of its range it is past (a rounding of the units is not past it).
+    const auto held = [](double v, const RouteRange& r) {
+        const double slack = 1e-9 * std::max(std::fabs(r.low), std::fabs(r.high));
+        return v < r.low - slack ? r.low : v > r.high + slack ? r.high : v;
+    };
+    // The grid value k steps from the one nearest v, held to the range.  v is held first: a range that
+    // follows the values before it (monotone's) may have moved off it, and the steps are from where it
+    // is published.
+    const auto on_grid = [&](double v, double unit, double step, const RouteRange& r, int k) {
+        return held((std::round(held(v, r) / unit / step) + k) * step * unit, r);
+    };
+    std::size_t at = 0;
+    const auto steps = [&] { return at < offsets.size() ? offsets[at++] : 0; }; // the next offset
+    // The offsets come in the order the values are flown, but the fixes' ranges depend on the final's
+    // values: the fixes' offsets are taken now and used after it.
+    struct FixSteps
+    {
+        int altitude, speed, latitude, longitude;
+    };
+    std::vector<FixSteps> fix_steps;
+    for (const auto& f : d.fixes)
+    {
+        FixSteps k {};
+        k.altitude = steps();
+        k.speed = steps();
+        if (f.name.empty())
+        {
+            k.latitude = steps();
+            k.longitude = steps();
+        }
+        fix_steps.push_back(k);
+    }
+    d.approach_speed = on_grid(d.approach_speed, 1.0, 5.0 * knot, p.approach_speed, steps());
+    const bool two_angles = d.braking_angle != d.approach_angle;
+    d.approach_angle = on_grid(d.approach_angle, deg_to_rad, 0.5, p.approach_angle, steps());
+    // The lower angle's range is up to the approach angle, so a one-angle final whose approach angle
+    // steps above it brakes at its top.
+    const RouteRange lower = p.two_angle_final ? route_lower_angle_range(p, d.approach_angle)
+                                               : RouteRange {d.approach_angle, d.approach_angle};
+    d.braking_angle = two_angles ? on_grid(d.braking_angle, deg_to_rad, 0.5, lower, steps()) : held(d.approach_angle, lower);
+    d.final_length = on_grid(d.final_length, 1852.0, 0.1, p.final_length, steps());
+    d.deceleration = on_grid(d.deceleration, knot, 0.1, p.deceleration, steps());
+    // The final approach fix and the intercept fix follow from the final course, as decode_route places them.
+    const double ue = std::sin(p.final_course), un = std::cos(p.final_course);
+    d.final_fix.east = d.landing_east - ue * d.final_length;
+    d.final_fix.north = d.landing_north - un * d.final_length;
+    d.final_fix.altitude = route_final_fix_altitude(p, d.approach_speed, d.approach_angle, d.braking_angle,
+            d.deceleration, d.final_length);
+    d.final_fix.speed = d.approach_speed;
+    // The fixes' altitudes and speeds in their ranges, monotone's walked down the flown fixes as
+    // monotone_ranges walks them.
+    const double altitude_floor = std::max(p.altitude.low, d.final_fix.altitude);
+    RouteRange altitude = p.altitude, speed = p.speed;
+    const auto cap = [&](double z, double v) {
+        if (!p.monotone)
+            return;
+        const double speed_floor = std::max(p.speed.low, d.approach_speed);
+        altitude = {altitude_floor, std::max(altitude_floor, std::min(p.altitude.high, z))};
+        speed = {speed_floor, std::max(speed_floor, std::min(p.speed.high, v))};
+    };
+    cap(p.start_altitude, p.start_speed);
+    for (std::size_t i = 0; i < d.fixes.size(); i++)
+    {
+        auto& f = d.fixes[i];
+        f.altitude = on_grid(f.altitude, 1.0, 100.0 * ft2m, altitude, fix_steps[i].altitude);
+        f.speed = on_grid(f.speed, 1.0, 5.0 * knot, speed, fix_steps[i].speed);
+        cap(f.altitude, f.speed);
+    }
+    d.intercept.speed = on_grid(d.intercept.speed, 1.0, 5.0 * knot, speed, steps());
+    d.intercept.altitude = on_grid(d.intercept.altitude, 1.0, 100.0 * ft2m,
+            {altitude_floor, std::max(altitude_floor, altitude.high)}, steps());
+    if (d.arc_radius > 0.0) // an allowed intercept's arc is placed anew by place_intercept
+        d.arc_radius = on_grid(d.arc_radius, 1852.0, 0.05,
+                d.intercept_allowed ? RouteRange {d.arc_radius, d.arc_radius} : p.final_radius, steps());
+    place_intercept(p, d, on_grid(d.intercept_length, 1852.0, 0.1, p.intercept_length, steps()));
+    // The free fixes on the grid, within the corridor of the published line (decode_route's).
+    const LocalFrame frame(p.start);
+    const RouteDesign::Fix& joined = d.arc_radius > 0.0 ? d.lead_in : d.intercept;
+    const double length = std::hypot(joined.east, joined.north);
+    const double ae = length > 0.0 ? joined.east / length : 0.0, an = length > 0.0 ? joined.north / length : 1.0;
+    for (std::size_t i = 0; i < d.fixes.size(); i++)
+    {
+        auto& f = d.fixes[i];
+        if (!f.name.empty())
+            continue;
+        Geodetic g = frame.to_geodetic(Vec3(f.east, f.north, 0.0));
+        g.latitude = (std::round(g.latitude / 1e-3) + fix_steps[i].latitude) * 1e-3;
+        g.longitude = (std::round(g.longitude / 1e-3) + fix_steps[i].longitude) * 1e-3;
+        const Vec3 q = frame.to_local(g);
+        const double cross = q.x * an - q.y * ae; // right of the line, positive
+        const double in = std::clamp(cross, -p.corridor, p.corridor);
+        f.east = q.x + an * (in - cross);
+        f.north = q.y - ae * (in - cross);
+    }
+    return d;
 }
 
 RouteProcedure niceops::route_procedure(const RouteProblem& p, const RouteDesign& d)
@@ -1184,6 +1297,33 @@ double niceops::route_time_bound(const RouteProblem& p, const RouteDesign& d)
     return t + p.hover_time;
 }
 
+namespace {
+
+// The least distance a fix leg needs to come within fly()'s 1 kt of the speed asked for at its fix, at the
+// acceleration a procedure flies where it names none (route_procedure's fix legs name none).  A leg after
+// another may start 1 kt nearer, where the one before missed its own by as much.
+double speed_change_distance(double from, double to, bool after_a_leg)
+{
+    const double change = to > from ? 1.0 : -1.0;
+    if (after_a_leg)
+        from += change * knot;
+    to -= change * knot;
+    return std::max(change * (to * to - from * from), 0.0) / (2.0 * Procedure {}.acceleration);
+}
+
+// The longest path fly() takes over a leg `length` long and `climb` high, begun `turn` off its course: the
+// turn at the bank limit, back to the leg at 45 degrees (fly()'s intercept), 6 s to roll and settle, and
+// 50 m for where and on what course the leg before ended; and a whole circle where the leg `circles` its
+// fix, begun too fast to turn inside it.  Generous, so that no route fly() accepts is refused for it.
+double longest_leg(double length, double climb, double speed, double radius, double turn, bool circles)
+{
+    const double t = std::fabs(turn), across = 1.0 - std::cos(t);
+    return std::hypot(length, climb) + radius * (t - std::sin(t) + (std::sqrt(2.0) - 1.0) * across) + 6.0 * speed * across
+            + 50.0 + (circles ? 2.0 * pi * radius : 0.0);
+}
+
+} // namespace
+
 std::vector<RouteMargin> niceops::prescreen(const RouteProblem& p, const RouteDesign& d, const RotorcraftPerformance& v,
         double baseline_time)
 {
@@ -1210,6 +1350,8 @@ std::vector<RouteMargin> niceops::prescreen(const RouteProblem& p, const RouteDe
         pts.push_back({d.final_fix.east, d.final_fix.north, d.final_fix.altitude, d.approach_speed, "track_to"});
     }
     double course = p.start_course;
+    // How far off the last leg's course it may have ended, still turning onto it.
+    double off_course = 0.0;
     for (std::size_t i = 1; i < pts.size(); i++)
     {
         const auto& a = pts[i - 1];
@@ -1224,7 +1366,8 @@ std::vector<RouteMargin> niceops::prescreen(const RouteProblem& p, const RouteDe
         const double turn = wrap_angle(leg_course - course);
         const double radius = b.speed * b.speed / (standard_gravity * std::tan(p.bank));
         const std::string name = "leg " + std::to_string(i);
-        if (std::string(b.kind) == "direct_to")
+        const bool direct = std::string(b.kind) == "direct_to";
+        if (direct)
         {
             // The fix must lie outside the turn circle on its side, with room to roll in.
             const double side = turn >= 0.0 ? 1.0 : -1.0;
@@ -1248,6 +1391,21 @@ std::vector<RouteMargin> niceops::prescreen(const RouteProblem& p, const RouteDe
             out.push_back({lead ? "intercept of the curved final's lead-in" : "intercept of the final course",
                     leg / (radius * (1.0 + onto / (0.5 * pi)) + radius) - 1.0, 1.0});
         }
+        // The speed flown to the fix has to be made on the way there.
+        const double fastest = std::max(a.speed, b.speed);
+        const double widest = fastest * fastest / (standard_gravity * std::tan(p.bank));
+        // The turn onto it is within off_course of the one from the last leg's course; the fix is nearest the
+        // turn circle's center for the turn nearest a right angle.
+        const double least = std::max(std::fabs(turn) - off_course, 0.0), most = std::min(std::fabs(turn) + off_course, pi);
+        const double abeam = std::sin(std::clamp(0.5 * pi, least, most));
+        const double center = std::sqrt(std::max(widest * widest + leg * leg - 2.0 * widest * leg * abeam, 0.0));
+        const bool inside = center < 1.3 * widest; // as the turn onto a fix, above
+        const double room = longest_leg(leg, b.z - a.z, fastest, widest, arc ? 0.0 : most, direct && inside);
+        // Seen from the fix, the turn circle, and so where the leg came from and the line it arrives on, is
+        // this wide.  An arc ends on its tangent.
+        off_course = arc ? 0.0 : inside ? pi : std::min(most, 2.0 * std::asin(widest / center));
+        out.push_back({name + " speed change", 1.0 - speed_change_distance(a.speed, b.speed, i > 1) / room,
+                route_speed_change_scale});
         const double gamma = std::atan2(b.z - a.z, std::max(leg, 1.0));
         if (std::fabs(gamma) > 0.5)
             out.push_back({name + " path angle (fly() holds 28 deg)", 1.0 - std::fabs(gamma) / 0.5, 1.0});
@@ -1446,21 +1604,36 @@ std::vector<RoutePoint> niceops::read_route_points(const std::string& path)
         const auto need = static_cast<std::size_t>(std::max({ci_lat, ci_lon, ci_w, ci_name})) + 1;
         if (cells.size() < need)
             input_error("The route's points ", path, ", row ", row, ": too few columns.");
+        // Cells past the header are a comma inside a number ("1,200") or a shifted row; empty ones hold nothing.
+        for (std::size_t i = header.size(); i < cells.size(); i++)
+            if (!cells[i].empty())
+                input_error("The route's points ", path, ", row ", row, ": more cells than the header's ", header.size(),
+                        " columns (a comma inside a number?).");
+        // The whole cell, or "72.25W" would read as +72.25 and "1 200" as 1.
+        const auto value = [&](long column) {
+            const auto& cell = cells[static_cast<std::size_t>(column)];
+            std::size_t used = 0;
+            double v = std::numeric_limits<double>::quiet_NaN();
+            try
+            {
+                v = std::stod(cell, &used);
+            }
+            catch (const std::exception&)
+            {
+                used = 0;
+            }
+            if (used == 0 || used != cell.size() || !std::isfinite(v))
+                input_error("The route's points ", path, ", row ", row, ", column ", header[static_cast<std::size_t>(column)],
+                        ": \"", cell, "\" is not a number.");
+            return v;
+        };
         RoutePoint pt;
-        try
-        {
-            pt.latitude = std::stod(cells[static_cast<std::size_t>(ci_lat)]);
-            pt.longitude = std::stod(cells[static_cast<std::size_t>(ci_lon)]);
-            if (ci_w >= 0)
-                pt.weight = std::stod(cells[static_cast<std::size_t>(ci_w)]);
-        }
-        catch (const std::exception&)
-        {
-            input_error("The route's points ", path, ", row ", row, ": not a number.");
-        }
+        pt.latitude = value(ci_lat);
+        pt.longitude = value(ci_lon);
+        if (ci_w >= 0)
+            pt.weight = value(ci_w);
         pt.name = ci_name >= 0 ? cells[static_cast<std::size_t>(ci_name)] : std::to_string(row - 1);
-        if (!std::isfinite(pt.latitude) || !std::isfinite(pt.longitude) || std::fabs(pt.latitude) > 90.0
-                || std::fabs(pt.longitude) > 180.0 || !std::isfinite(pt.weight) || pt.weight < 0.0)
+        if (std::fabs(pt.latitude) > 90.0 || std::fabs(pt.longitude) > 180.0 || pt.weight < 0.0)
             input_error("The route's points ", path, ", row ", row, ": not a WGS84 position with a weight >= 0.");
         points.push_back(pt);
     }

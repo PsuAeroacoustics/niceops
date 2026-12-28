@@ -4,6 +4,38 @@ How NICEOPS got to its current form, and why old results differ from new ones. F
 tool does now, see the [README](../README.md) and the [manual](MANUAL.md); for how accurate it
 is, see [FIDELITY](FIDELITY.md).
 
+## Routes that miss a fix's speed are ranked by how far (December 2026)
+
+`niceops_route` gave every candidate that missed a `to_speed` one flat rank. It now refuses about half of them
+from the design, before flying, and ranks all of them by how far they miss, so a search may visit other
+candidates than before; the scores of the routes it finds are unchanged
+([internals](internals/route.md#things-to-preserve)). A negative added time in `pareto_added_time` was
+accepted, and is refused. A row of the points file with more cells than its header ("1,200" for 1200) was
+read without the extra ones, and is refused.
+
+## Published routes keep to the ranges; the front keeps to the limits (December 2026)
+
+`niceops_route` rounded each finalist to publishable values, and stepped them along that grid, without
+regard to the problem's ranges, corridor or `monotone`, and called the result feasible: a route on the 9°
+end of its approach angle was published at 9.5° or 10°. A published route now keeps to them, and is
+0.2 to 0.5 dB louder for it on the test problem. The Pareto front, and the routes its polishes started from, took in
+candidates the sensitivity stage had found under relaxed limits; they are now only the study's own. With
+allowed fixes searched all at once (`by_sequence` false), a free fix could take an allowed fix that was
+not its nearest, depending on the order they were given in. The points file's numbers were read up to
+the first character that was not part of one ("72.25W" as +72.25); such a cell is now refused.
+
+## A leg to a fix must make its speed (December 2026)
+
+A `direct_to`, `track_to` or `arc_to` leg whose `to_speed` could not be reached by its fix ended at
+whatever speed it had, with no message; `niceops_procedure` now refuses it beyond 1 kt, as it did a
+missed `alt`. `niceops_route` ranks such a candidate as unflyable. No procedure in the repository is
+affected, but some routes found earlier are: they named a speed the aircraft did not fly
+([internals](internals/route.md#things-to-preserve)). Their levels were those of the speeds flown. An
+`arc_to` past 270° never ended, and now flies; one to the fix it starts at is refused by name. `--track`
+dropped rows that were not numbers and checked the rest, and now refuses them, as it does rows wider than
+the header or not as wide as each other. `niceops_route` without a baseline no longer needs the middle of its ranges to be
+flyable.
+
 ## Two-angle finals start partway down (December 2026)
 
 `niceops_route` starts a two-angle final's lower angle at 0.7 of its range rather than at the approach
