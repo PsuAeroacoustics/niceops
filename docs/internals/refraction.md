@@ -107,15 +107,26 @@ is in [THEORY §8.1](../THEORY.md); the calibration against the PE is in
   xi = -1 on. Those nodes enter only the blend, at a weight of 0.4 or less. The trusted test
   (`modal_sum`) bounds the terms' sizes, not their phases, so it passes them. A fix would move
   results; none has been made.
-- **A cramped band takes the residue series at the source's own height** (`cramped_level`, in
-  `apply` and `apply_resolved` alike). When a band's boundary is nearer the source than two
+- **A cramped band over one gradient takes the residue series at the source's own height**
+  (`cramped_level`, in `apply` and `apply_resolved`). When a band's boundary is nearer the source than two
   diffraction lengths, the source is a few l up at most, under the 5 l the collapse was checked
   to, and the table has no lit zone to hand over from. A 30–50 ft source under a weak upwind
   gradient is cramped at every band to 500 Hz. V alone put the whole path under the PE; keeping
   the ray model to the boundary, and blending to V past it, was several dB off both ways on a
-  plain linear gradient, where the series is the exact field. That rule remains only where the
-  series is NaN, close to the source, without the creeping-wave loss in its blend: it is valid
-  only deep in the shadow.
+  plain linear gradient, where the series is the exact field. That rule remains where the
+  series is NaN, close to the source, and where the path sees more than one gradient, without the
+  creeping-wave loss in its blend: it is valid only deep in the shadow.
+- **`apply` takes the series only as far as r_s and r_l agree** (`one_gradient`: whole within a
+  tenth, none from a fifth apart, linear between). It was first given to every cramped band. Under
+  a log law the series is exact for a gradient the air does not have: the PE gains little by it
+  (0.3–0.7 dB rms at 50–160 Hz, nothing above), low sources upwind scored worse against flights
+  with it (R44 approaches +0.07 dB rms, day 284's `--wind` +0.01), and it cost the demo run in
+  `example_windy.csv` a third of its instructions at 492 ft. On the linear model's paths, where it
+  is right, flights hardly tell. The numbers are in
+  [FIDELITY](../FIDELITY.md#shadow-transition-calibration). `apply_resolved` keeps it for every
+  cramped band: its boundaries come from the profile each band resolves, and there the series is
+  the best of the three choices against the PE. `a cramped band takes the series only as
+  far as its path sees one gradient` holds the taper.
 - **The series is a field re free field at the slant range**, and what `apply` hands back is
   taken off the ray's own spreading: the ray's gain over the slant range comes off it
   (`field - 20 lg(slant / tube range)`, as the scattered level in `finish_level`). With the sign
@@ -437,8 +448,8 @@ something; the goldens and every other CTest check that the default did not move
 equations are in [THEORY §8.3](../THEORY.md); the scores against the PE and flight data, and why
 it stays opt-in, are in [FIDELITY](../FIDELITY.md#resolved-shadow-against-the-pe).
 
-Three causes of the deep shadow were found. The option answers the first and third; both models
-answer the second, with the cramped bands' series:
+Three causes of the deep shadow were found. The option answers all three; the default answers
+the second only where the path sees one gradient, with the same series:
 
 - **A layer the wave does not resolve sets the boundary.** Ray theory fixes a ground-grazing
   boundary by c(z_s)/c(0) alone. On run 229355 the log law extrapolated below the LIDAR's 46 ft
@@ -483,8 +494,9 @@ What to preserve:
   an AS350 approach at Amedee (28 bands, one plate; 58 s before the mode sums were trimmed,
   [performance.md](performance.md#the-residue-series-tables)), and that run never reads it:
   none of its bands is ever cramped. The default transition reads it too, where a band is
-  cramped: that costs the demo run in `example_windy.csv` about 41 billion instructions (3.6 s
-  of CPU) whatever the grid, 83 to 125 billion at 492 ft. The cramped values do not feed the
+  cramped over one gradient: runs under `--refraction linear`, not the demo run in
+  `example_windy.csv` (87.6 billion instructions at 492 ft; 119.7 with the series under every
+  gradient). The cramped values do not feed the
   bound (V's largest power ratio does), which is what lets them wait. A pair pays one table
   lookup per band.
 - **The bound stays exact**: the series and V are held to the transition's largest power ratio,

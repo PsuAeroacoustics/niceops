@@ -316,9 +316,9 @@ behind its design and constants:
   on a log law and 10 dB on day 284.
 - **Cramped bands.** For a 30–50 ft source under a weak upwind gradient, every band to 500 Hz
   has its boundary within two diffraction lengths of the source. The table alone put the whole
-  path 2–5 dB under the PE. Those bands take the residue series at the source's own height;
-  before, they kept the ray model up to the boundary and blended to the table past it. rms
-  against the PE, old rule → series, over grass (variable porosity 200), sources at 5–30 m,
+  path 2–5 dB under the PE. The choice is between the ray model up to the boundary, blended to the
+  table past it, and the residue series at the source's own height. rms against the PE, the ray
+  model → the series, over grass (variable porosity 200), sources at 5–30 m,
   flush and 1.2 m microphones, 300–1,200 m out, where the PE is within 20 dB of straight rays:
 
   | upwind | 63–125 Hz | 250–500 Hz | 1–2 kHz |
@@ -328,10 +328,21 @@ behind its design and constants:
   | log law, 10 kt | 5.5 → 5.2 | 4.5 → 4.4 | 5.2 → 5.2 |
   | six day-284 profiles, sources 20 and 60 ft | 6.0 → 5.6 | 3.5 → 3.5 | 4.3 → 4.3 |
 
-  A single case can lose: 5 m up in the 4 kt log law, 250 Hz went from 5.1 to 5.6 dB. So can a
-  place: for the demo approach's last states (53–103 ft up) in `example_windy.csv`, with and
-  without its calm floor, to three microphones 1,000–4,000 ft off, 63–500 Hz went from 3.7 to
-  3.8 dB. Day 284's 18 stored cases (sources 50–250 m) do not move.
+  Flights say otherwise where the profile is a log law. SEL rms, plate microphones, everything else
+  the same, change with the 95% interval over runs:
+
+  | | mic-runs | ray model | series | change |
+  | --- | --- | --- | --- | --- |
+  | R44 approaches, measured profiles | 585 | 1.50 dB | 1.57 | +0.07 [+0.04, +0.11] |
+  | the same, 0–5° | 45 | 3.35 | 3.72 | +0.37 |
+  | day 284, `--wind` | 729 | 1.64 | 1.65 | +0.01 [0.00, +0.03] |
+  | the same, 5–10° | 71 | 2.69 | 2.78 | +0.09 |
+  | day 284, measured profiles, nose on the heading | 729 | 1.56 | 1.56 | 0.00 |
+  | R44 approaches, `--refraction linear` | 585 | 1.39 | 1.39 | 0.00 |
+  | day 284, `--refraction linear` | 729 | 2.01 | 2.00 | −0.005 [−0.009, −0.001] |
+
+  So the series is taken only as far as a path sees one gradient: the PE table's first row, and
+  every path of `--refraction linear`. The log laws and day 284 keep the ray model.
 - **The day-286 PE matrix**, all five source heights (100–1,640 ft), flush and 1.2 m, past
   1,000 ft, `stratified` against the PE, dB rms:
 

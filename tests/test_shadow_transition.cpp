@@ -263,6 +263,49 @@ TEST_CASE("a band whose boundary is near the source takes the series at the sour
     }
 }
 
+TEST_CASE("a cramped band takes the series only as far as its path sees one gradient", "[shadow]")
+{
+    // The same source with the fit's boundary moved out from the layered one,
+    // as a log law's stands: the series is whole to a tenth apart, gone from a
+    // fifth, and the share between is the two losses'.  The field itself does not
+    // depend on the ray's own spreading, which its level is formed over.
+    constexpr double c0 = 343.0, z_s = 5.0, z_r = 1.2, a = 0.05, f = 125.0;
+    const ShadowTransition transition({f}, {soft}, z_r, c0, 0, 1);
+    const ShadowAttenuation attenuation({f}, {soft}, 0, 1);
+    const LinearProfile profile {c0, -a};
+    RefractedRay ray;
+    ray.curved = true;
+    ray.profile = profile;
+    ray.source_z = z_s;
+    ray.receiver_z = z_r;
+    ray.horizontal = 0.9 * shadow_boundary(profile, z_s, z_r);
+    ray.direct = direct_eigenray(profile, z_s, z_r, ray.horizontal);
+    ray.path.range = ray.direct.spreading_range;
+    struct Result
+    {
+        double weight = 1.0, loss = 0.0;
+    };
+    auto apart = [&](double ratio, double spreading = 1.0) {
+        RefractedRay moved = ray;
+        moved.direct.linear_boundary = ratio * ray.direct.boundary;
+        moved.path.range *= spreading;
+        Result out;
+        REQUIRE(transition.apply(moved, attenuation, 20.0, 0, 1, &out.weight, &out.loss));
+        return out;
+    };
+    const Result one = apart(1.0), near = apart(1.0999), half = apart(1.15), far = apart(1.2001), law = apart(2.5);
+    CHECK(one.weight == 0.0);
+    CHECK(near.weight == 0.0);
+    CHECK(half.weight == Catch::Approx(0.5).margin(1e-9));
+    // Short of the boundary a band without the series keeps the ray model.
+    CHECK(far.weight == 1.0);
+    CHECK(far.loss == 0.0);
+    CHECK(law.weight == 1.0);
+    CHECK(law.loss == 0.0);
+    // -20 lg(range) - loss: the same whatever the ray's own tube.
+    CHECK(apart(1.0, 0.5).loss + 20.0 * std::log10(0.5) == Catch::Approx(one.loss).margin(1e-9));
+}
+
 TEST_CASE("in the shadow of air fastest at the source the ground term keeps its grazing angle", "[shadow]")
 {
     // A surface inversion capped at the source, 60 m up: the last ray leaves

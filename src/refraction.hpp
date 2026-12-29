@@ -551,7 +551,8 @@ public:
     // the ground model (a point receiver's at this receiver height; a plate's
     // ground is the plate the constructor took).  `series` reads the cramped
     // table below when apply_resolved() is given no cramped_field of its own.
-    // apply() takes the series whatever this says.
+    // apply() takes the series whatever this says, as far as its path sees one
+    // gradient.
     void set_cramped_ground(CrampedGround mode, const GroundModel* ground = nullptr);
     // The cramped table, for apply() and apply_resolved() alike, each column
     // built when first read: per band, the residue series' level re free field

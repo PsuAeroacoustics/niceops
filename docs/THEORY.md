@@ -2613,10 +2613,14 @@ plus $V$ from $\xi = -1$ on, where $V$ replaces both the ground term and the cre
 loss. Between them the two are blended linearly in $\xi$. A cramped band, one whose boundary
 lies within two diffraction lengths of the source ($r_b < 2F$, which is
 $\sqrt{y_s} + \sqrt{y_r} < 2$ in Airy lengths, $y = z/\ell$), leaves the table no lit zone to hand
-over from, and its source is too low for Fock's collapse. It takes the residue series of §9.2 at
-the source's own height, on both sides of its boundary, tabulated per band over $\xi$ (every 0.2),
-$s$ and $\sqrt{y_s}$ ($0$ to $2$ every 0.4). Near the source, where the series is not used, it
-keeps the ray model up to its boundary and blends to $V$ over $0 \le \xi \le 1$.
+over from, and its source is too low for Fock's collapse. Where the path sees one gradient, it
+takes the residue series of §9.2 at the source's own height, on both sides of its boundary,
+tabulated per band over $\xi$ (every 0.2), $s$ and $\sqrt{y_s}$ ($0$ to $2$ every 0.4). Otherwise,
+and near the source, where the series is not used, it keeps the ray model up to its boundary and
+blends to $V$ over $0 \le \xi \le 1$. A path sees one gradient as far as the layered boundary $r_s$
+and the linear fit's $r_l$ (below) agree: with $q = \max(r_l/r_s, r_s/r_l)$, the series' share is
+$(1.2 - q)/0.1$ held to 0–1, of the loss in dB and of the ground term's weight. It is 1 under
+`--refraction linear` and 0 where the fit casts no shadow.
 Bands with $s < 5$ keep the ray model and the creeping-wave loss. A flush plate microphone takes
 the field for a receiver at the plate's top, plus a tabulated offset $K$(band, azimuth): the
 plate's level over smooth bare ground in still air near grazing (computed at 2° elevation, where

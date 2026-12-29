@@ -1014,14 +1014,17 @@ cells are within 0.5 dB, and the peak levels differ by 0.07 dB.
   ([FIDELITY](FIDELITY.md#shadow-transition-calibration)). Day 286's PE matrix went from
   4.8 / 7.5 / 9.2 to 4.2 / 5.1 / 4.8 dB rms (50–160, 200–630 and 800–2,000 Hz). The
   `stratified_duct_*` goldens rose by at most 0.013 dB.
-- **`--refraction linear` and `stratified`: a band whose shadow boundary is within two diffraction
-  lengths of the source takes the residue series at the source's height**, as
-  `--shadow_model resolved` did. It kept the ray model to the boundary, up to 5 dB off on a linear
-  gradient. Low sources upwind move by a few dB below 500 Hz. On the demo track in
-  `example_windy.csv` the footprint moves by at most 0.10 dB, and by up to 0.56 dB in one cell with
-  the bands stopped at 200 Hz.
+- **Over one gradient, a band whose shadow boundary is within two diffraction lengths of the source
+  takes the residue series at the source's height**, as `--shadow_model resolved` did: every such
+  band under `--refraction linear`, and under `stratified` those whose layered and linear
+  boundaries agree. It kept the ray model to the boundary, up to 5 dB off on a linear gradient. Low
+  sources upwind move by a few dB below 500 Hz. On the demo track in `example_windy.csv` the
+  `linear` footprint moves by at most 0.03 dB, and by up to 0.37 dB with the bands stopped at
+  200 Hz; flight scores under `linear` move by at most 0.005 dB rms. Log laws keep the old rule:
+  given the series too, they gained little against the parabolic equation and lost against flights
+  ([FIDELITY](FIDELITY.md#shadow-transition-calibration)).
 - **The cramped bands' series is taken relative to the ray's own spreading**, which was subtracted
-  where it should have been added, in `--shadow_model resolved` as in the rule above: a tube 3 dB
+  where it should have been added, in `--shadow_model resolved`: a tube 3 dB
   tighter than spherical put the band 6 dB off. R44 approaches under `resolved` went from 1.38 to
   1.36 dB rms (1.69 to 1.57 at 5–10°); day 284's and 286's moved by at most 0.03 dB. On a uniform
   gradient the two spreadings are nearly the same, and nothing moves.
