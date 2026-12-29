@@ -372,3 +372,35 @@ TEST_CASE("both ends on the floor are as a hair above it", "[buildings][solid]")
         REQUIRE(largest_difference(on, over) < 0.01);
     }
 }
+
+// A microphone or a source exactly in the plane of a wall, off the wall itself
+// (EDGE's stepped terrace, whose microphones stand in line with its party
+// walls): the field a hair to the wall's air side.  The legs along the wall
+// had some rays pass and others not, up to 8 dB off both sides.
+TEST_CASE("an end in a wall's plane is one a hair before it", "[buildings][solid]")
+{
+    const Footprint high = polygon({{0.0, -18.0}, {11.5, -18.0}, {11.5, -6.0}, {0.0, -6.0}}, 8.9);
+    const Footprint low = polygon({{0.0, -6.0}, {11.5, -6.0}, {11.5, 6.0}, {0.0, 6.0}}, 5.9);
+    for (const std::vector<Footprint>& district : {std::vector<Footprint> {high}, std::vector<Footprint> {high, low}})
+        for (const Vec3& source : {Vec3(-24.0, 0.0, 18.0), Vec3(-18.0, 0.0, 0.35)})
+            for (const double x : {26.5, 17.0})
+                for (const double turn : {0.0, 0.7})
+                {
+                    const auto at = [&](double y) {
+                        const Vec3 p(x, y, 0.08);
+                        return Vec3(std::cos(turn) * p.x - std::sin(turn) * p.y, std::sin(turn) * p.x + std::cos(turn) * p.y,
+                                p.z);
+                    };
+                    const Vec3 s(std::cos(turn) * source.x, std::sin(turn) * source.x, source.z);
+                    std::vector<Footprint> city;
+                    for (const Footprint& f : district)
+                        city.push_back(turned(f, turn));
+                    const std::vector<double> before = levels(city, s, at(-6.0 + 1e-4));
+                    for (const double off : {0.0, 1e-9, -1e-9, -2e-6})
+                    {
+                        CAPTURE(district.size(), source.z, x, turn, off);
+                        REQUIRE(largest_difference(levels(city, s, at(-6.0 + off)), before) < 0.01);
+                        REQUIRE(largest_difference(levels(city, at(-6.0 + off), s), levels(city, at(-6.0 + 1e-4), s)) < 0.01);
+                    }
+                }
+}

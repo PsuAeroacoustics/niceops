@@ -1236,20 +1236,61 @@ bool same_tracing(const PointPathOptions& a, const PointPathOptions& b)
             && a.slope_facades == b.slope_facades && a.twice_roofs == b.twice_roofs;
 }
 
+// An end off every surface but in the plane of a wall, moved a hair onto the
+// wall's air side.  In the plane its legs along the wall lie on the wedges'
+// faces, where some of the ray's kinds pass and others do not, and a hair
+// behind it they run through the wall within `contact`: the ray set was then
+// neither side's, decibels off both.  Where walls that face each other share the
+// plane, the nearest has it.
+Vec3 clear_of_wall_planes(const Buildings& buildings, const Vec3& point, const std::vector<std::size_t>& walls)
+{
+    constexpr double hair = 1e-5;
+    struct Near
+    {
+        double distance;
+        std::size_t facade;
+    };
+    std::vector<Near> planes;
+    for (const std::size_t f : walls)
+        if (std::abs(buildings.frame(f).side(point)) < hair)
+        {
+            const Buildings::FacadeFrame& w = buildings.frame(f);
+            const double along = (point.x - w.x0) * w.ax + (point.y - w.y0) * w.ay;
+            planes.push_back({std::max({-along, along - w.length, 0.0}), f});
+        }
+    if (planes.empty() || buildings.support(point).kind != Buildings::Support::Kind::none)
+        return point;
+    std::stable_sort(planes.begin(), planes.end(), [](const Near& a, const Near& b) { return a.distance < b.distance; });
+    Vec3 out = point;
+    for (std::size_t i = 0; i < planes.size(); i++)
+    {
+        const Buildings::FacadeFrame& w = buildings.frame(planes[i].facade);
+        const bool taken = std::any_of(planes.begin(), planes.begin() + static_cast<std::ptrdiff_t>(i), [&](const Near& p) {
+            const Buildings::FacadeFrame& q = buildings.frame(p.facade);
+            return std::abs(q.nx * w.nx + q.ny * w.ny) > 0.9;
+        });
+        const double side = w.side(out);
+        if (!taken && side < 2.0 * Buildings::contact)
+            out = out + (2.0 * Buildings::contact - side) * Vec3(w.nx, w.ny, 0.0);
+    }
+    return buildings.support(out).kind == Buildings::Support::Kind::none ? out : point;
+}
+
 } // namespace
 
-PathEnd::PathEnd(const Buildings& buildings, const Vec3& point, bool source, const PointPathOptions& options,
+PathEnd::PathEnd(const Buildings& buildings, const Vec3& given, bool source, const PointPathOptions& options,
         const std::vector<std::size_t>& partners, const std::vector<std::size_t>& partner_walls)
-    : point_(point)
+    : point_(clear_of_wall_planes(buildings, given, facades_near(buildings, {given}, options.radius)))
     , source_(source)
     , options_(options)
-    , near_(edges_near(buildings, point, options.radius))
+    , near_(edges_near(buildings, given, options.radius))
     , candidates_(joined(near_, ascending(partners)))
-    , walls_(facades_near(buildings, {point}, options.radius))
+    , walls_(facades_near(buildings, {given}, options.radius))
     , tree_walls_(joined(walls_, ascending(partner_walls)))
-    , tree_(image_tree(buildings, point, tree_walls_, tree_order(buildings, source, options), options.max_images, true,
+    , tree_(image_tree(buildings, point_, tree_walls_, tree_order(buildings, source, options), options.max_images, true,
               candidates_, edge_order(options), options.fade_reach))
 {
+    const Vec3& point = point_;
     // A wall, a level roof or a slope the point lies on gives every ray its
     // reflection at the point; an edge would need what the model does not
     // hold.

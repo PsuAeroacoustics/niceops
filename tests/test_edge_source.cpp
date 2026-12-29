@@ -572,7 +572,8 @@ TEST_CASE("the edge source is continuous through a side wall's plane", "[edge_so
         for (std::size_t i = 0; i < bands.size(); i++)
         {
             INFO(bands[i] << " Hz, " << x << " m off the wall's plane: " << at[i]);
-            CHECK(std::abs(at[i] - behind[i]) < (x < 0.0 ? 0.4 : 0.05));
+            // Within 10 micrometers of the plane the field is the air side's.
+            CHECK(std::abs(at[i] - behind[i]) < (x < 1e-5 ? 0.4 : 0.05));
             CHECK(std::abs(at[i] - reference[i]) < 0.5);
         }
     }

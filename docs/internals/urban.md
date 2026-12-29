@@ -566,6 +566,13 @@ on the floor or in the air; THEORY §6.5 ("Ends on a surface") has the rule. Wha
   (`off_plane`), or one of them counts the near edge's ray the other left out, 6 dB
   (`an end on a roof across a notch is one a hair above it`). The plane-wave tables have the same
   rule (`BuildingRay::on_face`).
+- **An end in a wall's plane, off the wall, is moved a hair before it** (`clear_of_wall_planes`, in
+  `PathEnd`). On the plane each kind of ray has its own strict test (`end_air`, `blocked`'s
+  `contact`, the cascade's points), and the set mixed the two sides: the ray down along a taller
+  neighbor's wall was dropped, those that replace it on the other side were not made, and up to
+  about 10 µm behind the plane legs ran through the wall within `contact`. Do not try to reconcile
+  the tests one by one. The end's near edges and walls stay those of the point given, or a pair
+  could be refused at the radius (`an end in a wall's plane is one a hair before it`).
 - **A leg that doubles back along its face is no ray** (`doubles_back`): the far edge's
   backscatter along the roof to a microphone on it, which the shared-face form also double counts.
 - **The factor lives in `reflected_amplitude`**, so every amplitude path takes it, the GPU's

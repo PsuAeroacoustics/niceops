@@ -1055,6 +1055,13 @@ cells are within 0.5 dB, and the peak levels differ by 0.07 dB.
   between a source and a microphone both at z = 0 ran under any building, with two floor bounces too
   many at each corner. Both now give the field a hair off the plane, 5 to 40 dB lower by band behind
   one block. A microphone or source standing in a party wall, below both roofs, is refused.
+- **A microphone or a source exactly in the plane of a wall** it does not lie on, as on a grid aligned
+  with the buildings, had some of the rays of either side of that plane, not one side's: up
+  to 2 dB off both in a band behind one block, 8 behind two of unequal height. In `--buildings` and `niceops_point_field` an end within 10 µm of
+  the plane now has the field on the wall's air side. Four of EDGE's microphones, in line with a
+  wall between two houses, moved by up to 7.5 dB in a band with this and the party walls above; over
+  EDGE's 13 full-wave runs the UTD rays go from 1.55 to 1.17 dB rms off and the edge source from 1.24
+  to 1.14 ([FIDELITY](FIDELITY.md#edges-scale-models-against-the-fdtd)). No golden moved.
 - **Walls near either end reflect.** Among buildings, each ray's walls were those within
   `--path_radius` (`--radius` in `niceops_point_field`) of the end on their side of an edge, not of
   either as documented. Exchanging a source and a microphone 150 to 290 m apart moved the level by up
