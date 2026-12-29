@@ -64,6 +64,7 @@
 #include "util/logger.hpp"
 #include "util/parallel.hpp"
 #include "util/paths.hpp"
+#include "util/sha256.hpp"
 
 using namespace niceops; // NOLINT
 
@@ -310,9 +311,10 @@ int main(int argc, char** argv)
         std::map<std::string, std::string> provenance;
         provenance["atmosphere"] = atmosphere_file.empty() ? "none" : atmosphere_file;
         provenance["sound_speed_m_s"] = std::to_string(sound_speed);
-        provenance["ground"] = impedance_model + ", flow resistance " + std::to_string(flow_resistance)
-                + " kPa s/m^2, porosity rate " + std::to_string(porosity_rate) + " /m, layer depth "
-                + std::to_string(layer_depth) + " m";
+        if (!atmosphere_file.empty())
+            if (const auto digest = sha256_of_file(atmosphere_file))
+                provenance["atmosphere_sha256"] = *digest;
+        record_ground(provenance, ground);
         provenance["command"] = [&] {
             std::string line;
             for (int k = 0; k < argc; k++)

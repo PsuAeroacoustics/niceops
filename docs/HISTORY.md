@@ -383,7 +383,7 @@ reference figures were drawn at 65–100. That affects figures only; the goldens
 ## Departures from D
 
 Port fidelity is the rule: a D behavior is changed only when a measured case shows it is wrong,
-not when a reading suggests it looks wrong. Four changes have met that bar.
+not when a reading suggests it looks wrong. Five changes have met that bar.
 `golden/state_197421.csv` is trajectory state. The fourth departure changes the path angles
 written there, but only below 3 kt of air speed, which the demo track never reaches (14 m/s and
 faster), so the golden is still D-derived; `golden/197421_LAE.csv` now comes from the C++ build. D can no longer produce it, and
@@ -435,6 +435,16 @@ between +87° and −87° on 1e-4 m/s. The angles' sines are now scaled by a smo
 speed, zero at or below 1 kt and whole from 3 kt (THEORY §2.1). The measured case is in
 [FIDELITY](FIDELITY.md#a-hovers-drift-and-the-flight-path-angle). The goldens are unchanged:
 the demo track never flies under 14 m/s.
+
+### Past the last theta node
+
+A database whose theta axis stops short of 0° or 180° used to read a direction past the end by
+extrapolating through the cell that joins the last node to the first (`periodic_bilinear_interp`),
+with weights outside [0, 1]. Where a corner was empty the remaining weights could sum to nearly nothing.
+B407 cut to 20–160° gave +inf SEL at 19 of 441 observers of the demo track, over 3 dB of error at 50 more,
+and a windowed search that disagreed with the marched one at 28, with exit status 0. The end node is held now:
+no infinities, the two searches agree, and the cut database is within 1.5 dB of the whole one. Every
+shipped database runs from 0° to 180° and is unchanged to the bit.
 
 ## Changes that affect results
 
@@ -933,3 +943,23 @@ cells are within 0.5 dB, and the peak levels differ by 0.07 dB.
 - **The logged residual of a tone's rejected rotating-mode fit** is where the fit stopped ("over
   15 %"), no longer the worst over all conditions. Which tones are fitted, and every level, are the
   same.
+- **Unevenly sampled tracks.** Each state's exposure was weighted by the track's mean step; it is
+  now weighted by the state's own interval. A track half at 0.02 s and half at 0.1 s was −5.0 to +2.2 dB
+  off the evenly sampled one, and is now within 0.1 dB. An evenly sampled track, every shipped one among
+  them, is unchanged to the bit; the 2017 tracks, whose dropouts reach 0.14 s, should move by
+  0.1 dB or less (estimated from their steps, not rerun).
+- **`--db_cutoff`.** The states it skips now hold the `-a` ambient instead of silence, so an observer that never
+  reaches the cutoff reads the ambient's exposure instead of `-inf`. A day metric of a flight across a
+  period's edge keeps the states its penalty brings into the window (DNL was up to 0.13 dB low). Period
+  levels (up to 3.7 dB low) and times and numbers above a threshold under the skipped levels are refused.
+- **Totals of a run with a skipped trajectory** no longer hold what the trajectory had added before it failed.
+- **`--coverage_file`** looks from the microphone, not from its observer's point on the ground: with a
+  microphone at 25 m, a source at 60 m and 60 m aside, a share of 0.50 becomes 0.
+- **`--condition_density atmosphere` with a `fixed_load_factor` database** no longer scales the
+  load factor by the density ratio: at 75 kPa it added 1.2 dB to every state.
+- **`--provenance_file`** writes NaN, not 0, for the shares from extended and synthesized spheres of a
+  database that does not record them.
+- **Exported spheres** (`--export_sphere`, `--export_aam`) leave an empty cell at the floor above the
+  reference load; it was raised off it by the load-factor correction and read back as a level near −998 dB.
+- **`-t` without `-o`** writes `integrated/<track>_LAE.csv`; it used to write the demo's
+  `integrated/197421_LAE.csv`.

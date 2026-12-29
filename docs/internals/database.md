@@ -24,9 +24,22 @@ scattered (φ, θ) channels of dBA level and EAA excess-attenuation factor.
 - Free functions (`bracket`, `periodic_bilinear_interp`, `lookup_angles`, the geometry helpers)
   are exported in the header so the unit tests can reach them.
 - **Only φ has a period (360).** A θ outside [θ_first, θ_last] goes through `wrap_bracket` to
-  the cell (last, first), whose fraction then falls outside [0, 1]: a mild extrapolation that
-  leans on the θ_first node. That is D's `periodic_bilinear_interp`, which `GridAxis::locate`
-  reproduces; leave it unless the goldens are being regenerated.
+  the cell (last, first), and `GridAxis::locate` holds the nearer end node there. D's
+  `periodic_bilinear_interp` extrapolated through the two, with weights outside [0, 1]; where an empty
+  corner dropped out, the rest could sum to nearly nothing and a band's level to infinity
+  ([HISTORY](../HISTORY.md#past-the-last-theta-node)). An axis that reaches 0° and 180°, as every shipped
+  database's does, never gets there.
+- **At a hole of a load-factor database the load factor is dropped with the sphere.** In a blend over
+  C_T each vertex carries its own thrust layer, so leaving out an empty sphere's vertices shifts the
+  interpolated load factor as well as the sphere: up to 0.66 dB in a cell between the 1.0 and 1.1 g
+  layers, 0.3 dB at an observer, and 5e-7 dB where nothing is empty. Of the shipped files only
+  `S-76D_load_factors.nod`, the demo's, has such holes, so correcting it here would move the demo
+  golden for one file; a rebuild without holes removes it.
+- **A sphere that is empty in a direction hands its weight on, all of it**, so a state sitting on it
+  takes the others' level: EC130's 39 m/s level run at 150 m gives 81.6 dB at −0.51° and 96.2 at −0.52°, as
+  one simplex or the next supplies the rest. Filling the holes is the builder's work (PANAM); here
+  the run warns (`warn_of_empty_directions`, over the observers within 10 dB of the loudest, which
+  keeps quiet about the demo's few holes at its grid's edge).
 
 **The loader's guards:**
 
@@ -38,11 +51,13 @@ scattered (φ, θ) channels of dBA level and EAA excess-attenuation factor.
   layout, the first three in full. None of the shipped databases trips it; `B407_M3`'s 934
   zero channels are written zeros, not unreached cells.
 - **`condition_origin` is read per group** (`Database::origin`, `origin_weights`): panam's
-  `measured`, `extended_flight_path_angle` or `synthesized_hover`. Absent is measured, so the
+  `measured`, `extended_flight_path_angle` or `synthesized_hover`. Absent is measured (and not reported as such: `records_origins`), so the
   shipped databases that predate it, the goldens' among them, run as before; any other value is
   refused. The run's warning counts states whose blend puts less than half its weight on measured
   spheres, other than states on the synthesized hover itself (weight 0.99 or more), which a
-  hovering trajectory is meant to use. The threshold is a majority, not fitted. On the 2019 S-76D
+  hovering trajectory is meant to use. Where a database records none (B407, Be206L3, EC130, RO-44
+  and RO-66 as shipped), `likely_origins` guesses for that warning alone: three spheres or more sharing an
+  end of the path-angle range exactly, or an advance ratio of 0. The threshold is a majority, not fitted. On the 2019 S-76D
   build (58 measured spheres, 62 extended, 3 synthesized hovers) it warns on 21 of the 31
   approaches, whose flare and climb-out over the array lie between the measured conditions (21
   to 1164 states each; 12% of the approaches' blend weight is extended), and on none of the 39

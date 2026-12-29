@@ -1037,13 +1037,17 @@ GridAxis::Cell GridAxis::locate(double val) const
     const auto pair = bracket(val);
     const double lo = values_[pair[0]];
     const double hi = values_[pair[1]];
-    // Reproduce periodic_bilinear_interp(): it sorts the two knots, so when the
-    // pair wraps (lo > hi, the cell that spans the seam) the weights come out
-    // measured from the *sorted* lower knot, which is `hi`.
-    const double span = hi > lo ? hi - lo : lo - hi;
+    // Past an end of an axis without a period, the pair is (last, first): hold
+    // the end node.  The D original (periodic_bilinear_interp) extrapolated
+    // through the two, whose weights lie outside [0, 1]; where a corner is empty
+    // the rest can then sum to nearly nothing, and a band's level to infinity.
+    // At the last node itself, a full theta axis's 180 degrees, the two agree.
+    if (hi < lo)
+        return {pair[0], pair[1], val < hi ? 1.0 : 0.0};
+    const double span = hi - lo;
     if (span < 10 * std::numeric_limits<double>::epsilon())
         return {pair[0], pair[1], 0.5};
-    return {pair[0], pair[1], hi > lo ? (val - lo) / span : (lo - val) / span};
+    return {pair[0], pair[1], (val - lo) / span};
 }
 
 // The narrowest theta bin, in degrees.  The bins are uniform in the square of
@@ -1533,7 +1537,8 @@ Database::Database(const std::string& datafile_path, const DatabaseLoadOptions& 
         thrust_coefficients.push_back(thrust_coefficient);
         // A group without condition_origin is measured; one panam does not name
         // is refused, not guessed at.
-        if (const auto origin_text = read_root_text(group_id, "condition_origin"))
+        const auto origin_text = read_root_text(group_id, "condition_origin");
+        if (origin_text)
         {
             const auto origin = parse_condition_origin(*origin_text);
             if (!origin)
@@ -1545,6 +1550,7 @@ Database::Database(const std::string& datafile_path, const DatabaseLoadOptions& 
         {
             origins_.push_back(ConditionOrigin::measured);
         }
+        origin_recorded_.push_back(origin_text.has_value());
         trace("Sphere ", group_id, " loaded with \t μ = ", advance_ratios[i],
                 ",\t γ = ", flight_path_angles[i], ",\t CT = ", thrust_coefficients[i],
                 ",\t scale = ", scale, ",\t radius = ", radius);
@@ -3920,8 +3926,12 @@ Database::Sphere Database::interpolate_sphere(double advance_ratio, double fligh
             sphere.cells[m * thetas.size() + n] = blend_cell(m, n, blend);
             // Same correction as eval(): 0 unless this is a fixed_load_factor
             // database queried above its reference load factor.  EAA is an
-            // attenuation-rate factor, not a level, so it is untouched.
-            sphere.cells[m * thetas.size() + n].dBA += blend.level_correction_db;
+            // attenuation-rate factor, not a level, so it is untouched.  An
+            // empty cell stays at the floor, as an empty band does below: raised
+            // off it, the exported file's reader would take it for a level.
+            double& level = sphere.cells[m * thetas.size() + n].dBA;
+            if (level > empty_level_db)
+                level += blend.level_correction_db;
         }
     }
     if (!frequencies_.empty())
@@ -4569,6 +4579,44 @@ double Database::unmeasured_share(const std::array<double, 2>& angles, const Ble
         share += stencil.weight[corner] * unmeasured / total;
     }
     return share;
+}
+
+std::vector<ConditionOrigin> Database::likely_origins() const
+{
+    std::vector<ConditionOrigin> origins = origins_;
+    if (records_origins() || multirotor())
+        return origins;
+    std::map<double, std::size_t> at_angle; // ascending
+    for (const auto& condition : conditions_)
+        at_angle[condition[1]]++;
+    for (std::size_t s = 0; s < origins.size(); s++)
+    {
+        if (origin_recorded_[s])
+            continue;
+        const auto here = at_angle.find(conditions_[s][1]);
+        const bool at_an_end = here == at_angle.begin() || std::next(here) == at_angle.end();
+        if (conditions_[s][0] == 0.0)
+            origins[s] = ConditionOrigin::synthesized_hover;
+        else if (at_an_end && here->second >= 3)
+            origins[s] = ConditionOrigin::extended_flight_path_angle;
+    }
+    return origins;
+}
+
+double Database::empty_share(const std::array<double, 2>& angles, const Blend& blend) const
+{
+    const auto stencil = cell_stencil(phis.locate(angles[0]), thetas.locate(angles[1]), thetas.size());
+    double share = 0.0;
+    double total = 0.0;
+    for (std::size_t corner = 0; corner < 4; corner++)
+        for (std::size_t j = 0; j < blend.weights.size(); j++)
+        {
+            const double weight = stencil.weight[corner] * blend.weights[j];
+            total += weight;
+            if (is_empty(grid[stencil.corner[corner] * n_conditions + blend.indices[j]].dBA, weight))
+                share += weight;
+        }
+    return total > 0.0 ? share / total : 0.0;
 }
 
 double Database::level_from_geometry(double squared_range, double along, double up,

@@ -102,7 +102,7 @@ is a physical quantity, given here in meters with its value in feet.
 | `--operations` | A CSV of operations, one row per track flown, with its count and optionally its database, vehicle, clock, lateral offset and air ([An operations file](#an-operations-file)). Replaces `-t`. |
 | `-d`, `--database` | netCDF noise database. Once, or once per trajectory. Default `databases/S-76D_load_factors.nod`. |
 | `-v`, `--vehicle` | JSON vehicle file ([Vehicle file](#vehicle-file)). Once, or once per trajectory. Without it, the database's own vehicle where it records all of it (rotor radius and tip speed, weight and air density, as panam writes them), with the temperature and pressure it was built in but not its humidity (the spectral path then needs `--humidity`); else `databases/S-76D.json`. A recorded vehicle that is not plausible is refused. A multirotor database records no main rotor, so it needs `-v`. |
-| `-o`, `--output` | SEL output file, once per trajectory. Default `integrated/197421_LAE.csv`. With several tracks and one name (or none), each is named after its track. |
+| `-o`, `--output` | SEL output file, once per trajectory. Default `integrated/<track>_LAE.csv`, after the track's file name (`integrated/197421_LAE.csv` for the demo case, run without `-t`). With several tracks and one name, each is named after its track, in the folder of that name. |
 | `-b`, `--observer` | Scattered observer file ([Observers](#observers)); replaces the default grid. |
 | `--grid` | Observer grid bounds: `xmin xmax ymin ymax`; the grid starts at each minimum and stops short of each maximum. Default −1500 … 1475 m in 25 m steps (120 values per axis); −4921.26 … 4839.24 ft. |
 | `--gridstep` | Observer grid spacing. Default 25 m (82.021 ft). |
@@ -271,8 +271,8 @@ and the figure axes.
 **`--units` says what your files already are; it does not convert them.** The shipped tracks
 and observer sets are in feet, so running them with `--units m` reads feet as meters and flies
 the aircraft three times too far, which nothing can detect. Where a file names its unit in a
-column header (`alt_ft`, `alt_m`, `z_ft`, `Alt (ft)`), the name is checked against `--units` and
-a disagreement fails the file; a bare `alt` claims nothing and is accepted.
+column header (`alt_ft`, `alt_m`, `z_ft`, `Alt (ft)`; `x_m` or `height (ft)` in an observer
+file), the name is checked against `--units` and a disagreement fails the file; a bare `alt` claims nothing and is accepted.
 
 - **Defaults are physical quantities**, the same ground in either unit: the observer grid is
   −1500 … 1475 m, which reads as −4921.26 … 4839.24 ft. Scaled with the flag, the default grid
@@ -301,7 +301,9 @@ go below the ground plane, with no `--terrain`, is warned about (beyond the larg
 WGS84 track's `--path_smoothing`, and after `--trim`): its altitude datum and `--ground_elevation`
 disagree, or an AC track's z is not height above the ground. A `--trim` that leaves fewer than
 two states is refused, naming where the track's crop ends. An observer file must keep one
-width and yield at least one observer. An `--atmosphere` file must be finite, reach every state,
+width, yield at least one observer, and name no other length unit than `--units` in its header.
+No output may name a file the run reads, or another output's file, and an output the disk has no
+room for is an error, not a file cut short. An `--atmosphere` file must be finite, reach every state,
 and name its wind units. A helicopter database must vary in μ, γ and (unless `fixed_load_factor`)
 C<sub>T</sub>, a multirotor one in at least one of its axes ([Multirotor
 databases](#multirotor-databases)), with no two spheres at one condition, and no group may hold
@@ -325,6 +327,9 @@ The main ones:
 | `--provenance_file` with `-a` | The ambient's energy came from no state or sphere. |
 | `--provenance_spheres` without `--provenance_file` | It is a companion to that file, and takes its limits. |
 | `--csel_file` with `--db_cutoff` | The cutoff is proven on the A-weighted level. |
+| `--db_cutoff` with a period level (`--lday_file`, `--levening_file`, `--lnight_file`, `--laeq_file`); with `--ta_file` or `--nax_file` whose threshold is more than 10 dB below it; on the spectral path, with `-a`, `--coverage_file` or `--provenance_file` | It would skip states the first two count, and the last three need every state. |
+| `--gamma_t` without `--turbulence_model harmonoise`, or `--turbulence` with it; `--porosity_rate` without `--impedance_model variable_porosity` and `--layer_depth` without `delany_bazley_layer`, unless `--ground_classes` may name those models | The model chosen would not read them. |
+| A `--flow_resistance` or `--layer_depth` that is not above 0; a negative `--roughness`, `--turbulence`, `--gamma_t` or `--porosity_rate` | No ground has them. |
 | `--refraction` without `--atmosphere` or `--wind`; `--atmosphere` with `--wind` | One profile, stated once. |
 | `--shadow_model resolved` without `--refraction stratified` and the ground effect; `--scattering` without `--refraction` and the ground effect | They act through the shadow transition, which needs a ground model. |
 | `--tunneling`, `--skip_fill` or `--ray_stride` without `--refraction stratified` | They are stratified-ray options. |
@@ -339,9 +344,9 @@ The main ones:
 | An option that shapes another without it: `--min_load_factor` without `two_sided`; `--shadow_phase` or `--cramped_ground` without `--shadow_model resolved`; `--lamax_weighting` without `--lamax_file`, `--nax_file` or `--ta_file`; `--roughness_length`, `--surface_layer_depth`, `--stability`, `--profile_levels` or `--write_atmosphere` without `--wind`; `--terrain_offset`, `--terrain_step` or `--observers_on_terrain` without `--terrain`; `--screening_min_height` without `--terrain_screening` | Each shapes an option that is not given. |
 | A `--lamax_weighting` on a track sampled coarser than half its time constant | The "maximum" would be the largest sample. |
 | `--speed_reference air` without a wind | Calm air is not assumed. |
-| Two trajectories writing one file; a list of `-d`, `-v`, `-o` that is neither one nor one per track | Outputs would overwrite one another. |
+| Two trajectories, or two options, writing one file; a list of `-d`, `-v`, `-o` that is neither one nor one per track | Outputs would overwrite one another. |
 | `-t` with `--operations`; a per-trajectory option given more than once with it; a row with no database or vehicle and no `-d` or `-v` | The file names the operations; the demo aircraft never fills a row. The file's own refusals are in [An operations file](#an-operations-file). |
-| `--mask_suspect_cells` with `--self_test`; `--screen_database` or `--provenance_file` with more than one database; `--screen_database` or `--manifest` naming an input | The self test checks the file as written; one list would overwrite the other, and a sphere index names a sphere of one database; the input would be overwritten. |
+| `--mask_suspect_cells` with `--self_test`; `--screen_database` or `--provenance_file` with more than one database; any output, the log file included, naming an input | The self test checks the file as written; one list would overwrite the other, and a sphere index names a sphere of one database; the input would be overwritten. |
 | `-p`, `-f`, `-F` in a build without plotting | Rather than silently doing nothing. |
 
 ## Inputs
@@ -370,7 +375,9 @@ format, and anything else is read by the names in its header.
 
 **AC state files** are the NASA/FAA flight-test format of the shipped tracks. Column 0 is UTC
 seconds and column 1 elapsed time; lengths are in `--units`. Each state carries its own
-velocity and acceleration, and the track is used as sampled. The shipped tracks' x/y run along a
+velocity and acceleration, and the track is used as sampled: unevenly spaced states each count for
+their own interval, and a long stretch without any is warned about, since a level that peaked
+inside it would be missed. The shipped tracks' x/y run along a
 compass bearing of **210°**, so they need `--frame_bearing 210` wherever a compass direction
 enters (wind, headings, terrain, tables). Their ground plane is 54.2651 ft below their altitude
 column.
@@ -466,8 +473,9 @@ values, 14,400 observers), set by `--grid` and `--gridstep`. Grid observers stan
 the terrain. `-b FILE` reads scattered observers instead, in `--units`: `x,y,z`, `id,x,y,z`,
 `id,x,y,z,height` or `id,x,y,z,height,ground`, the fifth column being each microphone's height
 above the ground ([Receivers](#receivers)) and the sixth the ground class it stands on
-([Mixed ground](#mixed-ground)). The first line is always a header, and is discarded even when it
-holds numbers. `tests/data/mixed_receivers.csv` is an example (coordinates shortened here):
+([Mixed ground](#mixed-ground)). The first line is always a header: its columns are taken by position whatever it calls
+them, and numbers in it are discarded, but a length unit it names (`x_m`, `z (ft)`) must be
+`--units`'. `tests/data/mixed_receivers.csv` is an example (coordinates shortened here):
 
 ```csv
 id,x_ft,y_ft,z_ft,height_ft
@@ -585,7 +593,16 @@ extended and synthesized spheres, and warns, with their number and time span, ab
 take less than half their weight from measured spheres (a state on the hover itself excepted: a
 hovering trajectory is meant to use it). `--provenance_file` gives each observer's share of its
 exposure from the extended and the synthesized spheres. A database without `condition_origin`
-counts every sphere as measured.
+does not say which spheres were measured: the run then warns about states that take most of
+their weight from spheres that look made (several sharing the steepest or the shallowest path angle
+exactly, or a hover), and the provenance shares are NaN.
+
+A sphere can also have no data in some directions, a side or an elevation its flights never
+covered. A state that needs one takes the level from the other spheres it blends, however small
+their weights, and that level can be another flight condition's: off by several dB, and jumping where a
+small change of speed or path angle brings in different spheres. The run warns when this
+is so at the loudest state of observers within 10 dB of the loudest, naming the state and the sphere;
+fly the condition again, or take the level at those observers from a run a little faster or steeper.
 
 Two other policies exist for comparing with other codes and with regulatory practice. Neither
 predicts better ([FIDELITY](FIDELITY.md#source-options-blend-and-load-factor-law)); they show how
@@ -750,8 +767,10 @@ The air is taken as dry.
   `thrust_coefficient_density` (`vehicle`, or absent, or `run`). On a helicopter database the run
   warns when its choice differs, since states and spheres then disagree about C<sub>T</sub> by the
   ratio of the two densities; a multirotor database must say `run`.
-- **Use it when the database was built that way**, or to see what a hot or high day does to the
-  operating condition: a lighter air raises C<sub>T</sub>.
+- **Use it when the database was built that way**, or, on a database whose C<sub>T</sub> varies, to see
+  what a hot or high day does to the operating condition: a lighter air raises C<sub>T</sub>.
+- **It changes nothing on a `fixed_load_factor` database**, and the run says so: there is no
+  C<sub>T</sub> axis, and the load-factor law follows the thrust, which the air does not change.
 - The log gives the densities the states took.
 
 ### The sphere's nose
@@ -1224,6 +1243,10 @@ one value means every direction), `source_height` and `receiver_height` (above t
   built with, and the run's `--turbulence`, `--gamma_t` and `--roughness` reach only the pairs
   that fall back. Build the table with the run's (`niceops_propagation_table --turbulence`,
   `--gamma_t`, `--roughness`); a run whose settings differ from what the table records is warned.
+- **So do the ground and the air.** A run over another ground (`--impedance_model`,
+  `--flow_resistance`) or with another `--atmosphere` file than the table was built with is
+  warned, as is `--refraction` with a table built without an atmosphere. A run without `--atmosphere` may
+  read a table built in the day's: its pairs then carry that air's refraction.
 - **With `--refraction` too**, every state is evaluated rather than windowed from the peak.
 - **Over terrain** each pair reads the table at its heights above, and range along, its path's
   mean ground plane ([Terrain](#terrain)), as the ground model does there. A point microphone's
@@ -1308,6 +1331,10 @@ so this is for a street's microphones, not a grid.
 
 **Not with** `--urban_table`, `--terrain`, `--refraction`, `--propagation_table`, `--atmosphere`,
 `--wind`, `--db_cutoff` or `--coverage_file`.
+
+A run absorbs each whole band at its center frequency, as over open ground, where
+`niceops_point_field` absorbs each third of a band at its own: above 3 kHz the two can differ by
+a few tenths of a dB over long paths.
 
 #### The district, the microphones and the database
 
@@ -1560,7 +1587,7 @@ others:
   `--min_load_factor`; then the sphere that supplied the most of it (its index in the database),
   its share, and its stored μ, γ and C<sub>T</sub>; last, the shares from spheres the database
   marks as extended to another flight path angle and as a synthesized hover (`condition_origin`;
-  zero on a database that does not record it). Each state counts as the SEL counts it (inside
+  NaN on a database that does not record it). Each state counts as the SEL counts it (inside
   the 10 dB-down window, or the whole history under `--full_history`), and its energy is shared
   among its spheres by their blend weights, so a sphere with nothing measured toward the observer
   is still credited. The run evaluates every state, as `--coverage_file` does, whose share is
@@ -1606,7 +1633,8 @@ others:
   on (`--version` prints the version alone);
 - the command line, and the options given on it or in a `--config` file (the rest are the
   build's defaults);
-- every input (the operations file, trajectories, databases, vehicle, observer, atmosphere, terrain and table files)
+- every input (the option and operations files, trajectories, databases, vehicle, observer, atmosphere, terrain,
+  table, building, roof, relief and rotor history files)
   and every output, figures included, each with its size and SHA-256, which `shasum -a 256`
   reproduces; the log file is named only, since runs append to it;
 - each database's root attributes and scalar variables, which record how it was built;
@@ -1632,7 +1660,7 @@ no-ground_effect = true
 
 The level history is sampled at the trajectory's emission times, but a microphone accumulates
 exposure in reception time: each sample lasts T(1 + ṙ/c), compressed while the source closes and
-stretched while it recedes, with T the trajectory's own sample interval (not `-s`)
+stretched while it recedes, with T the trajectory's own interval there (not `-s`)
 ([THEORY §10.2](THEORY.md#102-sound-exposure-level)). The sum runs over the 10 dB-down window,
 from the first to the last sample within 10 dB of the peak, dips between them included: the
 duration the aircraft noise metrics use (14 CFR 36 A36.4.5). `--full_history` sums the whole
@@ -2796,7 +2824,10 @@ plate can add. That is exact for any observer whose *peak level* reaches `L`. An
 peak level by 1 to 12 dB, though, so a cell at or above `L` in SEL can have its window cut: on
 the demo case a quarter of the cells at or above the cutoff move by a fraction of a dB
 ([FIDELITY](FIDELITY.md#--db_cutoff-and-sel)). Read it as a threshold on peak level, with a few dB
-of margin for SEL. Observers that never reach it come out as `-inf` and do not plot.
+of margin for SEL. Observers that never reach it come out as `-inf` and do not plot, or, with
+`-a`, as the ambient's own exposure. A day metric (`-D`, `--lden_file`, `--cnel_file`) of a flight that
+crosses into another period keeps the states its penalty brings into the window, so it is as
+exact as the SEL.
 
 ### Threads
 

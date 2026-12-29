@@ -139,7 +139,7 @@ set(EXTENDED_TESTS
   csel_refuses_db_cutoff csel_refuses_ambient nax_needs_a_threshold
   screening_min_height_needs_screening provenance_run provenance_windowed
   provenance_spheres_silent_run provenance_spheres_match provenance_spheres_silent
-  provenance_shares_held_states provenance_leaves_sel_alone static_hover_runs
+  provenance_shares_held_states unrecorded_origins_are_not_shares provenance_leaves_sel_alone static_hover_runs
 )
 # Tests that exist only with a GPU backend, which read extended runs.
 set(EXTENDED_PLATFORM_TESTS

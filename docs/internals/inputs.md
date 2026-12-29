@@ -96,6 +96,16 @@ with exit status 0. Know these before adding a reader, and follow the same rules
   path angle, and C_T unless `fixed_load_factor`) and may not hold two spheres at one condition;
   either would otherwise give a silent NaN or a hang. Test fixtures with one thrust coefficient
   carry the flag.
+- **Files read and written are listed once** (`files_read`, and the outputs beside it, in `run()`), and
+  `refuse_clashing_files` holds the two apart by canonical path. The manifest's inputs are that
+  list. `file_options_are_guarded` reads `--help` and fails on an option that takes text and is in
+  neither list nor its own exceptions, so a new file option must be added there. The log is
+  checked before its first line is written, and a manifest that shares another output's name is dropped with the
+  run it belongs to. The per-observer histories are not listed: their names hold the observer's index.
+- **A writer ends with `finish_output`** (or checks its stream after closing it): a full disk fails the
+  writes without a word, and the file would be cut mid-number.
+- **An observer file's header is read for its units alone** (`check_observer_units`), by position, as the
+  columns are; one it does not know is ignored, and a header of numbers names none.
 - **Several trajectories in one run** derive their output names as `-o` does, and two
   trajectories asked to write one file are refused. The naming is in the manual's
   [Several trajectories](../MANUAL.md#several-trajectories-and-the-day-night-level).

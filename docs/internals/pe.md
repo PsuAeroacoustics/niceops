@@ -406,6 +406,10 @@ model; the format is the specification, so other methods can write it. The compo
 - **With `--refraction` the table takes the pairs it covers and the ray model the rest**
   (`table_level` first in `refracted_level`); that run evaluates every state, since its bounds
   were not built for both geometries.
+- **A run is held to its table's ground and air too** (`ground_mismatch`, and the atmosphere file's
+  SHA-256, so a copy under another name agrees). Only what the impedance model reads is
+  compared. A table built with an atmosphere and read by a run without one is the documented use and
+  draws no warning; a table that records nothing draws none either.
 - **Turbulence and roughness are baked into the table, not applied on it.** A ground-model table
   takes `--turbulence`, `--gamma_t` (HARMONOISE) and `--roughness` into the ground model it
   tabulates, and records them (`record_coherence`: `turbulence_model`, `turbulence` or `gamma_t`,
@@ -499,6 +503,6 @@ specification; `PropagationTable::load` refuses a file that does not match it.
 | `includes_absorption` | global, one integer | nonzero when the values already include atmospheric absorption |
 | `method` | global text | how it was built (`pe`, `ground_model`, or another writer's name) |
 | `bearing_convention` | global text | written for readers; not read |
-| `provenance_*` | global text | free-form build record, read back with the table; `provenance_turbulence_model`, `provenance_turbulence`, `provenance_gamma_t` and `provenance_roughness_m` are read as the table's turbulence and roughness (`table_coherence`) |
+| `provenance_*` | global text | free-form build record, read back with the table; `provenance_turbulence_model`, `provenance_turbulence`, `provenance_gamma_t` and `provenance_roughness_m` are read as the table's turbulence and roughness (`table_coherence`), `provenance_ground_*` (or, in older tables, the text `provenance_ground`) as its ground (`ground_mismatch`), and `provenance_atmosphere` and `provenance_atmosphere_sha256` as its air |
 
 Values are interpolated linearly in dB along each axis.

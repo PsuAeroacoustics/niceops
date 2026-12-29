@@ -261,8 +261,10 @@ which is commented out in `process_trajectory`.
 WGS84 track that needs resampling (and for `adapt()`); it never coarsens a track, and an AC
 track is used as sampled. Every shipped track is sampled at 0.02 s, so using the 0.5 s default as
 the weight overstated every level by exactly `10*log10(0.5/0.02) = 13.98 dB`.
-`process_trajectory` derives the step with `uniform_sample_interval()` and logs it, warning if
-the sampling is not uniform. If you re-enable `adapt()`, it resamples to `-s` and the derived
+`process_trajectory` derives the steps with `SampleSteps::from_times()` and logs them: the mean, times
+each state's own share of it, which is exactly 1 on an even track, so that one is unchanged to the
+bit. The mean for every state, as it was, is off wherever the rate changes (−5 to +2 dB on a track half
+at 0.02 s and half at 0.1 s). A gap of over 1 s and twice the mean step is warned about. If you re-enable `adapt()`, it resamples to `-s` and the derived
 step follows automatically.
 
 **Skipping states the window cannot use: the windowed peak search.**
