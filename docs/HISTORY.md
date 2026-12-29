@@ -921,3 +921,12 @@ three settings are reachable from the C++ build; the contour levels are the defa
 was feet then (−6000 ft). Matched that way, the two runs land on the same 124 × 124 grid at the
 default 25 m step and agree cell for cell: the largest difference anywhere is **1.05 dB**, 99% of
 cells are within 0.5 dB, and the peak levels differ by 0.07 dB.
+
+## Review fixes, December 2026
+
+- **Terraces given house by house take the row's profile field** in `--buildings` and
+  `niceops_point_field`. The profile's margin was measured to each house's own party wall, so a
+  terrace of touching footprints, as OpenStreetMap has them, silently kept the cascades: behind
+  three rows of 8 m houses 9.4 dB rms too loud against boundary elements, 17 dB at worst, and 0.4-1.4 dB
+  of SEL in a run at observers behind rows off to the side of the track (none under it). It is now the
+  row of long blocks. Runs over such terraces take longer, as they do over long blocks. No golden moved.

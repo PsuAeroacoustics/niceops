@@ -2141,8 +2141,10 @@ w = S\Bigl(\frac{40^\circ - \min(e_s, e_m)}{15^\circ}\Bigr)\,
 $$
 
 and the rays they stand for by $1 - w$: $S$ the smoothstep, $e$ each end's elevation over its
-neighboring roof's edge, $m$ the least distance along a crossed side from the plan line's crossing
-to that side's nearer end, $\ell_p$ the plan line's length from the source to the microphone, and
+neighboring roof's edge, $m$ the least distance along a crossed wall from the plan line's crossing
+to the wall's nearer end, the wall running on through touching flat-roofed buildings of the same
+height whose sides carry its line on (a terrace's, not each house's),
+$\ell_p$ the plan line's length from the source to the microphone, and
 $\phi$ each end's angle off the vertical over its outer corner, 90° at or below that roof's height,
 where it would come over the roof and the profile stop applying. A row of touching blocks that only
 steps up or down keeps the cascades, which hold across a step, as do pitched roofs and a footprint

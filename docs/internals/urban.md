@@ -1009,6 +1009,13 @@ exactly. What to keep:
     profile` pins it to BEM, `a dip split between footprints is still a dip` the runs, and
     `touching steps keep their cascades` the gate. So do a single block
     and a pitched roof.
+  - **The margin is the terrace's, not the house's** (`wall_beyond`): along each crossed side the wall
+    goes on through touching flat roofs of the same top, and the plan line's crossings of houses with
+    one top merge across a party wall. The houses the wall runs through join the row's buildings, or
+    their rays would stand beside the profile that already carries them. The walk stops once it is
+    past what the weight can use, so a long terrace costs no more. `a row of terraced houses is the
+    row of blocks they add up to` holds it, through a house, along a party wall and at a vertex in
+    line.
   - **Callers that sum rays themselves must apply `row_profile_factor`.** The three-argument
     `point_ray_amplitude(ray, reflected, k)` omits it, so wherever a profile is taken the rays it
     stands for are summed at full weight on top of the profile's. The validation harness's

@@ -4387,6 +4387,59 @@ std::vector<std::complex<double>> profile_factors(const PointRay& ray, const std
     return out;
 }
 
+namespace {
+
+// How far a straight wall goes on from (x, y) along (dx, dy), a unit vector,
+// by sides of flat-roofed buildings of one top that start there and run within
+// a degree of it: a terrace's front, house by house, the houses added to
+// `row`.  At least `enough` where it goes on that far.
+double wall_beyond(const Buildings& buildings, double x, double y, double dx, double dy, double top, double enough,
+        std::vector<std::size_t>& row)
+{
+    const double near = 10.0 * Buildings::contact, parallel = std::cos(pi / 180.0);
+    std::vector<std::uint32_t> at;
+    double run = 0.0;
+    while (run < enough)
+    {
+        at.clear();
+        buildings.near_box(x - near, x + near, y - near, y + near, at);
+        double longest = 0.0, end_x = x, end_y = y;
+        std::size_t next = 0;
+        for (const std::uint32_t b : at)
+        {
+            const Footprint& f = buildings.footprints()[b];
+            if (std::abs(f.top - top) > 1e-6 || !f.roof.empty())
+                continue;
+            const auto ring = [&](const std::vector<double>& rx, const std::vector<double>& ry) {
+                for (std::size_t i = 0, m = rx.size(), j = m - 1; i < m; j = i++)
+                    for (const auto& [p, q] : {std::pair(i, j), std::pair(j, i)})
+                    {
+                        const double sx = rx[q] - rx[p], sy = ry[q] - ry[p], side = std::hypot(sx, sy);
+                        if (std::hypot(rx[p] - x, ry[p] - y) > near || sx * dx + sy * dy < parallel * side
+                                || side <= longest)
+                            continue;
+                        longest = side;
+                        next = b;
+                        end_x = rx[q];
+                        end_y = ry[q];
+                    }
+            };
+            ring(f.x, f.y);
+            for (const Ring& h : f.holes)
+                ring(h.x, h.y);
+        }
+        if (!(longest > near))
+            break;
+        row.push_back(next);
+        run += longest;
+        x = end_x;
+        y = end_y;
+    }
+    return run;
+}
+
+} // namespace
+
 void PointSourceField::apply_profile(const Buildings& buildings, const Vec3& source, const Vec3& microphone,
         const PointPathOptions& options)
 {
@@ -4396,15 +4449,20 @@ void PointSourceField::apply_profile(const Buildings& buildings, const Vec3& sou
     const double D = std::hypot(px, py);
     if (!(D > 0.0))
         return;
-    // The buildings the plan line from the source to the microphone crosses,
-    // each over one stretch of it, entering and leaving through one side
-    // each: (t at entry, t at exit, building, the two sides' directions and
-    // where along them the line crosses, as the distance to their nearer end).
+    // A side the plan line from the source to the microphone crosses: where
+    // along the line, its two ends and its direction from the first.
+    struct Hit
+    {
+        double t, ax, ay, bx, by, ex, ey;
+    };
+    // The blocks the line crosses, each over one stretch of it, entered and
+    // left through one side each: a building, or several of one top that the
+    // line passes between by a party wall, or along one; and once the row is
+    // taken, the houses its walls go on by.
     struct Crossing
     {
-        double t0, t1;
-        std::size_t building;
-        double ex[2], ey[2], margin[2];
+        Hit in, out;
+        std::vector<std::size_t> buildings;
     };
     std::vector<Crossing> crossings;
     std::vector<std::uint32_t> near;
@@ -4413,10 +4471,6 @@ void PointSourceField::apply_profile(const Buildings& buildings, const Vec3& sou
     for (const std::uint32_t b : near)
     {
         const Footprint& f = buildings.footprints()[b];
-        struct Hit
-        {
-            double t, ex, ey, margin;
-        };
         std::vector<Hit> hits;
         auto ring = [&](const std::vector<double>& rx, const std::vector<double>& ry) {
             for (std::size_t i = 0, m = rx.size(), j = m - 1; i < m; j = i++)
@@ -4440,25 +4494,52 @@ void PointSourceField::apply_profile(const Buildings& buildings, const Vec3& sou
         if (hits.empty())
             continue;
         std::sort(hits.begin(), hits.end(), [](const Hit& a, const Hit& c) { return a.t < c.t; });
+        // Through a vertex in line, two sides of one wall are crossed at once.
+        hits.erase(std::unique(hits.begin(), hits.end(),
+                           [&](const Hit& a, const Hit& c) {
+                               return (c.t - a.t) * D < Buildings::contact
+                                       && std::abs(a.ex * c.ey - a.ey * c.ex) < 1e-6;
+                           }),
+                hits.end());
         // One stretch, both ends outside, a flat roof: otherwise no row.
         if (hits.size() != 2 || !f.roof.empty())
             return;
-        crossings.push_back({hits[0].t, hits[1].t, b, {hits[0].ex, hits[1].ex}, {hits[0].ey, hits[1].ey},
-                {hits[0].margin, hits[1].margin}});
+        crossings.push_back({hits[0], hits[1], {b}});
     }
     if (crossings.size() < 2)
         return;
-    std::sort(crossings.begin(), crossings.end(), [](const Crossing& a, const Crossing& c) { return a.t0 < c.t0; });
-    // Every crossed side parallel to the first's, within a degree.
-    const double ex = crossings[0].ex[0], ey = crossings[0].ey[0];
-    double margin = std::numeric_limits<double>::infinity();
-    for (const Crossing& c : crossings)
-        for (int s = 0; s < 2; s++)
+    std::sort(crossings.begin(), crossings.end(), [](const Crossing& a, const Crossing& c) {
+        return a.in.t < c.in.t || (a.in.t == c.in.t && a.out.t < c.out.t);
+    });
+    // Buildings of one top the line passes between by a party wall, or runs
+    // between along one, are one block to it.
+    std::size_t last = 0;
+    for (std::size_t i = 1; i < crossings.size(); i++)
+    {
+        Crossing& block = crossings[last];
+        Crossing& c = crossings[i];
+        const auto same = [&](double s, double t) { return std::abs(s - t) * D < 10.0 * Buildings::contact; };
+        const bool one_top = std::abs(buildings.footprints()[c.buildings[0]].top
+                                     - buildings.footprints()[block.buildings[0]].top) <= 1e-6;
+        const bool on = same(c.in.t, block.out.t), beside = same(c.in.t, block.in.t) && same(c.out.t, block.out.t);
+        if (one_top && (on || beside))
         {
-            if (std::abs(c.ex[s] * ey - c.ey[s] * ex) > std::sin(pi / 180.0))
-                return;
-            margin = std::min(margin, c.margin[s]);
+            block.buildings.push_back(c.buildings[0]);
+            if (on)
+                block.out = c.out;
         }
+        else if (++last != i)
+            crossings[last] = std::move(c);
+    }
+    crossings.resize(last + 1);
+    if (crossings.size() < 2)
+        return;
+    // Every crossed side parallel to the first's, within a degree.
+    const double ex = crossings[0].in.ex, ey = crossings[0].in.ey;
+    for (const Crossing& c : crossings)
+        for (const Hit& h : {c.in, c.out})
+            if (std::abs(h.ex * ey - h.ey * ex) > std::sin(pi / 180.0))
+                return;
     // u across the sides, from the source toward the microphone.
     double ux = -ey, uy = ex;
     if (ux * px + uy * py < 0.0)
@@ -4519,9 +4600,27 @@ void PointSourceField::apply_profile(const Buildings& buildings, const Vec3& sou
     const auto off_vertical = [&](double run, double z, double h) {
         return z <= h ? 90.0 : std::atan2(std::max(run, 0.0), z - h) * 180.0 / pi;
     };
-    const double w = smooth((40.0 - std::min(e_source, e_microphone)) / 15.0) * smooth((margin / D - 0.1) / 0.1)
+    const double by_elevation = smooth((40.0 - std::min(e_source, e_microphone)) / 15.0)
             * smooth(off_vertical(blocks.front().u0, source.z, blocks.front().h) / 15.0)
             * smooth(off_vertical(u_m - blocks.back().u1, microphone.z, blocks.back().h) / 15.0);
+    if (!(by_elevation > 0.0))
+        return;
+    // The line's clearance of the row's nearest end, along each crossed wall,
+    // which goes on from house to house: as far as the weight asks, and as the
+    // row's rays, which run between the ends' places along it, may stray.
+    const double v_m = px * ex + py * ey, reach = std::max(0.2 * D, std::abs(v_m));
+    double margin = std::numeric_limits<double>::infinity();
+    for (Crossing& c : crossings)
+        for (const Hit& h : {c.in, c.out})
+        {
+            const double x = source.x + h.t * px, y = source.y + h.t * py;
+            const double to_a = std::hypot(x - h.ax, y - h.ay), to_b = std::hypot(x - h.bx, y - h.by);
+            const double top = buildings.footprints()[c.buildings[0]].top;
+            margin = std::min({margin,
+                    to_a + wall_beyond(buildings, h.ax, h.ay, -h.ex, -h.ey, top, reach - to_a, c.buildings),
+                    to_b + wall_beyond(buildings, h.bx, h.by, h.ex, h.ey, top, reach - to_b, c.buildings)});
+        }
+    const double w = by_elevation * smooth((margin / D - 0.1) / 0.1);
     if (!(w > 0.0))
         return;
     ProfileProblem forward, backward;
@@ -4546,7 +4645,8 @@ void PointSourceField::apply_profile(const Buildings& buildings, const Vec3& sou
     // by 3 dB over the street, where the march alone is 1.7 dB rms.
     std::vector<std::size_t> roofs;
     for (const Crossing& c : crossings)
-        roofs.push_back(buildings.roof_facade(c.building));
+        for (const std::size_t b : c.buildings)
+            roofs.push_back(buildings.roof_facade(b));
     const double tol = 1e-6 * std::max(1.0, D);
     const auto on_row = [&](const Vec3& q) {
         const double u = u_of(q.x, q.y);
@@ -4566,7 +4666,9 @@ void PointSourceField::apply_profile(const Buildings& buildings, const Vec3& sou
     const auto row_wall = [&](std::size_t f) {
         const Facade& w = buildings.facades()[f];
         const std::size_t b = buildings.facade_building(f);
-        if (std::none_of(crossings.begin(), crossings.end(), [&](const Crossing& c) { return c.building == b; }))
+        if (std::none_of(crossings.begin(), crossings.end(), [&](const Crossing& c) {
+                return std::find(c.buildings.begin(), c.buildings.end(), b) != c.buildings.end();
+            }))
             return false;
         const double u0 = u_of(w.x0, w.y0), u1 = u_of(w.x1, w.y1);
         if (std::abs(u0 - u1) > tol)
@@ -4608,7 +4710,6 @@ void PointSourceField::apply_profile(const Buildings& buildings, const Vec3& sou
     // One ray for each part: its path the part's taut string, each corner
     // along the edges in proportion to its distance along the string (the
     // ray unfolds to a straight line), its length that line's.
-    const double v_m = (microphone.x - source.x) * ex + (microphone.y - source.y) * ey;
     const auto solutions = std::make_shared<ProfileSolutions>();
     std::vector<PointRay> parts;
     for (int part = 0; part < 4; part++)

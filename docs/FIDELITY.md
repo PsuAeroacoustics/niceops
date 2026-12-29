@@ -1262,6 +1262,13 @@ block alone, and two touching (a step up or down, no street), are left to the ca
 rms for the block, 0.62 and 1.99 for the steps, which the profile field does not better (0.65 and
 2.03 in two dimensions).
 
+**Terraced houses.** A row given as touching houses of one height is the row of long blocks: three
+rows 9 m high and 10 m deep, 12 m streets, sources 60 and 120 m out at 12 and 25 m, microphones 16 m
+behind the last at 1.5 and 8 m, 63-500 Hz, 32 band levels against boundary elements averaged over
+each band. As long blocks, −0.15 dB mean, 0.62 rms, −1.42 worst; the same rows cut into 8 m or 30 m
+houses give the same levels to 0.01 dB. Judged house by house, whose party walls then ended the row
+under the line, they kept the cascades: +6.8 mean, 9.4 rms, +17.4 worst.
+
 **Dip.** A touching roof lower than both its neighbors takes the profile field as a street does
 (THEORY §6.5). Blocks 10, 8 and 10 m high touching over 30 m, rigid ground, boundary elements with
 the CHIEF points below the dip's floor; line sources below the roofs' plane (100 m off), 1.15° and

@@ -1521,8 +1521,8 @@ whose recorded coherence selects the measured model the run stops at that track.
 Two options trade dB for time, and neither is the default. `--path_radius` below its 150 m leaves
 out the buildings farther from each end, which pays where they spread out and costs nothing where
 everything is near. `--no_profile_pe` takes the cascades' rays over a row of roofs instead of the
-row's march, most of the time wherever such rows are crossed. What each costs is measured in
-[FIDELITY](FIDELITY.md#the-point-source-model-in-a-run).
+row's march, most of the time wherever such rows are crossed, terraces given house by house
+included. What each costs is measured in [FIDELITY](FIDELITY.md#the-point-source-model-in-a-run).
 
 ## Metrics and output files
 
@@ -2516,12 +2516,15 @@ absorption: a level roof replaces the floor, and reaches an end or an edge above
 may reflect with walls and the floor on either side, or next to the edge of a once-diffracted
 ray. A twice-diffracted ray may reflect in a level roof or a slope between either end, or both, and its edge.
 Over a row of two or more flat-roofed blocks with a street between, or touching with a roof lower
-than both its neighbors (a dip; touching blocks of one height count as one roof), crossed near grazing, where
+than both its neighbors (a dip; touching blocks of one height count as one roof, along the row as
+across it, so a terrace may be given house by house), crossed near grazing, where
 the cascades over three and four roof edges do not settle, the rays over the row give way to its
 two-dimensional field from a parabolic equation over its cross-section ([THEORY §6.5](THEORY.md),
 "Over a row of roofs"), its floor bounces at the ends taking the floor as any ray's do. It is taken
 up to a size in wavelengths, k times the row's width across from 3000, gone by 6000: 1-2 kHz over a
-terrace 160 m across, above 5.5 kHz over one street.
+terrace 160 m across, above 5.5 kHz over one street. Houses of slightly different heights, even by a
+centimeter, are not one roof: such a terrace keeps the cascades, which can be 10 dB loud behind
+it, so give a terrace's houses one height where they are meant to have one.
 `--no_slope_facades` omits paths combining slopes and walls for comparison,
 `--no_twice_roofs` the twice-diffracted rays off a roof, `--no_roof_lighting` the scattering
 patches' lighting off a roof, and `--no_profile_pe` the row's profile field;
