@@ -32,6 +32,7 @@
 #include <array>
 #include <complex>
 #include <cstddef>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -124,9 +125,11 @@ struct GroundModel
 // but it costs two pow() and a complex divide per band -- so it is computed
 // once here rather than inside the observer loop, which reaches this 94 million
 // times on the demo case.  `sound_speed` (m/s) enters the variable-porosity and
-// layer models.  Refuses a non-passive result (Re beta <= 0).
+// layer models.  Refuses a non-passive result (Re beta <= 0) among the
+// frequencies [first, last), those the caller reads; at any other it is rigid (0).
 std::vector<std::complex<double>> ground_impedance(const GroundModel& ground,
-        const std::vector<double>& frequencies, double sound_speed = 343.2);
+        const std::vector<double>& frequencies, double sound_speed = 343.2,
+        std::size_t first = 0, std::size_t last = std::numeric_limits<std::size_t>::max());
 
 // Parse an impedance or turbulence model name (as spelled in the enums).
 ImpedanceModel parse_impedance_model(const std::string& name);

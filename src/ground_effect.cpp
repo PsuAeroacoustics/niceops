@@ -123,7 +123,7 @@ inline std::array<double, 2> reflection_coefficient(double cos_grazing, double k
 namespace niceops {
 
 std::vector<std::complex<double>> ground_impedance(const GroundModel& ground,
-        const std::vector<double>& frequencies, double sound_speed)
+        const std::vector<double>& frequencies, double sound_speed, std::size_t first, std::size_t last)
 {
     using complex = std::complex<double>;
     const complex i(0.0, 1.0);
@@ -132,8 +132,9 @@ std::vector<std::complex<double>> ground_impedance(const GroundModel& ground,
 
     std::vector<complex> impedance;
     impedance.reserve(frequencies.size());
-    for (const double frequency : frequencies)
+    for (std::size_t n = 0; n < frequencies.size(); n++)
     {
+        const double frequency = frequencies[n];
         const double resistance_ratio = frequency / ground.flow_resistance;
         complex z;
         switch (ground.impedance_model)
@@ -167,13 +168,19 @@ std::vector<std::complex<double>> ground_impedance(const GroundModel& ground,
             break;
         }
         }
-        const complex beta = 1.0 / z;
+        complex beta = 1.0 / z;
         if (!(beta.real() > 0.0))
         {
-            input_error("The ground impedance model is not passive at ", frequency,
-                    " Hz (Re(1/Z) = ", beta.real(), "). A thin, low-resistivity "
-                    "Delany-Bazley layer does this at low frequency; use a deeper layer, a "
-                    "higher flow resistance, or another impedance model.");
+            // A band the run leaves out was refused too, so that no --band_limits
+            // helped a layer that is not passive at the database's 10 Hz.
+            if (n >= first && n < last)
+            {
+                input_error("The ground impedance model is not passive at ", frequency,
+                        " Hz (Re(1/Z) = ", beta.real(), "). A thin, low-resistivity "
+                        "Delany-Bazley layer does this at low frequency; use a deeper layer, a "
+                        "higher flow resistance, or another impedance model.");
+            }
+            beta = 0.0;
         }
         impedance.push_back(beta);
     }

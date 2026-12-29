@@ -2074,6 +2074,12 @@ add_test(NAME ground_classes_plate_matches_class COMMAND niceops ${GROUND_CLASS_
 set_tests_properties(ground_classes_plate_matches_class PROPERTIES PASS_REGULAR_EXPRESSION "--plate_table over ground class 0 \\(grass\\), which the flush microphones stand on: Plate table plates/gr1425_db225.nc was computed over")
 add_test(NAME ground_classes_refuse_not_passive COMMAND niceops ${GROUND_CLASS_DEMO} ${GROUND_CLASS_GRASS} --ground_classes tests/data/ground_classes_not_passive.csv -b tests/data/ground_classes_mixed.csv -o integrated/ground_classes_refused.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(ground_classes_refuse_not_passive PROPERTIES PASS_REGULAR_EXPRESSION "Ground class 1 \\(thin, tests/data/ground_classes_not_passive.csv line 3\\): The ground impedance model is not passive")
+# A thin layer is not passive in the lowest bands.  Only those the run reads refuse it: this one
+# fails at 10 and 12.5 Hz, below the default --band_limits, and a thinner one at 20 Hz too.
+set(THIN_LAYER -d databases/B407_fixed_load_factor.nod -v databases/B407.json --humidity 20 -t tracks/S-76D/197421AC.csv --gridstep 1640 -L warn --ground_effect --impedance_model delany_bazley_layer --flow_resistance 200)
+add_test(NAME ground_layer_not_passive_below_the_bands COMMAND niceops ${THIN_LAYER} --layer_depth 0.131 -o integrated/ground_thin_layer.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+add_test(NAME ground_layer_not_passive COMMAND niceops ${THIN_LAYER} --layer_depth 0.03 -o integrated/ground_refused.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(ground_layer_not_passive PROPERTIES PASS_REGULAR_EXPRESSION "not passive at 20 Hz")
 # --band_history over flush plate microphones.  Writing the bands forces a
 # march, and must leave the footprint equal to the peak search's; a refracted
 # path through uniform air must record the straight one's geometry and bands.

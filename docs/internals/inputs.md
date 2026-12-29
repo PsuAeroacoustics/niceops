@@ -206,7 +206,8 @@ impedance model names. Beyond those rules:
   (a material rate whatever `--units` says, as on the command line); any other label is refused.
 - **Values** carry the limits the models need: a positive flow resistance and layer depth, a
   non-negative porosity rate and roughness. A non-passive admittance can only be found once the
-  database's bands are known, in `process_trajectory`.
+  database's bands are known, in `process_trajectory`, and is refused only among the bands inside
+  `--band_limits` (`ground_impedance`'s `first` and `last`). Outside them it is set rigid and never read.
 - **The observer file and the classes name each other** (`run()`): a sixth column without
   `--ground_classes`, `--ground_classes` without one (or with grid observers), and a microphone
   on an id the file does not define are each refused with the row named.

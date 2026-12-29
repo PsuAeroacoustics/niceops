@@ -197,9 +197,9 @@ PlateReceiver PlateReceiver::bound(const std::vector<double>& bands, const Groun
     PlateReceiver plate = *this;
     plate.ground_ = ground;
     plate.sound_speed_ = sound_speed;
-    plate.admittance_ = ground_impedance(ground, frequencies_, sound_speed);
-    plate.edge_admittance_ = ground_impedance(ground, edges_, sound_speed);
-    plate.center_admittance_ = ground_impedance(ground, centers_, sound_speed);
+    plate.admittance_ = ground_impedance(ground, frequencies_, sound_speed, first_band * n_sub_, last_band * n_sub_);
+    plate.edge_admittance_ = ground_impedance(ground, edges_, sound_speed, first_band, last_band + 1);
+    plate.center_admittance_ = ground_impedance(ground, centers_, sound_speed, first_band, last_band);
     return plate;
 }
 

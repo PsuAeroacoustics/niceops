@@ -958,3 +958,5 @@ cells are within 0.5 dB, and the peak levels differ by 0.07 dB.
   within 0.16 dB at 0.5 s (1.0 before).
 - **`--trim` crops a track flown toward −x** ([Departures from D](#--trim-on-a-track-flown-toward-x)), and
   its messages are in `--units`.
+- **A ground layer that is not passive only in bands the run leaves out runs.** The database's 10 and
+  12.5 Hz bands, below the default `--band_limits`, refused layers that are sound from 20 Hz up.

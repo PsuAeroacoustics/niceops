@@ -2629,7 +2629,7 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
             {
                 try
                 {
-                    class_impedance[c] = ground_impedance(class_models[c], bands, sound_speed);
+                    class_impedance[c] = ground_impedance(class_models[c], bands, sound_speed, first_band, last_band);
                 }
                 catch (const InputError& problem)
                 {

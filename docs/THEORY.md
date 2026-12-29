@@ -765,7 +765,7 @@ times `--flow_resistance`, which is given in kPa·s/m² for every model. $\alpha
 change of porosity with depth (`--porosity_rate`), $\gamma = 1.4$ and $\rho_0 = 1.2$ kg/m³. For
 the layer, $Z_c = 1 + 9.08X^{-0.754} + 11.9iX^{-0.732}$ and
 $k_c = k\,(1 + 10.8X^{-0.70} + 10.3iX^{-0.595})$. The models use $\beta = 1/Z$, and a ground with
-$\mathrm{Re}\,\beta \le 0$ is refused as non-passive.
+$\mathrm{Re}\,\beta \le 0$ in a band the run sums is refused as non-passive.
 
 **The convention for $\alpha_e$.** The variable-porosity term $c\,\alpha_e/(8\pi\gamma f)$ is what a
 first-order (WKB) solution gives for porosity $\Omega_0 e^{-\alpha z}$ with isothermal
