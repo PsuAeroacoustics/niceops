@@ -951,3 +951,7 @@ cells are within 0.5 dB, and the peak levels differ by 0.07 dB.
   walls whatever the buildings' `absorption` column said, unless `--wall_absorption` was given, so
   its levels differed from `niceops_point_field`'s with the same file by up to 1 dB in front of a
   wall and 2-7 dB in a canyon. A run whose district has no such column does not move.
+- **Rays that cancel on the GPU** (`niceops_point_field`). Two to eight rays are now always
+  integrated across the band, where the GPU took most such sets by pairs and lost what was left of
+  rays that cancel by 50 dB and more: a source and a microphone low over porous ground came out as
+  noise or as −300 dB at high frequency. The demo district's levels move by 0.006 dB at most.

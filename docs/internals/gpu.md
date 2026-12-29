@@ -102,7 +102,7 @@ band's middle), then `band_pair_sum` and `band_quadrature` over their problems.
     frequency, and the pairs then gave noise, or a sum below zero and -300 dB
     (`the GPU keeps what is left of two rays that cancel`). Their node counts are
     rounded up to an eighth of an octave: a rule of m nodes costs m^2 to make, and with one for every
-    count 2,800 pairs of the demo district took twice as long; so rounded, within 5% of the pairs.
+    count 2,800 pairs of the demo district took twice as long; so rounded, about 7% longer.
   - **Larger sets and the cone's and energy sums keep that floor.** The cure would be to return each
     problem's summed energies too and take the few that cancel again on the host, in double.
     FIDELITY has the size.
