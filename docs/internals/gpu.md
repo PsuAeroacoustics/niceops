@@ -96,6 +96,16 @@ band's middle), then `band_pair_sum` and `band_quadrature` over their problems.
   the rays are fewer than the pairs within reach. The node count is
   `h Δ / 2 + 4 (h Δ)^(1/3) + 6`, Δ the spread of lengths: on the district's problems it is within
   2e-12 dB of every pair summed. A problem past 4096 nodes takes the pairs.
+  - **A set of 2 to 8 rays always takes the integral.** The pair sum adds energies in float, so its
+    error is about 1e-7 of the rays' energies summed, whatever is left of them, where the integral's
+    is that of the amplitudes. Two rays low over porous ground cancel by 60 dB and more at high
+    frequency, and the pairs then gave noise, or a sum below zero and -300 dB
+    (`the GPU keeps what is left of two rays that cancel`). Their node counts are
+    rounded up to an eighth of an octave: a rule of m nodes costs m^2 to make, and with one for every
+    count 2,800 pairs of the demo district took twice as long; so rounded, about 7% longer.
+  - **Larger sets and the cone's and energy sums keep that floor.** The cure would be to return each
+    problem's summed energies too and take the few that cancel again on the host, in double.
+    FIDELITY has the size.
 - **The point model on the GPU streams** (`BandStream`). Workers trace pairs without pause and push
   each pair's packed rays (`pack_point_rays`) onto a bounded queue; one GPU thread takes them a
   batch at a time, keeps two batches in flight and hands each set's energies back. The bound holds

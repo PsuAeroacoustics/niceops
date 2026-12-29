@@ -1452,6 +1452,8 @@ set_tests_properties(urban_table_wave urban_table_wave_marched PROPERTIES FIXTUR
 add_test(NAME urban_table_wave_windowed_is_exact COMMAND golden_compare integrated/urban_wave.csv integrated/urban_wave_marched.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 add_test(NAME urban_table_wave_golden COMMAND golden_compare integrated/urban_wave.csv golden/urban_wave.csv 1e-5 WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(urban_table_wave_windowed_is_exact urban_table_wave_golden PROPERTIES FIXTURES_REQUIRED urban_table_wave_runs)
+add_test(NAME urban_table_wave_refuses_floor_absorption COMMAND niceops_urban_table --canyons tests/data/urban_canyons.csv --bands 50 63 80 --frame_bearing 210 --wave_below 63 --floor_absorption 0.3 -o integrated/never.nc WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(urban_table_wave_refuses_floor_absorption PROPERTIES PASS_REGULAR_EXPRESSION "--wave_below solves a street with a rigid floor, which --floor_absorption does not change")
 # --gpu marches the wave equation and nothing else, so without --wave_below it
 # is refused before any work, whatever the build's backend.
 add_test(NAME urban_table_gpu_without_wave_refused COMMAND niceops_urban_table --canyons tests/data/urban_canyons.csv --bands 50 63 80 --frame_bearing 210 --gpu -o integrated/never.nc WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
@@ -1491,12 +1493,25 @@ set_tests_properties(urban_buildings_windowed_is_exact urban_buildings_plate_win
 # has to keep so, and the run is pinned (golden/urban_buildings_diffuse.csv).
 add_test(NAME urban_buildings_diffuse_build COMMAND niceops_urban_table --buildings tests/data/urban_buildings.csv --receivers tests/data/urban_observers.csv --database databases/B407_fixed_load_factor.nod --frame_bearing 210 --facade_scattering 0.2 -j 2 ${URBAN_TABLE_CI_GRID} -o tables/urban_buildings_diffuse_test.nc WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(urban_buildings_diffuse_build PROPERTIES FIXTURES_SETUP urban_buildings_diffuse_file)
+# The table's file holds the walls its reflections can be blocked by, not only those that reflect.
+add_test(NAME urban_buildings_reflections_are_open COMMAND niceops_unit_tests "[.urban_buildings_table]" WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(urban_buildings_reflections_are_open PROPERTIES FIXTURES_REQUIRED urban_buildings_diffuse_file)
 add_test(NAME urban_buildings_diffuse COMMAND ${URBAN_RUN} --ground_effect --urban_table tables/urban_buildings_diffuse_test.nc -o integrated/urban_buildings_diffuse.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 add_test(NAME urban_buildings_diffuse_marched COMMAND ${URBAN_RUN} --ground_effect --urban_table tables/urban_buildings_diffuse_test.nc -D integrated/urban_buildings_diffuse_dnl.csv -o integrated/urban_buildings_diffuse_marched.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(urban_buildings_diffuse urban_buildings_diffuse_marched PROPERTIES FIXTURES_REQUIRED urban_buildings_diffuse_file FIXTURES_SETUP urban_buildings_diffuse_runs)
 add_test(NAME urban_buildings_diffuse_windowed_is_exact COMMAND golden_compare integrated/urban_buildings_diffuse.csv integrated/urban_buildings_diffuse_marched.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 add_test(NAME urban_buildings_diffuse_golden COMMAND golden_compare integrated/urban_buildings_diffuse.csv golden/urban_buildings_diffuse.csv 1e-6 WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(urban_buildings_diffuse_windowed_is_exact urban_buildings_diffuse_golden PROPERTIES FIXTURES_REQUIRED urban_buildings_diffuse_runs)
+# A wall out of a microphone's diffuse reach has no patches to return its scattering, so it reflects
+# its whole rho: with none in reach (one lies within a tenth of a foot) the run is the specular one.
+add_test(NAME urban_buildings_out_of_reach_build COMMAND niceops_urban_table --buildings tests/data/urban_buildings.csv --receivers tests/data/urban_observers.csv --database databases/B407_fixed_load_factor.nod --frame_bearing 210 -j 2 --azimuths 8 --elevations 0 10 30 90 --max_diffracted_order 1 --facade_scattering 0.5 --diffuse_radius 0.1 -o tables/urban_buildings_out_of_reach_test.nc WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+add_test(NAME urban_buildings_no_scattering_build COMMAND niceops_urban_table --buildings tests/data/urban_buildings.csv --receivers tests/data/urban_observers.csv --database databases/B407_fixed_load_factor.nod --frame_bearing 210 -j 2 --azimuths 8 --elevations 0 10 30 90 --max_diffracted_order 1 -o tables/urban_buildings_no_scattering_test.nc WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(urban_buildings_out_of_reach_build urban_buildings_no_scattering_build PROPERTIES FIXTURES_SETUP urban_buildings_reach_files)
+add_test(NAME urban_buildings_out_of_reach COMMAND ${URBAN_RUN} --ground_effect --urban_table tables/urban_buildings_out_of_reach_test.nc -o integrated/urban_buildings_out_of_reach.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+add_test(NAME urban_buildings_no_scattering COMMAND ${URBAN_RUN} --ground_effect --urban_table tables/urban_buildings_no_scattering_test.nc -o integrated/urban_buildings_no_scattering.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(urban_buildings_out_of_reach urban_buildings_no_scattering PROPERTIES FIXTURES_REQUIRED urban_buildings_reach_files FIXTURES_SETUP urban_buildings_reach_runs)
+add_test(NAME urban_buildings_out_of_reach_is_specular COMMAND golden_compare integrated/urban_buildings_out_of_reach.csv integrated/urban_buildings_no_scattering.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(urban_buildings_out_of_reach_is_specular PROPERTIES FIXTURES_REQUIRED urban_buildings_reach_runs)
 # GeoJSON (src/geojson_buildings): the same district as WGS84 polygons (tests/data/urban_buildings.geojson,
 # made from the CSV through the demo frame's inverse projection) gives the same run, to round-off; a
 # GeoJSON file needs the run's --origin, and buildings without a height need --default_height.
@@ -1796,6 +1811,35 @@ add_test(NAME fdtd_field_runs COMMAND niceops_fdtd_field --buildings tests/data/
 add_test(NAME fdtd_field_order2_runs COMMAND niceops_fdtd_field --buildings tests/data/fdtd_block.csv --microphones tests/data/fdtd_microphones.csv --source 0 0 0.1 --bands 250 500 --units m --cell 0.02 --margin 0.2 --mirror --order 2 -j 2 --no-gpu -o integrated/fdtd_field_order2.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 add_test(NAME fdtd_field_order_refused COMMAND niceops_fdtd_field --buildings tests/data/fdtd_block.csv --microphones tests/data/fdtd_microphones.csv --source 0 0 0.1 --bands 250 --units m --order 3 -o integrated/never.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(fdtd_field_order_refused PROPERTIES WILL_FAIL TRUE)
+# What the march cannot hold is refused or said: buildings of several absorptions (one is taken as
+# --wall_absorption, to the digit, and a scattering column warned about), a cell too coarse for the top
+# band, solids thinner than the grid, a layer too thin to absorb, a run over before the pulse arrives,
+# a file that cannot be written, solids read as buildings are.
+set(FDTD_BLOCK niceops_fdtd_field --microphones tests/data/fdtd_microphones.csv --source 0 0 0.1 --units m --margin 0.2 --mirror -j 2 --no-gpu)
+add_test(NAME fdtd_field_absorbing_runs COMMAND ${FDTD_BLOCK} --buildings tests/data/fdtd_block.csv --bands 250 500 --cell 0.02 --wall_absorption 0.4 -o integrated/fdtd_field_absorbing.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+add_test(NAME fdtd_field_district_absorption_runs COMMAND ${FDTD_BLOCK} --buildings tests/data/fdtd_absorbing.csv --bands 250 500 --cell 0.02 -o integrated/fdtd_field_district_absorption.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(fdtd_field_absorbing_runs fdtd_field_district_absorption_runs PROPERTIES FIXTURES_SETUP fdtd_field_absorption)
+set_tests_properties(fdtd_field_district_absorption_runs PROPERTIES PASS_REGULAR_EXPRESSION "gives buildings scattering or a relief, which the march leaves out")
+add_test(NAME fdtd_field_district_absorption_is_wall_absorption COMMAND ${CMAKE_COMMAND} -E compare_files integrated/fdtd_field_district_absorption.csv integrated/fdtd_field_absorbing.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(fdtd_field_district_absorption_is_wall_absorption PROPERTIES FIXTURES_REQUIRED fdtd_field_absorption)
+add_test(NAME fdtd_field_absorptions_refused COMMAND ${FDTD_BLOCK} --buildings tests/data/urban_buildings.geojson --origin 39.8104276 -74.4263086 --frame_bearing 210 --bands 20 -o integrated/never.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(fdtd_field_absorptions_refused PROPERTIES PASS_REGULAR_EXPRESSION "the buildings' absorptions run from 0\\.05 to 0\\.2, and the march has one impedance for them all: give --wall_absorption")
+add_test(NAME fdtd_field_warns_coarse_cell COMMAND ${FDTD_BLOCK} --buildings tests/data/fdtd_block.csv --bands 4000 --cell 0.02 -o integrated/fdtd_field_coarse.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(fdtd_field_warns_coarse_cell PROPERTIES PASS_REGULAR_EXPRESSION "the cell of 20 mm is only 3\\.8")
+add_test(NAME fdtd_field_warns_lost_solids COMMAND ${FDTD_BLOCK} --buildings tests/data/fdtd_block.csv --bands 250 500 --cell 0.02 --solids tests/data/fdtd_solids.csv -o integrated/fdtd_field_lost_solids.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(fdtd_field_warns_lost_solids PROPERTIES PASS_REGULAR_EXPRESSION "the march leaves out what has no cell's center in it: solid 1, solid 2\\.")
+add_test(NAME fdtd_field_warns_thin_solid COMMAND ${FDTD_BLOCK} --buildings tests/data/fdtd_block.csv --bands 250 --cell 0.13 -o integrated/fdtd_field_thin.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(fdtd_field_warns_thin_solid PROPERTIES PASS_REGULAR_EXPRESSION "as thick as the grid makes it: building 1\\.")
+add_test(NAME fdtd_field_refuses_split_solid COMMAND ${FDTD_BLOCK} --buildings tests/data/fdtd_block.csv --bands 250 500 --cell 0.02 --solids tests/data/fdtd_solids_split.csv -o integrated/never.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(fdtd_field_refuses_split_solid PROPERTIES PASS_REGULAR_EXPRESSION "row 6: solid 1's rows are not consecutive")
+add_test(NAME fdtd_field_refuses_thin_layer COMMAND ${FDTD_BLOCK} --buildings tests/data/fdtd_block.csv --bands 250 500 --cell 0.02 --pml 5 -o integrated/never.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(fdtd_field_refuses_thin_layer PROPERTIES PASS_REGULAR_EXPRESSION "--pml must be at least 6 cells; given 5")
+add_test(NAME fdtd_field_refuses_negative_margin COMMAND niceops_fdtd_field --microphones tests/data/fdtd_microphones.csv --source 0 0 0.1 --units m --no-gpu --buildings tests/data/fdtd_block.csv --bands 250 500 --cell 0.02 --margin -1 -o integrated/never.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(fdtd_field_refuses_negative_margin PROPERTIES PASS_REGULAR_EXPRESSION "--margin must not be negative")
+add_test(NAME fdtd_field_warns_short_run COMMAND ${FDTD_BLOCK} --buildings tests/data/fdtd_block.csv --bands 250 500 --cell 0.02 --duration 0.001 -o integrated/fdtd_field_short.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(fdtd_field_warns_short_run PROPERTIES PASS_REGULAR_EXPRESSION "microphone 2: the run ends at 0\\.00102[0-9]* s, before the source's pulse can arrive")
+add_test(NAME fdtd_field_refuses_unwritable_spectrum COMMAND ${FDTD_BLOCK} --buildings tests/data/fdtd_block.csv --bands 250 500 --cell 0.02 --spectrum tests/data -o integrated/never.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(fdtd_field_refuses_unwritable_spectrum PROPERTIES PASS_REGULAR_EXPRESSION "cannot write tests/data")
 add_test(NAME point_field_sources_runs COMMAND niceops_point_field --buildings tests/data/urban_buildings.csv --sources tests/data/point_sources.csv --microphones tests/data/urban_observers.csv --bands 125 250 500 1000 --rays integrated/point_field_sources_rays.csv -j 2 --humidity 70 --no-gpu -o integrated/point_field_sources.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 # The shared faces sampled (the default) against their integral at every wavenumber
 # (--exact_shared_faces): within 0.1 dB in every band.
@@ -1831,6 +1875,15 @@ add_test(NAME point_field_refuses_two_sources COMMAND niceops_point_field --buil
 set_tests_properties(point_field_refuses_two_sources PROPERTIES PASS_REGULAR_EXPRESSION "excludes")
 add_test(NAME point_field_refuses_nonfinite COMMAND niceops_point_field --buildings tests/data/urban_buildings.csv --sources tests/data/point_sources_nan.csv --microphones tests/data/urban_observers.csv --bands 125 --no_air_absorption -o integrated/never.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(point_field_refuses_nonfinite PROPERTIES PASS_REGULAR_EXPRESSION "row 2's y is not a finite number")
+# A value that would give nan, -300 dB or a run without end.
+add_test(NAME point_field_refuses_band COMMAND niceops_point_field --buildings tests/data/urban_buildings.csv --source -1000 150 10 --microphones tests/data/urban_observers.csv --no_air_absorption --bands 125 0 -o integrated/never.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(point_field_refuses_band PROPERTIES PASS_REGULAR_EXPRESSION "--bands must be positive and finite; given 0")
+add_test(NAME point_field_refuses_sound_speed COMMAND niceops_point_field --buildings tests/data/urban_buildings.csv --source -1000 150 10 --microphones tests/data/urban_observers.csv --no_air_absorption --bands 125 --sound_speed nan -o integrated/never.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(point_field_refuses_sound_speed PROPERTIES PASS_REGULAR_EXPRESSION "--sound_speed must be positive and finite; given nan")
+add_test(NAME point_field_refuses_patch_size COMMAND niceops_point_field --buildings tests/data/urban_buildings.csv --source -1000 150 10 --microphones tests/data/urban_observers.csv --no_air_absorption --bands 125 --scattering 0.5 --patch_size 0 -o integrated/never.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(point_field_refuses_patch_size PROPERTIES PASS_REGULAR_EXPRESSION "--patch_size must be positive and finite; given 0")
+add_test(NAME point_field_refuses_radius COMMAND niceops_point_field --buildings tests/data/urban_buildings.csv --source -1000 150 10 --microphones tests/data/urban_observers.csv --no_air_absorption --bands 125 --radius -5 -o integrated/never.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(point_field_refuses_radius PROPERTIES PASS_REGULAR_EXPRESSION "--radius must be positive and finite; given -5")
 # --gpu: the same run on the GPU writes the same rays, and levels within
 # 0.05 dB of the CPU's, its shared faces sampled as the CPU samples them
 # (the GPU integrates the low bands over every pair,

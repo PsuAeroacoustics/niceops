@@ -1332,6 +1332,9 @@ the paths are summed in energy. Microphones without a table are evaluated as wit
 - **Coverage.** A direction outside the table's elevations, or a NaN, takes the open-ground model
   with no urban terms at all; the log counts these.
 - **Interpolation** is bilinear in dB, which smooths the steps at shadow edges over one cell.
+- **Older tables.** A table of buildings in format version 1 lacks the walls that stand in the way
+  of its facades' reflections and takes a gable end's top as level, so the run adds reflections that
+  a building blocks. It is read with a warning; build it again.
 - **The street's floor** is the table's, not the ground model's: inside a canyon the floor's
   reflection often arrives where the direct sound is blocked. The table assumes hard pavement
   unless built with `--floor_absorption`; put urban microphones on a hard ground class
@@ -2500,11 +2503,11 @@ niceops_urban_table --canyons streets.csv --database databases/B407_fixed_load_f
 | `--elevations` | Elevations, degrees. Default 0 to 30 by 1.5, then 35 to 90 by 5. |
 | `--frame_bearing` | The compass bearing of the run's local +x axis. Default 90 (east). |
 | `--absorption` | The walls' absorption where a row gives none. Default 0, rigid. |
-| `--floor_absorption` | The street's absorption, for the rays its floor reflects. Default 0, rigid pavement. |
+| `--floor_absorption` | The street's absorption, for the rays its floor reflects. Default 0, rigid pavement. Not with `--wave_below`. |
 | `--facade_length` | Each wall's length for the run's reflections, centered on the microphone. Default 10 km, effectively infinite. |
 | `--sound_speed` | For the diffracted path's wavelengths, m/s. Default 343.2. |
 | `--no_diffraction` | Leave out the roof edges' diffraction and sum the specular rays in energy: the field then jumps wherever a ray is cut off. For comparison only. |
-| `--wave_below` | Solve each canyon with walls of equal height by the wave equation and use its table for the bands centered at or below this frequency, Hz. Default 0, none. |
+| `--wave_below` | Solve each canyon with walls of equal height by the wave equation and use its table for the bands centered at or below this frequency, Hz. Default 0, none. The street's floor is rigid there, so not with `--floor_absorption`. |
 | `--wave_blend` | Bands above `--wave_below` over which the wave table fades into the geometric one. Default 2. |
 | `--wave_ppw` | The wave solver's grid points per wavelength. Default 15. |
 | `--gpu`, `--no-gpu` | March the wave equation on the GPU (Metal, on a Mac), as below: the default wherever there is one and `--wave_below` is given. `--gpu` asks for it and is refused without one, or without `--wave_below`; `--no-gpu` keeps the CPU. |
@@ -2586,10 +2589,10 @@ A building more than 5 km from every other draws a warning, for a mistyped coord
 | `--max_diffracted_order` | Facade reflections on a ray after an edge diffracts it, at most. Default 6. |
 | `--radius` | The edges, and the facades a diffracted ray reflects in, within this of a microphone. Default 150 m. |
 | `--orientation_tolerance` | Walls whose orientations agree within this, degrees, reflect alike: a ray then bounces up a street a little out of parallel as up the canyon it nearly is, and a district of many orientations costs far less. Default 1; 3 for an irregular old town. The run's own first-order reflections stay exact. |
-| `--facade_radius` | The facades within this of a microphone, facing it, are written for the run's first-order reflections. Default 100 m. |
+| `--facade_radius` | The facades within this of a microphone, facing it, are written for the run's first-order reflections, with the walls and ridges that can stand in those reflections' way. Default 100 m. |
 | `--facade_scattering` | The share of what a wall reflects that it scatters diffusely, where a building gives none. Default 0: specular walls. |
 | `--patch_size` | With scattering walls: the walls are cut into patches no larger than this for the diffuse field. Default 4 m. |
-| `--diffuse_radius` | With scattering walls: the walls within this of a microphone scatter. Default 100 m. |
+| `--diffuse_radius` | With scattering walls: a building with a wall within this of a microphone scatters, walls and roof; those beyond reflect specularly, all of what they reflect. Default 100 m. |
 
 **Scattering walls.** Real facades -- windows, balconies, ledges -- scatter part of what they
 reflect, and that diffuse energy is what reaches a microphone the direct sound and its
@@ -2738,7 +2741,7 @@ not cover is refused. The patches cost time and memory as the square of their nu
 | `--tilted_step_split` | Split the field's jump across a step's line, as `niceops --tilted_step_split`. Off by default. |
 | `--unending_edges` | UTD's edges without their ends, each taken as its whole infinite line, for comparison. |
 | `--no_prune` | Solve and check every diffracted path rather than ruling most out first: the same rays, slower. For checking. |
-| `--fade` | Where a boundary leaves the field to an order the run does not trace -- a third reflection about an edge, a reflection between two edges -- make that ray from the one it partners, so the level does not step there (specular and once-diffracted rays). Not with `--edge_source` or `--gpu`. |
+| `--fade` | Where a boundary leaves the field to an order the run does not trace -- a third reflection about an edge, a second between two edges -- make that ray from the one it partners, so the level does not step there (specular and once-diffracted rays). Not with `--edge_source` or `--gpu`. |
 | `--fade_reach` | With `--fade`, the largest detour by an edge a partner is made for. Default: where the lowest band's Fresnel parameter reaches 3, at most 0.5 m. |
 | `--fade_incident` | With `--fade`, the made partner's coefficient from the incident wave's terms alone. For comparison. |
 | `--cascade` | Over a shared face (a roof from edge to edge, a wall from corner to corner) or a step (a roof's edge down to a lower roof's), the cascade of two edge coefficients instead of the uniform form. For comparison only. |
@@ -2755,11 +2758,11 @@ not cover is refused. The patches cost time and memory as the square of their nu
 | `-j`, `--threads` | Pairs of source and microphone evaluated at once. Default the environment's `NICEOPS_THREADS`, else one per hardware thread. |
 | `--units`, `-o` | `ft` (default) or `m`, for every length in and out; the file to write. |
 
-A twice-diffracted ray takes no roof bounce; with both the source and the microphone above a
-shared face, its double diffraction is the cascade (the integral, with `--edge_source`). The field is
+Across a step (a roof's edge down to a lower roof's) with both the source and the microphone above
+the line between its edges, the double diffraction is the cascade of two coefficients. The field is
 continuous across a boundary wherever the diffracted ray that takes over there is one of the
 orders traced. Where it would need more reflections about its edge than `--max_edge_reflections`,
-a third edge, or a reflection between two edges, the level steps over a few centimeters; a map
+a third edge that is not a roof's, or a second reflection between two edges, the level steps over a few centimeters; a map
 shows these as thin lines, and a microphone that sits on one is uncertain by the step. Accuracy
 against an exact solution is in [FIDELITY](FIDELITY.md#a-point-source-among-buildings).
 
@@ -2790,12 +2793,17 @@ leaves. `--mirror` takes the plane `y` = the source's `y` as one of symmetry and
 space: right only where the buildings are symmetric about it. A microphone on the far side is
 taken at its mirror point.
 
-The walls and solids are rigid unless `--wall_absorption` gives their absorption at normal
-incidence, the same at every frequency; the floor stays rigid. The air is lossless in the march, and `--humidity`
+The walls and solids have one absorption at normal incidence, the same at every frequency; the
+floor stays rigid. It is the district's own (its `absorption` column) where every building has the
+same, 0 without one, unless `--wall_absorption` gives another. A district whose buildings differ
+is refused without `--wall_absorption`, as is an absorption of 1, and a `scattering` or `relief`
+column is left out with a warning: the march's walls are smooth. The air is lossless in the march, and `--humidity`
 (with `--temperature` and `--pressure`) applies its absorption to every arrival afterwards by its
-delay, as `niceops_point_field` absorbs each ray along its length. `--solids` adds prisms, rigid
+delay, as `niceops_point_field` absorbs each ray along its length; the levels take it, the transfer
+function of `--spectrum` does not. `--solids` adds prisms, rigid
 or absorbing as the walls are,
-from a CSV of `solid`, `x`, `y`, `bottom` and `top` (each solid's vertices in order around it), for
+from a CSV of `solid`, `x`, `y`, `bottom` and `top` (each solid's vertices in order around it, on
+consecutive rows with one bottom and one top), for
 geometry LoD1 buildings cannot hold, such as a facade's relief. `--roofs` gives a CSV district
 pitched roofs, as `niceops --roofs` takes them; a cell is solid where its center lies under the
 roof, so a slope is a staircase of cells, which diffracts as a smooth slope only well below the
@@ -2811,25 +2819,29 @@ give such walls their absorption. On a machine with a GPU (Metal, on a Mac) the 
 GPU's, in single precision as the CPU's march, wherever the GPU can hold the grid; a grid too large
 for it marches on the CPU, and the line on the standard error says so. `--gpu` asks for the GPU and
 is refused where there is none or it cannot hold the grid; `--no-gpu` keeps the CPU, which is for
-small grids. Check a result by repeating it with a finer `--cell`.
+small grids. Check a result by repeating it with a finer `--cell`. Warnings name what a grid plainly
+cannot hold: a top band under 5 cells to a wavelength, a building or solid with no cell in it, which
+the march does not see, or one less than two cells thick, which it takes as thick as its cells; and
+a microphone whose run ends before the source's pulse can reach it.
 
 | Option | Meaning |
 | --- | --- |
 | `--buildings`, `--source`, `--microphones`, `--bands`, `--units`, `-o` | As `niceops_point_field`'s. |
+| `--origin`, `--frame_bearing`, `--level_height`, `--default_height` | With a GeoJSON district, as `niceops_point_field`'s. |
 | `--solids` | More prisms, as above. |
 | `--roofs` | Pitched roofs for a CSV district, as above. |
 | `--cell`, `--points_per_wavelength` | The grid's cell, or how many make a wavelength at the top band's upper edge. Default 8 (12 with `--order 2`). |
 | `--order` | The differences' order, 4 (default) or 2. |
 | `--margin` | Air beyond everything each way before the absorbing layer. |
-| `--pml` | The absorbing layer's thickness, cells. Default 20. |
+| `--pml` | The absorbing layer's thickness, cells. Default 20, at least 6. |
 | `--mirror` | Grid half the space, the plane `y` = the source's `y` one of symmetry. |
-| `--wall_absorption` | The walls' (and solids') absorption at normal incidence. Default 0, rigid. |
+| `--wall_absorption` | The walls' (and solids') absorption at normal incidence, below 1. Default the district's, as above; else 0, rigid. |
 | `--humidity`, `--temperature`, `--pressure` | The air's absorption, applied by delay. Default none. |
 | `--duration` | Simulated time, s. |
 | `--courant` | The time step as a fraction of the scheme's limit. Default 0.99. |
 | `--pulse_frequency` | Where the pulse's spectrum peaks, Hz. Default the top band's upper edge over 2.25. |
 | `--sound_speed` | m/s. Default 343.2. |
-| `--spectrum` | Also write the transfer function across the bands, every quarter of the inverse duration: microphone, frequency, real and imaginary parts. |
+| `--spectrum` | Also write the transfer function across the bands, every quarter of the inverse duration: microphone, frequency, real and imaginary parts. Without the air's absorption, whatever `--humidity`. |
 | `--recording` | Also write the pulse and every microphone's pressure at every step. |
 | `--gpu`, `--no-gpu`, `-j` | March on the GPU (the default wherever there is one that holds the grid) or keep the CPU; CPU threads. |
 

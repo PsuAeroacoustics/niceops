@@ -221,8 +221,23 @@ long buildings reproduce `canyon_ratio` to 1e-9 dB (FIDELITY, Buildings). What t
   the plane wave's diffuse lighting off a slope.
 - **The run's facades are the table's exclusions.** The tool writes the facades within
   `--facade_radius` that face the microphone, and passes the same list as `run_facades`, so the
-  table leaves out exactly the first-order reflections (and floor partners) the run evaluates.
+  table leaves out the first-order reflections (and floor partners) the run evaluates.
   Passing an empty list instead fails both `urban_buildings` goldens.
+  - **What blocks those reflections is written after them, at reflection 0**
+    (`reflection_blockers`). The table tests a reflection against every building; the run has only
+    the facades in the file, so without the others it takes reflections that a building stands in
+    front of. In the run a facade with no reflection in any band is a wall to test against and no
+    more (`urban_mirrors`), so it costs no image.
+  - **Only the walls in sight are kept**: a reflection's path is the line of sight from the
+    microphone's image through the mirror, so a wall blocks only what is seen over the nearer ones,
+    from the microphone's height and its floor image's. It is exact (`the blockers written with a
+    table's facades leave only the open reflections`) and leaves 14 to 20 of a test town's 140 walls.
+  - **A pitched roof's ridges and hips stand as walls inside it** (`facades_and_ridges`): a path in
+    through one slope and out through another meets no facade. Not covered: a path in through one
+    house's slope, under a shared side, and out through the next house's slope of another pitch.
+  - **The file keeps each facade's slope** (`facade_top_start` and the rest, NaN where level). With
+    them a gable end reflects up to its slope, not to its ridge's height all along. Both came with
+    format version 2.
 
 ### Footprints from GeoJSON, shared sides and round-off
 
@@ -362,10 +377,11 @@ long buildings reproduce `canyon_ratio` to 1e-9 dB (FIDELITY, Buildings). What t
     a roof, by its mirror in the roof` holds both to image theory at 1e-9.
   - **Only walls in reach scatter.** A wall beyond `--diffuse_radius` of a microphone has no
     patches to return its share, so for that microphone it keeps its whole rho: the rays' reflections
-    are per microphone (`reflection_for`), and `point_field_scattering_out_of_reach_is_specular`
-    holds a run with none in reach to the specular run.
+    are per microphone (`reflection_for`; `specular` in `niceops_urban_table`), as are the paths that
+    light the patches (`DiffuseFacades::specular_`), and `point_field_scattering_out_of_reach_is_specular`
+    and `urban_buildings_out_of_reach_is_specular` hold a run with none in reach to the specular run.
   - **Roofs scatter where the rays reflect in them** (`DiffuseOptions::roofs`, which
-    `niceops_point_field` sets; the plane-wave tables, whose rays leave roofs out, do not). A roof
+    `niceops_point_field` and the plane-wave tables both set, but under `--no_roofs`). A roof
     is cut into patches facing up along its outline's longest side, a cell the outline crosses
     keeping its part on the roof; it takes its building's first wall's rho and s, as a roof's
     reflection does, so with roofs a building scatters as a whole wherever any of its walls is in
@@ -402,7 +418,9 @@ long buildings reproduce `canyon_ratio` to 1e-9 dB (FIDELITY, Buildings). What t
     (`grating_spreading`, 1/L^2 at order 0 -- a test). Per band, at its center.
   - **A group's floor variants add with their phases** (`grating_band_energies`). In energy they
     lost 3 dB near the floor against the specular rays' coherent pairs, and the canyon's sawtooth
-    came out 1.3 dB too low.
+    came out 1.3 dB too low. Each carries the order's phase where it meets the wall, 2 pi m x /
+    period (`GratingRay::phase`), which is not its partner's near a wall: `a grating ray and its
+    floor partner differ by the wall's own phase` holds the pair to the wall's field summed directly.
   - **The hybrid counts nothing twice**: grating rays carry a relief's first scattering to the
     microphone, the diffuse field only what it scatters onto other walls
     (`DiffuseOptions::first_scattering_elsewhere`, w = S (y - g) on the relief's patches), its
@@ -1678,9 +1696,16 @@ keep in the code:
   only with a first band of a few hundred Hz (at 20 Hz its reach passes 60°). CPU only: the GPU
   takes the default cone sum. `[source_coherence]` holds the sweep to the all-pairs sum the
   variance runs, bit for bit.
-- **The chord, not the angle.** |d_i - d_j| in degrees needs no acos, and a decay in the chord is a
-  positive-definite kernel on the sphere, which a decay in the great-circle angle with an exponent
-  above 1 is not; they differ by hundredths of a degree where the decay is not yet complete.
+- **The chord, not the angle.** |d_i - d_j| in degrees needs no acos, and the measured decay in the
+  chord is a positive-definite kernel on the sphere for exponents to 2 (the fit with the rotor's
+  delay has 1.6, the one without it 2.3), where one in the great-circle angle is so only to 1; they
+  differ by hundredths of a degree where the decay is not yet complete.
+- **The cone is not a positive-definite kernel**, in the chord or the angle, so a sub-band's sum can
+  come out below zero, and the CPU and the GPU take 0 there. Left so, knowingly: a Gaussian of the
+  same half-width clamps nothing and still holds a flush microphone's doubling and a shadow
+  boundary's step, but it moves the demo approach's SELs by about 0.1 dB, costs half as much CPU
+  again and takes the interference out of pairs well inside the cone (a 1.2 m microphone at 400 m
+  loses its 500 Hz null, -11.4 to -6.6 dB).
 - **Buffers per thread, bound once.** The pair arrays live in a `thread_local` `PairScratch`, bound
   to references at the top: each use of a `thread_local` itself is a lookup on macOS, and in the
   pair loops that cost 15% more than the allocations it saved.
@@ -2049,6 +2074,12 @@ scale models. It is not part of any prediction. What to keep:
   along them, and a canyon's near-trapped modes need a fine wavenumber grid. A scalar 7-point
   scheme halves the memory but has no simple PML in second-order form, and a sponge needs a
   wavelength of depth.
+- **A solid is the cells whose centers lie in it**, so one thinner than a cell can hold none and
+  vanish: a 10 cm wall did at the tool's default cell for 100-200 Hz, 9 to 11 dB out behind it.
+  `fdtd_gridding` says so solid by solid, over the solid's own box with the march's cells, and the
+  tool names them; half a solid beyond `--mirror`'s plane counts whole.
+- **The clean cells are marked apart from the flags** (`make_grid`): other threads read a cell's
+  flags while it is being marked. The spent `solid` array holds the marks, merged in a pass after.
 - **Keep test geometry on the grid.** A face between cell faces is moved to the nearest one: a
   concave corner with both planes 4 mm off the grid, at 8 mm cells, was 0.56 dB out at 500-800 Hz,
   and 0.01 dB once they were on it.

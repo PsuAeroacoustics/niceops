@@ -1313,7 +1313,9 @@ on a wall does. With them the plane wave's diffuse lighting reflects in a level 
 **Diffuse reflection** (`--facade_scattering`, among buildings). A facade reflects the fraction
 $\rho$ of the energy reaching it and scatters the share $s$ of that diffusely, by Lambert's law;
 the rays then carry $\rho(1 - s)$ per reflection, the run's own first-order reflections included.
-The facades within a radius are cut into patches, and the diffuse energy is radiosity among them:
+The buildings with a facade within a radius of the microphone are cut into patches, and the diffuse
+energy is radiosity among them; one beyond it has no patches to return its share, so it reflects its
+whole $\rho$, in the rays and in what lights the patches:
 
 $$
 \mathbf B = S\,\mathbf E + D\,F\,\mathbf B, \qquad S = \operatorname{diag}(\rho s),\ D = \operatorname{diag}(\rho),
@@ -1991,7 +1993,9 @@ scattering into every elevation. Three things follow:
   mean of $e_m$ over the band's three sub-bands as $e_0$ is taken in each. The source's image tree
   goes as deep as the grating rays' reflections need, whatever the edges' orders. A grating ray and
   its floor partner are one length near the floor, as a specular ray and its partner are, so the
-  floor variants of one order add with their phases over the band; the orders add in energy. -
+  floor variants of one order add with their phases over the band; the orders add in energy. That
+  phase is the least's, $k(|P - S'| + |P - M'|) + 2\pi m x/\Lambda$: near the wall the variants meet
+  it at different $x$. The band averages over the length alone, the phase's rate with $k$. -
   **What a relief scatters further** (`--relief_scattering`). With `orders` that is all; a path with
   two non-specular orders is left out. With `lambert` the grating rays are off, and the diffuse
   field takes the rest by Lambert's law, each lighting path depositing $s(\psi) = 1 - e_0(\psi)$ at
@@ -2004,7 +2008,8 @@ scattering into every elevation. Three things follow:
   re-emits what reaches that wall. A relief's scattering is its walls': the roof, which takes a
   wall's coefficients, does not scatter by it. Beyond a microphone's diffuse reach, by Lambert's law
   alone, a relief reflects whole, as a plain wall there does. A grating ray's floor bounce takes the
-  floor's coefficient with its phase, and at a plate microphone $P_d$, or $P_r$ off the floor.
+  floor's coefficient with its phase and its roughness's coherent part, and at a plate microphone
+  $P_d$, or $P_r$ off the floor.
 
 The ray model of a grating holds where a receiver sees many periods (a Fresnel zone wider than the
 period); nearer, the relief's facets are what it sees, and a relief that size is geometry, modeled
@@ -2281,8 +2286,7 @@ $$
 
 $A_i$ ray $i$'s amplitude without its path phase, $\Delta_{ij}$ the pair's path difference, and
 $\theta_{ij} = (180/\pi)\,\lvert\hat d_i - \hat d_j\rvert$ the separation as a chord in degrees
-(within a few hundredths of a degree of the angle while $\bar g$ is not negligible, and so a
-positive-definite kernel on the sphere).
+(within a few hundredths of a degree of the angle while $\bar g$ is not negligible).
 
 By default nothing is assumed of the source (`cone`): with $\theta_c$ = `--coherence_angle`
 (1°),
@@ -2296,7 +2300,12 @@ $$
 the same in every band, and $\Delta_{ij} = L_i - L_j$. Measured on rotorcraft, nothing simple adds
 A-weighted levels better than the energy sum
 ([FIDELITY](FIDELITY.md#coherence-between-emission-directions)); the cone keeps the one emission
-together.
+together. It is a device rather than a source's coherence: no source has a coherency flat to an
+angle and gone soon after, so it is not a positive-definite kernel. Three rays at 0, 0.9° and 1.8°,
+each coherent with the next and the first not with the last, give a coherency matrix with an
+eigenvalue of −0.12, and where such rays cancel the sum can fall below zero. $E_p$ is then taken as
+zero ([FIDELITY](FIDELITY.md#coherence-between-emission-directions) has how often, and what it
+costs).
 
 Where a database records its vehicle's coherence (MANUAL, Source coherence), or under
 `--ray_coherence measured`, the mean is the measured decay
@@ -2305,7 +2314,8 @@ $$
 \bar g_{ij} = \exp\!\left[-\left(\frac{f_b\,\theta_{ij}}{\theta_0}\right)^{p_0}\right],
 $$
 
-$f_b$ the band's center, with a pair whose $\bar g$ is below $e^{-14}$ left out. Where the database
+$f_b$ the band's center, with a pair whose $\bar g$ is below $e^{-14}$ left out: a positive-definite
+kernel in the chord for $p_0 \le 2$. Where the database
 gives the main rotor's blades $B$ and sense $s$ ($+1$ counterclockwise seen from above, $-1$
 clockwise), $\Delta_{ij}$ also carries, in bands up to $f_{\mathrm{rot}}$, the delay a pattern
 turning rigidly with the rotor puts between the two directions: it reaches azimuth

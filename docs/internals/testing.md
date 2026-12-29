@@ -293,6 +293,9 @@ CTests are defined in `CMakeLists.txt`.
 | `a point of an edge proved hidden is hidden` | `test_edge_visibility.cpp` | the buildings grown by 5 cm rather than shrunk by `visible_stretch`'s margin (209,070 points seen yet proved hidden). A margin of zero passes: no sampled path grazes a corner closely enough |
 | `pruning the diffracted paths loses no ray` | `test_point_paths.cpp` | each visible stretch pulled in by 0.5 m at both ends (466 rays of 628 on one case); the buildings grown by 5 cm |
 | `urban_buildings_diffuse_golden` | CTest | the run's first-order reflections written at rho rather than rho (1 - s) |
+| `urban_buildings_out_of_reach_is_specular` | CTest | the table's paths and rows taking rho (1 - s) at a scattering wall beyond the microphone's diffuse radius |
+| `the GPU keeps what is left of two rays that cancel` | `test_gpu.cpp` | sets of a few rays left to the pair sum (`few_rays`) |
+| `a rough floor's bounces are a grating ray's too` | `test_urban_point.cpp` | a grating ray's floor bounce without the ground's roughness factor |
 | `rays that leave together deviate together` | `test_source_coherence.cpp` | the interval's groups never linked (every pair alone); the rotor's delay with its sense reversed on the rays; the one-turn shift of a pair whose azimuth difference wraps left out |
 | `rays leaving apart lose their coherence as frequency times angle grows` | `test_source_coherence.cpp` | every pair's mean coherency 1 (the coherent sum) under `--ray_coherence measured` |
 | `within the cone rays add with their phases and beyond it in energy` | `test_source_coherence.cpp` | the pair sum not told it is the cone (every pair coherent) |

@@ -1120,3 +1120,34 @@ cells are within 0.5 dB, and the peak levels differ by 0.07 dB.
   reflect in there and a triple diffraction's middle edge, no longer depends on the axes or on buildings
   elsewhere in the district. Levels in dense districts move by about 0.03 dB rms, and by up to 2.9 dB at
   single microphones. No golden moved.
+- **Reflections that a building blocks** (`--urban_table`, tables of buildings). The table's file
+  held only the facades that reflect, so the run took a first-order reflection wherever none of
+  those stood in its way. Tables now hold the other walls that can block one (format version 2).
+  Over a dense town (120 flat-roofed blocks, streets 35 ft wide, 24 microphones) the demo approach's
+  SELs fall by up to 0.45 dB, 0.16 dB rms. Tables of ideal canyons do not change.
+- **Gable ends in a table** (`--roofs` with `niceops_urban_table`). The file kept a sloped wall's
+  highest point only, so the run reflected in a gable's end up to its ridge all along, and nothing
+  stood in for the ridge. Among rows of gabled houses, their gable ends to the street, the two
+  changes together move 25 microphones' SELs by up to 0.57 dB (0.26 dB rms) and LAmax by up to 0.77
+  dB. Older tables are still read, as they were, with a warning.
+- **Scattering walls out of reach.** `niceops_urban_table --facade_scattering` took ρ(1 − s) at
+  every wall, where one beyond `--diffuse_radius` of the microphone has no patches to return the
+  rest, so each reflection there lost 10 lg(1 − s), 1.5 dB at s = 0.3; it now reflects its whole ρ,
+  as in the point-source model. `golden/urban_buildings_diffuse.csv` moves at one of its seven
+  microphones, by 0.0034 dB. In both models the same walls lost that share on the paths that light
+  the patches: `niceops_point_field --scattering 0.5` in a dense town, with a diffuse radius of 60
+  ft, moves shadowed microphones by up to 0.65 dB, and those with a clear sight of the source by
+  nothing.
+- **Grating rays near their wall** (`--facade_relief`, `--relief`). A grating ray and its floor
+  partner meet the relief at different points along it when the source is near, and the order's own
+  phase there, 2πmx/Λ, was left out of their sum. Bands move by about 0.3 dB rms at 500 Hz for a
+  loudspeaker in a street, 0.8 at worst, and by nothing much for an aircraft; and the ground's
+  `--roughness`, which every other floor bounce took, now takes a grating ray's down too.
+- **The full-wave tool takes a district's absorption** (`niceops_fdtd_field`). It marched rigid
+  walls whatever the buildings' `absorption` column said, unless `--wall_absorption` was given, so
+  its levels differed from `niceops_point_field`'s with the same file by up to 1 dB in front of a
+  wall and 2-7 dB in a canyon. A run whose district has no such column does not move.
+- **Rays that cancel on the GPU** (`niceops_point_field`). Two to eight rays are now always
+  integrated across the band, where the GPU took most such sets by pairs and lost what was left of
+  rays that cancel by 50 dB and more: a source and a microphone low over porous ground came out as
+  noise or as −300 dB at high frequency. The demo district's levels move by 0.006 dB at most.

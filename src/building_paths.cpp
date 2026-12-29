@@ -133,6 +133,25 @@ std::vector<std::size_t> facing_facades(const Buildings& buildings, const Vec3& 
     return out;
 }
 
+std::vector<Facade> facades_and_ridges(const Buildings& buildings)
+{
+    std::vector<Facade> out = buildings.facades();
+    for (const Edge& e : buildings.edges())
+    {
+        const Vec3 end = e.start + e.length * e.direction, middle = 0.5 * (e.start + end);
+        // An edge within its own footprint is a ridge; the others run along
+        // its sides.
+        if (e.vertical || buildings.footprints()[e.building].roof.empty()
+                || buildings.inside(middle.x, middle.y) != e.building)
+            continue;
+        Facade wall {e.start.x, e.start.y, end.x, end.y, 0.0, std::max(e.start.z, end.z)};
+        wall.top_start = e.start.z;
+        wall.top_end = end.z;
+        out.push_back(wall);
+    }
+    return out;
+}
+
 std::vector<std::size_t> edges_near(const Buildings& buildings, const Vec3& point, double radius)
 {
     return edges_near(buildings, std::vector<Vec3> {point}, radius);

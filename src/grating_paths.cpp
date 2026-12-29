@@ -296,9 +296,13 @@ void grating_rays(const Buildings& buildings, const PathEnd& source, const PathE
                                 }
                                 d = mirror_direction(facades[g], d);
                             }
-                            // The floor's bounces and a plate, with their
-                            // phases; `d` is now the direction it arrives in.
-                            double phase = 0.0;
+                            // The order's own phase where the ray meets the
+                            // relief, which is not one point for the floor's
+                            // variants of a near source (the length stays the
+                            // phase's rate with frequency).  Then the floor's
+                            // bounces and a plate, with their phases; `d` is
+                            // now the direction it arrives in.
+                            double phase = 2.0 * pi * order * x / relief.period();
                             auto take = [&](std::complex<double> c) {
                                 energy *= std::norm(c);
                                 phase += std::arg(c);

@@ -10,8 +10,14 @@
 #include <stdexcept>
 #include <vector>
 
+#include <netcdf.h>
+
+#include "building_input.hpp"
+#include "building_paths.hpp"
+#include "buildings.hpp"
 #include "urban.hpp"
 #include "util/constants.hpp"
+#include "util/logger.hpp"
 
 using namespace niceops; // NOLINT(google-build-using-namespace)
 
@@ -578,6 +584,175 @@ TEST_CASE("compass_direction inverts the local unit vector", "[urban]")
                 REQUIRE(std::fmod(d.azimuth - azimuth + 540.0, 360.0) - 180.0 == Catch::Approx(0.0).margin(1e-9));
                 REQUIRE(d.elevation == Catch::Approx(elevation).margin(1e-9));
             }
+}
+
+namespace {
+
+// The reflections in facades[0, mirrors) that first_order_image takes among
+// `facades`, against those the buildings leave open, over the far sources a
+// table holds: how many are open, and how many it takes that are not or
+// misses, with and without the floor partner.
+struct Reflections
+{
+    int open = 0, wrong = 0, wrong_partner = 0;
+};
+
+Reflections check_reflections(const Buildings& city, const std::vector<Facade>& facades, std::size_t mirrors,
+        const Vec3& microphone, double floor)
+{
+    Reflections count;
+    const auto below = walls_below(facades);
+    for (double azimuth = 1.3; azimuth < 360.0; azimuth += 7.1)
+        for (double elevation : {0.7, 2.0, 5.0, 11.0, 23.0, 48.0})
+        {
+            const Vec3 source = microphone + local_unit({azimuth, elevation}, 90.0) * 5000.0;
+            for (std::size_t k = 0; k < mirrors; k++)
+            {
+                const Facade& f = facades[k];
+                // The path itself, through the reflection point, a hair in
+                // front of the wall, tested against the solids.
+                auto open = [&](const Vec3& receiver, bool below_floor) {
+                    const double ds = facade_side(f, source), dm = facade_side(f, receiver);
+                    if (!(ds > 0.0 && dm > 0.0))
+                        return false;
+                    const Vec3 image = mirror_in(f, receiver);
+                    Vec3 q = source + (image - source) * (ds / (ds + dm));
+                    const double length = std::hypot(f.x1 - f.x0, f.y1 - f.y0);
+                    const double along = ((q.x - f.x0) * (f.x1 - f.x0) + (q.y - f.y0) * (f.y1 - f.y0)) / length;
+                    if (along < 0.0 || along > length || q.z > facade_top(f, q)
+                            || (!below_floor && q.z < facade_bottom(f, q)))
+                        return false;
+                    q = q + Vec3(-(f.y1 - f.y0), f.x1 - f.x0, 0.0) * (1e-7 / length);
+                    const Vec3 down(0.0, 0.0, floor);
+                    return !city.blocked(receiver - down, q - down, below_floor)
+                            && !city.blocked(q - down, source - down, below_floor);
+                };
+                Vec3 image;
+                const bool taken = first_order_image(facades, k, source, microphone, image);
+                const bool is_open = open(microphone, false);
+                count.open += is_open;
+                count.wrong += taken != is_open;
+                if (taken && is_open)
+                    count.wrong_partner += first_order_floor_partner(below, k, source, microphone, floor)
+                            != open(Vec3(microphone.x, microphone.y, 2.0 * floor - microphone.z), true);
+            }
+        }
+    return count;
+}
+
+} // namespace
+
+// A run takes a table's first-order reflections among the facades written for
+// it: with the walls that can only block them, those the buildings leave open.
+TEST_CASE("the blockers written with a table's facades leave only the open reflections", "[urban]")
+{
+    // Blocks of several heights 10 m apart, and across a street from them a
+    // terrace of gables sharing their party walls, their gable ends' tops
+    // sloping and one house taller.
+    std::vector<Footprint> footprints;
+    std::mt19937 draw(5);
+    std::uniform_real_distribution<double> height(5.0, 30.0);
+    for (int i = 0; i < 6; i++)
+        for (int j = 0; j < 5; j++)
+        {
+            Footprint f;
+            const double x = 35.0 * i, y = 30.0 * j;
+            f.x = {x, x + 25.0, x + 25.0 - 2.0 * (i % 2), x};
+            f.y = {y, y, y + 20.0, y + 20.0};
+            f.top = height(draw);
+            footprints.push_back(f);
+        }
+    for (int i = 0; i < 6; i++)
+    {
+        Footprint f;
+        const double x = 12.0 * i, eaves = i == 3 ? 9.0 : 6.0;
+        f.x = {x, x + 12.0, x + 12.0, x};
+        f.y = {-24.0, -24.0, -12.0, -12.0};
+        f.roof = {{0.0, 0.8, eaves + 0.8 * 24.0}, {0.0, -0.8, eaves - 0.8 * 12.0}};
+        footprints.push_back(f);
+    }
+    const Buildings city(footprints);
+    // The gables' ridges stand over their eaves: a path in through one slope
+    // and out through the other meets no facade.
+    const std::vector<Facade> walls = facades_and_ridges(city);
+    REQUIRE(walls.size() == city.facades().size() + 6);
+    int false_without = 0;
+    for (const Vec3 microphone : {Vec3(30.0, 25.0, 1.5), Vec3(60.0, -6.0, 0.0), Vec3(80.0, -20.0, 4.0),
+                 Vec3(100.0, 85.0, 1.2), Vec3(-8.0, 60.0, 14.0)})
+    {
+        const auto run = facing_facades(city, microphone, 100.0);
+        const auto blockers = reflection_blockers(walls, run, microphone, 0.0);
+        std::vector<Facade> facades;
+        for (const auto& list : {run, blockers})
+            for (std::size_t f : list)
+                facades.push_back(walls[f]);
+        INFO("microphone " << microphone << ": " << run.size() << " facades, " << blockers.size() << " blockers of "
+                           << walls.size());
+        const Reflections with = check_reflections(city, facades, run.size(), microphone, 0.0);
+        REQUIRE(with.open > 20);
+        REQUIRE(with.wrong == 0);
+        REQUIRE(with.wrong_partner == 0);
+        facades.resize(run.size());
+        false_without += check_reflections(city, facades, run.size(), microphone, 0.0).wrong;
+    }
+    REQUIRE(false_without > 30);
+}
+
+TEST_CASE("an urban table keeps its facades' slopes, and version 1 is read level", "[urban]")
+{
+    Facade gable {0.0, 0.0, 8.0, 0.0, 1.0, 9.0};
+    gable.top_start = 6.0;
+    gable.top_end = 9.0;
+    gable.bottom_start = 2.0;
+    gable.bottom_end = 1.0;
+    const Facade level {0.0, 5.0, 8.0, 5.0, 0.0, 7.0};
+    const UrbanTable::Axes axes {{0.0}, {0.0, 45.0}, {1000.0}};
+    const UrbanTable table(axes, {{Vec3(4.0, 2.0, 1.5), {gable, level}, {0.5, 0.0}}}, {0.0, 0.0}, 90.0,
+            "lod1_buildings");
+    const auto path = (std::filesystem::temp_directory_path() / "niceops_urban_table_slopes_test.nc").string();
+    table.save(path);
+    const Facade back = UrbanTable::load(path).receivers()[0].facades[0];
+    REQUIRE(back.top_start == 6.0);
+    REQUIRE(back.top_end == 9.0);
+    REQUIRE(back.bottom_start == 2.0);
+    REQUIRE(back.bottom_end == 1.0);
+    REQUIRE(std::isnan(UrbanTable::load(path).receivers()[0].facades[1].top_start));
+    int ncid = 0;
+    const int one = 1;
+    REQUIRE(nc_open(path.c_str(), NC_WRITE, &ncid) == NC_NOERR);
+    REQUIRE(nc_put_att_int(ncid, NC_GLOBAL, "urban_table_version", NC_INT, 1, &one) == NC_NOERR);
+    REQUIRE(nc_close(ncid) == NC_NOERR);
+    const std::size_t warnings = Logger::instance().warning_count();
+    const Facade old = UrbanTable::load(path).receivers()[0].facades[0];
+    std::filesystem::remove(path);
+    REQUIRE(Logger::instance().warning_count() == warnings + 1);
+    REQUIRE(old.top == 9.0);
+    REQUIRE(std::isnan(old.top_start));
+    REQUIRE(std::isnan(old.bottom_end));
+}
+
+// Not run by default: the CTest urban_buildings_reflections_are_open runs it
+// on the table the CTests build, that niceops_urban_table writes the
+// blockers.
+TEST_CASE("the test district's table holds what blocks its reflections", "[.urban_buildings_table]")
+{
+    const UrbanTable table = UrbanTable::load("tables/urban_buildings_diffuse_test.nc");
+    const BuildingInput district = read_buildings("tests/data/urban_buildings.csv", BuildingInputOptions {});
+    const Buildings city(district.footprints);
+    int blocked_only = 0, wrong_without = 0;
+    for (const UrbanTable::Receiver& r : table.receivers())
+    {
+        std::size_t mirrors = 0;
+        while (mirrors < r.facades.size() && r.reflection[mirrors * table.axes().bands.size()] > 0.0)
+            mirrors++;
+        blocked_only += static_cast<int>(r.facades.size() - mirrors);
+        // Every row of the test's receivers stands on z = 0.
+        REQUIRE(check_reflections(city, r.facades, mirrors, r.microphone, 0.0).wrong == 0);
+        wrong_without += check_reflections(city, {r.facades.begin(), r.facades.begin() + static_cast<long>(mirrors)},
+                mirrors, r.microphone, 0.0).wrong;
+    }
+    REQUIRE(blocked_only > 0);
+    REQUIRE(wrong_without > 0);
 }
 
 // Not run by default: writes tables/urban_bump_test.nc for the CTest

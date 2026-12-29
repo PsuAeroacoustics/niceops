@@ -34,8 +34,9 @@
 //     Two parallel edges that share a face -- a flat
 //     roof between its two edges, a wall between two corners -- take the
 //     uniform form of double_wedge.hpp, in the plane normal to them, at
-//     k sin(beta), and spread along them as the ray does.  Any other pair,
-//     or a shared face with both ends above its plane, takes the cascade of
+//     k sin(beta), and spread along them as the ray does; with both ends
+//     above the face's plane, of each end's mirror below it.  Any other pair,
+//     or a step's with both ends above its line, takes the cascade of
 //     two coefficients: the first wedge's wave reaches the second curved
 //     about the first edge across it and about the source along it, so the
 //     second edge's distance parameter is s2 s3 / (s2 + s3) and its

@@ -1482,8 +1482,23 @@ a column up to the source, 0.1 dB at most where the profile has weight.
 - **In a run.** `niceops --buildings` on the demo approach: SELs within 1e-6 dB of the CPU's, with
   the states sampled and with every state evaluated. `niceops_point_field` over every fifth of its
   source positions, the shared faces sampled on both: band levels within 0.04 dB.
-- **The levels** differ from the CPU's by what the CPU's cutoff leaves out, the pairs whose sinc
-  has fallen below 1/30, which the integral keeps:
+- **Rays that cancel.** Single precision holds a sum of energies to about 1e-7 of the energies
+  summed, so what is left of rays that cancel is lost in it. Sources from the floor to 5 m up over
+  ground of σ = 20, 200 and 2000 kPa s/m², microphones on the floor and 1.2 m up at 50 to 1200 m,
+  five bands from 250 Hz to 16 kHz, by the level re free field, worst difference from the CPU:
+
+  | Level re free field | Open ground (up to 8 rays, integrated) | Blocks beside the path (more, by pairs) |
+  | --- | --- | --- |
+  | above −40 dB | 1e-4 dB | 0.015 dB |
+  | −40 to −50 dB | 2e-4 | 0.11 |
+  | −50 to −60 dB | 4e-4 | 0.66 |
+  | −60 to −70 dB | 0.0012 | 2.1 |
+  | below −70 dB | 0.019 | noise, or −300 dB |
+
+  A band that far down is some way below the others at the microphone; where it matters, take
+  `--no-gpu`. The cone's and the energy sums, which `niceops --buildings` takes, go by pairs.
+- **The levels** otherwise differ from the CPU's by what the CPU's cutoff leaves out, the pairs whose
+  sinc has fallen below 1/30, which the integral keeps:
 
 | Case | Band levels | Median | 99th percentile | Worst |
 | --- | --- | --- | --- | --- |
@@ -1798,6 +1813,13 @@ of the coherent sum at all seven microphones, its 90 % interval 0.07-1.43 dB wid
 sum loses the floor's doubling at the flush microphones (up to 3 dB). The cone costs what the
 coherent sum does (0.200 s against 0.202 s for the rays from three states to 22 microphones on 14
 threads, at 15 m), the interval 2.7 times that; the measured sum 1.4 times.
+
+**The cone's sums below zero.** The default cone is not a positive-definite kernel
+([THEORY §6.5](THEORY.md#65-urban-receivers)), and a sub-band whose sum comes out below zero is
+taken as silent. Over random source and microphone pairs among blocks of buildings, 50 Hz to 2 kHz,
+that was 0.2-0.9% of the sub-bands at 100-500 m, 0.03% nearer, and a whole band in about one in a
+thousand at 150-400 m. Against a Gaussian coherency that also falls to a half at 1°, which has no
+such sums, the demo approach's SELs differ by −0.01 to +0.11 dB.
 
 #### Scattering walls (point source)
 

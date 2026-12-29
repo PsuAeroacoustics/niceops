@@ -37,7 +37,8 @@
 // reflect that they scatter diffusely, likewise; default --facade_scattering).  --receivers has the observer file's x, y,
 // z and height; the buildings stand on the ground at each receiver's z.  Each
 // receiver's facades within --facade_radius that face it are written for the
-// run's first-order images, and left out of its table.
+// run's first-order images, and left out of its table; and with them, at
+// reflection 0, the walls those reflections can be blocked by.
 //
 // The table is the canyon's under plane-wave incidence (canyon_ratio): the
 // specular rays from above and off the floor and the roof edges' diffracted
@@ -218,6 +219,11 @@ int main(int argc, char** argv)
             gpu::Device::require("--gpu");
         }
         use_gpu = use_gpu && wave_below > 0.0 && gpu::Device::get() != nullptr;
+        // Its open-ground reference and its street are rigid, so the
+        // absorption would stop at the wave band without a word.
+        if (wave_below > 0.0 && floor_absorption > 0.0)
+            throw std::runtime_error("--wave_below solves a street with a rigid floor, which --floor_absorption does "
+                                     "not change: give one or the other");
         if (buildings_file.empty() != receivers_file.empty())
             throw std::runtime_error("--receivers goes with --buildings, and --buildings needs it");
         // Defaults are lengths in metres; a value given is in --units.
@@ -291,10 +297,8 @@ int main(int argc, char** argv)
                           << " shared walls." << std::endl;
             }
             // Each facade's reflection and scattering, every band: its
-            // building's walls.  The rays, and the run's own reflections,
-            // carry the specular share, rho (1 - s).
+            // building's walls.
             std::vector<double> reflection(city.facades().size() * nb), scattering(reflection.size());
-            std::vector<double> specular(reflection.size());
             bool scatters = false;
             for (std::size_t f = 0; f < city.facades().size(); f++)
                 for (std::size_t b = 0; b < nb; b++)
@@ -302,7 +306,6 @@ int main(int argc, char** argv)
                     const std::size_t building = city.facade_building(f);
                     reflection[f * nb + b] = 1.0 - building_absorption[building];
                     scattering[f * nb + b] = building_scattering[building];
-                    specular[f * nb + b] = reflection[f * nb + b] * (1.0 - scattering[f * nb + b]);
                     scatters = scatters || building_scattering[building] > 0.0;
                 }
             DiffuseOptions diffuse_options;
@@ -327,6 +330,7 @@ int main(int argc, char** argv)
             std::vector<double> gains;
             std::size_t truncated = 0, unconverged = 0, patches = 0;
             const auto start = std::chrono::steady_clock::now();
+            const std::vector<Facade> walls = facades_and_ridges(city);
             for (std::size_t row = 0; row < rcsv.rows.size(); row++)
             {
                 const auto& r = rcsv.rows[row];
@@ -364,21 +368,36 @@ int main(int argc, char** argv)
                     unconverged += !diffuse->converged();
                     patches += diffuse->patches().size();
                 }
+                // The rays, and the run's own reflections, carry the specular
+                // share, rho (1 - s), at the walls whose patches return the
+                // rest; a wall out of this microphone's diffuse reach
+                // reflects its whole rho, as nothing would.
+                std::vector<double> specular = reflection;
+                for (std::size_t f = 0; diffuse && f < city.facades().size(); f++)
+                    if (diffuse->scatters(f))
+                        for (std::size_t b = 0; b < nb; b++)
+                            specular[f * nb + b] *= 1.0 - scattering[f * nb + b];
                 const auto row_gains = building_gains(receiver, axes, frame_bearing, specular,
                         1.0 - floor_absorption, sound_speed, tool_thread_count(threads), diffuse.get());
                 gains.insert(gains.end(), row_gains.begin(), row_gains.end());
                 UrbanTable::Receiver out;
                 out.microphone = Vec3(x, y, floor + height);
-                for (std::size_t f : run)
-                {
-                    Facade facade = city.facades()[f];
+                // The reflecting facades, then the walls that can only block
+                // their reflections, which the run needs to leave out those
+                // the table does.
+                auto write = [&](std::size_t f, bool reflects) {
+                    Facade facade = walls[f];
                     for (double* z : {&facade.bottom, &facade.top, &facade.top_start, &facade.top_end,
                                  &facade.bottom_start, &facade.bottom_end})
                         *z += floor;
                     out.facades.push_back(facade);
-                    out.reflection.insert(out.reflection.end(), specular.begin() + static_cast<std::ptrdiff_t>(f * nb),
-                            specular.begin() + static_cast<std::ptrdiff_t>((f + 1) * nb));
-                }
+                    for (std::size_t b = 0; b < nb; b++)
+                        out.reflection.push_back(reflects ? specular[f * nb + b] : 0.0);
+                };
+                for (std::size_t f : run)
+                    write(f, true);
+                for (std::size_t f : reflection_blockers(walls, run, local, 0.0))
+                    write(f, false);
                 receivers.push_back(std::move(out));
             }
             std::cerr << "Traced " << receivers.size() << " receivers among " << city.size() << " buildings in "
