@@ -273,6 +273,9 @@ than leave `State`'s default. The CTests `static_hold_dnl_needs_a_clock` and
   turns from the heading to the velocity on a smoothstep weight, the horizontal angle the short
   way round, so there is no step. A hard switch at 5 kt stepped the level by 2.2–4.4 dB for a
   nose rotated 30–90 degrees.
+- **The weight is taken at the ground speed** (`nose_speed`), or the air velocity's where that is
+  slower. At the air velocity's alone, a hold in 8 kt of wind pointed into the wind whatever its
+  heading (`wind does not turn a hover's nose off its heading`).
 - The AC format's column 9 (`State::heading`, compass; a WGS84 track's `heading` column, NaN without
   one) is turned into the local frame by `--frame_bearing` (or east under a settled geodetic frame)
   whenever the run knows one. Only otherwise is it turned by an offset inferred from the track's

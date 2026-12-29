@@ -937,3 +937,8 @@ cells are within 0.5 dB, and the peak levels differ by 0.07 dB.
   demo track 2.5 to 3.7 dB rms off). Such files are refused, smaller disagreements and coarsely rounded
   columns warn, and columns named like a velocity that are not read are named. Files that agree with
   their positions are unchanged.
+- **Wind no longer turns a hovering aircraft's nose.** Under an air speed reference
+  (`--speed_reference air` or a database that records it) the nose left the heading by the airspeed,
+  which in a hover is the wind: from 8 kt of wind up a static hold's `heading` had no effect. A B407
+  hold at 40 m heading 180 with the wind from north moves by up to 3.4 dB at 200 m in 4 kt of wind and
+  1.1 dB in 8 kt. Calm air, a ground reference and states above 8 kt over the ground are unchanged.

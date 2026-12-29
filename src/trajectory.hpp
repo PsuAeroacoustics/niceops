@@ -138,6 +138,14 @@ double path_angle_weight(double speed);
 // velocity_nose_speed.
 double nose_velocity_weight(double speed);
 
+// The horizontal speed that weight is taken at, m/s: how far the state has left
+// hover.  That is the ground speed: in a hover a velocity through the air is the
+// wind, not where the aircraft points, and followed from 8 kt of wind up it
+// overrode the heading a static hold states.  For the sources that follow the
+// air velocity it is that velocity's speed where it is the slower, since drifting
+// with the wind leaves it no direction.  Without wind the two are one.
+double nose_speed(const State& state, NoseSource source);
+
 // The local frame's angle atan2(y, x) of compass heading h is offset - h; this
 // is that offset, radians.  From `frame_bearing` (degrees, NaN when the run
 // knows no frame), the bearing of +x, where the offset is the bearing itself.
@@ -153,9 +161,9 @@ std::optional<double> heading_offset(const std::vector<State>& states, double fr
         bool ground = false);
 
 // The direction the sphere's nose takes for a state.  For `velocity` and
-// `ground_velocity`: that velocity above velocity_nose_speed, the heading
-// (horizontal) below heading_nose_speed, and between them the horizontal angle
-// turned from one to the other.  For `heading`: the heading's horizontal
+// `ground_velocity`: that velocity where nose_speed is above velocity_nose_speed,
+// the heading (horizontal) where it is below heading_nose_speed, and between them
+// the horizontal angle turned from one to the other.  For `heading`: the heading's horizontal
 // direction at every speed, carrying the air velocity's climb (vz over the
 // horizontal speed) by nose_velocity_weight, so that a heading along the track
 // gives exactly the direction `velocity` does, climbs and descents included.

@@ -863,6 +863,43 @@ TEST_CASE("at hover the sphere's nose is the heading, turned into the local fram
     CHECK(nose_direction(bare, 1.0)[0] == 0.1);
 }
 
+TEST_CASE("wind does not turn a hover's nose off its heading", "[trajectory][nose]")
+{
+    // Under --speed_reference air the turn from heading to velocity was weighted by
+    // the airspeed, which in a hover is the wind: by 8 kt of it a static hold's
+    // heading had no effect.  The ground speed says whether it is hovering.
+    const double offset = 0.5 * pi;
+    for (const double wind : {0.0, 4.0, 6.0, 8.0, 12.0, 25.0})
+    {
+        State hold {};
+        hold.wx = wind * knot;
+        hold.heading = 180.0; // local -90 degrees
+        for (const auto source : {NoseSource::velocity, NoseSource::heading})
+        {
+            const auto nose = nose_direction(hold, offset, source);
+            CHECK(nose[0] == Catch::Approx(0.0).margin(1e-12));
+            CHECK(nose[1] == Catch::Approx(-1.0));
+            CHECK(nose[2] == 0.0);
+        }
+    }
+    // Flying, it still turns to the velocity through the air.
+    State flying {};
+    flying.vx = 40.0 * knot;
+    flying.wy = 10.0 * knot;
+    flying.heading = 180.0;
+    CHECK(nose_direction(flying, offset)[1] == -10.0 * knot);
+    // Drifting with the wind leaves no velocity through the air to follow.
+    State drifting {};
+    drifting.vx = drifting.wx = 12.0 * knot;
+    drifting.heading = 180.0;
+    CHECK(nose_direction(drifting, offset)[1] == Catch::Approx(-1.0));
+    // In calm air the two speeds are one, and nothing moved.
+    State slow {};
+    slow.vx = 5.0 * knot;
+    slow.heading = 180.0;
+    CHECK(nose_speed(slow, NoseSource::velocity) == nose_speed(slow, NoseSource::ground_velocity));
+}
+
 TEST_CASE("a known frame, not the track's fit, turns the hover heading", "[trajectory][nose]")
 {
     // A crabbed approach: fast states track west (+x of a 270 frame) on a

@@ -267,16 +267,18 @@ reference. Near hover the
 velocity is drift, so when the track carries a heading and the run knows its frame, the nose
 turns toward the heading at low speed. With $b$ the frame's bearing (`--frame_bearing`, or 90°
 for a geodetic frame settled without one), compass heading $h$ points at the local angle
-$\psi_h = b - h$, since compass bearings turn clockwise. With the horizontal speed
-$\lvert u_h\rvert$ and the smoothstep weight
+$\psi_h = b - h$, since compass bearings turn clockwise. With $\lvert u_h\rvert$ the horizontal
+speed of that velocity, $V_g$ the horizontal ground speed and the smoothstep weight
 
 $$
-w = s^2(3 - 2s), \qquad s = \frac{\lvert u_h\rvert - 3\ \mathrm{kt}}{5\ \mathrm{kt}}\ \text{clamped to}\ [0, 1],
+w = s^2(3 - 2s), \qquad s = \frac{\min(V_g, \lvert u_h\rvert) - 3\ \mathrm{kt}}{5\ \mathrm{kt}}\ \text{clamped to}\ [0, 1],
 $$
 
 the horizontal angle of $\mathbf{v}$ turns from $\psi_h$ toward the velocity's own by the
-fraction $w$, the short way round, and its vertical part is $w\,u_z/\lvert u_h\rvert$. Below 3 kt
-the nose is the heading alone, and from 8 kt up it is the velocity. Under `--nose heading` the
+fraction $w$, the short way round, and its vertical part is $w\,u_z/\lvert u_h\rvert$. The ground
+speed says whether the aircraft is hovering, since against the air a hover's velocity is the wind;
+the slower of the two matters only when drifting with the wind, which leaves $\mathbf{v}$ without a
+direction. Below 3 kt the nose is the heading alone, and from 8 kt up it is the velocity. Under `--nose heading` the
 horizontal direction is $\psi_h$ at every speed, with the same climb $w\,u_z/\lvert u_h\rvert$, so
 a heading along the track gives the velocity's nose; in a crosswind it is turned by the crab
 angle. When the run has no frame, the low-speed turn uses instead the circular mean of heading

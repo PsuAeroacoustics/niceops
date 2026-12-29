@@ -768,8 +768,9 @@ The sphere's azimuth is measured from its nose, so where the nose points decides
 the sphere each observer reads. `--nose` chooses it:
 
 - **`velocity`**: the velocity `--speed_reference` selects, projected into the tip-path plane.
-  At hover the velocity is drift, so below 3 kt the nose is the heading, turning into the
-  velocity by 8 kt.
+  At hover the velocity is drift, so below 3 kt over the ground the nose is the heading, turning
+  into the velocity by 8 kt. Wind does not count: a hold keeps its heading whatever the wind,
+  under `--speed_reference air` too.
 - **`ground_velocity`**: the ground velocity whatever `--speed_reference` says, with the same
   hover turn, so μ can be taken through the air while the nose stays on the ground track.
 - **`heading`**: the compass heading at every speed. In a crosswind a helicopter flies crabbed

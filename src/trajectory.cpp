@@ -1645,6 +1645,15 @@ std::optional<double> heading_offset(const std::vector<State>& states, double fr
     return std::nullopt;
 }
 
+double nose_speed(const State& state, NoseSource source)
+{
+    const double ground = std::hypot(state.vx, state.vy);
+    if (source == NoseSource::ground_velocity)
+        return ground;
+    const auto v = air_velocity(state);
+    return std::min(ground, std::hypot(v[0], v[1]));
+}
+
 std::array<double, 3> nose_direction(const State& state, std::optional<double> offset,
         NoseSource source)
 {
@@ -1653,24 +1662,23 @@ std::array<double, 3> nose_direction(const State& state, std::optional<double> o
     if (!offset || std::isnan(state.heading))
         return v;
     const double speed = std::hypot(v[0], v[1]);
+    const double w = nose_velocity_weight(nose_speed(state, source));
     const double heading_angle = *offset - state.heading * pi / 180.0;
     if (source == NoseSource::heading)
     {
         // The heading's direction with the velocity's climb: parallel to v
         // itself when the heading is along the track.  The weight takes the
         // climb out at hover, where vz over a drift speed means nothing.
-        const double w = nose_velocity_weight(speed);
         return {std::cos(heading_angle), std::sin(heading_angle), w > 0.0 ? w * v[2] / speed : 0.0};
     }
-    if (speed >= velocity_nose_speed)
+    if (w >= 1.0)
         return v;
-    if (speed <= heading_nose_speed)
+    if (w <= 0.0)
         return {std::cos(heading_angle), std::sin(heading_angle), 0.0};
     // The horizontal angle turns from the heading to the velocity along the
     // short way round, by a smoothstep weight on the speed, so the nose moves
     // continuously through the band.  The vertical part of the velocity is
     // carried by the same weight, scaled to the horizontal unit length.
-    const double w = nose_velocity_weight(speed);
     const double turn = std::remainder(std::atan2(v[1], v[0]) - heading_angle, 2.0 * pi);
     const double angle = heading_angle + w * turn;
     return {std::cos(angle), std::sin(angle), w * v[2] / speed};

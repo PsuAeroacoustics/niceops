@@ -1725,7 +1725,7 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
                 crabs.push_back(crab);
             }
         }
-        else if (std::hypot(velocity[0], velocity[1]) < velocity_nose_speed)
+        else if (nose_speed(state, nose_source) < velocity_nose_speed)
         {
             slow++;
             if (nose != velocity)
