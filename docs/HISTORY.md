@@ -1061,7 +1061,8 @@ cells are within 0.5 dB, and the peak levels differ by 0.07 dB.
   to 17 dB, and a wall with a relief lost its grating rays, 0.2 to 0.9 dB of SEL, once the aircraft
   was 150 m away. A wall seen only over a lower building, or through a narrow gap, could be missed
   as well. The demo district moves by up to 0.001 dB, and by 0.09 dB at one of seven microphones with
-  scattering walls.
+  scattering walls (`golden/buildings_scattering.csv`). Among a thousand houses a run takes a third
+  more arithmetic.
 - **An L with a notch half its size** could have the notch taken for solid by the path search's
   pruning proof, depending on the last digit of its coordinates: up to 8.5 dB at a microphone near it.
   **A gable's end wall above a lower neighbor** could lose half its length the same way (up to
