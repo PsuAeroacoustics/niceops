@@ -935,3 +935,12 @@ cells are within 0.5 dB, and the peak levels differ by 0.07 dB.
   was 20 dB low at 63 Hz and 26 dB at 125 Hz. It is now within 0.5 dB of the full-wave reference, and
   of its neighbors. Points more than about 10 µrad off every wall's plane keep their levels. No
   golden moved.
+- **Microphones and sources on a wall or a roof with another beside it.** The image of such an end
+  in a wall square to its own surface lies on that surface's face, and a leg over a gap in the
+  surface's plane grazes it; both now take the end's half factor, in the point-source model and in
+  the plane-wave tables (`--urban_table`). Before, their rays were dropped or took the whole
+  factor: exchanging the ends in an L's court moved a band by up to 7 dB, an L's roof across its notch
+  was 4.9 dB rms off the full-wave solution where it is 2.7, a wall in line with another across a
+  passage 5.7 where it is 3.7 (at six reflections; at the default two, 6.0 where it is 6.5, two
+  errors no longer canceling), and a table's band was up to 14.6 dB off the microphone 10 µm from
+  the wall. Ends off every surface, and on an isolated wall or roof, are unchanged. No golden moved.

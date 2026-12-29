@@ -1880,7 +1880,12 @@ $1 + R$, $R$ the surface's specular amplitude reflection $\sqrt{\rho(1-s)}$ (1 f
 roof). Where the ray's wedge at that end has the surface as a face, its coefficient already holds
 that face's reflection (rigidly: a hard wedge's four terms pair on its face), and the ray takes
 $(1 + R)/2$; the leg to the end is then on the face, which every test admits for such an end and
-no other, and the angle there is the face's own. Whether the end lies on the face is geometric,
+no other, and the angle there is the face's own. The end's image in a wall square to its surface, or
+in the floor, lies on the same face and is taken as the end is. A leg that comes to the end in its
+surface's plane but over a gap in it, from another arm of an L's roof or a wall in line beyond a
+passage, grazes the surface as one from its own edge does and takes $(1 + R)/2$ too; where the leg
+on the far side of the edge runs in that plane as well, the coefficient is its limit from the
+surface's own side. Whether the end lies on the face is geometric,
 within `contact` of its plane, as the surface itself is; an end whose wedge's other leg runs along
 the same face (an edge's grazing backscatter along its own roof) is no ray. A grating ray takes
 $(1 + R)^2$ in energy, the diffuse field's gathering at the microphone the same, and the

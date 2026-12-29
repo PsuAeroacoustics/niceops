@@ -448,8 +448,9 @@ checks. What to keep:
   between the edges and the reach pre-checks for any of them; the image loop and the two bounce
   loops (a bounce at the source's end against the microphone's images, and the reverse) share
   both. A bounce side's leg is `roof_leg`, which the once-diffracted slope sides use too: the
-  reflection on the roof, then the floor's bounce. Its end takes no face (`end_face` -1), and
-  its floor records the whole unfolded leg, as a slope's does. A bounce at each end is the
+  reflection on the roof, then the floor's bounce. Its image takes a face
+  as any image does (`end_face`): for an end on a wall the wall's own planes hold it. Its floor
+  records the whole unfolded leg, as a slope's does. A bounce at each end is the
   source's bounces against the microphone's (0.08 dB at most on the suburb's rooftop microphones).
   Not done: facades on a bounce side, and thrice or chains: a continuity sweep of the suburb found
   no step from either (FIDELITY, "What the pitched suburb's field still steps at"). Tests: `a roof's reflection after two edges
@@ -481,9 +482,19 @@ on the floor or in the air; THEORY §6.5 ("Ends on a surface") has the rule. Wha
   reflection, so a ray whose end wedge has the surface as a face takes `(1 + R) / 2`
   (`*_on_face`). Which face an end lies on is geometric (`edge_face`, within `contact` of the
   face's plane), not angular: an angular slack disagrees with `contact` with distance, and a point
-  1 µm up at 5 m then took the full factor on top of the face's reflection (+4 dB). A floor image
-  of an end on a wall lies on the wall's face too (`end_face` takes it), and so does its pruning
-  view (`view_from`'s `faces`).
+  1 µm up at 5 m then took the full factor on top of the face's reflection (+4 dB). An image
+  of an end in the floor or in a wall square to its surface lies on the surface's face too
+  (`end_face` takes any image), and so does its pruning view (`view_from`'s `faces`). Taken as off
+  the face, the images in the other wall of an L's court lost their rays or took the whole factor,
+  up to 7 dB (`an end on a wall beside another is one a hair off it`).
+- **A leg in the surface's own plane over a gap is on the face as well** (`in_surface_plane`): past
+  a notch in a roof the last edge is another arm's, whose wedge does not have the surface as a face
+  (`edge_face` -1), yet the leg grazes it. The other leg may then run in the plane past the edge
+  too, exactly on a boundary of the coefficient: `end_wedge_angles` takes the limit from above the
+  surface, and the shared face's aperture places the end on the same side as the rays do
+  (`off_plane`), or one of them counts the near edge's ray the other left out, 6 dB
+  (`an end on a roof across a notch is one a hair above it`). The plane-wave tables have the same
+  rule (`BuildingRay::on_face`).
 - **A leg that doubles back along its face is no ray** (`doubles_back`): the far edge's
   backscatter along the roof to a microphone on it, which the shared-face form also double counts.
 - **The factor lives in `reflected_amplitude`**, so every amplitude path takes it, the GPU's

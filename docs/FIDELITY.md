@@ -2060,6 +2060,25 @@ same backscatter (the ridge's wave down the slope, off the eave and back). In th
 tables a receiver on a wall is one a hair off it, the wall's rays traced, to 0.001 dB over rigid
 walls in every direction, either side of grazing included.
 
+Where the surface has another beside it, in an L's court or over the notch in its roof, the
+last leg may reflect in the other wall or cross the gap in the surface's own plane. Against the
+full-wave reference (`niceops_fdtd_field`, 63-500 Hz, rigid), dB rms, the microphones on the
+surface and 0.1 mm off it:
+
+| Scene | Band levels | On it | A hair off it |
+| --- | --- | --- | --- |
+| On the walls of an L's court | 40 | 1.29 | 1.24 |
+| The same, both ends behind the building | 20 | 7.00 | 6.99 |
+| On an L's roof, the source beyond its notch | 44 | 2.74 | 2.28 |
+| On a wall in line with another across a passage, six reflections at an edge | 48 | 3.68 | 4.03 |
+
+The deep shadow's 7 dB is the model's either way, and at six reflections as at two. The passage
+needs its reflections: at the default two it is 6.5 and 7.2 dB. What is left between the columns is
+the backscatter along the face again. In the
+plane-wave tables, over an L's court with the edges unending, the microphone on a wall is the one
+10 µm off it to 0.001 dB in 288 directions and five bands; judged on the last edge's own faces alone
+it is 1.4-3.0 dB off at the 90th percentile and 14.6 at worst.
+
 **Tables over roofs.** A plane-wave table for a microphone 3 m over a flat roof, 2 m over a slope,
 or lying on either, is the point-source field of a source 10⁸ m off along the wave, relative to
 open ground, to 0.002 dB in four directions from 5° to 60° up, 125 Hz-4 kHz, absorbing walls and

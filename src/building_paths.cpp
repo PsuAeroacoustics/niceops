@@ -548,6 +548,25 @@ bool folded_roof_path_open(const Buildings& buildings, const Vec3& from, const V
     return leg(cur, targets[0]) && crossed;
 }
 
+Vec3 surface_normal(const Buildings& buildings, const Buildings::Support& on, const Vec3& p)
+{
+    using Kind = Buildings::Support::Kind;
+    if (on.kind == Kind::facade)
+    {
+        const Frame fr = frame_of(buildings.facades()[on.index]);
+        return Vec3(fr.nx, fr.ny, 0.0);
+    }
+    if (on.kind == Kind::slope)
+    {
+        const Footprint& f = buildings.footprints()[on.index];
+        for (std::size_t i = 0; i < f.roof.size(); i++)
+            if (!f.roof[i].level() && std::abs(f.roof[i].above(p)) <= Buildings::contact
+                    && buildings.on_plane(on.index, i, p.x, p.y))
+                return f.roof[i].normal();
+    }
+    return on.kind == Kind::roof || on.kind == Kind::slope ? Vec3(0.0, 0.0, 1.0) : Vec3(0.0, 0.0, 0.0);
+}
+
 BuildingReceiver::BuildingReceiver(const Buildings& buildings, const Vec3& microphone,
         std::vector<std::size_t> run_facades, const BuildingPathOptions& options)
     : buildings_(&buildings)
@@ -561,21 +580,14 @@ BuildingReceiver::BuildingReceiver(const Buildings& buildings, const Vec3& micro
         surface_ = on.index;
         on_surface_ = true;
         surface_facade_ = on.index;
-        const Frame fr = frame_of(buildings.facades()[on.index]);
-        surface_normal_ = Vec3(fr.nx, fr.ny, 0.0);
+        surface_normal_ = surface_normal(buildings, on, microphone);
     }
     else if (options.roofs && (on.kind == Buildings::Support::Kind::roof || on.kind == Buildings::Support::Kind::slope))
     {
         on_surface_ = true;
         surface_building_ = on.index;
         surface_facade_ = buildings.roof_facade(on.index);
-        surface_normal_ = Vec3(0.0, 0.0, 1.0);
-        const Footprint& f = buildings.footprints()[on.index];
-        if (on.kind == Buildings::Support::Kind::slope)
-            for (std::size_t i = 0; i < f.roof.size(); i++)
-                if (!f.roof[i].level() && std::abs(f.roof[i].above(microphone)) <= Buildings::contact
-                        && buildings.on_plane(on.index, i, microphone.x, microphone.y))
-                    surface_normal_ = f.roof[i].normal();
+        surface_normal_ = surface_normal(buildings, on, microphone);
     }
     if (options.roofs)
     {
@@ -800,8 +812,8 @@ std::vector<BuildingRay> BuildingReceiver::rays(const Vec3& u_in) const
         const Vec3 out = target - q;
         // A microphone on one of the wedge's faces (a wall it lies
         // on) is at that face's angle exactly, not a hair to either
-        // side of it.
-        const int face = on_surface_ && image.facades.empty() && roof == nullptr ? edge_face(edge, target) : -1;
+        // side of it; so is its image in a mirror square to that surface.
+        const int face = on_surface_ ? edge_face(edge, target) : -1;
         double theta = face == 0 ? 0.0
                 : face == 1        ? edge.n * pi
                                    : edge.angle(out - out.dot(edge.direction) * edge.direction);
@@ -825,6 +837,8 @@ std::vector<BuildingRay> BuildingReceiver::rays(const Vec3& u_in) const
             return;
         BuildingRay ray;
         ray.diffracted = true;
+        ray.on_face = face >= 0
+                || (on_surface_ && std::abs((target - q).dot(surface_normal_)) <= Buildings::contact);
         ray.edge = e;
         ray.angles = wedge_angles(edge.n, theta,
                 in.theta0 <= edge.n * pi ? in.theta0 : in.theta0 - edge.n * pi < 2.0 * pi - in.theta0 ? edge.n * pi : 0.0);
@@ -924,9 +938,7 @@ double BuildingReceiver::surface_factor(const BuildingRay& ray, double r) const
 {
     if (!on_surface_)
         return 1.0;
-    const Vec3 end = ray.floor ? Vec3(microphone_.x, microphone_.y, -microphone_.z) : microphone_;
-    const bool on_face = ray.diffracted && ray.facades.empty() && edge_face(buildings_->edges()[ray.edge], end) >= 0;
-    return on_face ? 0.5 * (1.0 + r) : 1.0 + r;
+    return ray.on_face ? 0.5 * (1.0 + r) : 1.0 + r;
 }
 
 void BuildingReceiver::ratio(const Vec3& u_in, const std::vector<double>& reflection, double floor_reflection,
