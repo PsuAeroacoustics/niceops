@@ -37,6 +37,9 @@ ranking are in [THEORY §12.2](../THEORY.md#122-margins-for-a-route-search).
   the test flights that went past the model's limit had little real margin, and the model's
   conservatism is wanted. `limits.overspeed_margin` therefore only adds a reserve (0 to under 1);
   a negative value, which would relax the limit, is refused.
+- **A vehicle file that cannot give the overspeed margin is refused** (`missing_overspeed_keys`), not run
+  without it: the margin drops out of `flown_margins` when it is NaN, and the search is then drawn to the
+  routes it would have refused (0.6 dB quieter on one problem, at 122 % rotor speed).
 - **Speed changes are flown on guided fix legs** (`direct_to`/`track_to` with `to_speed`). A speed
   segment between legs flies straight on the old course: on the first brief 1 runs it cost the
   distance the next leg needed to descend, and "misses a fix's altitude" and "misses the final

@@ -2726,6 +2726,12 @@ add_test(NAME route_front COMMAND ${CMAKE_COMMAND}
   -DROUTE=$<TARGET_FILE:niceops_route> -DOUT=${CMAKE_CURRENT_BINARY_DIR}/route_front
   -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_route_front.cmake
   WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+# The overspeed limit is always held, so a vehicle file without the keys it needs is refused.
+add_test(NAME route_needs_the_overspeed_keys COMMAND niceops_route tests/data/route_problem.json
+  -o ${CMAKE_CURRENT_BINARY_DIR}/route_no_inertia -- -d databases/B407_fixed_load_factor.nod
+  -v tests/data/B407_no_inertia.json --no-spectral WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+set_tests_properties(route_needs_the_overspeed_keys PROPERTIES
+  PASS_REGULAR_EXPRESSION "B407_no_inertia.json does not give Main Rotor.inertia, which that check needs")
 # history.csv grows as the search goes, and a killed run leaves whole rows.
 add_test(NAME route_history COMMAND ${CMAKE_COMMAND}
   -DROUTE=$<TARGET_FILE:niceops_route> -DOUT=${CMAKE_CURRENT_BINARY_DIR}/route_history

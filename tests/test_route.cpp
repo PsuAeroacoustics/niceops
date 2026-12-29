@@ -119,6 +119,16 @@ TEST_CASE("a route flies to a hover over the landing site, down its path angle",
     CHECK(feasible(margins));
 }
 
+TEST_CASE("the overspeed check names the vehicle keys it lacks", "[route][flight_checks]")
+{
+    auto v = b407();
+    CHECK(missing_overspeed_keys(v).empty());
+    v.rotor_inertia = std::numeric_limits<double>::quiet_NaN();
+    CHECK(missing_overspeed_keys(v) == std::vector<std::string> {"Main Rotor.inertia"});
+    v.drag_area = std::numeric_limits<double>::quiet_NaN();
+    CHECK(missing_overspeed_keys(v) == std::vector<std::string> {"Vehicle.drag", "Main Rotor.inertia"});
+}
+
 TEST_CASE("the route's margins carry the flight checks' refusals", "[route]")
 {
     auto p = read_route_problem(problem_file);

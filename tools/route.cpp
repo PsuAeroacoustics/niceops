@@ -459,6 +459,15 @@ int main(int argc, char* argv[])
         if (vehicle_file.empty())
             input_error("niceops_route needs the vehicle file on niceops's command line (-v): the flight checks read it.");
         const RotorcraftPerformance vehicle = read_performance(vehicle_file);
+        const auto missing = missing_overspeed_keys(vehicle);
+        if (!missing.empty())
+        {
+            std::string keys;
+            for (const auto& key : missing)
+                keys += (keys.empty() ? "" : ", ") + key;
+            input_error("niceops_route keeps every route within the rotor's overspeed limit, and vehicle file ", vehicle_file,
+                    " does not give ", keys, ", which that check needs.");
+        }
         const std::string units_text = value_after(niceops_args, {"--units"});
         const LengthUnit unit = units_text == "m" ? meters : feet;
         const auto& s = problem.search;

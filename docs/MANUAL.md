@@ -420,7 +420,7 @@ clock of its own, so `-D`, `--lden_file`, `--cnel_file` and the period levels re
 ### Vehicle file
 
 JSON; values may be numbers or numeric strings. A run ignores other keys (the tail rotor, blade
-counts); `niceops_procedure --flight_check` reads the performance keys below. For example:
+counts); `niceops_procedure --flight_check` and `niceops_route` read the performance keys below. For example:
 
 ```json
 { "Main Rotor": { "radius": "6.705", "tip speed": "220.0" },
@@ -445,6 +445,10 @@ counts); `niceops_procedure --flight_check` reads the performance keys below. Fo
 | `Tail Rotor.arm` | m, main rotor shaft to tail rotor hub. Optional; R + r + 0.3 m if absent. |
 | `Tail Rotor.ducted` | `true` for a fan in a fin (Fenestron). Optional; default `false`. |
 | `Vehicle.takeoff power` | kW, the takeoff (5-minute) rating as the transmission or engine limits it. Optional; `--flight_check` reports power against it. |
+
+`niceops_route` needs `Main Rotor.solidity`, `Main Rotor.inertia`, `Main Rotor.maximum rotor speed` and
+`Vehicle.drag`, and refuses a file without them: it keeps every route within the rotor's overspeed limit,
+which they set.
 
 The performance keys in the shipped vehicle files are estimates, made the same way for every type
 ([THEORY §12.1](THEORY.md#121-vehicle-performance-estimates)); the twins give no takeoff power.
