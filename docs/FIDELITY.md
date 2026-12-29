@@ -601,6 +601,24 @@ variable-porosity grass (200 kPa·s/m²), against the same microphones all on gr
   pairs, which should differ by under 1.5 dB, differ by −12 to +7 dB from run to run, so these
   data show the classes help at 1.2 m but cannot place the uniform class's limit.
 
+### The mean ground plane and relief away from the microphone
+
+`--terrain` less a flat run, SEL, for a level pass of the B407 with 1.2 m pole microphones on flat
+ground to its side, the relief elsewhere (the rolling ground runs under them too) and no path screened:
+
+| Terrain | Track 100 m up | Track 200 m up |
+| --- | --- | --- |
+| 15 m valley under the track, microphones 150, 300, 500, 900 m out | +2.67, +1.90, +1.18, −0.61 dB | +2.86, +2.67, +2.26, +1.73 dB |
+| rolling ground, 5 m amplitude, 400 m wavelength, the same microphones | +1.48, −0.02, +0.76, −0.78 dB | +1.97, +0.09, +1.61, +1.64 dB |
+| 25 m valley, microphones 150 to 900 m out | −0.35 to +2.80 dB | +1.85 to +2.93 dB |
+| 5 or 10 m berm 60 m from the nearest microphone, at that microphone | +2.4 dB | +2.8 dB |
+
+A 5 m valley gives −0.84 to +2.60 dB, and a 3 m berm 24 m wide 0.05 dB at most. Flush plates move by
+−0.08 to +0.62 dB over the valleys. Without a ground model the change is at most 0.06 dB, so it is the
+ground term's. The flat answer is the right one over the valleys: the reflection is within meters of the
+microphone, and a line fitted only to the nearest 60 m returns every valley case to within 0.11 dB of
+flat. NICEOPS keeps the whole path's plane, as CNOSSOS-EU and NORAH2 do.
+
 ### Terrain screening
 
 `--terrain_screening`'s two diffraction terms, CNOSSOS-EU's 10 lg(3 + 40δ/λ) and the knife

@@ -403,7 +403,8 @@ Names are matched case-insensitively, ignoring punctuation and a parenthesized u
 - **Leave rounded velocity columns out.** Their steps are differentiated into the load factor: a
   50 Hz log rounded to 1 kt can move levels by 1 dB. The run warns of steps worth more than 0.2 g.
 - **`--path_smoothing`** is how far, rms per axis, the fit may sit from the positions (default
-  10 ft); the fit uses that allowance. Zero is wrong for both kinds of input: on measured
+  10 ft); the fit uses that allowance. Each axis is fitted by itself, so in a turn the levels depend
+  a little (up to 0.2 dB) on `--frame_bearing`: compare runs in one frame. Zero is wrong for both kinds of input: on measured
   positions the load factor tracks coordinate rounding, and through sparse waypoints it
   manufactures maneuvering. The default works on dense positions, sparse waypoints and velocity
   columns alike ([FIDELITY](FIDELITY.md#trajectory-smoothing)); lower it only if you know your
@@ -1048,6 +1049,15 @@ its alt − z is one number, `--ground_elevation` must match it to 1 m. A state 
 the terrain is refused as a datum mismatch; up to 10 m warns. Scattered observers keep their
 file's z, with a warning where it differs from the terrain by more than 1 m;
 `--observers_on_terrain` stands them on the terrain instead.
+
+**Relief away from the microphone moves a pole microphone's level, up to 3 dB.** Sound from an aircraft
+overhead or well up reflects within a few meters of the microphone, but the mean plane is fitted to
+the whole path. A valley under the track, a berm near the microphone or rolling ground tilts the
+plane there: the level is mostly too high, by up to 3 dB, sometimes 1 dB too low
+([FIDELITY](FIDELITY.md#the-mean-ground-plane-and-relief-away-from-the-microphone)). Where the ground
+within about 100 m of the microphones is flat and the aircraft well above it, a run without
+`--terrain` is the better prediction. Flush plates move by 0.6 dB at most, and near-grazing paths,
+which cross the whole relief, are what the method is for.
 
 **Screening.** By default terrain does not screen or diffract: a ridge between source and
 receiver puts the source below the mean plane, and its height is set to zero, so the level there

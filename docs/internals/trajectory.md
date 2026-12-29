@@ -45,6 +45,11 @@ spline twice for the load factor is ([FIDELITY](../FIDELITY.md#trajectory-smooth
   (default 10 ft). `fit_path` scales it by the sample count, because `within_tolerance` bounds
   the *summed* squared residual, so it means the same thing at any sample rate. The solver
   spends the whole budget rather than merely staying inside it.
+- **Each axis has its own λ, so turning the frame changes a curved path's fit**, by up to 0.18 dB in a
+  decelerating turn. One λ for x and y on their shared distance removes it to 1e-7, and was tried: it
+  moves the default result of every position-only track (the `metrics_file_area` run's mean SEL by 0.004 dB
+  and its maximum by 0.025 dB) and comes no closer to the demo's inertial footprint (99th percentile
+  0.27 dB for 0.29, median 0.049 for 0.046), so it was left out.
 - **Zero is wrong for both kinds of input**, which is why it is not the default. Interpolating
   exactly amplifies the coordinates' 1e-8 degree rounding by 1/step² (2500x on the 0.02 s demo
   track), so measured positions turn into rounding noise. Sparse waypoints are a statement of

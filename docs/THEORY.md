@@ -365,7 +365,8 @@ $$
 \sum_i \left(y_i - f(t_i)\right)^2 + \lambda \int f''(t)^2\, dt
 $$
 
-per axis. $\lambda$ is chosen so that $\sum_i (y_i - f(t_i))^2 = N\sigma^2$, with $\sigma$ =
+per axis, each with its own $\lambda$, so that a turn's fit depends slightly on where the axes point.
+$\lambda$ is chosen so that $\sum_i (y_i - f(t_i))^2 = N\sigma^2$, with $\sigma$ =
 `--path_smoothing` (default 10 ft rms per axis, in `--units`) and $N$ the number of points;
 $\sigma = 0$ interpolates. The velocity is the spline's first derivative, and the load factor
 of §2.1 comes from its second. A dense track (mean spacing 0.5 s or less, $\sigma > 0$) is
@@ -963,8 +964,12 @@ The per-pair line is not fitted pair by pair. It is interpolated linearly in bea
 length from per-observer fits along 1440 bearing rays (0.25°), each sampled one raster step
 apart, which is exact on a uniformly sloping plane. For an elevated source the specular
 reflection point lies near the receiver, at $d'h_r'/(h_s' + h_r')$, so a line fitted over the
-whole path also weighs terrain the reflection never sees; that is the standard practice, and on
-smooth ground the two agree. Spreading, absorption and the sphere
+whole path also weighs terrain the reflection never sees. That is the standard practice, and it has a
+cost for an elevated source and a microphone on a pole: relief far from the microphone tilts the line
+or lifts it over the microphone's foot, which shrinks $h_r'$, often to zero, and turns the
+interference dip into pressure doubling. The two agree on a plane, not on undulating ground: a 5 m
+undulation moves the level by up to 2 dB and a valley under the source by up to 3 dB
+([FIDELITY](FIDELITY.md#the-mean-ground-plane-and-relief-away-from-the-microphone)). Spreading, absorption and the sphere
 direction still use the true straight line. On level terrain at $z = 0$ every quantity reduces
 to the flat-ground geometry. A propagation table (§9.3) is read in the same rotated frame.
 With `--terrain_screening` a path the terrain blocks is screened instead (§6.4).
