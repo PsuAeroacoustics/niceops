@@ -1275,6 +1275,9 @@ the paths are summed in energy. Microphones without a table are evaluated as wit
 - **Coverage.** A direction outside the table's elevations, or a NaN, takes the open-ground model
   with no urban terms at all; the log counts these.
 - **Interpolation** is bilinear in dB, which smooths the steps at shadow edges over one cell.
+- **Older tables.** A table of buildings in format version 1 lacks the walls that stand in the way
+  of its facades' reflections and takes a gable end's top as level, so the run adds reflections that
+  a building blocks. It is read with a warning; build it again.
 - **The street's floor** is the table's, not the ground model's: inside a canyon the floor's
   reflection often arrives where the direct sound is blocked. The table assumes hard pavement
   unless built with `--floor_absorption`; put urban microphones on a hard ground class
@@ -2471,7 +2474,7 @@ taller one, which keeps only what stands above the lower roof.
 | `--max_diffracted_order` | Facade reflections on a ray after an edge diffracts it, at most. Default 6. |
 | `--radius` | The edges, and the facades a diffracted ray reflects in, within this of a microphone. Default 150 m. |
 | `--orientation_tolerance` | Walls whose orientations agree within this, degrees, reflect alike: a ray then bounces up a street a little out of parallel as up the canyon it nearly is, and a district of many orientations costs far less. Default 1; 3 for an irregular old town. The run's own first-order reflections stay exact. |
-| `--facade_radius` | The facades within this of a microphone, facing it, are written for the run's first-order reflections. Default 100 m. |
+| `--facade_radius` | The facades within this of a microphone, facing it, are written for the run's first-order reflections, with the walls and ridges that can stand in those reflections' way. Default 100 m. |
 | `--facade_scattering` | The share of what a wall reflects that it scatters diffusely, where a building gives none. Default 0: specular walls. |
 | `--patch_size` | With scattering walls: the walls are cut into patches no larger than this for the diffuse field. Default 4 m. |
 | `--diffuse_radius` | With scattering walls: the walls within this of a microphone scatter. Default 100 m. |

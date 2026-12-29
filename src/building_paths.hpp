@@ -361,4 +361,10 @@ std::vector<double> building_gains(const BuildingReceiver& receiver, const Urban
 // (horizontal, m) whose outer face looks at it.
 std::vector<std::size_t> facing_facades(const Buildings& buildings, const Vec3& microphone, double radius);
 
+// The upright surfaces a path among the buildings must cross wherever it
+// passes through one: their facades, by index, then a wall under each ridge
+// and hip of the pitched roofs, inside the building.  A path in through one
+// slope and out through another crosses no facade, and always such a wall.
+std::vector<Facade> facades_and_ridges(const Buildings& buildings);
+
 } // namespace niceops

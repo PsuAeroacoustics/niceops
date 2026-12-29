@@ -921,3 +921,16 @@ three settings are reachable from the C++ build; the contour levels are the defa
 was feet then (−6000 ft). Matched that way, the two runs land on the same 124 × 124 grid at the
 default 25 m step and agree cell for cell: the largest difference anywhere is **1.05 dB**, 99% of
 cells are within 0.5 dB, and the peak levels differ by 0.07 dB.
+
+## Review fixes, December 2026
+
+- **Reflections that a building blocks** (`--urban_table`, tables of buildings). The table's file
+  held only the facades that reflect, so the run took a first-order reflection wherever none of
+  those stood in its way. Tables now hold the other walls that can block one (format version 2).
+  Over a dense town (120 flat-roofed blocks, streets 35 ft wide, 24 microphones) the demo approach's
+  SELs fall by up to 0.45 dB, 0.16 dB rms. Tables of ideal canyons do not change.
+- **Gable ends in a table** (`--roofs` with `niceops_urban_table`). The file kept a sloped wall's
+  highest point only, so the run reflected in a gable's end up to its ridge all along, and nothing
+  stood in for the ridge. Among rows of gabled houses, their gable ends to the street, the two
+  changes together move 25 microphones' SELs by up to 0.57 dB (0.26 dB rms) and LAmax by up to 0.77
+  dB. Older tables are still read, as they were, with a warning.

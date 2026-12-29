@@ -37,7 +37,8 @@
 // reflect that they scatter diffusely, likewise; default --facade_scattering).  --receivers has the observer file's x, y,
 // z and height; the buildings stand on the ground at each receiver's z.  Each
 // receiver's facades within --facade_radius that face it are written for the
-// run's first-order images, and left out of its table.
+// run's first-order images, and left out of its table; and with them, at
+// reflection 0, the walls those reflections can be blocked by.
 //
 // The table is the canyon's under plane-wave incidence (canyon_ratio): the
 // specular rays from above and off the floor and the roof edges' diffracted
@@ -327,6 +328,7 @@ int main(int argc, char** argv)
             std::vector<double> gains;
             std::size_t truncated = 0, unconverged = 0, patches = 0;
             const auto start = std::chrono::steady_clock::now();
+            const std::vector<Facade> walls = facades_and_ridges(city);
             for (std::size_t row = 0; row < rcsv.rows.size(); row++)
             {
                 const auto& r = rcsv.rows[row];
@@ -374,16 +376,22 @@ int main(int argc, char** argv)
                 gains.insert(gains.end(), row_gains.begin(), row_gains.end());
                 UrbanTable::Receiver out;
                 out.microphone = Vec3(x, y, floor + height);
-                for (std::size_t f : run)
-                {
-                    Facade facade = city.facades()[f];
+                // The reflecting facades, then the walls that can only block
+                // their reflections, which the run needs to leave out those
+                // the table does.
+                auto write = [&](std::size_t f, bool reflects) {
+                    Facade facade = walls[f];
                     for (double* z : {&facade.bottom, &facade.top, &facade.top_start, &facade.top_end,
                                  &facade.bottom_start, &facade.bottom_end})
                         *z += floor;
                     out.facades.push_back(facade);
-                    out.reflection.insert(out.reflection.end(), specular.begin() + static_cast<std::ptrdiff_t>(f * nb),
-                            specular.begin() + static_cast<std::ptrdiff_t>((f + 1) * nb));
-                }
+                    for (std::size_t b = 0; b < nb; b++)
+                        out.reflection.push_back(reflects ? specular[f * nb + b] : 0.0);
+                };
+                for (std::size_t f : run)
+                    write(f, true);
+                for (std::size_t f : reflection_blockers(walls, run, local, 0.0))
+                    write(f, false);
                 receivers.push_back(std::move(out));
             }
             std::cerr << "Traced " << receivers.size() << " receivers among " << city.size() << " buildings in "

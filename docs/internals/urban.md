@@ -216,8 +216,23 @@ long buildings reproduce `canyon_ratio` to 1e-9 dB (FIDELITY, Buildings). What t
   the plane wave's diffuse lighting off a slope.
 - **The run's facades are the table's exclusions.** The tool writes the facades within
   `--facade_radius` that face the microphone, and passes the same list as `run_facades`, so the
-  table leaves out exactly the first-order reflections (and floor partners) the run evaluates.
+  table leaves out the first-order reflections (and floor partners) the run evaluates.
   Passing an empty list instead fails both `urban_buildings` goldens.
+  - **What blocks those reflections is written after them, at reflection 0**
+    (`reflection_blockers`). The table tests a reflection against every building; the run has only
+    the facades in the file, so without the others it takes reflections that a building stands in
+    front of. In the run a facade with no reflection in any band is a wall to test against and no
+    more (`urban_mirrors`), so it costs no image.
+  - **Only the walls in sight are kept**: a reflection's path is the line of sight from the
+    microphone's image through the mirror, so a wall blocks only what is seen over the nearer ones,
+    from the microphone's height and its floor image's. It is exact (`the blockers written with a
+    table's facades leave only the open reflections`) and leaves 14 to 20 of a test town's 140 walls.
+  - **A pitched roof's ridges and hips stand as walls inside it** (`facades_and_ridges`): a path in
+    through one slope and out through another meets no facade. Not covered: a path in through one
+    house's slope, under a shared side, and out through the next house's slope of another pitch.
+  - **The file keeps each facade's slope** (`facade_top_start` and the rest, NaN where level). With
+    them a gable end reflects up to its slope, not to its ridge's height all along. Both came with
+    format version 2.
 
 ### Footprints from GeoJSON, shared sides and round-off
 
@@ -312,7 +327,7 @@ long buildings reproduce `canyon_ratio` to 1e-9 dB (FIDELITY, Buildings). What t
     are per microphone (`reflection_for`), and `point_field_scattering_out_of_reach_is_specular`
     holds a run with none in reach to the specular run.
   - **Roofs scatter where the rays reflect in them** (`DiffuseOptions::roofs`, which
-    `niceops_point_field` sets; the plane-wave tables, whose rays leave roofs out, do not). A roof
+    `niceops_point_field` and the plane-wave tables both set, but under `--no_roofs`). A roof
     is cut into patches facing up along its outline's longest side, a cell the outline crosses
     keeping its part on the roof; it takes its building's first wall's rho and s, as a roof's
     reflection does, so with roofs a building scatters as a whole wherever any of its walls is in

@@ -2302,6 +2302,9 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
     std::vector<std::size_t> urban_of;
     std::vector<std::size_t> urban_facade_first;
     std::vector<double> urban_reflection_loss;
+    // The facades of each receiver that reflect in some band of the run; the
+    // others only block (reflection_blockers).
+    std::vector<std::vector<std::size_t>> urban_mirrors;
     // Each receiver's facades carried below the floor, for the floor partner
     // of a first-order reflection (first_order_floor_partner).
     std::vector<std::vector<Facade>> urban_walls_below;
@@ -2913,24 +2916,34 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
             for (std::size_t r = 0; r < urban.receivers().size(); r++)
                 urban_facade_first[r + 1] = urban_facade_first[r] + urban.receivers()[r].facades.size();
             urban_reflection_loss.assign(urban_facade_first.back() * bands.size(), 0.0);
+            urban_mirrors.resize(urban.receivers().size());
+            std::size_t mirrors = 0;
             for (const auto& receiver : urban.receivers())
                 urban_walls_below.push_back(walls_below(receiver.facades));
             for (std::size_t r = 0; r < urban.receivers().size(); r++)
             {
                 const auto& receiver = urban.receivers()[r];
                 for (std::size_t k = 0; k < receiver.facades.size(); k++)
+                {
+                    bool reflects = false;
                     for (std::size_t band = first_band; band < last_band; band++)
                     {
                         // A facade that reflects nothing in a band takes a
                         // loss no level survives, rather than infinity.
                         const double reflection = receiver.reflection[k * table_bands_count + urban_bands.column[band]];
+                        reflects = reflects || reflection > 0.0;
                         urban_reflection_loss[(urban_facade_first[r] + k) * bands.size() + band]
                                 = -10.0 * std::log10(std::max(reflection, 1e-30));
                     }
+                    if (reflects)
+                        urban_mirrors[r].push_back(k);
+                }
+                mirrors += urban_mirrors[r].size();
             }
             log("  urban table ", options.urban_table_path, ": ", urban.method(), "; ", urban_observers, " of ",
-                    observer_count, " microphones have a receiver in it, with ", urban_facade_first.back(),
-                    " facades among its ", urban.receivers().size(), " receivers; ", urban.axes().azimuths.size(),
+                    observer_count, " microphones have a receiver in it, with ", mirrors,
+                    " facades that reflect and ", urban_facade_first.back() - mirrors, " that only block among its ",
+                    urban.receivers().size(), " receivers; ", urban.axes().azimuths.size(),
                     " azimuths, elevations ", urban.axes().elevations.front(), " to ",
                     urban.axes().elevations.back(), " degrees.");
         }
@@ -4233,7 +4246,7 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
                 double energy = 0.0;
                 bool reflected = false;
                 const auto& facades = urban_here->facades;
-                for (std::size_t k = 0; k < facades.size(); k++)
+                for (const std::size_t k : urban_mirrors[urban_receiver])
                 {
                     Vec3 image;
                     if (!first_order_image(facades, k, source, observer, image))
@@ -4287,7 +4300,7 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
                         DirectionBounds::bin(primary.along, primary.up, primary.across, primary.squared_range));
                 bool reflected = false;
                 const auto& facades = urban_here->facades;
-                for (std::size_t k = 0; k < facades.size(); k++)
+                for (const std::size_t k : urban_mirrors[urban_receiver])
                 {
                     Vec3 image;
                     if (!first_order_image(facades, k, source, observer, image))
