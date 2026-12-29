@@ -255,9 +255,19 @@ long buildings reproduce `canyon_ratio` to 1e-9 dB (FIDELITY, Buildings). What t
     another order lost rays past the last piece. One edge can so stand on several buildings:
     `Edge::building` is its first, `edges_of(b)` lists each building's, and `building_at(e, t)`
     gives the one at a point. Do not go back to a range of edges per building.
+  - **A party wall is solid** (`Buildings::within`, `party_`): a point on a building's outline is
+    inside the solid where every side there has a neighbor standing higher across it, walked round
+    from building to building, so that a corner of the solid whose middle building has both its
+    sides shared is not. `blocked`, `buried` and `solid_at` ask that. Judged by each footprint
+    alone, the plane between two houses was an opening: rays ran through a terrace along it, and a
+    microphone standing in the wall was accepted.
   - **An ear is cut only if no vertex is within `contact` of it** (`convex_pieces_of`): a notch on
     the diagonal between its neighbors, half a house's width square, went under an ear by round-off
     and the pruning proof hid real rays. A piece of a shared side shorter than `contact` is none.
+- **The floor's plane is the solid's too.** `blocked` takes a building to go on below z = 0, so a
+  leg along the floor does not pass under it; and where a ray diffracts at points on the floor, a
+  bounce before the edges and one after them are the same ray, taken once
+  (`both ends on the floor are as a hair above it`).
 - **Round-off is the enemy of aligned geometry, three ways**, each found by reading the demo
   district back from GeoJSON, where 1e-8 m of round-off made walls that were parallel or square
   1e-10 rad off:

@@ -176,8 +176,7 @@ inline std::string misplaced_point(const Buildings& city, const std::vector<std:
 {
     if (!(p.z >= 0.0))
         return "stands below the floor";
-    const std::size_t b = city.inside(p.x, p.y);
-    if (b < city.size() && p.z < roof_height(city.footprints()[b], p.x, p.y) - Buildings::contact)
+    if (const std::size_t b = city.solid_at(p); b < city.size())
         return "stands inside building " + ids[b];
     const Buildings::Support on = city.support(p);
     if (on.kind == Buildings::Support::Kind::edge)

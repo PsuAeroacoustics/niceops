@@ -932,6 +932,10 @@ demo district are unaffected unless a point says so.
   the cut, and shared vertices had to agree to their last digits. The same blocks cut on a diagonal
   were up to 30 dB (3.7 dB rms) quieter than whole, and cut across or lengthwise up to 6.5 dB off;
   they now agree to 0.07 dB ([FIDELITY](FIDELITY.md#the-same-blocks-cut-up)).
+- **A ray in the very plane of two touching buildings' party wall** ran through them, and one
+  between a source and a microphone both at z = 0 ran under any building, with two floor bounces too
+  many at each corner. Both now give the field a hair off the plane, 5 to 40 dB lower by band behind
+  one block. A microphone or source standing in a party wall, below both roofs, is refused.
 - **An L with a notch half its size** could have the notch taken for solid by the path search's
   pruning proof, depending on the last digit of its coordinates: up to 8.5 dB at a microphone near it.
   **A gable's end wall above a lower neighbor** could lose half its length the same way (up to

@@ -1711,6 +1711,10 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
                         const Vec3 q = edge.start + tq * edge.direction;
                         if (q.z < 0.0 || buildings.buried(q))
                             continue;
+                        // On the floor, a bounce before the edge and one after
+                        // it are the same ray.
+                        if (fa && q.z < 1e-9)
+                            continue;
                         const Vec3 keller = edge.start + t * edge.direction;
                         if (past
                                 && !end_within_reach(pa, pb, q, keller,
@@ -2720,6 +2724,10 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
         const Vec3 q2_real = via != nullptr ? g2.start + t2 * g2.direction : q2;
         if (q1.z < 0.0 || q2_real.z < 0.0)
             return;
+        // Along the floor, a bounce before the edges and one after them are
+        // the same ray.
+        if (A.floor && std::max(q1.z, q2_real.z) < 1e-9)
+            return;
         if (via != nullptr && !via->floor)
         {
             const Facade& facade = buildings.facades()[via->facade];
@@ -3272,7 +3280,8 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
                                 const Vec3 pa = fa ? below(a.point) : a.point, pb = fb ? below(b.point) : b.point;
                                 const Vec3 q1 = g1.start + t1 * g1.direction, q2 = g2.start + t2 * g2.direction,
                                            q3 = g3.start + t3 * g3.direction;
-                                if (q1.z < 0.0 || q2.z < 0.0 || q3.z < 0.0)
+                                if (q1.z < 0.0 || q2.z < 0.0 || q3.z < 0.0
+                                        || (fa && std::max({q1.z, q2.z, q3.z}) < 1e-9))
                                     continue;
                                 const Vec3 in1 = pa - q1, m12 = q2 - q1, m23 = q3 - q2, out3 = pb - q3;
                                 if (m12.norm() < 1e-6 || m23.norm() < 1e-6)

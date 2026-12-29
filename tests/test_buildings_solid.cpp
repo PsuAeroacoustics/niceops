@@ -309,3 +309,66 @@ TEST_CASE("vertices a hair apart are one", "[buildings][solid]")
         REQUIRE(city.edges().size() == 8);
     }
 }
+
+// A party wall is no opening.  Along the plane two houses touch on, every leg
+// was open: a microphone behind the terrace heard the source through it (20 dB
+// at 1 kHz), and one standing in the wall was accepted.
+TEST_CASE("a ray does not run between two buildings that touch", "[buildings][solid]")
+{
+    const std::vector<Footprint> houses {polygon({{0, -8}, {10, -8}, {10, 0}, {0, 0}}, 9.0),
+            polygon({{0, 0}, {10, 0}, {10, 8}, {0, 8}}, 7.0)};
+    const Buildings city(houses);
+    REQUIRE(city.blocked(Vec3(-20, 0, 2), Vec3(20, 0, 2)));
+    REQUIRE(city.blocked(Vec3(2, 0, 2), Vec3(8, 0, 2)));
+    REQUIRE(city.blocked(Vec3(-20, 0, -2), Vec3(20, 0, -2), true));
+    // Over the lower roof it runs along the higher house's wall.
+    REQUIRE_FALSE(city.blocked(Vec3(-20, 0, 8), Vec3(20, 0, 8)));
+    // Beside a wall that is no other's.
+    REQUIRE_FALSE(city.blocked(Vec3(-20, 8, 2), Vec3(20, 8, 2)));
+    REQUIRE(city.solid_at(Vec3(5, 0, 2)) == 0);
+    REQUIRE(city.solid_at(Vec3(5, 0, 0)) == 0);
+    REQUIRE(city.solid_at(Vec3(5, 0, 7.5)) == 2);
+    REQUIRE(city.solid_at(Vec3(0, 0, 2)) == 2); // on the front, in line with it
+
+    // Where four blocks meet is inside all round; where three meet at an open
+    // corner it is not, though the middle one's sides are both shared.
+    const Buildings four({polygon({{0, 0}, {5, 0}, {5, 5}, {0, 5}}, 9.0), polygon({{5, 0}, {9, 0}, {9, 5}, {5, 5}}, 9.0),
+            polygon({{0, 5}, {5, 5}, {5, 9}, {0, 9}}, 9.0), polygon({{5, 5}, {9, 5}, {9, 9}, {5, 9}}, 9.0)});
+    REQUIRE(four.solid_at(Vec3(5, 5, 2)) == 0);
+    REQUIRE(four.blocked(Vec3(-3, -3, 2), Vec3(12, 12, 2)));
+    const auto wedge = [](double from, double to) {
+        const double a = from * pi / 180.0, b = to * pi / 180.0;
+        return polygon({{0.0, 0.0}, {10.0 * std::cos(a), 10.0 * std::sin(a)}, {10.0 * std::cos(b), 10.0 * std::sin(b)}},
+                9.0);
+    };
+    const Buildings fan({wedge(0, 45), wedge(45, 90), wedge(90, 135)});
+    REQUIRE(fan.solid_at(Vec3(0, 0, 2)) == 3);
+    REQUIRE_FALSE(fan.blocked(Vec3(0, 0, 2), Vec3(0, -10, 2)));
+
+    // The whole's field, on the plane and a hair off it.
+    const std::vector<Footprint> even {polygon({{0, -8}, {10, -8}, {10, 0}, {0, 0}}, 9.0),
+            polygon({{0, 0}, {10, 0}, {10, 8}, {0, 8}}, 9.0)};
+    const std::vector<Footprint> whole {polygon({{0, -8}, {10, -8}, {10, 8}, {0, 8}}, 9.0)};
+    for (const double y : {0.0, 1e-7, 1e-3})
+        REQUIRE(largest_difference(levels(even, Vec3(-60, y, 4), Vec3(20, y, 1.5)),
+                        levels(whole, Vec3(-60, y, 4), Vec3(20, y, 1.5)))
+                < 1e-6);
+}
+
+// A source and a microphone both on the floor: buildings stand on it, and each
+// ray round a corner has one floor partner, not three.  The same as a tenth of
+// a millimeter up.
+TEST_CASE("both ends on the floor are as a hair above it", "[buildings][solid]")
+{
+    const std::vector<Footprint> block {polygon({{0, -8}, {10, -8}, {10, 8}, {0, 8}}, 9.0)};
+    for (const auto& [source, microphone] : {std::pair {Vec3(-40, 3, 0), Vec3(25, -2, 0)},
+                 std::pair {Vec3(-40, 3, 0), Vec3(5, 20, 0)}, std::pair {Vec3(-10, -30, 0), Vec3(-15, 25, 0)}})
+    {
+        const Vec3 up(0.0, 0.0, 1e-4);
+        std::size_t rays = 0, above = 0;
+        const std::vector<double> on = levels(block, source, microphone, &rays);
+        const std::vector<double> over = levels(block, source + up, microphone + up, &above);
+        REQUIRE(rays == above);
+        REQUIRE(largest_difference(on, over) < 0.01);
+    }
+}

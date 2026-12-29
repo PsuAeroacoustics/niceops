@@ -391,9 +391,12 @@ public:
     static constexpr long roof_level = -1, roof_none = -2;
     long roof_surface(std::size_t building, double x, double y) const;
 
-    // Whether `p` lies strictly inside a building's solid: inside a footprint
-    // and between the floor and its roof, by `contact` or more.
+    // Whether `p` lies strictly inside the buildings' solid: under a roof, by
+    // `contact` or more, and inside a footprint or on a side it shares with a
+    // building as high there; on the floor counts.
     bool buried(const Vec3& p) const;
+    // The building whose solid holds `p`, as `buried`, or size() for none.
+    std::size_t solid_at(const Vec3& p) const;
     // buried(p) for p on edge `edge`, testing only the other buildings whose
     // boxes reach the edge's: an edge's own building holds none of its points
     // strictly inside.  Most edges have none to test.
@@ -472,6 +475,10 @@ public:
 
 private:
     bool strictly_inside(std::size_t building, double x, double y) const;
+    // Whether the solid is all round (x, y) at the height z, this building's or
+    // its neighbors' across the sides they share: a point of a party wall is no
+    // opening between two buildings.  The caller has z under this one's roof.
+    bool within(std::size_t building, double x, double y, double z) const;
     // buried(p) for one building.
     bool buried_in(std::size_t building, const Vec3& p) const;
     // The building an edge stands on up to `to` along it.
@@ -495,6 +502,10 @@ private:
     struct FrontTable;
 
     std::vector<Footprint> footprints_;
+    // Per building, the one across each of its sides, in its rings' order;
+    // empty where none shares any.
+    static constexpr std::uint32_t no_party = static_cast<std::uint32_t>(-1);
+    std::vector<std::vector<std::uint32_t>> party_;
     std::vector<std::vector<Footprint>> convex_pieces_;
     std::vector<Facade> facades_;
     std::vector<FacadeFrame> frames_;

@@ -875,12 +875,21 @@ Buildings::Buildings(std::vector<Footprint> footprints, double orientation_toler
     // The edges more than one building makes, and which.
     std::map<std::size_t, std::vector<std::size_t>> made_by;
     std::vector<char> drop_facade(facades_.size(), 0), drop_edge(edges_.size(), 0);
-    for (const Side& side : sides)
+    party_.resize(footprints_.size());
+    for (std::size_t k = 0, first = 0; k < sides.size(); k++)
     {
+        const Side& side = sides[k];
+        if (side.building != sides[first].building)
+            first = k;
         const auto other = by_ends.find({side.x1, side.y1, side.x0, side.y0});
         if (other == by_ends.end() || sides[other->second].building == side.building)
             continue;
         shared_sides_++;
+        // The sides stand building by building, in their rings' order.
+        std::vector<std::uint32_t>& party = party_[side.building];
+        if (party.size() <= k - first)
+            party.resize(k - first + 1, no_party);
+        party[k - first] = static_cast<std::uint32_t>(sides[other->second].building);
         joins[{side.x0, side.y0}];
         joins[{side.x1, side.y1}];
         // Only what stands above the neighbour's roof is outside, judged along
@@ -1404,6 +1413,42 @@ bool Buildings::strictly_inside(std::size_t building, double x, double y) const
     return !near;
 }
 
+bool Buildings::within(std::size_t building, double x, double y, double z) const
+{
+    if (strictly_inside(building, x, y))
+        return true;
+    if (party_[building].empty())
+        return false;
+    // On its outline.  From each building about the point across the sides
+    // shared there to the next, until none is new: all round is solid if every
+    // side there has a neighbor standing higher than z.
+    thread_local std::vector<std::size_t> about;
+    about.assign(1, building);
+    for (std::size_t k = 0; k < about.size(); k++)
+    {
+        const std::vector<std::uint32_t>& party = party_[about[k]];
+        std::size_t first = 0, sides = 0;
+        bool open = false;
+        for_each_ring(footprints_[about[k]], [&](const std::vector<double>& rx, const std::vector<double>& ry) {
+            for (std::size_t i = 0, n = rx.size(); i < n && !open; i++)
+            {
+                const std::size_t j = (i + 1) % n;
+                if (!(distance_to_side(x, y, rx[i], ry[i], rx[j], ry[j]) < contact))
+                    continue;
+                sides++;
+                const std::uint32_t next = first + i < party.size() ? party[first + i] : no_party;
+                open = next == no_party || !(z < roof_height(footprints_[next], x, y) - 1e-9);
+                if (!open && std::find(about.begin(), about.end(), next) == about.end())
+                    about.push_back(next);
+            }
+            first += rx.size();
+        });
+        if (open || sides == 0)
+            return false;
+    }
+    return true;
+}
+
 bool Buildings::on_roof(std::size_t building, double x, double y) const
 {
     // A pitched roof is a level plane to bounce on only where its least plane
@@ -1464,19 +1509,25 @@ std::size_t Buildings::inside(double x, double y) const
 
 bool Buildings::buried_in(std::size_t building, const Vec3& p) const
 {
-    return p.z > contact && p.z < roof_height(footprints_[building], p.x, p.y) - contact
-            && strictly_inside(building, p.x, p.y);
+    return p.z > -contact && p.z < roof_height(footprints_[building], p.x, p.y) - contact
+            && within(building, p.x, p.y, p.z + contact);
+}
+
+std::size_t Buildings::solid_at(const Vec3& p) const
+{
+    std::size_t found = footprints_.size();
+    building_grid_.walk(p.x, p.y, 0.0, 0.0, 0.0, [&](const std::uint32_t* first, const std::uint32_t* last, double) {
+        for (const std::uint32_t* i = first; i != last; i++)
+            if (*i < found && buried_in(*i, p))
+                found = *i;
+        return false;
+    });
+    return found;
 }
 
 bool Buildings::buried(const Vec3& p) const
 {
-    bool found = false;
-    building_grid_.walk(p.x, p.y, 0.0, 0.0, 0.0, [&](const std::uint32_t* first, const std::uint32_t* last, double) {
-        for (const std::uint32_t* i = first; i != last && !found; i++)
-            found = buried_in(*i, p);
-        return false;
-    });
-    return found;
+    return solid_at(p) < footprints_.size();
 }
 
 bool Buildings::buried_on(std::size_t edge, const Vec3& p) const
@@ -1547,15 +1598,18 @@ Buildings::Support Buildings::support(const Vec3& p) const
 bool Buildings::blocked_by(std::size_t building, const Vec3& a, const Vec3& b, bool below_floor) const
 {
     const Footprint& f = footprints_[building];
-    const double z_low = below_floor ? -f.top : 0.0;
+    // The solid goes on below the floor, for legs that run along it.
+    const double z_low = below_floor ? -f.top : -1.0;
     const double z_high = f.top;
     // Heights strictly inside, by more than round-off.
     const double z_margin = 1e-9;
     if (std::min(a.z, b.z) >= z_high - z_margin || std::max(a.z, b.z) <= z_low + z_margin)
         return false;
+    // A leg in the plane of a party wall runs along its two buildings' boxes.
     const double* box = &bounds_[4 * building];
-    if (std::max(a.x, b.x) <= box[0] || std::min(a.x, b.x) >= box[1] || std::max(a.y, b.y) <= box[2]
-            || std::min(a.y, b.y) >= box[3])
+    const double seam = party_[building].empty() ? 0.0 : contact;
+    if (std::max(a.x, b.x) <= box[0] - seam || std::min(a.x, b.x) >= box[1] + seam
+            || std::max(a.y, b.y) <= box[2] - seam || std::min(a.y, b.y) >= box[3] + seam)
         return false;
     const Vec3 d = b - a;
     const double length = d.norm();
@@ -1618,10 +1672,10 @@ bool Buildings::blocked_by(std::size_t building, const Vec3& a, const Vec3& b, b
         if (!f.roof.empty())
         {
             const double h = roof_height(f, x, y);
-            if (!(z > (below_floor ? -h : 0.0) + z_margin && z < h - z_margin))
+            if (!(z > (below_floor ? -h : z_low) + z_margin && z < h - z_margin))
                 continue;
         }
-        if (strictly_inside(building, x, y))
+        if (within(building, x, y, std::abs(z)))
             return true;
     }
     return false;
