@@ -976,10 +976,12 @@ exactly. What to keep:
     now the doubled block's to 0.02 dB. At a bend a path's point can lie past the end of either
     piece, or on both: `least_at_bend` gives it to the join, and `drop_doubled_at_bends` keeps the
     shorter of two a hair apart. Without them a terrace a degree or two out of line had gaps of 8 dB
-    a hand's breadth wide. The 16 degrees are a circle of 24 sides; on seven crescents in pieces of
-    2 to 12 degrees the chain is nearer the full-wave field at the ground behind than the
-    ends are in every one (FIDELITY), so do not lower it. A straight run (`edge_run`), which decides what counts as one
-    edge, stays exact: a round tower's opposite sides are two.
+    a hand's breadth wide. The 16 degrees take a circle of 24 sides; on seven crescents in pieces of
+    2 to 12 degrees the chain is nearer the full-wave field at the ground behind than the ends are
+    in every one (FIDELITY), so do not lower it without scoring those. A straight run (`edge_run`),
+    which decides what counts as one edge, stays exact: a round tower's opposite sides are two.
+    Paths over three edges and more are not looked for at a bend, and the tables do not drop a
+    doubled one.
   - **The plane-wave tables** (`building_paths.cpp`) take the same ends, the source's leg a plane
     wave; their foot prefilter is bypassed when ends are on, since a past-end ray's Keller point is
     off the edge by construction.

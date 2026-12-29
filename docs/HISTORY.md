@@ -1085,7 +1085,9 @@ cells are within 0.5 dB, and the peak levels differ by 0.07 dB.
   0.4 dB can remain.
 - **A curved front's roof edge is one edge.** Pieces that bend by up to 16 degrees go on one as the
   next; each had two ends of its own, and at 125 and 250 Hz the ground behind a crescent was 3.5 to
-  11 dB rms off the full-wave field, where it is 0.3 to 4.2 now. A round building in many sides, whose shadow is still too deep, draws a warning.
+  11 dB rms off the full-wave field, where it is 0.3 to 4.2 now. A plane-wave table behind a front
+  in pieces of 1.9 degrees had microphones that heard nothing. A round building in many sides, whose
+  shadow is still too deep, draws a warning.
 - **An `absorption` or `scattering` in GeoJSON that is not a number** (`"90%"`) is refused. It was
   taken as not given, a hard wall.
 - **One building far from the rest** took memory with the square of its distance (2 GB at 100 km);
