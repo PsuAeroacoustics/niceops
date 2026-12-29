@@ -1297,7 +1297,9 @@ on a wall does. With them the plane wave's diffuse lighting reflects in a level 
 **Diffuse reflection** (`--facade_scattering`, among buildings). A facade reflects the fraction
 $\rho$ of the energy reaching it and scatters the share $s$ of that diffusely, by Lambert's law;
 the rays then carry $\rho(1 - s)$ per reflection, the run's own first-order reflections included.
-The facades within a radius are cut into patches, and the diffuse energy is radiosity among them:
+The buildings with a facade within a radius of the microphone are cut into patches, and the diffuse
+energy is radiosity among them; one beyond it has no patches to return its share, so it reflects its
+whole $\rho$, in the rays and in what lights the patches:
 
 $$
 \mathbf B = S\,\mathbf E + D\,F\,\mathbf B, \qquad S = \operatorname{diag}(\rho s),\ D = \operatorname{diag}(\rho),

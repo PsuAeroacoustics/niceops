@@ -934,3 +934,11 @@ cells are within 0.5 dB, and the peak levels differ by 0.07 dB.
   stood in for the ridge. Among rows of gabled houses, their gable ends to the street, the two
   changes together move 25 microphones' SELs by up to 0.57 dB (0.26 dB rms) and LAmax by up to 0.77
   dB. Older tables are still read, as they were, with a warning.
+- **Scattering walls out of reach.** `niceops_urban_table --facade_scattering` took ρ(1 − s) at
+  every wall, where one beyond `--diffuse_radius` of the microphone has no patches to return the
+  rest, so each reflection there lost 10 lg(1 − s), 1.5 dB at s = 0.3; it now reflects its whole ρ,
+  as in the point-source model. `golden/urban_buildings_diffuse.csv` moves at one of its seven
+  microphones, by 0.0034 dB. In both models the same walls lost that share on the paths that light
+  the patches: `niceops_point_field --scattering 0.5` in a dense town, with a diffuse radius of 60
+  ft, moves shadowed microphones by up to 0.65 dB, and those with a clear sight of the source by
+  nothing.

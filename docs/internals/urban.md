@@ -324,8 +324,9 @@ long buildings reproduce `canyon_ratio` to 1e-9 dB (FIDELITY, Buildings). What t
     a roof, by its mirror in the roof` holds both to image theory at 1e-9.
   - **Only walls in reach scatter.** A wall beyond `--diffuse_radius` of a microphone has no
     patches to return its share, so for that microphone it keeps its whole rho: the rays' reflections
-    are per microphone (`reflection_for`), and `point_field_scattering_out_of_reach_is_specular`
-    holds a run with none in reach to the specular run.
+    are per microphone (`reflection_for`; `specular` in `niceops_urban_table`), as are the paths that
+    light the patches (`DiffuseFacades::specular_`), and `point_field_scattering_out_of_reach_is_specular`
+    and `urban_buildings_out_of_reach_is_specular` hold a run with none in reach to the specular run.
   - **Roofs scatter where the rays reflect in them** (`DiffuseOptions::roofs`, which
     `niceops_point_field` and the plane-wave tables both set, but under `--no_roofs`). A roof
     is cut into patches facing up along its outline's longest side, a cell the outline crosses

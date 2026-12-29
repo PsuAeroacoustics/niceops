@@ -1395,6 +1395,16 @@ set_tests_properties(urban_buildings_diffuse urban_buildings_diffuse_marched PRO
 add_test(NAME urban_buildings_diffuse_windowed_is_exact COMMAND golden_compare integrated/urban_buildings_diffuse.csv integrated/urban_buildings_diffuse_marched.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 add_test(NAME urban_buildings_diffuse_golden COMMAND golden_compare integrated/urban_buildings_diffuse.csv golden/urban_buildings_diffuse.csv 1e-6 WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(urban_buildings_diffuse_windowed_is_exact urban_buildings_diffuse_golden PROPERTIES FIXTURES_REQUIRED urban_buildings_diffuse_runs)
+# A wall out of a microphone's diffuse reach has no patches to return its scattering, so it reflects
+# its whole rho: with none in reach (one lies within a tenth of a foot) the run is the specular one.
+add_test(NAME urban_buildings_out_of_reach_build COMMAND niceops_urban_table --buildings tests/data/urban_buildings.csv --receivers tests/data/urban_observers.csv --database databases/B407_fixed_load_factor.nod --frame_bearing 210 -j 2 --azimuths 8 --elevations 0 10 30 90 --max_diffracted_order 1 --facade_scattering 0.5 --diffuse_radius 0.1 -o tables/urban_buildings_out_of_reach_test.nc WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+add_test(NAME urban_buildings_no_scattering_build COMMAND niceops_urban_table --buildings tests/data/urban_buildings.csv --receivers tests/data/urban_observers.csv --database databases/B407_fixed_load_factor.nod --frame_bearing 210 -j 2 --azimuths 8 --elevations 0 10 30 90 --max_diffracted_order 1 -o tables/urban_buildings_no_scattering_test.nc WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(urban_buildings_out_of_reach_build urban_buildings_no_scattering_build PROPERTIES FIXTURES_SETUP urban_buildings_reach_files)
+add_test(NAME urban_buildings_out_of_reach COMMAND ${URBAN_RUN} --ground_effect --urban_table tables/urban_buildings_out_of_reach_test.nc -o integrated/urban_buildings_out_of_reach.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+add_test(NAME urban_buildings_no_scattering COMMAND ${URBAN_RUN} --ground_effect --urban_table tables/urban_buildings_no_scattering_test.nc -o integrated/urban_buildings_no_scattering.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(urban_buildings_out_of_reach urban_buildings_no_scattering PROPERTIES FIXTURES_REQUIRED urban_buildings_reach_files FIXTURES_SETUP urban_buildings_reach_runs)
+add_test(NAME urban_buildings_out_of_reach_is_specular COMMAND golden_compare integrated/urban_buildings_out_of_reach.csv integrated/urban_buildings_no_scattering.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(urban_buildings_out_of_reach_is_specular PROPERTIES FIXTURES_REQUIRED urban_buildings_reach_runs)
 # GeoJSON (src/geojson_buildings): the same district as WGS84 polygons (tests/data/urban_buildings.geojson,
 # made from the CSV through the demo frame's inverse projection) gives the same run, to round-off; a
 # GeoJSON file needs the run's --origin, and buildings without a height need --default_height.

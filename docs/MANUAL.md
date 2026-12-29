@@ -2477,7 +2477,7 @@ taller one, which keeps only what stands above the lower roof.
 | `--facade_radius` | The facades within this of a microphone, facing it, are written for the run's first-order reflections, with the walls and ridges that can stand in those reflections' way. Default 100 m. |
 | `--facade_scattering` | The share of what a wall reflects that it scatters diffusely, where a building gives none. Default 0: specular walls. |
 | `--patch_size` | With scattering walls: the walls are cut into patches no larger than this for the diffuse field. Default 4 m. |
-| `--diffuse_radius` | With scattering walls: the walls within this of a microphone scatter. Default 100 m. |
+| `--diffuse_radius` | With scattering walls: a building with a wall within this of a microphone scatters, walls and roof; those beyond reflect specularly, all of what they reflect. Default 100 m. |
 
 **Scattering walls.** Real facades -- windows, balconies, ledges -- scatter part of what they
 reflect, and that diffuse energy is what reaches a microphone the direct sound and its

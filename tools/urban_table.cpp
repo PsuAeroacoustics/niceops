@@ -292,10 +292,8 @@ int main(int argc, char** argv)
                           << " shared walls." << std::endl;
             }
             // Each facade's reflection and scattering, every band: its
-            // building's walls.  The rays, and the run's own reflections,
-            // carry the specular share, rho (1 - s).
+            // building's walls.
             std::vector<double> reflection(city.facades().size() * nb), scattering(reflection.size());
-            std::vector<double> specular(reflection.size());
             bool scatters = false;
             for (std::size_t f = 0; f < city.facades().size(); f++)
                 for (std::size_t b = 0; b < nb; b++)
@@ -303,7 +301,6 @@ int main(int argc, char** argv)
                     const std::size_t building = city.facade_building(f);
                     reflection[f * nb + b] = 1.0 - building_absorption[building];
                     scattering[f * nb + b] = building_scattering[building];
-                    specular[f * nb + b] = reflection[f * nb + b] * (1.0 - scattering[f * nb + b]);
                     scatters = scatters || building_scattering[building] > 0.0;
                 }
             DiffuseOptions diffuse_options;
@@ -371,6 +368,15 @@ int main(int argc, char** argv)
                     unconverged += !diffuse->converged();
                     patches += diffuse->patches().size();
                 }
+                // The rays, and the run's own reflections, carry the specular
+                // share, rho (1 - s), at the walls whose patches return the
+                // rest; a wall out of this microphone's diffuse reach
+                // reflects its whole rho, as nothing would.
+                std::vector<double> specular = reflection;
+                for (std::size_t f = 0; diffuse && f < city.facades().size(); f++)
+                    if (diffuse->scatters(f))
+                        for (std::size_t b = 0; b < nb; b++)
+                            specular[f * nb + b] *= 1.0 - scattering[f * nb + b];
                 const auto row_gains = building_gains(receiver, axes, frame_bearing, specular,
                         1.0 - floor_absorption, sound_speed, tool_thread_count(threads), diffuse.get());
                 gains.insert(gains.end(), row_gains.begin(), row_gains.end());
