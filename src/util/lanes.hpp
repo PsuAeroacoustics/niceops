@@ -18,10 +18,20 @@ namespace niceops {
 // Clang defines __GNUC__ too, so the one test covers both.
 typedef double Lanes __attribute__((vector_size(2 * sizeof(double))));
 
-// The same two lanes as bits, for masks and exponents: a comparison of two Lanes,
-// cast to this, is all ones where it holds.  Unsigned, so that a shift is defined.
-// Only where there are vector types: code using it is guarded as this is.
+// The same two lanes as bits, for masks and exponents.  Unsigned, so that a shift
+// is defined.
 typedef unsigned long long LaneBits __attribute__((vector_size(2 * sizeof(unsigned long long))));
+
+// Comparisons, lane by lane: all ones where they hold.
+inline LaneBits greater(Lanes a, Lanes b)
+{
+    return (LaneBits) (a > b);
+}
+
+inline LaneBits differ(Lanes a, Lanes b)
+{
+    return (LaneBits) (a != b);
+}
 
 inline Lanes select(LaneBits mask, Lanes where_set, Lanes elsewhere)
 {
@@ -67,6 +77,41 @@ inline Lanes operator/(Lanes a, Lanes b)
 inline Lanes& operator+=(Lanes& a, Lanes b)
 {
     return a = a + b;
+}
+
+struct LaneBits
+{
+    unsigned long long v[2];
+};
+
+inline LaneBits operator&(LaneBits a, LaneBits b)
+{
+    return LaneBits {{a.v[0] & b.v[0], a.v[1] & b.v[1]}};
+}
+
+inline LaneBits operator|(LaneBits a, LaneBits b)
+{
+    return LaneBits {{a.v[0] | b.v[0], a.v[1] | b.v[1]}};
+}
+
+inline LaneBits operator~(LaneBits a)
+{
+    return LaneBits {{~a.v[0], ~a.v[1]}};
+}
+
+inline LaneBits greater(Lanes a, Lanes b)
+{
+    return LaneBits {{a.v[0] > b.v[0] ? ~0ULL : 0ULL, a.v[1] > b.v[1] ? ~0ULL : 0ULL}};
+}
+
+inline LaneBits differ(Lanes a, Lanes b)
+{
+    return LaneBits {{a.v[0] != b.v[0] ? ~0ULL : 0ULL, a.v[1] != b.v[1] ? ~0ULL : 0ULL}};
+}
+
+inline Lanes select(LaneBits mask, Lanes where_set, Lanes elsewhere)
+{
+    return Lanes {{mask.v[0] != 0 ? where_set.v[0] : elsewhere.v[0], mask.v[1] != 0 ? where_set.v[1] : elsewhere.v[1]}};
 }
 
 #endif

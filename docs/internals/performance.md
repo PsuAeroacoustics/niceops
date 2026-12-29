@@ -57,7 +57,7 @@ the time is our own.
 - `B407_fixed_load_factor.nod`, profiled: HDF5 6%, the suspect-cell screen 43% (a median over the
   bands of every cell and condition), the ground table 26%. The screen now skips the median where
   most bands lie within the margin of the largest, which proves none can stand out, and the ground
-  table is filled as it is read ([below](#the-spectral-and-ground-paths)): 4.19 to 2.98 G
+  table is filled as it is read ([below](#the-spectral-and-ground-paths)): 4.22 to 3.01 G
   instructions for the load and a one-point run.
 - A tone database's load is `fit_tone_modes`: 2.1 s for a measured hexacopter's. The normal
   equations depend only on which cells hold the tone, so each such set is factored once (the last
@@ -379,16 +379,17 @@ some weighted entry empty in 94 to 99% of the evaluations on the B407, Be206L3, 
 S-76D fixed-load-factor databases (71% on RO-66, 58% on RO-44), 2 to 7 bands of 28 at a time.
 Blending every band plainly and then doing those again one at a time was the largest avoidable cost
 of a spectral run. `eval_spectrum` now goes over a packed blend once, two bands at a time, taking
-the plain sums or the masked ones (`blend4_lanes`) pair by pair, with the terms in the scalar
-form's order: the same bits under Clang. GCC may fuse a multiply-add differently where the target
-has them (at most 1.4e-14 dB). A `fixed_load_factor` database's fourth slot never has a weight, and
+the plain sums or the masked ones (`weighted_sum`, `weighted_sum_present`) pair by pair. The packed
+and unpacked paths go through the same two functions: when the unpacked one kept a scalar form, GCC
+fused its multiply-adds differently and the two parted by a last bit. A `fixed_load_factor` database's fourth slot never has a weight, and
 is not read.
 
 **One `exp` or `log10` a band is worth pairing** (`util/lanes_math.hpp`), though a single one is
 not (see [Rejected](#rejected)): a spectrum's 28 bands are independent, so two lanes of a rational
 form halve what libm's scalar calls cost. `power_of_level` serves the A-weighted sum
 (`weighted_level`, 10 to 15% of a spectral run) and `level_of_power` the ground correction where
-band levels are kept (EPNL, band histories). Both are within 2 ulp of libm and leave what they do
+band levels are kept (EPNL, band histories: 6% of an EPNL run's instructions, 1% of its cycles).
+Both are within 2 ulp of libm and leave what they do
 not cover to it (NaN, infinities, extremes). The direction bounds carry a factor 1 + 1e-9 for
 rounding, so the windowed search stays exact.
 
@@ -403,22 +404,25 @@ grids by `--gridstep`, databases fixed-load-factor, with the default ground unle
 
 | case | instructions, G | cycles, G | user, s |
 | --- | ---: | ---: | ---: |
-| broadband demo, full grid | 82.4 → 82.2 | 14.4 → 14.3 | 4.1 → 4.1 |
-| B407, full grid | 504 → 342 | 104 → 63 | 41.6 → 24.4 |
-| B407, 492 ft | 19.5 → 13.6 | 4.2 → 2.9 | 1.14 → 0.76 |
-| B407, 492 ft, no ground | 16.5 → 11.6 | 3.4 → 2.4 | 0.92 → 0.63 |
-| AS350, 492 ft | 17.1 → 12.6 | 3.6 → 2.6 | 1.02 → 0.73 |
-| RO-66, 492 ft | 15.9 → 12.4 | 3.4 → 2.6 | 0.95 → 0.73 |
-| B407, 33 microphones | 5.15 → 3.77 | 1.57 → 1.17 | 0.41 → 0.30 |
-| B407, 492 ft, flush plate | 37.0 → 30.2 | 7.7 → 6.0 | 2.11 → 1.69 |
-| B407, 984 ft, EPNL | 11.2 → 8.3 | 2.6 → 1.9 | 0.68 → 0.51 |
-| B407, 492 ft, stratified | 86.6 → 80.5 | 20.2 → 19.2 | 5.7 → 5.9 |
-| B407 with two rotors' tones, 1312 ft | 118 → 55 | 19.6 → 10.7 | 5.6 → 3.1 |
-| 30 operations, B407, 984 ft | 158 → 89 | 34.1 → 16.3 | 9.3 → 4.4 |
-| 8 operations, B407, 328 ft | 233 → 153 | 44.5 → 27.3 | 11.9 → 7.4 |
+| broadband demo, full grid | 82.5 → 82.3 | 14.5 → 14.1 | 4.75 → 4.95 |
+| B407, full grid | 504 → 349 | 91.5 → 61.9 | 28.7 → 21.6 |
+| B407, 492 ft | 19.5 → 13.9 | 4.15 → 2.91 | 1.33 → 0.93 |
+| B407, 492 ft, no ground | 16.6 → 11.9 | 3.39 → 2.38 | 1.05 → 0.74 |
+| AS350, 492 ft | 17.1 → 12.8 | 3.63 → 2.59 | 1.29 → 0.90 |
+| RO-66, 492 ft | 15.8 → 12.6 | 3.35 → 2.63 | 1.17 → 0.91 |
+| B407, one point (the load) | 4.22 → 3.01 | 1.37 → 0.98 | 0.41 → 0.28 |
+| B407, 33 microphones | 5.19 → 3.80 | 1.54 → 1.14 | 0.44 → 0.32 |
+| B407, 492 ft, flush plate | 36.9 → 30.4 | 7.62 → 6.19 | 2.44 → 2.16 |
+| B407, 984 ft, EPNL | 11.3 → 8.39 | 2.63 → 1.98 | 0.94 → 0.70 |
+| B407, 492 ft, stratified | 86.5 → 80.7 | 20.0 → 18.7 | 6.65 → 6.47 |
+| B407 with two rotors' tones, 1312 ft | 118 → 55.4 | 19.4 → 10.5 | 6.06 → 3.35 |
+| measured hexacopter's tones, one point | 57.9 → 19.5 | 9.24 → 3.32 | 3.48 → 1.24 |
+| 30 operations, B407, 984 ft | 158 → 90.5 | 33.8 → 16.6 | 11.9 → 5.84 |
+| 8 operations, B407, 328 ft | 233 → 156 | 44.2 → 27.9 | 14.8 → 8.86 |
 
 The full-grid pair is one run each. The broadband demo, the loads and the 33-microphone run are
-byte-identical; elsewhere 1 to 4% of the values move, by at most 2.8e-14 dB.
+byte-identical; elsewhere up to 4% of the values move, by at most 2.8e-14 dB.
+User times follow the clock the shared machine allowed; compare the instructions and cycles.
 
 **The exact path was profiled, not guessed at.** Two rounds of intuition (cache layout, then
 `pow`) bought 14% between them; `sample` on a running process then showed the real costs, and

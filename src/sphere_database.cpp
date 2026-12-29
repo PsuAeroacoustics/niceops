@@ -783,34 +783,37 @@ inline Pair blend_conditions(const Database::Sample* cell, const Database::Blend
     return blended;
 }
 
-#if defined(__GNUC__)
-
-// Four entries of two bands blended as eval_spectrum's blend4 does one, term for
-// term in the same order, so the result is the same to the bit.  With `slots` 3
-// the fourth weight is 0 and its entries are not read.
+// eval_spectrum's blends, of two bands' entries `a` under weights `b`.  With
+// `slots` 3 the fourth weight is 0, which adds nothing, and its entries are not
+// read.
 template <int slots>
-inline Lanes blend4_lanes(const Lanes* a, const Lanes* b)
+inline Lanes weighted_sum(const Lanes* a, const Lanes* b)
+{
+    const Lanes sum = b[0] * a[0] + b[1] * a[1] + b[2] * a[2];
+    if constexpr (slots == 4)
+        return sum + b[3] * a[3];
+    else
+        return sum;
+}
+
+// The same, but blend_present's where an entry with a weight is empty.
+template <int slots>
+inline Lanes weighted_sum_present(const Lanes* a, const Lanes* b)
 {
     const Lanes empty = both(empty_level_db), zero = both(0.0);
-    LaneBits hole {0, 0}; // a weighted entry is empty
-    // One expression, as blend4 writes it: split, its multiply-adds would fuse differently.
-    Lanes plain = b[0] * a[0] + b[1] * a[1] + b[2] * a[2];
-    if constexpr (slots == 4)
-        plain = plain + b[3] * a[3];
+    LaneBits hole = differ(zero, zero);
     Lanes sum = zero, total = zero;
     for (int k = 0; k < slots; k++)
     {
-        const LaneBits present = (LaneBits) (a[k] > empty);
-        const Lanes weight = (Lanes) ((LaneBits) b[k] & present);
-        hole |= (LaneBits) (b[k] != zero) & ~present;
+        const LaneBits present = greater(a[k], empty);
+        const Lanes weight = select(present, b[k], zero);
+        hole = hole | (differ(b[k], zero) & ~present);
         sum += a[k] * weight;
         total += weight;
     }
-    const Lanes thinned = select((LaneBits) (total > zero), sum / total, both(Database::no_energy_floor_db));
-    return select(hole, thinned, plain);
+    const Lanes thinned = select(greater(total, zero), sum / total, both(Database::no_energy_floor_db));
+    return select(hole, thinned, weighted_sum<slots>(a, b));
 }
-
-#endif
 
 // The four corners of a sphere grid cell and the bilinear weight on each, in
 // the fixed order (lo,lo), (lo,hi), (hi,lo), (hi,hi).  `corner` is the flat
@@ -3355,150 +3358,81 @@ void Database::eval_spectrum(double range, double absorbed_range, double phi, do
     const double* sw = stencil.weight;
     constexpr std::size_t n_slots = condition_dims + 1;
 
-    // Where one (cell, band, k) value is: across spectra_'s condition axis,
-    // or in a packed copy's band run.
-    auto value = [&](std::size_t cell, std::size_t band, std::size_t k) {
-        return packed != nullptr ? packed->values[(cell * n_slots + k) * n_bands + band]
-                                 : spectra_[(cell * n_bands + band) * n_conditions + blend.indices[k]];
-    };
-    // One band the general way, with empty entries dropped (blend_present).
-    auto general_band = [&](std::size_t band) {
-        double corner_level[4];
+    // Two bands' levels at the observer from their entries (corner, k) of the
+    // sphere, their absorption coefficients and whether no weighted entry is empty.
+    // Every path below comes here, so that they agree to the bit: a compiler that
+    // fuses multiply-adds need not fuse a scalar form of this alike.
+    const Lanes blend_weight[4] = {both(w[0]), both(w[1]), both(w[2]), both(w[3])};
+    const Lanes corner_weight[4] = {both(sw[0]), both(sw[1]), both(sw[2]), both(sw[3])};
+    const auto level_of = [&](auto weighted_slots, const auto& entry, Lanes coefficients, bool nothing_empty) {
+        constexpr int slots = decltype(weighted_slots)::value;
+        Lanes corner_level[4];
         for (std::size_t corner = 0; corner < 4; corner++)
         {
-            const std::size_t cell = stencil.corner[corner];
-            const double v[4] = {value(cell, band, 0), value(cell, band, 1), value(cell, band, 2),
-                    value(cell, band, 3)};
-            // Empty (gated) entries drop out, as in eval() -- see blend_present.
-            if (is_empty(v[0], w[0]) || is_empty(v[1], w[1]) || is_empty(v[2], w[2])
-                    || is_empty(v[3], w[3]))
-                corner_level[corner] = blend_present(v, w);
-            else
-                corner_level[corner] = w[0] * v[0] + w[1] * v[1] + w[2] * v[2] + w[3] * v[3];
+            Lanes entries[slots];
+            for (std::size_t k = 0; k < static_cast<std::size_t>(slots); k++)
+                entries[k] = entry(corner, k);
+            corner_level[corner] = nothing_empty ? weighted_sum<slots>(entries, blend_weight)
+                                                 : weighted_sum_present<slots>(entries, blend_weight);
         }
-
-        const double sphere_level = (is_empty(corner_level[0], sw[0])
-                                            || is_empty(corner_level[1], sw[1])
-                                            || is_empty(corner_level[2], sw[2])
-                                            || is_empty(corner_level[3], sw[3]))
-                ? blend_present(corner_level, sw)
-                : sw[0] * corner_level[0] + sw[1] * corner_level[1] + sw[2] * corner_level[2]
-                        + sw[3] * corner_level[3];
-        // Same uniform-offset correction as eval(), applied identically to
-        // every band: panam's load_factors=None scaling shifts the whole
-        // spectrum together, not its shape (see blend_at()).
-        levels[band] = sphere_level - spreading_loss - absorption[band] * path_length
-                + blend.level_correction_db;
-        assert(std::isfinite(levels[band]));
+        const Lanes sphere_level = nothing_empty ? weighted_sum<4>(corner_level, corner_weight)
+                                                 : weighted_sum_present<4>(corner_level, corner_weight);
+        // The offset is eval()'s, applied identically to every band: panam's
+        // load_factors=None scaling shifts the whole spectrum together, not its
+        // shape (see blend_at()).
+        return sphere_level - both(spreading_loss) - coefficients * both(path_length) + both(blend.level_correction_db);
     };
+    constexpr std::integral_constant<int, 3> three_slots {};
+    constexpr std::integral_constant<int, 4> four_slots {};
 
     if (packed != nullptr && n_bands <= 64 && first_band >= packed->first_band
             && last_band <= packed->last_band)
     {
-        // general_band's result to the bit, two bands at a time: the plain
-        // weighted sums where no weighted entry of the pair is empty, and
-        // blend4_lanes, which drops the empty ones, where some is.  Gating
-        // empties a weighted entry in most evaluations (94 to 99% of them on
-        // the B407, Be206L3, AS350, EC130 and S-76D databases, 2 to 7 bands of
-        // 28), so the choice is made band pair by band pair, not once.
         const double* v[4][n_slots];
-        for (std::size_t corner = 0; corner < 4; corner++)
-            for (std::size_t k = 0; k < n_slots; k++)
-                v[corner][k] = packed->values.data()
-                        + (stencil.corner[corner] * n_slots + k) * n_bands;
-        const double offset = blend.level_correction_db;
-        double* __restrict out = levels;
-        // blend_present and is_empty, straight-line: an entry counts if its
-        // weight is nonzero and it is above the floor, and the plain blend
-        // stands when no weighted entry is empty.  Absent terms enter as
-        // v * 0 -- exactly nothing -- so this matches general_band to the bit.
-        const auto blend4 = [](double a0, double a1, double a2, double a3, const double* b) {
-            if (!((b[0] != 0.0 && a0 <= empty_level_db) || (b[1] != 0.0 && a1 <= empty_level_db)
-                        || (b[2] != 0.0 && a2 <= empty_level_db)
-                        || (b[3] != 0.0 && a3 <= empty_level_db)))
-                return b[0] * a0 + b[1] * a1 + b[2] * a2 + b[3] * a3;
-            const double m0 = a0 > empty_level_db ? b[0] : 0.0;
-            const double m1 = a1 > empty_level_db ? b[1] : 0.0;
-            const double m2 = a2 > empty_level_db ? b[2] : 0.0;
-            const double m3 = a3 > empty_level_db ? b[3] : 0.0;
-            double sum = 0.0, total = 0.0;
-            sum += a0 * m0;
-            total += m0;
-            sum += a1 * m1;
-            total += m1;
-            sum += a2 * m2;
-            total += m2;
-            sum += a3 * m3;
-            total += m3;
-            return total > 0.0 ? sum / total : no_energy_floor_db;
-        };
-        std::size_t band = first_band;
-#if defined(__GNUC__)
         // The bands where some weighted entry is empty.  Only entries with a
         // weight count: on a fixed_load_factor database one of the four slots
         // never has any.  An empty corner level can only come from empty
         // entries, so these masks also cover the second (stencil) stage.
         std::uint64_t gated = 0;
         for (std::size_t corner = 0; corner < 4; corner++)
-        {
-            const std::uint64_t* masks = packed->empty_bands.data() + stencil.corner[corner] * n_slots;
             for (std::size_t k = 0; k < n_slots; k++)
-                gated |= w[k] != 0.0 ? masks[k] : 0;
-        }
-        const Lanes blend_weight[4] = {both(w[0]), both(w[1]), both(w[2]), both(w[3])};
-        const Lanes corner_weight[4] = {both(sw[0]), both(sw[1]), both(sw[2]), both(sw[3])};
+            {
+                const std::size_t run = stencil.corner[corner] * n_slots + k;
+                v[corner][k] = packed->values.data() + run * n_bands;
+                gated |= w[k] != 0.0 ? packed->empty_bands[run] : 0;
+            }
+        // Gating empties a weighted entry in most evaluations (94 to 99% of them
+        // on the B407, Be206L3, AS350, EC130 and S-76D databases, in 2 to 7 bands
+        // of 28), so the form is chosen band pair by band pair, not once.
+        std::size_t band = first_band;
         const auto band_pairs = [&](auto weighted_slots) {
-            constexpr int slots = decltype(weighted_slots)::value;
             for (; band + 2 <= last_band; band += 2)
             {
-                const bool plain = ((gated >> band) & 3) == 0;
-                Lanes corner_level[4];
-                for (std::size_t corner = 0; corner < 4; corner++)
-                {
-                    Lanes entry[slots];
-                    for (int k = 0; k < slots; k++)
-                        entry[k] = load_lanes(v[corner][k] + band);
-                    if (plain)
-                    {
-                        Lanes sum = blend_weight[0] * entry[0] + blend_weight[1] * entry[1] + blend_weight[2] * entry[2];
-                        if constexpr (slots == 4)
-                            sum = sum + blend_weight[3] * entry[3];
-                        corner_level[corner] = sum;
-                    }
-                    else
-                    {
-                        corner_level[corner] = blend4_lanes<slots>(entry, blend_weight);
-                    }
-                }
-                const Lanes sphere_level = plain
-                        ? corner_weight[0] * corner_level[0] + corner_weight[1] * corner_level[1]
-                                + corner_weight[2] * corner_level[2] + corner_weight[3] * corner_level[3]
-                        : blend4_lanes<4>(corner_level, corner_weight);
-                const Lanes level = sphere_level - both(spreading_loss)
-                        - load_lanes(absorption + band) * both(path_length) + both(offset);
-                std::memcpy(out + band, &level, sizeof level);
+                const Lanes level = level_of(weighted_slots,
+                        [&](std::size_t corner, std::size_t k) { return load_lanes(v[corner][k] + band); },
+                        load_lanes(absorption + band), ((gated >> band) & 3) == 0);
+                std::memcpy(levels + band, &level, sizeof level);
             }
         };
-        // A weight of 0 adds v * 0, which is nothing.
         if (w[3] == 0.0)
-            band_pairs(std::integral_constant<int, 3> {});
+            band_pairs(three_slots);
         else
-            band_pairs(std::integral_constant<int, 4> {});
-#endif
-        for (; band < last_band; band++)
-        {
-            double corner_level[4];
-            for (std::size_t corner = 0; corner < 4; corner++)
-                corner_level[corner] = blend4(v[corner][0][band], v[corner][1][band], v[corner][2][band],
-                        v[corner][3][band], w);
-            const double sphere_level = blend4(corner_level[0], corner_level[1], corner_level[2], corner_level[3], sw);
-            out[band] = sphere_level - spreading_loss - absorption[band] * path_length + offset;
-        }
+            band_pairs(four_slots);
+        if (band < last_band)
+            levels[band] = level_of(four_slots, [&](std::size_t corner, std::size_t k) { return both(v[corner][k][band]); },
+                    both(absorption[band]), ((gated >> band) & 1) == 0)[0];
         return;
     }
 
+    // Not packed, a band at a time: across spectra_'s condition axis.
     for (std::size_t band = first_band; band < last_band; band++)
-        general_band(band);
+    {
+        const auto entry = [&](std::size_t corner, std::size_t k) {
+            return both(spectra_[(stencil.corner[corner] * n_bands + band) * n_conditions + blend.indices[k]]);
+        };
+        levels[band] = level_of(four_slots, entry, both(absorption[band]), false)[0];
+        assert(std::isfinite(levels[band]));
+    }
 }
 
 void Database::spectrum_along(const SourceState& state, const Vec3& direction, double* levels,

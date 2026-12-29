@@ -925,7 +925,7 @@ cells are within 0.5 dB, and the peak levels differ by 0.07 dB.
 ## Review fixes, December 2026
 
 - **Round-off on the spectral path.** Exponentials, logarithms and the sums over bands, sub-bands and
-  rotating modes are taken in pairs. Levels move by at most 2.8e-14 dB (a last bit), in 1 to 4% of
+  rotating modes are taken in pairs. Levels move by at most 2.8e-14 dB (a last bit), in up to 4% of
   the values; the broadband path is unchanged to the byte.
 - **Turbulent PE tables** (`niceops_propagation_table --gamma_t`): the phase screens come from a
   transform of half the length, from the same random phases. Levels moved by at most 2.6e-10 dB in

@@ -196,9 +196,8 @@ TEST_CASE("a run driven in process keeps what its trajectories share, to the bit
 TEST_CASE("trajectories of one run on one database are each its own run's, to the byte", "[run_library]")
 {
     // A run over several -t keeps the ground tables, packed spectra and bounds of a database that
-    // more than one names (RunCache).  Three airs, so a table must not serve another's sound
-    // speed, and the short-reach trajectory first, so a table must grow; the third is the first's
-    // air again.
+    // more than one names (RunCache).  Three airs over four trajectories, two of them in the same
+    // one, so what is kept is used and a table must not serve another's sound speed.
     const std::vector<std::string> base = {"-d", "databases/B407_fixed_load_factor.nod", "-v", "databases/B407.json",
             "-b", "arrays/coyle_approach.csv", "-L", "warn"};
     const std::vector<std::string> tracks = {"tracks/S-76D/197421AC.csv", "tracks/S-76D/197401AC.csv",
