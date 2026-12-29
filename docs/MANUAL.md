@@ -2582,6 +2582,11 @@ them:
   cannot be cut. They stay as given, and levels near them may be some decibels off: cut one's outline
   along the other's, or leave one out.
 
+**Round buildings** draw a warning. Sound reaches the ground behind one by bending round its wall and
+over its roof a little at every side, which the model does not add up: drawn in 20 sides or more, its
+shadow is far too deep. Draw it with eight sides. A curved front that turns by less than a half
+circle, such as a crescent's, needs no such care.
+
 A building more than 5 km from every other draws a warning, for a mistyped coordinate.
 
 | Option | Meaning |

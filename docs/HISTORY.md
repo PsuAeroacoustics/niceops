@@ -1080,7 +1080,11 @@ cells are within 0.5 dB, and the peak levels differ by 0.07 dB.
   (up to 4 dB beside an L); an end on a wall under a roof's edge, or on the riser of a step, was taken
   before the edge or past it by round-off (up to 9 dB); a step's notch was judged in a section that
   depended on the end (up to 3 dB); and a leg along a party wall was judged at one point between the
-  walls it crosses, not between the neighbors behind the wall (up to 1.2 dB).
+  walls it crosses, not between the neighbors behind the wall (up to 1.2 dB). Behind a curved front
+  0.4 dB can remain.
+- **A curved front's roof edge is one edge.** Pieces that bend by up to 16 degrees go on one as the
+  next; each had two ends of its own, and at 125 and 250 Hz the ground behind a crescent was 3.5 to
+  11 dB rms off the full-wave field, where it is 0.3 to 4.2 now. A round building in many sides, whose shadow is still too deep, draws a warning.
 - **An `absorption` or `scattering` in GeoJSON that is not a number** (`"90%"`) is refused. It was
   taken as not given, a hard wall.
 - **One building far from the rest** took memory with the square of its distance (2 GB at 100 km);

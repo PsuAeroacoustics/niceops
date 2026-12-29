@@ -310,6 +310,23 @@ TEST_CASE("vertices a hair apart are one", "[buildings][solid]")
     }
 }
 
+// A round roof drawn in small bends is one edge closed on itself,
+// with no end: a run was looked for from a piece that none leads to, and each
+// of its pieces was left with two.
+TEST_CASE("a round roof's edge has no end", "[buildings][solid]")
+{
+    for (const int sides : {24, 181})
+    {
+        std::vector<std::pair<double, double>> ring;
+        for (int i = 0; i < sides; i++)
+            ring.emplace_back(40.0 * std::cos(2.0 * pi * i / sides), 40.0 * std::sin(2.0 * pi * i / sides));
+        const Buildings city({polygon(ring, 12.0)});
+        for (const Edge& e : city.edges())
+            if (!e.vertical)
+                REQUIRE((std::isinf(e.beyond[0]) && std::isinf(e.beyond[1])));
+    }
+}
+
 // The last two go round their corner, and the first, which overlaps the third,
 // leads into them: the search for the arc they fill went on for ever.
 TEST_CASE("buildings that overlap at a corner of others are taken as given", "[buildings][solid]")

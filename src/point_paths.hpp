@@ -809,6 +809,7 @@ private:
             const PointPathOptions& options);
     void trace(const Buildings& buildings, const PathEnd& source, const PathEnd& microphone,
             const PointPathOptions& options);
+    void drop_doubled_at_bends(const Buildings& buildings);
     // PointPathOptions::tilted_step_split: the foot fields' rays for each
     // tilted pair among `pairs` the microphone stands past (TiltedStepSplit).
     void split_tilted_steps(const Buildings& buildings, const PathEnd& source,

@@ -313,6 +313,10 @@ inline void settle_district(const std::string& file, const std::vector<char>& pa
     follow(in.scattering);
     follow(in.ids);
     follow(in.relief);
+    if (const std::vector<std::size_t> round = round_footprints(in.footprints); !round.empty())
+        warn(file, ": ", round.size(), round.size() == 1 ? " building is round (" : " buildings are round (",
+                named(round), "), and in the model sound bends round one drawn in small sides too little: levels near "
+                "the ground behind it are far too low. Draw it with eight sides.");
     constexpr double far = 5000.0;
     if (const std::vector<std::size_t> alone = isolated_footprints(in.footprints, far); !alone.empty())
         warn(file, ": ", alone.size(), alone.size() == 1 ? " building stands" : " buildings stand", " over ",

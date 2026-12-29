@@ -1,4 +1,5 @@
 #include "footprint_cleanup.hpp"
+#include "util/constants.hpp"
 
 #include <algorithm>
 #include <array>
@@ -927,6 +928,30 @@ Cuts cut_overlaps(std::vector<Footprint>& footprints, const std::vector<std::pai
         }
     }
     footprints = std::move(cut);
+    return out;
+}
+
+std::vector<std::size_t> round_footprints(const std::vector<Footprint>& footprints)
+{
+    std::vector<std::size_t> out;
+    for (std::size_t b = 0; b < footprints.size(); b++)
+    {
+        const std::vector<double>&x = footprints[b].x, &y = footprints[b].y;
+        const std::size_t n = x.size();
+        const double way = signed_area(x, y) > 0.0 ? 1.0 : -1.0;
+        // Twice about, for a run over the first vertex.
+        double turned = 0.0, most = 0.0;
+        for (std::size_t k = 0; k < 2 * n; k++)
+        {
+            const std::size_t i = k % n, h = (i + n - 1) % n, j = (i + 1) % n;
+            const double ux = x[i] - x[h], uy = y[i] - y[h], vx = x[j] - x[i], vy = y[j] - y[i];
+            const double turn = way * std::atan2(ux * vy - uy * vx, ux * vx + uy * vy);
+            turned = turn > -1e-9 && turn < 40.0 * pi / 180.0 ? turned + turn : 0.0;
+            most = std::max(most, turned);
+        }
+        if (most > pi - 1e-6)
+            out.push_back(b);
+    }
     return out;
 }
 

@@ -72,6 +72,10 @@ struct Cuts
 Cuts cut_overlaps(std::vector<Footprint>& footprints,
         const std::vector<std::pair<std::size_t, std::size_t>>& crossing);
 
+// The footprints whose outer outline goes half round or more in bends of under
+// 40 degrees each.
+std::vector<std::size_t> round_footprints(const std::vector<Footprint>& footprints);
+
 // The footprints not in `part` that those in `part` within them cover to nine
 // tenths or more: a map's outline of a building it also gives by its parts.
 std::vector<std::size_t> outlines_of_parts(const std::vector<Footprint>& footprints, const std::vector<char>& part);

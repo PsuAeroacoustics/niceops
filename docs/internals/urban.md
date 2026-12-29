@@ -960,20 +960,26 @@ exactly. What to keep:
   - **Under `--edge_source` the end ratios multiply the bare cascade** (`edge_source_factors`):
     the ended cascade counted the ends twice (1.2 dB at 500 Hz on the S-bend).
   - **Where an edge goes on** (`Edge::beyond`, `Buildings::continue_edges`, `continued`,
-    `past_true_end`). Pieces of one wedge that bend by 2 degrees at most chain together (those
-    exactly in line are one edge already), and an end on the floor (a
-    vertical edge) or square on walls that cover its wedge (a horizontal edge whose direction is
-    within 1e-9 of the facades' normal, and nine points round the wedge's air, a tenth of the edge
-    or 0.1 m out, each on a facade in the end's plane) mirrors the chain's whole length. Covering
-    is what matters: on EDGE's flush terraces (UE06, UE07) the taller house's side wall stands only
-    behind the low eave's facade, and taking it for a mirror put UTD's UE07 floor row 3.7 dB rms
-    off the FDTD and the edge source's 5.3, where a vertex there leaves 2.9 and 2.55. Both ends
-    mirrored is infinity, which the excesses
-    take as no end and `continued` caps at `unending_reach` (10 km) for the integral. A ray past an
-    end the line goes on beyond is not traced: it is the next piece's ray, or the image's, which is
-    the same ray. Split pieces had put false ends at every T-junction seam, and a low roof running
-    into a taller wall missed the image-theory sum by 1.3 dB (1.4 under `--edge_source`, which had
-    the same false end); both are now the doubled block's to 0.02 dB.
+    `past_true_end`). Pieces of one wedge that bend by 16 degrees at most chain together (those
+    exactly in line are one edge already; the wedge itself may differ by 2 degrees), and an end on
+    the floor (a vertical edge) or square on walls that cover its wedge (a horizontal edge whose
+    direction is within 1e-9 of the facades' normal, and nine points round the wedge's air, a tenth
+    of the edge or 0.1 m out, each on a facade in the end's plane) mirrors the chain's whole length.
+    Covering is what matters: on EDGE's flush terraces (UE06, UE07) the taller house's side wall
+    stands only behind the low eave's facade, and taking it for a mirror put UTD's UE07 floor row
+    3.7 dB rms off the FDTD and the edge source's 5.3, where a vertex there leaves 2.9 and 2.55.
+    Both ends mirrored is infinity, which the excesses take as no end and `continued` caps at
+    `unending_reach` (10 km) for the integral. A ray past an end the line goes on beyond is not
+    traced: it is the next piece's ray, or the image's, which is the same ray. Split pieces had put
+    false ends at every T-junction seam, and a low roof running into a taller wall missed the
+    image-theory sum by 1.3 dB (1.4 under `--edge_source`, which had the same false end); both are
+    now the doubled block's to 0.02 dB. At a bend a path's point can lie past the end of either
+    piece, or on both: `least_at_bend` gives it to the join, and `drop_doubled_at_bends` keeps the
+    shorter of two a hair apart. Without them a terrace a degree or two out of line had gaps of 8 dB
+    a hand's breadth wide. The 16 degrees are a circle of 24 sides; on seven crescents in pieces of
+    2 to 12 degrees the chain is nearer the full-wave field at the ground behind than the
+    ends are in every one (FIDELITY), so do not lower it. A straight run (`edge_run`), which decides what counts as one
+    edge, stays exact: a round tower's opposite sides are two.
   - **The plane-wave tables** (`building_paths.cpp`) take the same ends, the source's leg a plane
     wave; their foot prefilter is bypassed when ends are on, since a past-end ray's Keller point is
     off the edge by construction.

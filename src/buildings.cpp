@@ -1222,7 +1222,14 @@ std::size_t Buildings::building_at(std::size_t edge, double t) const
 std::vector<std::vector<std::size_t>> Buildings::edge_runs(double bend) const
 {
     const double near = 10.0 * contact;
-    const auto same = [&](const Vec3& u, const Vec3& v) { return (u - v).norm() < bend; };
+    // The wedge itself turns with the line and by no more than 2 degrees
+    // besides: an eave does not go on as one of another pitch.
+    const double twist = std::min(bend, 2.0 * pi / 180.0);
+    const auto one_wedge = [&](const Edge& e, const Edge& f) {
+        const double turn = (f.direction - e.direction).norm();
+        return turn < bend && (f.face0 - e.face0).norm() < turn + twist && (f.air - e.air).norm() < turn + twist
+                && std::abs(f.n - e.n) < twist;
+    };
     const std::size_t none = static_cast<std::size_t>(-1);
     // The piece that goes on from each edge's far end: an edge of the same
     // wedge on the same line, starting there.
@@ -1249,8 +1256,7 @@ std::vector<std::vector<std::size_t>> Buildings::edge_runs(double bend) const
                     {
                         const Edge& f = edges_[j];
                         if (j != i && previous[j] == none && (f.start - end).norm() < near
-                                && same(f.direction, e.direction) && same(f.face0, e.face0) && same(f.air, e.air)
-                                && std::abs(f.n - e.n) < bend)
+                                && one_wedge(e, f))
                         {
                             next[i] = j;
                             previous[j] = i;
@@ -1260,14 +1266,22 @@ std::vector<std::vector<std::size_t>> Buildings::edge_runs(double bend) const
                 }
     }
     std::vector<std::vector<std::size_t>> runs;
+    std::vector<char> taken(edges_.size(), 0);
+    const auto run_from = [&](std::size_t first) {
+        runs.emplace_back();
+        for (std::size_t i = first; i != none && !taken[i]; i = next[i])
+        {
+            taken[i] = 1;
+            runs.back().push_back(i);
+        }
+    };
     for (std::size_t first = 0; first < edges_.size(); first++)
-    {
-        if (previous[first] != none)
-            continue;
-        runs.push_back({first});
-        while (next[runs.back().back()] != none)
-            runs.back().push_back(next[runs.back().back()]);
-    }
+        if (previous[first] == none)
+            run_from(first);
+    // What is left closes on itself: a round tower's roof.
+    for (std::size_t first = 0; first < edges_.size(); first++)
+        if (!taken[first])
+            run_from(first);
     return runs;
 }
 
@@ -1375,10 +1389,11 @@ void Buildings::continue_edges()
         for (std::size_t i : run)
             edge_runs_[i] = {run.front(), run.back()};
     // Each run of pieces from its first: its length and its ends' planes.  A
-    // wall drawn a degree or two out of line, as a terrace's houses are,
+    // curved front drawn in pieces, or a terrace a degree or two out of line,
     // diffracts as one: ends at each bend would each take their share off
     // rays by the next piece.
-    const double bend = 2.0 * pi / 180.0;
+    const double bend = 16.0 * pi / 180.0;
+    bend_after_.assign(edges_.size(), static_cast<std::size_t>(-1));
     for (const std::vector<std::size_t>& run : edge_runs(bend))
     {
         const Edge& head = edges_[run.front()];
@@ -1386,8 +1401,10 @@ void Buildings::continue_edges()
         double length = 0.0;
         for (std::size_t i : run)
             length += edges_[i].length;
-        const bool lo = mirrors(head, head.start, -1.0 * head.direction);
-        const bool hi = mirrors(tail, tail.start + tail.length * tail.direction, tail.direction);
+        const Vec3 end = tail.start + tail.length * tail.direction;
+        const bool closed = run.size() > 2 && (end - head.start).norm() < near;
+        const bool lo = closed || mirrors(head, head.start, -1.0 * head.direction);
+        const bool hi = closed || mirrors(tail, end, tail.direction);
         const double inf = std::numeric_limits<double>::infinity();
         double before = 0.0;
         for (std::size_t i : run)
@@ -1398,6 +1415,15 @@ void Buildings::continue_edges()
             e.beyond[0] = lo && hi ? inf : before + (lo ? length : 0.0);
             e.beyond[1] = lo && hi ? inf : after + (hi ? length : 0.0);
             before += e.length;
+        }
+        for (std::size_t k = closed ? 0 : 1; k < run.size(); k++)
+        {
+            const std::size_t i = run[k], from = run[k > 0 ? k - 1 : run.size() - 1];
+            if (edge_runs_[from].last == edge_runs_[i].last)
+                continue;
+            edges_[from].onward = edges_[i].direction;
+            bend_after_[from] = i;
+            bent_ = true;
         }
     }
 }

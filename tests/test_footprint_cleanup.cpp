@@ -344,6 +344,30 @@ TEST_CASE("overlaps that cannot be cut are left with a warning", "[building_inpu
             < 1e-6);
 }
 
+TEST_CASE("a round building draws a warning", "[building_input][solid]")
+{
+    const auto drawn = [](int sides, bool half) {
+        House house;
+        house.top = 9;
+        const int corners = half ? sides / 2 + 1 : sides;
+        for (int i = 0; i < corners; i++)
+            house.points.emplace_back(8 * std::cos(2 * pi * i / sides), 8 * std::sin(2 * pi * i / sides));
+        if (half) // a hall behind the half round
+            for (const auto& corner : {std::pair(-8.0, -20.0), std::pair(8.0, -20.0)})
+                house.points.push_back(corner);
+        return house;
+    };
+    const auto warned = [&](const House& house) {
+        const std::size_t before = Logger::instance().warning_count();
+        read({house});
+        return Logger::instance().warning_count() - before;
+    };
+    CHECK(warned(drawn(8, false)) == 0);
+    CHECK(warned(drawn(24, false)) == 1);
+    CHECK(warned(drawn(24, true)) == 1);
+    CHECK(warned({{{0, 0}, {20, 0}, {20, 9}, {19, 11}, {17, 12}, {0, 12}}, 9}) == 0); // a rounded corner
+}
+
 TEST_CASE("a building far from every other draws a warning", "[building_input][solid]")
 {
     const std::size_t before = Logger::instance().warning_count();

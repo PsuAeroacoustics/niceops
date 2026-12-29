@@ -108,6 +108,13 @@ bool keller_point(double ta, double ra, double tb, double rb, double& t)
 // from the middle.
 constexpr double off_middle = 0.375;
 
+// Whether the ray from pa to pb whose Keller point is t, past the far end of
+// e, is the one by the join where e's run bends (least_at_bend).
+bool by_bend(const Edge& e, double t, const Vec3& pa, const Vec3& pb)
+{
+    return least_at_bend(e, t, [&](const Vec3& q) { return (q - pa).normalized() + (q - pb).normalized(); });
+}
+
 // An edge mirrored in a facade's plane, its faces' directions with it, so
 // that its own angles (Edge::angle reads face0 and air) are unchanged.
 Edge mirrored_edge(const Facade& facade, const Edge& g)
@@ -118,6 +125,7 @@ Edge mirrored_edge(const Facade& facade, const Edge& g)
     m.face0 = mirror_direction(facade, g.face0);
     m.air = mirror_direction(facade, g.air);
     m.air1 = mirror_direction(facade, g.air1);
+    m.onward = mirror_direction(facade, g.onward);
     return m;
 }
 
@@ -151,6 +159,7 @@ Edge floor_mirrored_edge(const Edge& g)
     m.face0 = below(g.face0);
     m.air = below(g.air);
     m.air1 = below(g.air1);
+    m.onward = below(g.onward);
     return m;
 }
 
@@ -1474,6 +1483,7 @@ void PointSourceField::finish(const Buildings& buildings, const PathEnd& source,
         const PointPathOptions& options)
 {
     trace(buildings, source, microphone, options);
+    drop_doubled_at_bends(buildings);
     const auto pairs = options.tilted_step_split ? tilted_pairs() : std::vector<std::pair<std::size_t, std::size_t>>();
     apply_profile(buildings, source.point(), microphone.point(), options);
     for (PointRay& ray : rays_)
@@ -1495,6 +1505,65 @@ void PointSourceField::finish(const Buildings& buildings, const PathEnd& source,
             ray.source_on_face = false;
     }
     split_tilted_steps(buildings, source, pairs, microphone.point(), options);
+}
+
+// Where a run bends the other way (least_at_bend), both pieces have a point for
+// one path, a hair apart: the longer goes.
+void PointSourceField::drop_doubled_at_bends(const Buildings& buildings)
+{
+    if (!buildings.bent())
+        return;
+    constexpr double hair = 0.03; // m: a tenth of a wavelength at 1 kHz
+    std::vector<std::size_t> order;
+    const auto& edges = buildings.edges();
+    const auto by_a_bend = [&](std::size_t e) {
+        return edges[e].onward.dot(edges[e].onward) > 0.0 || edges[e].beyond[0] > 0.0;
+    };
+    for (std::size_t i = 0; i < rays_.size(); i++)
+        if ((rays_[i].wedges == 1 && by_a_bend(rays_[i].edge_source.edges[0]))
+                || (rays_[i].wedges == 2
+                        && (by_a_bend(rays_[i].edge_source.edges[0]) || by_a_bend(rays_[i].edge_source.edges[1]))))
+            order.push_back(i);
+    std::stable_sort(order.begin(), order.end(),
+            [&](std::size_t a, std::size_t b) { return rays_[a].length < rays_[b].length; });
+    std::vector<char> gone(rays_.size(), 0);
+    const auto one_path = [&](const PointRay& a, const PointRay& b) {
+        if (a.wedges != b.wedges || a.facades != b.facades || a.roof_facades != b.roof_facades || a.between != b.between
+                || a.between_floor != b.between_floor || a.path.size() != b.path.size()
+                || a.floor != b.floor || std::isnan(a.source_plane) != std::isnan(b.source_plane))
+            return false;
+        for (int k = 0; k < a.floor; k++)
+            if (a.floor_bounce[static_cast<std::size_t>(k)].microphone
+                    != b.floor_bounce[static_cast<std::size_t>(k)].microphone)
+                return false;
+        bool any = false;
+        for (int w = 0; w < a.wedges; w++)
+        {
+            const std::size_t e = a.edge_source.edges[w], f = b.edge_source.edges[w];
+            if (e != f && !buildings.at_one_bend(e, f))
+                return false;
+            any = any || e != f;
+        }
+        return any;
+    };
+    for (std::size_t i = 0; i < order.size(); i++)
+        for (std::size_t j = i + 1; !gone[order[i]] && j < order.size(); j++)
+        {
+            const PointRay &a = rays_[order[i]], &b = rays_[order[j]];
+            if (b.length - a.length > hair)
+                break;
+            if (one_path(a, b))
+                gone[order[j]] = 1;
+        }
+    std::size_t kept = 0;
+    for (std::size_t i = 0; i < rays_.size(); i++)
+        if (!gone[i])
+        {
+            if (kept != i)
+                rays_[kept] = std::move(rays_[i]);
+            kept++;
+        }
+    rays_.erase(rays_.begin() + static_cast<std::ptrdiff_t>(kept), rays_.end());
 }
 
 void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_end, const PathEnd& microphone_end,
@@ -1929,14 +1998,15 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
                         // end stands in for it in every check, within the reach.
                         const bool past = (options.edge_source || options.edge_ends) && !fading
                                 && past_true_end(edge, t);
-                        const double tq = past ? std::clamp(t, 0.0, edge.length) : t;
+                        const Vec3 pa = fa ? below(a.point) : a.point, pb = fb ? below(b.point) : b.point;
+                        const bool bend = !fading && by_bend(edge, t, pa, pb);
+                        const double tq = past || bend ? std::clamp(t, 0.0, edge.length) : t;
                         // Fading keeps points a hair hidden, which the
                         // visibility proof would drop.
                         if (fading ? t < 0.0 || t > edge.length
                                    : !va.visible || !vb.visible || tq < std::max(va.from, vb.from)
                                         || tq > std::min(va.to, vb.to))
                             continue;
-                        const Vec3 pa = fa ? below(a.point) : a.point, pb = fb ? below(b.point) : b.point;
                         const Vec3 q = edge.start + tq * edge.direction;
                         if (q.z < 0.0 || buildings.buried(q))
                             continue;
@@ -2117,7 +2187,7 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
                             // Past an end, the end stands in for the Keller
                             // point in every check (the loop above has why).
                             const bool past = options.edge_ends && past_true_end(edge, t);
-                            const double tq = past ? std::clamp(t, 0.0, edge.length) : t;
+                            const double tq = past || by_bend(edge, t, pa, pb) ? std::clamp(t, 0.0, edge.length) : t;
                             if (!va.visible || !vb.visible || tq < std::max(va.from, vb.from)
                                     || tq > std::min(va.to, vb.to))
                                 continue;
@@ -2283,7 +2353,7 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
                         // Past an end, the end stands in for the Keller point
                         // in every check (the first loop has why).
                         const bool past = options.edge_ends && past_true_end(edge, t);
-                        const double tq = past ? std::clamp(t, 0.0, edge.length) : t;
+                        const double tq = past || by_bend(edge, t, pa, pb) ? std::clamp(t, 0.0, edge.length) : t;
                         if (!va.visible || !vb.visible || tq < std::max(va.from, vb.from)
                                 || tq > std::min(va.to, vb.to))
                             continue;
@@ -2504,7 +2574,7 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
                             if (!keller_point(va.along, va.off, vb.along, vb.off, t))
                                 continue;
                             const bool past = options.edge_ends && past_true_end(edge, t);
-                            const double tq = past ? std::clamp(t, 0.0, edge.length) : t;
+                            const double tq = past || by_bend(edge, t, pa, pb) ? std::clamp(t, 0.0, edge.length) : t;
                             if (!va.visible || !vb.visible || tq < std::max(va.from, vb.from)
                                     || tq > std::min(va.to, vb.to))
                                 continue;
@@ -2860,7 +2930,9 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
         // would refuse after the solve.  A margin of 1e-6 of the edge leaves
         // the boundary's cases to the solve.  Half the solved candidates fall
         // outside on DigiCity's field, at a dozen evaluations of the map each.
-        if (!pair.parallel)
+        const bool bends = buildings.bent()
+                && (g1.onward.dot(g1.onward) > 0.0 || h2.onward.dot(h2.onward) > 0.0);
+        if (!pair.parallel && !bends)
         {
             // Along the second edge, at x: the first edge's Keller point,
             // that point about the second edge's line, and the slope.
@@ -2940,6 +3012,32 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
         // The point's two parameters as the alternation leaves them:
         // the first edge's from t2, the second's from that.
         ok = map(t2, t1, t2);
+        if (ok && bends && (t1 > g1.length || t2 > h2.length))
+        {
+            // Past a join of a run that bends: the least path held to the two
+            // pieces, by each in turn, and whether it is least at the join.
+            double a = 0.0, b = std::clamp(t2, 0.0, h2.length), along, off;
+            for (int turn = 0; turn < 50; turn++)
+            {
+                pair.on1.at(b, along, off);
+                if (!keller_point(from_source.along, from_source.off, along, off, t1))
+                    return;
+                a = std::clamp(t1, 0.0, g1.length);
+                pair.on2.at(a, along, off);
+                if (!keller_point(along, off, from_microphone.along, from_microphone.off, t2))
+                    return;
+                const double held = std::clamp(t2, 0.0, h2.length);
+                const bool still = std::abs(held - b) < 1e-10;
+                b = held;
+                if (still)
+                    break;
+            }
+            const Vec3 at1 = g1.start + a * g1.direction, at2 = h2.start + b * h2.direction;
+            if (by_bend(g1, t1, pa, at2))
+                t1 = a;
+            if (by_bend(h2, t2, at1, pb))
+                t2 = b;
+        }
         if (!ok || t1 < from_source.from || t1 > from_source.to || t2 < from_microphone.from
                 || t2 > from_microphone.to)
             return;
