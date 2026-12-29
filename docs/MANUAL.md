@@ -299,9 +299,10 @@ declares must agree with what is read: lengths in `--units`, speeds in `--units`
 times in seconds (`Alt (ft)` under `--units m`, `Climb Rate (fpm)` and `Time (ms)` are
 refused). A line above the first row of data is a header if it holds text alone; any
 other line that is not a row of numbers is an error, a cell left blank included, and names its line. A track whose states
-go below the ground plane, with no `--terrain`, is warned about (beyond the larger of 1 m and a
-WGS84 track's `--path_smoothing`, and after `--trim`): its altitude datum and `--ground_elevation`
-disagree, or an AC track's z is not height above the ground. A `--trim` that leaves fewer than
+go below the ground of the lowest observer (z = 0 for a grid), with no `--terrain`, is warned about
+(beyond the larger of 1 m and a WGS84 track's `--path_smoothing`, and after `--trim`): its altitude
+datum and `--ground_elevation` disagree, or an AC track's z is not on the observers' datum. So is an
+AC track whose `vx` and `vy` do not match its `x` and `y` (over 20% of the speed and 3 kt). A `--trim` that leaves fewer than
 two states is refused, naming where the track's crop ends. An observer file must keep one
 width, yield at least one observer, and name no other length unit than `--units` in its header.
 No output may name a file the run reads, or another output's file, and an output the disk has no

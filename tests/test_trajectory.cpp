@@ -2028,6 +2028,28 @@ TEST_CASE("velocity columns that do not match the positions are refused", "[traj
     CHECK(problem(hover.str()).empty());
 }
 
+TEST_CASE("an AC track whose velocities are turned off its positions is warned of", "[trajectory][validation]")
+{
+    // As those of ten slow R66 runs of the 2017 set are, by 48 degrees: read without a word, and
+    // the nose pointed there.
+    const auto turned = [](double degrees) {
+        return demo_ac_track([degrees](std::size_t, std::vector<std::string>& f) {
+            const double c = std::cos(degrees * pi / 180.0), s = std::sin(degrees * pi / 180.0);
+            const double vx = std::stod(f[11]), vy = std::stod(f[13]);
+            f[11] = std::to_string(c * vx - s * vy);
+            f[13] = std::to_string(s * vx + c * vy);
+        });
+    };
+    CHECK(load_warnings(turned(0.0)).find("do not match") == std::string::npos);
+    CHECK(load_warnings(turned(-48.0)).find("point 48 degrees to the right of the motion") != std::string::npos);
+    CHECK(load_warnings(turned(48.0)).find("point 48 degrees to the left of the motion") != std::string::npos);
+    const std::string knots = demo_ac_track([](std::size_t, std::vector<std::string>& f) {
+        f[11] = f[12];
+        f[13] = f[14];
+    });
+    CHECK(load_warnings(knots).find("as values in kt would") != std::string::npos);
+}
+
 TEST_CASE("a velocity column that is not read is named", "[trajectory][geodetic][validation]")
 {
     const auto same = [](std::array<double, 3>&) {};

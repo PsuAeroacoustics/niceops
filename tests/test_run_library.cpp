@@ -258,3 +258,27 @@ TEST_CASE("a refracted run is continuous through a touchdown", "[run_library]")
         }
     }
 }
+
+TEST_CASE("a track is below the ground where it is below its observers'", "[run_library]")
+{
+    // The ground is at each observer's z, so a district 200 ft under the datum has a flight 100 ft
+    // under it well over the ground, and one 200 ft over it has a flight at 100 ft underground.
+    std::filesystem::create_directories("integrated");
+    const auto warned = [](int hold_z, int observer_z) {
+        const std::string hold = "integrated/run_library_hold.csv", points = "integrated/run_library_ground.csv";
+        std::ofstream(hold) << "duration,x,y,z,heading\n1,0,0," << hold_z << ",210\n";
+        std::ofstream(points) << "id,x,y,z\n1,300,0," << observer_z << "\n";
+        std::ostringstream said;
+        std::streambuf* const before = std::cerr.rdbuf(said.rdbuf());
+        const int status = run_with({"-d", "databases/B407_fixed_load_factor.nod", "-v", "databases/B407.json", "-t", hold,
+                "-b", points, "-o", "integrated/run_library_hold_LAE.csv", "--no-spectral", "--no-ground_effect", "-L",
+                "warn"}, nullptr);
+        std::cerr.rdbuf(before);
+        REQUIRE(status == 0);
+        return said.str().find("below the ground") != std::string::npos;
+    };
+    CHECK_FALSE(warned(100, 0));
+    CHECK(warned(-100, 0));
+    CHECK_FALSE(warned(-100, -200));
+    CHECK(warned(100, 200));
+}

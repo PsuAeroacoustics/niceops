@@ -441,34 +441,40 @@ std::string apparent_speed_unit(double to_mps, LengthUnit read_in)
     return "";
 }
 
-// Hold a file's velocity columns to its positions.  Nothing else can tell values
-// in the wrong unit, swapped axes or a vUp that is positive down, each worth 1 to
-// 14 dB in the footprint, from good ones.
-//
-// The columns' mean over five seconds (over one interval, if longer) is compared
-// with the displacement in them, which is exact in a turn too and leaves little of
-// what the positions are rounded to.  On 378 flight tracks the horizontal rms
-// difference was at most 1 percent of the speed for sound columns, 10 with the
-// positions noisy by 1 m, 20 with points 10 s apart, and at least 24 for a wrong
-// unit, swapped axes or a 14 degree rotation; hence 20 percent.  A hover's wander is
-// as large as its speed, hence no less than 3 m/s.  What could still be poor data
-// (sparse points in a turn, a jump in the positions) is warned about; what cannot
-// be is refused.
-void check_velocity_columns(const std::string& filename, const std::vector<double>& t,
-        const std::array<const std::vector<double>*, 3>& position,
-        const std::array<const std::vector<double>*, 3>& velocity, LengthUnit unit)
+// A speed as messages give it.
+std::string speed_text(double mps, LengthUnit unit)
 {
-    constexpr double window = 5.0;          // s
-    constexpr double floor = 3.0;           // m/s
-    constexpr double suspect = 0.2;         // of the speed, rms
-    constexpr double wrong = 0.3;           // of the speed, at the median moving window
-    constexpr double moving = 5.0;          // m/s
-    constexpr double vertical_wrong = 10.0; // m/s
-    constexpr double sparse = 2.0;          // s between points: a turn hides in more
+    std::ostringstream out;
+    out << std::setprecision(3) << mps / unit.to_meters << " " << unit.name << "/s";
+    return out.str();
+}
+
+// How a track's velocity columns compare with its positions: the columns' mean over
+// five seconds (over one interval, if longer) against the displacement in them, which
+// is exact in a turn too and leaves little of what the positions are rounded to.  m/s;
+// sums over the n windows.
+struct VelocityAgreement
+{
+    double miss = 0.0, miss_up = 0.0;             // squared difference, horizontal and vertical
+    double moved = 0.0, given = 0.0;              // horizontal squared speed of the positions, of the columns
+    double dot = 0.0, cross = 0.0;                // of the columns' velocity and the positions'
+    double up_moved = 0.0, up_given = 0.0, up_dot = 0.0;
+    std::vector<double> relative;                 // difference over speed, of windows that move
+    std::size_t n = 0;
+
+    double rms(double sum) const
+    {
+        return std::sqrt(sum / static_cast<double>(n));
+    }
+};
+
+VelocityAgreement velocity_agreement(const std::vector<double>& t,
+        const std::array<const std::vector<double>*, 3>& position,
+        const std::array<const std::vector<double>*, 3>& velocity)
+{
+    constexpr double window = 5.0; // s
+    constexpr double moving = 5.0; // m/s
     const std::size_t rows = t.size();
-    double longest = 0.0;
-    for (std::size_t k = 1; k < rows; k++)
-        longest = std::max(longest, t[k] - t[k - 1]);
     std::array<std::vector<double>, 3> integral;
     for (std::size_t c = 0; c < 3; c++)
     {
@@ -477,9 +483,7 @@ void check_velocity_columns(const std::string& filename, const std::vector<doubl
         for (std::size_t k = 1; k < rows; k++)
             integral[c][k] = integral[c][k - 1] + 0.5 * (t[k] - t[k - 1]) * (v[k - 1] + v[k]);
     }
-    double miss = 0.0, miss_up = 0.0, moved2 = 0.0, given2 = 0.0, dot = 0.0, up_moved = 0.0, up_given = 0.0, up_dot = 0.0;
-    std::vector<double> relative;
-    std::size_t n = 0;
+    VelocityAgreement a;
     for (std::size_t i = 0, j = 1; i + 1 < rows; i++)
     {
         // Less round-off in the times.
@@ -488,7 +492,7 @@ void check_velocity_columns(const std::string& filename, const std::vector<doubl
             j++;
         if (j >= rows)
         {
-            if (n > 0)
+            if (a.n > 0)
                 break;
             j = rows - 1; // a track shorter than the window
         }
@@ -501,19 +505,48 @@ void check_velocity_columns(const std::string& filename, const std::vector<doubl
         }
         const double off = std::hypot(given[0] - moved[0], given[1] - moved[1]);
         const double speed = std::hypot(moved[0], moved[1]);
-        miss += off * off;
-        moved2 += speed * speed;
-        given2 += given[0] * given[0] + given[1] * given[1];
-        dot += given[0] * moved[0] + given[1] * moved[1];
-        miss_up += (given[2] - moved[2]) * (given[2] - moved[2]);
-        up_moved += moved[2] * moved[2];
-        up_given += given[2] * given[2];
-        up_dot += given[2] * moved[2];
+        a.miss += off * off;
+        a.moved += speed * speed;
+        a.given += given[0] * given[0] + given[1] * given[1];
+        a.dot += given[0] * moved[0] + given[1] * moved[1];
+        a.cross += moved[0] * given[1] - moved[1] * given[0];
+        a.miss_up += (given[2] - moved[2]) * (given[2] - moved[2]);
+        a.up_moved += moved[2] * moved[2];
+        a.up_given += given[2] * given[2];
+        a.up_dot += given[2] * moved[2];
         if (speed > moving)
-            relative.push_back(off / speed);
-        n++;
+            a.relative.push_back(off / speed);
+        a.n++;
     }
-    const auto rms = [n](double sum) { return std::sqrt(sum / static_cast<double>(n)); };
+    return a;
+}
+
+// What a sound track's velocity may differ from its positions, rms, of the speed.
+constexpr double suspect_velocity = 0.2;
+
+// Hold a file's velocity columns to its positions.  Nothing else can tell values
+// in the wrong unit, swapped axes or a vUp that is positive down, each worth 1 to
+// 14 dB in the footprint, from good ones.
+//
+// On 378 flight tracks the horizontal rms difference was at most 1 percent of the
+// speed for sound columns, 10 with the positions noisy by 1 m, 20 with points 10 s
+// apart, and at least 24 for a wrong unit, swapped axes or a 14 degree rotation;
+// hence 20 percent.  A hover's wander is as large as its speed, hence no less than
+// 3 m/s.  What could still be poor data (sparse points in a turn, a jump in the
+// positions) is warned about; what cannot be is refused.
+void check_velocity_columns(const std::string& filename, const std::vector<double>& t,
+        const std::array<const std::vector<double>*, 3>& position,
+        const std::array<const std::vector<double>*, 3>& velocity, LengthUnit unit)
+{
+    constexpr double floor = 3.0;           // m/s
+    constexpr double wrong = 0.3;           // of the speed, at the median moving window
+    constexpr double vertical_wrong = 10.0; // m/s
+    constexpr double sparse = 2.0;          // s between points: a turn hides in more
+    double longest = 0.0;
+    for (std::size_t k = 1; k < t.size(); k++)
+        longest = std::max(longest, t[k] - t[k - 1]);
+    auto a = velocity_agreement(t, position, velocity);
+    const auto rms = [&a](double sum) { return a.rms(sum); };
     const auto report = [&](bool certain, const std::string& problem) {
         const std::string text = "Trajectory " + filename + ": " + problem + " Give the columns in "
                 + unit.name + "/s, vUp positive up, or leave them out and the velocity comes from the positions.";
@@ -521,41 +554,74 @@ void check_velocity_columns(const std::string& filename, const std::vector<doubl
             input_error(text);
         warn(text);
     };
-    const auto shown = [&](double mps) {
-        std::ostringstream out;
-        out << std::setprecision(3) << mps / unit.to_meters << " " << unit.name << "/s";
-        return out.str();
-    };
+    const auto shown = [&](double mps) { return speed_text(mps, unit); };
 
-    if (rms(miss) > std::max(suspect * rms(moved2), floor))
+    if (rms(a.miss) > std::max(suspect_velocity * rms(a.moved), floor))
     {
         double median = 0.0;
-        if (!relative.empty())
+        if (!a.relative.empty())
         {
-            const auto middle = relative.begin() + static_cast<std::ptrdiff_t>(relative.size() / 2);
-            std::nth_element(relative.begin(), middle, relative.end());
+            const auto middle = a.relative.begin() + static_cast<std::ptrdiff_t>(a.relative.size() / 2);
+            std::nth_element(a.relative.begin(), middle, a.relative.end());
             median = *middle;
         }
         report(median > wrong, "its vE and vN columns do not match its positions: they differ by "
-                + shown(rms(miss)) + " rms, where the positions move at " + shown(rms(moved2))
-                + (given2 > 0.0 ? apparent_speed_unit(dot / given2 * unit.to_meters, unit) : std::string()) + ".");
+                + shown(rms(a.miss)) + " rms, where the positions move at " + shown(rms(a.moved))
+                + (a.given > 0.0 ? apparent_speed_unit(a.dot / a.given * unit.to_meters, unit) : std::string()) + ".");
     }
     // The test the AC reader decides vz's sign by.  Here the header says up, so a
     // reversed column is refused rather than turned over.
     constexpr double some = 0.3, plenty = 0.5; // m/s rms: a hover bobs at less
-    if (rms(up_given) > some && rms(up_moved) > some && up_dot < -0.5 * std::sqrt(up_given * up_moved))
+    if (rms(a.up_given) > some && rms(a.up_moved) > some && a.up_dot < -0.5 * std::sqrt(a.up_given * a.up_moved))
     {
-        report(rms(up_given) > plenty && rms(up_moved) > plenty,
+        report(rms(a.up_given) > plenty && rms(a.up_moved) > plenty,
                 "its vUp column runs opposite to its altitude, as a velocity that is positive down would.");
     }
-    else if (rms(miss_up) > floor)
+    else if (rms(a.miss_up) > floor)
     {
-        report(rms(miss_up) > vertical_wrong && up_given > 100.0 * up_moved,
-                "its vUp column does not match its altitude: they differ by " + shown(rms(miss_up))
-                        + " rms, where the altitude changes at " + shown(rms(up_moved))
-                        + (up_given > 0.0 ? apparent_speed_unit(up_dot / up_given * unit.to_meters, unit) : std::string())
+        report(rms(a.miss_up) > vertical_wrong && a.up_given > 100.0 * a.up_moved,
+                "its vUp column does not match its altitude: they differ by " + shown(rms(a.miss_up))
+                        + " rms, where the altitude changes at " + shown(rms(a.up_moved))
+                        + (a.up_given > 0.0 ? apparent_speed_unit(a.up_dot / a.up_given * unit.to_meters, unit)
+                                            : std::string())
                         + ".");
     }
+}
+
+// The same for an AC track's vx and vy, which cannot be left out, so it only warns.
+// These are 50 Hz records: on some 2,400 flown tracks, sound columns came within
+// 1.3 m/s rms of the positions, and what was farther off was turned by 48 degrees.
+// Below the speed the nose starts to follow the velocity at, it hardly matters.
+void warn_of_velocity_off_the_track(const std::string& filename, const std::vector<State>& states, LengthUnit unit)
+{
+    if (states.size() < 2)
+        return;
+    std::vector<double> t;
+    std::array<std::vector<double>, 3> position, velocity;
+    t.reserve(states.size());
+    for (const auto& s : states)
+    {
+        t.push_back(s.t);
+        const double at[] = {s.x, s.y, s.z}, v[] = {s.vx, s.vy, s.vz};
+        for (std::size_t c = 0; c < 3; c++)
+        {
+            position[c].push_back(at[c]);
+            velocity[c].push_back(v[c]);
+        }
+    }
+    const auto a = velocity_agreement(t, {&position[0], &position[1], &position[2]},
+            {&velocity[0], &velocity[1], &velocity[2]});
+    const double miss = a.rms(a.miss), moved = a.rms(a.moved);
+    if (!(miss > std::max(suspect_velocity * moved, heading_nose_speed)))
+        return;
+    const double turn = std::atan2(a.cross, a.dot) * 180.0 / pi;
+    const std::string how = std::fabs(turn) > 5.0
+            ? ", and point " + std::to_string(std::lround(std::fabs(turn))) + " degrees to the "
+                    + (turn > 0.0 ? "left" : "right") + " of the motion"
+            : a.given > 0.0 ? apparent_speed_unit(a.dot / a.given * unit.to_meters, unit) : std::string();
+    warn("Trajectory ", filename, ": its vx and vy do not match its x and y: they differ by ", speed_text(miss, unit),
+            " rms, where the positions move at ", speed_text(moved, unit), how, ". The flight condition and the "
+            "direction of the sphere's nose come from vx and vy: check the file's frame and units.");
 }
 
 // Warn where a velocity column is rounded so coarsely for its sample rate that
@@ -1320,6 +1386,7 @@ Trajectory::Trajectory(const std::string& filename, const dimensional_data& vehi
                 }
             }
             correct_vertical_speed_sign(states, filename);
+            warn_of_velocity_off_the_track(filename, states, unit);
             // A lateral subtrack of an AC track is the track translated
             // rigidly, state by state, along its left normal: the file's
             // velocities and accelerations are measurements and are kept, so

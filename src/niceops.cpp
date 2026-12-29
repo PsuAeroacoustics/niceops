@@ -1596,22 +1596,26 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
         trajectory.watts_trim(options.trim_start, options.unit);
     }
 
-    // Over flat ground the observers stand at z = 0, so a state below it is
-    // underground: almost always an altitude datum that disagrees with the
-    // run's ground.  It ran with exit status 0 and no word.  Checked on the
-    // states the run integrates (after --trim), with a tolerance of the
-    // smoothing a WGS84 track's fit is allowed (a track landing at the ground
-    // dips that far), and at least a meter.  Over --terrain the datum may stand
-    // above the ground, and z < 0 can be flown.
+    // Over flat ground each observer's paths have the ground at its own z, so a
+    // state below the lowest of them is underground for all: almost always an
+    // altitude datum that disagrees with the run's ground.  It ran with exit
+    // status 0 and no word.  Checked on the states the run integrates (after
+    // --trim), with a tolerance of the smoothing a WGS84 track's fit is allowed (a
+    // track landing at the ground dips that far), and at least a meter.  Over
+    // --terrain the datum may stand above the ground, and z < 0 can be flown.
+    // Among --buildings the streets are at z = 0, though every microphone be on a roof.
     if (!options.terrain)
     {
         const bool geodetic = trajectory.frame().has_value();
         const double tolerance = std::max(1.0, geodetic ? options.geodetic.path_smoothing : 0.0);
+        double ground = options.buildings || observers.empty() ? 0.0 : std::numeric_limits<double>::infinity();
+        for (const auto& observer : observers)
+            ground = std::min(ground, observer.z);
         std::size_t below = 0;
         const State* lowest = nullptr;
         for (const auto& state : trajectory.states)
         {
-            if (state.z < -tolerance)
+            if (state.z < ground - tolerance)
                 below++;
             if (lowest == nullptr || state.z < lowest->z)
                 lowest = &state;
@@ -1619,9 +1623,11 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
         if (below > 0)
             warn(below, " of ", trajectory.states.size(), " states of ", job.trajectory, " are below the "
                     "ground, the lowest at z = ", lowest->z / options.unit.to_meters, " ", options.unit.name,
-                    " (t = ", lowest->t, " s). ",
+                    " (t = ", lowest->t, " s) and the lowest observer's ground at ",
+                    ground / options.unit.to_meters, " ", options.unit.name, ". ",
                     geodetic ? "Check the track's altitude datum against --ground_elevation."
-                             : "Check the track's z, which is read as height above the observers' ground.");
+                             : "Check the track's z, which is read as height above the observers' ground.",
+                    ground > 0.0 ? " A track that lands lower than its observers stand needs --terrain." : "");
     }
 
     // Resample onto the -s grid, smoothing the path first.  Disabled, matching
