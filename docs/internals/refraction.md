@@ -364,10 +364,19 @@ in launch angle (32 + 8 per hop the path can hold, at most 512) and every crossi
 solved. In a surface duct (air above the source faster than all of it below) the bounced rays
 come too: X_m(p) = X_0(p) + m L(p), from the same samples. Each earlier bounce costs the
 plane-wave |R|^2 (`add_bounce_loss`), and past every direct ray's reach the strongest is promoted
-to primary. Focusing is capped per ray at `max_focusing_gain_db` (+10 dB); distinct arrivals add
-in energy and can exceed it in total. All solved arrivals are retained (see
+to primary. Focusing is capped per ray at `max_focusing_gain_db` (+10 dB) and defocusing at
+`max_defocusing_loss_db` (10 dB; `TubeLimits`, for the direct ray, the one carried into a shadow and
+every arrival); distinct arrivals add in energy and can exceed the first in total. All solved arrivals are retained (see
 [HISTORY](../HISTORY.md#changes-that-affect-results) for the earlier 24-arrival limit).
 
+- **Defocusing needs the limit as much as focusing.** A piecewise-linear profile's gradient jumps at
+  its levels, and rays that skim one from below and above part company: over measured mornings
+  5–10% of lit pairs had a primary tube more than 10 dB under spherical spreading, the worst about
+  50. The PE spreads such a pair by a few dB more than its chord. 10 dB is PANAM's number for its
+  own rays; on day 286's PE matrix 6, 8 and 15 dB score a little worse
+  ([FIDELITY](../FIDELITY.md#shadow-transition-calibration)). Both limits only bring a tube nearer
+  the chord's, so the search's bound stands. `a ray tube that spreads without limit is held to 10 dB
+  under its chord's` holds it against the PE.
 - **`solve` refuses a bracket that does not land** (residual over 1e-6 r). A family whose end
   ray never arrives stands in as an infinity, so it brackets falsely. In a duct that reported
   the duct's top as a lit ray, 55 dB low.

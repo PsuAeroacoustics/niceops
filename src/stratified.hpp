@@ -30,6 +30,8 @@
 // which for a linear profile is exactly (r / cos(launch))^2.  Where neighboring
 // rays cross, at a caustic, it goes to zero.  The focusing it implies is capped
 // at max_focusing_gain_db, a stand-in for the Airy function's finite peak.
+// Where the gradient jumps between two layers it has no upper limit either, and
+// is held at max_defocusing_loss_db.
 //
 // As with --refraction linear, this is the effective-sound-speed approximation:
 // rays stay in the vertical plane of the bearing.
@@ -48,6 +50,13 @@ namespace niceops {
 // The focusing cap per ray over spherical spreading, dB. Distinct arrivals
 // add in energy, so the summed field can exceed this per-ray cap.
 inline constexpr double max_focusing_gain_db = 10.0;
+
+// And the most a ray's tube may weaken it below spherical spreading, dB.
+// Where the profile's gradient jumps between two layers a tube's cross section
+// has no limit: single rays came out 20-50 dB down, which the wave field does
+// not follow.  Over day 286's PE matrix, 10 dB scores better than no limit,
+// 15, 8 or 6.
+inline constexpr double max_defocusing_loss_db = 10.0;
 
 // The highest frequency the layered solve must answer for, Hz, unless told
 // otherwise: the top third-octave band of every shipped database.  A run

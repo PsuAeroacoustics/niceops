@@ -363,6 +363,45 @@ TEST_CASE("in the shadow of air fastest at the source the ground term keeps its 
     }
 }
 
+TEST_CASE("a ray tube that spreads without limit is held to 10 dB under its chord's", "[shadow]")
+{
+    // The fastest air 20 m up and the source just over it: the rays that skim that
+    // level go anywhere from there, and their tubes grow without limit.  Alone they
+    // put 500 Hz 22 dB down at 2.4 km, where niceops_pe_compare's PE (below) has
+    // 11.5.
+    const auto file = std::filesystem::temp_directory_path() / "niceops_skimmed_level.csv";
+    std::ofstream(file) << "z_m,T_K,RH\n0,288,70\n20,288.5,70\n60,288.4,70\n400,289,70\n";
+    auto profile = read_atmosphere_profile(file.string(), meters, 0.0);
+    profile = profile.with_hydrostatic_pressure(reference_pressure);
+    const double c0 = profile.at(0.0).sound_speed();
+    constexpr double z_s = 25.0, z_r = 0.003;
+    const LayeredSoundSpeed layered(profile, 90.0);
+    const EffectiveSoundSpeed linear(profile, 90.0, 0.0, profile.top());
+    GroundModel ground;
+    ground.impedance_model = ImpedanceModel::variable_porosity;
+    ground.flow_resistance = 200.0;
+    ground.receiver_height = z_r;
+    const std::vector<double> ranges = {2000.0, 2100.0, 2200.0, 2300.0, 2400.0};
+    const std::vector<double> pe = {-10.32, -10.74, -11.07, -11.31, -11.47};
+    std::vector<double> scratch;
+    int held = 0;
+    for (std::size_t i = 0; i < ranges.size(); i++)
+    {
+        const double r = ranges[i];
+        RefractedRay ray = layered_direct_ray(layered, linear, Vec3(0.0, 0.0, z_s), linear.moments(z_s),
+                Vec3(r, 0.0, z_r), linear.moments(z_r), scratch, true);
+        layered_finish_ground(layered, ray, GroundGeometry::point, z_r, scratch);
+        const double spreading = 20.0 * std::log10(std::hypot(r, z_s - z_r) / ray.path.range);
+        const double level = spreading
+                + excess_ground_attenuation(ground, ray.path.source_height, ray.path.ground_distance, c0, {500.0})[0];
+        INFO(r << " m: PE " << pe[i] << ", model " << level << ", tube " << spreading);
+        CHECK(spreading >= -max_defocusing_loss_db - 1e-9);
+        held += spreading < -max_defocusing_loss_db + 1e-9;
+        CHECK(std::abs(level - pe[i]) < 3.0);
+    }
+    CHECK(held >= 3);
+}
+
 TEST_CASE("a level the wave cannot resolve over the ground leaves the shadow its boundary", "[shadow]")
 {
     // The air a meter up 0.2 m/s faster than at the ground, over an upwind

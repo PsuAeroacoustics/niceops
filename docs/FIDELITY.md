@@ -348,13 +348,27 @@ behind its design and constants:
 
   | | 50–160 Hz | 200–630 Hz | 800–2,000 Hz |
   | --- | --- | --- | --- |
-  | current, last profile of each run | 4.2 | 5.1 | 4.8 |
-  | current, the runs' two earlier profiles | 4.7 | 4.9 | 5.0 |
-  | with the ground term at grazing in every shadow, last profile | 4.8 | 7.5 | 9.2 |
+  | current, last profile of each run | 4.0 | 5.0 | 4.8 |
+  | current, the runs' two earlier profiles | 4.6 | 4.8 | 5.0 |
+  | with no limit on a tube's defocusing, last profile | 4.2 | 5.1 | 4.8 |
+  | the same, two earlier profiles | 4.7 | 4.9 | 5.0 |
+  | with that and the ground term at grazing in every shadow, last profile | 4.8 | 7.5 | 9.2 |
 
   The last row is how a source in the fastest air of its path (330 and 660 ft here, past about
   7,000 ft) used to be taken: a ground term in its grazing null, 32–42 dB under the PE in the
   mean over those points.
+- **The limit on a tube's defocusing.** On 16 measured profiles picked because rays there spread
+  without limit (sources 100–300 ft up, flush microphones to 8,000 ft, 63–1,000 Hz), `stratified`
+  minus the PE, rms / mean dB, by the limit:
+
+  | | none | 15 dB | 10 dB | 6 dB |
+  | --- | --- | --- | --- | --- |
+  | the 3,719 points it moves | 12.4 / −8.0 | 10.3 / −5.6 | 8.9 / −2.0 | 8.9 / +1.9 |
+  | every point within 20 dB of straight rays | 9.5 | 7.7 | 6.2 | 5.6 |
+
+  On the day-286 matrix 6 dB is worse than 10 above 200 Hz, by 0.15–0.2 dB. The limit moves no
+  flight score of the B407's two days or the R44's and R66's approaches: at most 0.05 dB at a
+  microphone.
 - **Noise in a sounding's lowest meters.** A level 0.3–3 m up, 0.05–1 m/s faster than the ground,
   over an upwind shear; sources at 10 and 40 m, 63 Hz – 4 kHz, to 1.5 km. rms against the PE
   where it is within 25 dB of straight rays, by the vertical phase the limiting ray gathers under

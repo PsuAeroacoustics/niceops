@@ -1028,9 +1028,17 @@ cells are within 0.5 dB, and the peak levels differ by 0.07 dB.
   tighter than spherical put the band 6 dB off. R44 approaches under `resolved` went from 1.38 to
   1.36 dB rms (1.69 to 1.57 at 5–10°); day 284's and 286's moved by at most 0.03 dB. On a uniform
   gradient the two spreadings are nearly the same, and nothing moves.
+- **`--refraction stratified`: a ray tube spreads by at most 10 dB more than its chord.** Only
+  focusing had a limit; rays skimming a level where the gradient jumps came out 20–50 dB down,
+  which the parabolic equation does not follow. Day 286's PE matrix went from 4.2 / 5.1 / 4.8 to
+  4.0 / 5.0 / 4.8 dB rms; no flight score moves. The goldens rose by at most 0.15 dB
+  (`stratified_duct_*`), 0.05 (`stratified_windy_point*`) and 0.03
+  (`stratified_calm_floor_plate_200hz`).
 - **`--refraction stratified`: fast air too close over the ground for the wave to resolve no
   longer takes the shadow's boundary away.** A noisy lowest meter put the shadow 20–40 dB down in
-  one step. No golden or validation profile has one.
+  one step. On crosswind bearings a log law's lowest levels can be such air:
+  `stratified_windy_point*` moved by at most 0.006 dB and `stratified_calm_floor_plate_200hz` by
+  0.025. No flight score or case of the PE matrices moves.
 - **A plate's offset from bare ground, in refraction shadows and through `--propagation_table`,
   is taken in still air.** The run's turbulence and roughness stood in the bare term alone: plates
   upwind lost up to 2.6 dB with `--turbulence 4e-4`, and plates through a table were up to 1.3 dB

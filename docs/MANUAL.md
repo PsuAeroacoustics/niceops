@@ -1201,7 +1201,8 @@ model that agrees with the parabolic equation.
   the linear fit's, and from 0.9 of the layered boundary on the level is the linear fit's ray.
   Without it the layered boundary and the creeping-wave loss stand.
 - **Limits.** A receiver at or above the source takes the linear model's ray. Focusing at a
-  caustic is capped at +10 dB per ray. Two close arrivals at a caustic can be missed, and an
+  caustic is capped at +10 dB per ray, and a ray's spreading is held to 10 dB more than a straight
+  ray's. Two close arrivals at a caustic can be missed, and an
   elevated duct can leave a micro-shadow the wave does not have ([below](#micro-shadows-and-skip-zones)).
 - **Cost.** On the demo grid with a point receiver, about five times `linear`'s
   acoustic loop ([Relative cost](#relative-cost)), and more in a duct, where the arrivals

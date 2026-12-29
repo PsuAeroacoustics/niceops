@@ -2690,8 +2690,10 @@ the air between source and receiver, and only past their skip distance; short of
 ground-grazing boundary stands.
 
 The spreading of each arrival comes from the ray tube,
-$R_\mathrm{eq}^2 = r\lvert dX/d\theta_s\rvert\sin\lvert\theta_r\rvert/\cos\theta_s$, with any
-focusing gain capped at 10 dB per ray. In the shadow the limiting ray's tube is carried out in
+$R_\mathrm{eq}^2 = r\lvert dX/d\theta_s\rvert\sin\lvert\theta_r\rvert/\cos\theta_s$, held for each ray within
+10 dB of spherical spreading's over the chord, either way: at a caustic the tube closes, and where
+the gradient jumps between two layers it opens without limit, neither of which the wave follows. In
+the shadow the limiting ray's tube is carried out in
 proportion to range and its travel time continued at $c(0)$, as in §8.1. Where the limiting ray
 turns at the ground, the shadow is §8.1's, with its transition. The fastest air below the source
 counts as at the ground also when it is a level so close over it that the limiting ray gathers
