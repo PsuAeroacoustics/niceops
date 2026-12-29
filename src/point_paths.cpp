@@ -724,6 +724,28 @@ Side side_of(const Edge& line, const Edge& segment)
     return s;
 }
 
+// A Side's ranges, all that the reach tests read, in float and widened by its
+// rounding: a field among a thousand houses holds one for each way between
+// millions of pairs, most of which no end reaches.
+struct Reach
+{
+    float along_min = 0.0f, along_max = 0.0f, off_min = 0.0f, off_max = 0.0f;
+
+    Reach() = default;
+    explicit Reach(const Side& s)
+        : along_min(under(s.along_min))
+        , along_max(-under(-s.along_max))
+        , off_min(std::max(under(s.off_min), 0.0f))
+        , off_max(-under(-s.off_max))
+    {
+    }
+    static float under(double x)
+    {
+        const float f = static_cast<float>(x);
+        return f <= x ? f : std::nextafter(f, -std::numeric_limits<float>::infinity());
+    }
+};
+
 // Two edges about each other, for the twice-diffracted search: the second's
 // points about the first's line and the first's about the second's.
 struct EdgePair
@@ -732,19 +754,13 @@ struct EdgePair
     bool parallel = false;
 };
 
-// The same with the second's points about the first's line already known.
-EdgePair edge_pair(const Edge& g1, const Edge& g2, const Side& on1)
+EdgePair edge_pair(const Edge& g1, const Edge& g2)
 {
     EdgePair p;
-    p.on1 = on1;
+    p.on1 = side_of(g1, g2);
     p.on2 = side_of(g2, g1);
     p.parallel = std::abs(p.on2.c1) > 1.0 - 1e-12;
     return p;
-}
-
-EdgePair edge_pair(const Edge& g1, const Edge& g2)
-{
-    return edge_pair(g1, g2, side_of(g1, g2));
 }
 
 // A set of source ends a twice-diffracted pair is tried from (twice_pair):
@@ -812,25 +828,27 @@ private:
 class PairTable
 {
 public:
-    // A pair; which of the last source ends tried on it reached its first
-    // edge straight (bit k for end k), and whether any did by any way; where
-    // the field keeps the facades between its edges, once worked out; and
-    // whether the edges see each other's air straight (twice_pair; -1 not
-    // yet asked).
+    // A pair: the second edge about the first; which of the last source ends
+    // tried on it reached its first edge straight (bit k for end k), and
+    // whether any did by any way; where the field keeps the facades between
+    // its edges, once worked out, and the pair's whole geometry, once asked
+    // for (pair); and whether the edges see each other's air straight
+    // (twice_pair; -1 not yet asked).
     struct Met
     {
         static constexpr std::uint32_t no_list = std::numeric_limits<std::uint32_t>::max();
-        EdgePair pair;
+        Reach on1;
         SourceEnds from {};
         std::uint8_t reach = 0;
         bool any = false;
-        std::uint32_t between = no_list, between_count = 0;
+        std::uint32_t between = no_list, between_count = 0, full = no_list;
         std::int8_t air = -1;
     };
 
     void start()
     {
         pairs_.clear();
+        full_.clear();
         count_ = 0;
         if (++generation_ == 0)
         {
@@ -842,6 +860,20 @@ public:
     Met& met(const std::vector<Edge>& edges, std::size_t e1, std::size_t e2)
     {
         return *pairs_.at(index(edges, e1, e2));
+    }
+    // The edges about each other, worked out the first time a pair's is read.
+    const EdgePair& pair(Met& met, const std::vector<Edge>& edges, std::size_t e1, std::size_t e2)
+    {
+        if (met.full == Met::no_list)
+        {
+            met.full = full_.start(1);
+            full_.push(edge_pair(edges[e1], edges[e2]));
+        }
+        return *full_.at(met.full);
+    }
+    const EdgePair& pair(const std::vector<Edge>& edges, std::size_t e1, std::size_t e2)
+    {
+        return pair(met(edges, e1, e2), edges, e1, e2);
     }
 
 private:
@@ -861,7 +893,7 @@ private:
         stamp_[i] = generation_;
         key_[i] = key;
         value_[i] = pairs_.start(1);
-        pairs_.push({edge_pair(edges[e1], edges[e2])});
+        pairs_.push({Reach(side_of(edges[e1], edges[e2]))});
         count_++;
         return value_[i];
     }
@@ -900,6 +932,7 @@ private:
     std::vector<std::uint64_t> key_;
     std::vector<std::uint32_t> stamp_, value_;
     Pool<Met> pairs_;
+    Pool<EdgePair> full_;
     std::size_t count_ = 0;
     std::uint32_t generation_ = 0;
     unsigned shift_ = 54;
@@ -912,12 +945,15 @@ private:
 // lies within the hull of those fractions of the feet's range -- and,
 // whatever the distances, between p's foot and the feet (keller_between, the
 // cheaper first test).
-bool keller_between(const PathEnd::View& p, const Side& side, double slack)
+template <typename Ranges>
+bool keller_between(const PathEnd::View& p, const Ranges& side, double slack)
 {
-    return std::max(p.along, side.along_max) >= p.from - slack && std::min(p.along, side.along_min) <= p.to + slack;
+    return std::max<double>(p.along, side.along_max) >= p.from - slack
+            && std::min<double>(p.along, side.along_min) <= p.to + slack;
 }
 
-bool keller_can_reach(const PathEnd::View& p, const Side& side, double slack)
+template <typename Ranges>
+bool keller_can_reach(const PathEnd::View& p, const Ranges& side, double slack)
 {
     if (p.off < 1e-4)
         return true;
@@ -1363,11 +1399,14 @@ PathEnd::PathEnd(const Buildings& buildings, const Vec3& point, bool source, con
     // the diffracted searches would otherwise solve and then refuse is a
     // point its end cannot see.
     const bool prove = options.prune && options.diffraction;
+    std::vector<View> seen;
     views_.resize(tree_.edges.size());
     for (std::size_t i = 0; i < tree_.edges.size(); i++)
     {
         const PointImage& image = tree_.images[i];
-        views_[i].resize(2 * tree_.edges[i].size());
+        Views& views = views_[i];
+        views.at.assign(2 * tree_.edges[i].size(), Views::hidden);
+        seen.clear();
         for (std::size_t k = 0; k < tree_.edges[i].size(); k++)
         {
             const Edge& edge = buildings.edges()[tree_.edges[i][k]];
@@ -1378,10 +1417,15 @@ PathEnd::PathEnd(const Buildings& buildings, const Vec3& point, bool source, con
                 double from = 0.0, to = edge.length;
                 const bool visible = !prove || (floor == 1 && source && !options.source_reflections)
                         || visible_stretch(buildings, edge, point, image.facades, floor == 1, from, to);
-                views_[i][2 * k + floor] = view_from(edge, floor ? below(image.point) : image.point, visible, from, to,
-                        on_surface());
+                // Fading takes points a hair hidden (trace), by their places.
+                if (!visible && !(options.fade_reach > 0.0))
+                    continue;
+                views.at[2 * k + static_cast<std::size_t>(floor)] = static_cast<std::uint32_t>(seen.size());
+                seen.push_back(view_from(edge, floor ? below(image.point) : image.point, visible, from, to,
+                        on_surface()));
             }
         }
+        views.seen.assign(seen.begin(), seen.end());
     }
 }
 
@@ -2617,7 +2661,7 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
     // The floor is always a candidate, last.  Worked out once a field for each
     // pair met, into one pool: a pair's ways are `between_count` from
     // `between`.  A way (Via) holds what the source's reach test reads, the
-    // first edge's view of the mirrored second, and `reach`, twice_pair's
+    // ranges of the mirrored second about the first, and `reach`, twice_pair's
     // record of which of the pair's last source ends reached its first edge
     // that way; the mirrored edge and the rest of the pair's geometry
     // (Between) are formed the first time a source end reaches by it, which
@@ -2636,7 +2680,7 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
         bool floor = false;
         std::uint8_t reach = 0;
         std::uint32_t full = PairTable::Met::no_list;
-        Side on1;
+        Reach on1;
     };
     thread_local Pool<Via> vias;
     thread_local Pool<Between> betweens;
@@ -2695,7 +2739,7 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
                 return;
             Via via;
             via.facade = f;
-            via.on1 = side_of(g1, mirrored_line(facade, g2));
+            via.on1 = Reach(side_of(g1, mirrored_line(facade, g2)));
             found.push_back(via);
         };
         PlanGrid::Cells cells;
@@ -2721,7 +2765,7 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
         }
         Via floor;
         floor.floor = true;
-        floor.on1 = side_of(g1, floor_mirrored_line(g2));
+        floor.on1 = Reach(side_of(g1, floor_mirrored_line(g2)));
         found.push_back(floor);
         met.between = vias.start(found.size());
         for (const Via& v : found)
@@ -2736,7 +2780,7 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
             via.full = betweens.start(1);
             Edge mirror = via.floor ? floor_mirrored_edge(edges[e2])
                                     : mirrored_edge(buildings.facades()[via.facade], edges[e2]);
-            EdgePair pair = edge_pair(edges[e1], mirror, via.on1);
+            const EdgePair pair = edge_pair(edges[e1], mirror);
             const bool air = !inside_solid(edges[e1], mirror) && !inside_solid(mirror, edges[e1]);
             betweens.push({via.floor ? Buildings::no_facade : via.facade, std::move(mirror), pair, via.floor, air});
         }
@@ -3066,7 +3110,6 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
         const bool known = options.prune && met.from == from;
         if (known && !met.any)
             return;
-        const EdgePair& direct = met.pair;
         // The ray straight between the edges, then by each facade
         // between them, the second edge mirrored in it (h2) and
         // the microphone's image with it: the path unfolds about
@@ -3077,7 +3120,7 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
         for (std::size_t way = 0; way < ways; way++)
         {
             Via* way_via = way > 0 ? middle + (way - 1) : nullptr;
-            const Side& on1 = way_via != nullptr ? way_via->on1 : direct.on1;
+            const Reach& on1 = way_via != nullptr ? way_via->on1 : met.on1;
             // Which of the source's ends can reach the first edge's
             // segment, and the microphone's the second's: the pre-checks
             // for one end do not depend on the other's.  A mirror keeps
@@ -3106,7 +3149,7 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
                 any_way = true;
             }
             const Between* via = way_via != nullptr ? &formed(*way_via, e1, e2) : nullptr;
-            const EdgePair& pair = via != nullptr ? via->pair : direct;
+            const EdgePair& pair = via != nullptr ? via->pair : pairs.pair(met, edges, e1, e2);
             // A way on which either edge lies wholly inside the other's solid
             // (inside_solid): twice() would refuse every stationary point it
             // found there, its leg between the edges in neither's air.  Asked
@@ -3390,8 +3433,8 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
                         const Edge& g2 = edges[e2];
                         // g2's points about g1's and g3's lines, and theirs
                         // about g2's.
-                        const EdgePair& p12 = pairs.met(edges, e1, e2).pair;
-                        const EdgePair& p32 = pairs.met(edges, e3, e2).pair;
+                        const EdgePair& p12 = pairs.pair(edges, e1, e2);
+                        const EdgePair& p32 = pairs.pair(edges, e3, e2);
                         bool reach_source[2] = {true, true}, reach_microphone[2] = {true, true};
                         if (options.prune)
                         {

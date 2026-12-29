@@ -628,8 +628,23 @@ public:
         bool visible = true;
         bool lit = false;
     };
-    // Per image, [2 k + floor] for the image's k-th edge, floor 1 the mirror.
-    const std::vector<std::vector<View>>& views() const
+    // An image's views of its edges.  Among buildings most are hidden, and a
+    // view is most of what an end holds: only the visible are kept, and any
+    // other reads as one that is neither visible nor lit, its place unsaid.
+    struct Views
+    {
+        static constexpr std::uint32_t hidden = static_cast<std::uint32_t>(-1);
+        std::vector<std::uint32_t> at; // [2 k + floor] for the k-th edge, floor 1 the mirror
+        std::vector<View> seen;
+
+        const View& operator()(std::size_t k, int floor) const
+        {
+            static const View none {0.0, 0.0, 0.0, 0.0, false, false};
+            const std::uint32_t i = at[2 * k + static_cast<std::size_t>(floor)];
+            return i == hidden ? none : seen[i];
+        }
+    };
+    const std::vector<Views>& views() const
     {
         return views_;
     }
@@ -712,7 +727,7 @@ private:
     std::vector<std::size_t> walls_;
     std::vector<std::size_t> tree_walls_;
     ImageTree tree_;
-    std::vector<std::vector<View>> views_;
+    std::vector<Views> views_;
 };
 
 class PointSourceField
@@ -781,11 +796,11 @@ private:
         const std::vector<PointImage>& images;
         const std::vector<std::vector<std::size_t>>& edges;
         const std::vector<std::vector<std::uint32_t>>& at;
-        const std::vector<std::vector<PathEnd::View>>& views;
+        const std::vector<PathEnd::Views>& views;
         // The view of the image's kept edge `kept`, from the floor or not.
         const PathEnd::View& view(std::size_t image, std::size_t kept, int floor) const
         {
-            return views[image][2 * at[image][kept] + floor];
+            return views[image](at[image][kept], floor);
         }
     };
     // Both constructors' work once the ends are traced: the rays, a row's

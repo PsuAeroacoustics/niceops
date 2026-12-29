@@ -1288,10 +1288,14 @@ from 0.33 to 0.043 s a pair. Grouped by where they act:
   one square root an edge, not two, and a once-diffracted ray's Keller point takes none: both
   ends' places are the views', worked out once an end rather than once a pair of images.
 - **A field's pairs and the ways between them are kept in blocks** (`Pool`), not vectors: a vector's
-  doubling holds up to three times what it keeps, on every thread. On grids of 256 and 1024 houses 30 m
-  apart, two microphones, the default radius, one thread, the peak is 960 and 3186 MB, where vectors
-  took 1.5 times that for 1024, 4778 MB, for the same bytes out. A reference to a pair lasts the
-  field.
+  doubling holds up to three times what it keeps, on every thread. Of each pair and way only the
+  ranges the reach test reads are kept, in float and widened by their rounding (`Reach`, 16 bytes
+  for a `Side`'s 96), and the whole geometry (`PairTable::pair`, `formed`) once an end reaches by
+  it: most are met and never reached. The widening can only let a pair on to the solve, which
+  refuses it. An end likewise keeps only the views that see their edge (`PathEnd::Views`; one in
+  thirteen among 1024 houses). On grids of 256 and 1024 houses 30 m apart, two microphones, the
+  default radius, one thread, the peak is 590 and 2130 MB, where whole `Side`s took 960 and 3190,
+  for the same bytes out. A reference to a pair lasts the field.
 - **The source's reach pre-checks are kept on the pair** (`PairTable::Met`, `Via::reach`).
   Which of the source's ends reach the first edge, by each way, depends only on those ends and
   the way's `Side`, and the loops meet a pair from the same ends once per microphone image.
