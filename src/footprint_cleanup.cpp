@@ -830,8 +830,8 @@ std::optional<std::vector<Footprint>> cut_round(const Footprint& f, const Footpr
             Footprint piece;
             piece.x = r.x;
             piece.y = r.y;
-            piece.top = f.top;
             piece.roof = f.roof;
+            piece.top = f.roof.empty() ? f.top : std::min(f.top, roof_top(piece));
             out.push_back(std::move(piece));
         }
     for (const Ring& r : *mine)

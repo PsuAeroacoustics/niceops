@@ -311,7 +311,8 @@ TEST_CASE("overlaps that cannot be cut are left with a warning", "[building_inpu
     REQUIRE(Logger::instance().warning_count() == before + 1);
     for (double level : levels(in.footprints, Vec3(-50, 4, 3), Vec3(25, 7, 1.5)))
         REQUIRE(std::isfinite(level));
-    // Two gables across each other, neither the higher.
+    // Two gables across each other, neither the higher.  (A tower on one's
+    // slope cuts it, and what is left keeps its planes and its own top.)
     Footprint a, b;
     a.x = {0, 20, 20, 0};
     a.y = {0, 0, 8, 8};
@@ -326,6 +327,21 @@ TEST_CASE("overlaps that cannot be cut are left with a warning", "[building_inpu
     REQUIRE(cuts.cut.empty());
     REQUIRE(cuts.left.size() == 1);
     REQUIRE(gables.size() == 2);
+
+    Footprint tower;
+    tower.x = {-1, 21, 21, -1};
+    tower.y = {3, 3, 9, 9};
+    tower.top = 15.0;
+    std::vector<Footprint> on_slope {a, tower};
+    REQUIRE(cut_overlaps(on_slope, {{0, 1}}).left.empty());
+    REQUIRE(on_slope.size() == 2);
+    REQUIRE(on_slope[0].top == Catch::Approx(7.4));
+    Footprint half = a;
+    half.y = {0, 0, 3, 3};
+    half.top = 7.4;
+    REQUIRE(largest_difference(levels(on_slope, Vec3(-20, -40, 3), Vec3(30, 20, 1.5)),
+                    levels({half, tower}, Vec3(-20, -40, 3), Vec3(30, 20, 1.5)))
+            < 1e-6);
 }
 
 TEST_CASE("a building far from every other draws a warning", "[building_input][solid]")
