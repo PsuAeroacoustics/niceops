@@ -2040,6 +2040,18 @@ TEST_CASE("a velocity column that is not read is named", "[trajectory][geodetic]
             == std::string::npos);
 }
 
+TEST_CASE("a subtrack of a track that ends in a turn is warned of", "[trajectory][geodetic][validation]")
+{
+    const auto same = [](std::array<double, 3>&) {};
+    GeodeticInput input;
+    const std::string positions = track_with_velocity(same, 1.0, "time,lat,lon,alt,a,b,c");
+    CHECK(load_warnings(positions, input).find("in a turn") == std::string::npos);
+    input.lateral_offset = 100.0;
+    CHECK(load_warnings(positions, input).find("begins and ends in a turn") != std::string::npos);
+    // The file's own velocities give the direction.
+    CHECK(load_warnings(track_with_velocity(same, 1.0), input).find("in a turn") == std::string::npos);
+}
+
 TEST_CASE("a 2 Hz track's ends are freed", "[trajectory][geodetic][spline]")
 {
     // Documented for spacings to 0.5 s, but the freed fit asked for eight samples

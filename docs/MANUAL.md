@@ -1785,6 +1785,9 @@ turn the subtrack flies a tighter turn on the inside and a wider one on the outs
   subtrack's own: on the inside of a turn it flies slower and with less bank. Velocity columns
   in the file are the centerline's, so with an offset they only set the direction, and the
   velocity comes from the displaced path (the log says so).
+- A WGS84 track of positions alone that begins or ends in a turn is least sure of its direction
+  there, and an offset subtrack's levels near that end can be up to 1 dB off; the run warns. Let the
+  track run a few seconds past the turn, or give velocity columns.
 - An AC track is moved sideways state by state, keeping the speeds and accelerations it
   recorded, which is right on a straight leg and approximate in a turn.
 - Where the track is slower than 3 kt (a hover's drift) the direction is held from the nearest

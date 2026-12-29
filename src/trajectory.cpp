@@ -331,6 +331,28 @@ std::vector<std::array<double, 2>> lateral_normals(const std::vector<double>& t,
 // the --path_smoothing default, which that option does not otherwise reach.
 constexpr double ac_fold_smoothing = 10.0 * ft2m;
 
+// A fitted path's direction is least sure at its ends, and a subtrack is displaced
+// along it: where the track begins or ends in a turn that moved levels near the end
+// by up to 0.9 dB, and 1.2 dB unsmoothed.
+void warn_of_a_turning_end(const std::vector<double>& t, const std::vector<std::array<double, 2>>& normals,
+        const std::string& filename)
+{
+    constexpr double window = 5.0; // s
+    const double turning = std::cos(5.0 * pi / 180.0);
+    const auto turns = [&](std::size_t end, std::size_t within) {
+        return normals[end][0] * normals[within][0] + normals[end][1] * normals[within][1] < turning;
+    };
+    const auto from_front = static_cast<std::size_t>(std::upper_bound(t.begin(), t.end(), t.front() + window) - t.begin());
+    const auto from_back = static_cast<std::size_t>(std::lower_bound(t.begin(), t.end(), t.back() - window) - t.begin());
+    const bool front = turns(0, from_front - 1), back = turns(t.size() - 1, from_back);
+    if (front || back)
+    {
+        warn("Trajectory ", filename, front && back ? ": begins and ends" : front ? ": begins" : ": ends",
+                " in a turn, where the direction its lateral offset is taken from is the least certain: levels "
+                "near there can be 1 dB off. Let the track run a few seconds past the turn, or give velocity columns.");
+    }
+}
+
 // Displace a geodetic track's raw samples d meters along the left normal of a
 // preliminary fit at the same smoothing, oriented by the file's own velocity
 // columns when it has them (vx, vy non-empty), so the path fitted afterward is
@@ -359,6 +381,8 @@ void offset_raw_samples(const std::vector<double>& time, std::vector<double>& x,
                 : 0.0;
     }
     const auto normals = lateral_normals(time, ux, uy, kappa, d, unit, filename);
+    if (vx.empty() && d != 0.0)
+        warn_of_a_turning_end(time, normals, filename);
     for (std::size_t i = 0; i < n; i++)
     {
         x[i] += d * normals[i][0];
