@@ -477,8 +477,11 @@ What to preserve:
   per column): a column is one series call, about 14 ms. Built whole it was 8.5 s at `-j 1` for
   an AS350 approach at Amedee (28 bands, one plate; 58 s before the mode sums were trimmed,
   [performance.md](performance.md#the-residue-series-tables)), and that run never reads it:
-  none of its bands is ever cramped. The cramped values do not feed the bound (V's largest
-  power ratio does), which is what lets them wait. A pair pays one table lookup per band.
+  none of its bands is ever cramped. The default transition reads it too, where a band is
+  cramped: that costs the demo run in `example_windy.csv` about 41 billion instructions (3.6 s
+  of CPU) whatever the grid, 83 to 125 billion at 492 ft. The cramped values do not feed the
+  bound (V's largest power ratio does), which is what lets them wait. A pair pays one table
+  lookup per band.
 - **The bound stays exact**: the series and V are held to the transition's largest power ratio,
   and the straight ground term is within the ground's own bound.
   `stratified_resolved_{point,plate,straight_point}_windowed_is_exact` check it (in the calm duct
