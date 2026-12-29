@@ -958,3 +958,7 @@ cells are within 0.5 dB, and the peak levels differ by 0.07 dB.
   (1.4 mm in 30 m), and behind a block out of square by more than that a band stepped by up to 1.1 dB
   (0.21 rms) to the cascade's. It now takes edges within 0.5° of parallel, and the step is gone
   (0.005 dB rms). No golden moved.
+- **Walls and roof edges given in pieces.** A vertex in the middle of a straight wall, or a house in
+  two halves, made pairs of the pieces of one edge and brought back triple diffractions at its
+  corners, and a point field moved by up to 2.5 dB in a band. Pieces in line are now one edge. No
+  golden moved.

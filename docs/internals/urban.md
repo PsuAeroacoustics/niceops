@@ -748,6 +748,12 @@ exactly. What to keep:
   are proved leg by leg (`visible_stretch`, below), which on the pitched suburb cut a microphone's
   tracing 3.0-3.5x. `twice-diffracted rays reflect to max_twice_reflections at either end` holds
   the rays at one to be those at two that reflect once, and swaps the ends.
+- **A straight edge in pieces is one edge** (`Buildings::edge_run`, `run_ends`). A vertex in line, a
+  terrace's party walls and a junction's split cut one line into pieces, and no two pieces of a run
+  make a pair, a middle edge or a corner that meets the next: with vertices in line on its walls a block
+  otherwise traces rays between a wall and itself, and a corner the triple search leaves out comes
+  back (`the ray set does not turn on the axes,
+  the grid or a wall's pieces`). What `continue_edges` joins is a run.
 - **A reflection between two edges unfolds about the facade or the floor** (`max_between_reflections`,
   1). The second edge and the microphone's image are mirrored in it (`mirrored_edge`: every vector of the
   edge with it, so that `Edge::angle`, which reads `face0` and `air`, gives the mirror its own

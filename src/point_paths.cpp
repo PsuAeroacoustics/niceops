@@ -566,12 +566,11 @@ std::vector<std::pair<std::size_t, double>> roof_chain(const Buildings& building
 
 namespace {
 
-// Whether two edges share an end, within contact: a corner of a building.
-bool meet(const Edge& a, const Edge& b)
+// Whether two edges' runs share an end, within contact: a corner of a building.
+bool meet(const Buildings& buildings, std::size_t a, std::size_t b)
 {
-    const Vec3 a1 = a.start + a.length * a.direction, b1 = b.start + b.length * b.direction;
-    for (const Vec3& p : {a.start, a1})
-        for (const Vec3& q : {b.start, b1})
+    for (const Vec3& p : buildings.run_ends(a))
+        for (const Vec3& q : buildings.run_ends(b))
             if ((p - q).norm() < Buildings::contact)
                 return true;
     return false;
@@ -1421,6 +1420,10 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
     // the end's own rays over the face already carry, and no ray.
     const auto doubles_back = [](const Edge& e, int face, const Vec3& other) {
         return face >= 0 && edge_face(e, other) == face;
+    };
+    // Two pieces of one straight edge are no pair of edges.
+    const auto one_edge = [&](std::size_t e1, std::size_t e2) {
+        return buildings.edge_run(e1).first == buildings.edge_run(e2).first;
     };
     const bool fading = options.fade_reach > 0.0;
     // Roofs (options.roofs): the buildings whose boxes meet a box in plan,
@@ -3021,7 +3024,7 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
                 for (const std::uint32_t k2 : mic_live[jb])
                 {
                     const std::size_t e2 = mic.edges[j][k2];
-                    if (e1 == e2)
+                    if (one_edge(e1, e2))
                         continue;
                     image_ends(mic, j, k2, 2, bs);
                     twice_pair(e1, e2, as, source_floors, bs, 2, {SourceEnds::image, ends_index(i), k1});
@@ -3055,7 +3058,7 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
                     for (const std::uint32_t ko : other_live[io])
                     {
                         const std::size_t eo = other.edges[o][ko];
-                        if (eo == er)
+                        if (one_edge(eo, er))
                             continue;
                         image_ends(other, o, ko, other_floors, plain);
                         // The source's plain ends are the main loop's, so
@@ -3083,7 +3086,7 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
                 for (const std::uint32_t km : mic_bounce_at[rm])
                 {
                     const std::size_t em = at_microphone.edges[km];
-                    if (em == es)
+                    if (one_edge(em, es))
                         continue;
                     bs[0] = {at_microphone.image, &at_microphone.views[km], &bare, 0, &at_microphone};
                     // The source's bounce, as in the bounce loop above.
@@ -3226,7 +3229,7 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
             for (std::size_t e2 = buildings.edge_begin(building); e2 < buildings.edge_begin(building + 1); e2++)
             {
                 const Edge& g2 = edges[e2];
-                if (e2 != e1 && e2 != e3 && !(roofs_only && g2.vertical) && !meet(g1, g2) && !meet(g2, g3)
+                if (!one_edge(e2, e1) && !one_edge(e2, e3) && !(roofs_only && g2.vertical) && !meet(buildings, e1, e2) && !meet(buildings, e2, e3)
                         && sees_air(g2, g1) && sees_air(g2, g3) && sees_air(g1, g2) && sees_air(g3, g2))
                     list.push_back(e2);
             }
@@ -3249,7 +3252,7 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
                 {
                     const std::size_t e3 = mic.edges[j][k3];
                     const Edge& g3 = edges[e3];
-                    if (e1 == e3 || (roofs_only && g3.vertical))
+                    if (one_edge(e1, e3) || (roofs_only && g3.vertical))
                         continue;
                     for (const std::size_t e2 : middle_of(e1, e3))
                     {

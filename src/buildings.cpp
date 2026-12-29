@@ -1124,6 +1124,7 @@ void Buildings::continue_edges()
         return on_wall(p);
     };
     // Each run of pieces from its first: its length and its ends' planes.
+    edge_runs_.resize(edges_.size());
     for (std::size_t first = 0; first < edges_.size(); first++)
     {
         if (previous[first] != none)
@@ -1147,6 +1148,7 @@ void Buildings::continue_edges()
             e.beyond[0] = lo && hi ? inf : before + (lo ? length : 0.0);
             e.beyond[1] = lo && hi ? inf : after + (hi ? length : 0.0);
             before += e.length;
+            edge_runs_[i] = {first, run.back()};
         }
     }
 }
