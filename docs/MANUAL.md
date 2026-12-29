@@ -2623,7 +2623,7 @@ not cover is refused. The patches cost time and memory as the square of their nu
 | `--tilted_step_split` | Split the field's jump across a step's line, as `niceops --tilted_step_split`. Off by default. |
 | `--unending_edges` | UTD's edges without their ends, each taken as its whole infinite line, for comparison. |
 | `--no_prune` | Solve and check every diffracted path rather than ruling most out first: the same rays, slower. For checking. |
-| `--fade` | Where a boundary leaves the field to an order the run does not trace -- a third reflection about an edge, a reflection between two edges -- make that ray from the one it partners, so the level does not step there (specular and once-diffracted rays). Not with `--edge_source` or `--gpu`. |
+| `--fade` | Where a boundary leaves the field to an order the run does not trace -- a third reflection about an edge, a second between two edges -- make that ray from the one it partners, so the level does not step there (specular and once-diffracted rays). Not with `--edge_source` or `--gpu`. |
 | `--fade_reach` | With `--fade`, the largest detour by an edge a partner is made for. Default: where the lowest band's Fresnel parameter reaches 3, at most 0.5 m. |
 | `--fade_incident` | With `--fade`, the made partner's coefficient from the incident wave's terms alone. For comparison. |
 | `--cascade` | Over a shared face (a roof from edge to edge, a wall from corner to corner) or a step (a roof's edge down to a lower roof's), the cascade of two edge coefficients instead of the uniform form. For comparison only. |
@@ -2640,11 +2640,11 @@ not cover is refused. The patches cost time and memory as the square of their nu
 | `-j`, `--threads` | Pairs of source and microphone evaluated at once. Default the environment's `NICEOPS_THREADS`, else one per hardware thread. |
 | `--units`, `-o` | `ft` (default) or `m`, for every length in and out; the file to write. |
 
-A twice-diffracted ray takes no roof bounce; with both the source and the microphone above a
-shared face, its double diffraction is the cascade (the integral, with `--edge_source`). The field is
+Across a step (a roof's edge down to a lower roof's) with both the source and the microphone above
+the line between its edges, the double diffraction is the cascade of two coefficients. The field is
 continuous across a boundary wherever the diffracted ray that takes over there is one of the
 orders traced. Where it would need more reflections about its edge than `--max_edge_reflections`,
-a third edge, or a reflection between two edges, the level steps over a few centimeters; a map
+a third edge that is not a roof's, or a second reflection between two edges, the level steps over a few centimeters; a map
 shows these as thin lines, and a microphone that sits on one is uncertain by the step. Accuracy
 against an exact solution is in [FIDELITY](FIDELITY.md#a-point-source-among-buildings).
 
