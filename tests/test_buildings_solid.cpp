@@ -310,6 +310,33 @@ TEST_CASE("vertices a hair apart are one", "[buildings][solid]")
     }
 }
 
+// A round roof drawn in small bends is one edge closed on itself,
+// with no end: a run was looked for from a piece that none leads to, and each
+// of its pieces was left with two.
+TEST_CASE("a round roof's edge has no end", "[buildings][solid]")
+{
+    for (const int sides : {24, 181})
+    {
+        std::vector<std::pair<double, double>> ring;
+        for (int i = 0; i < sides; i++)
+            ring.emplace_back(40.0 * std::cos(2.0 * pi * i / sides), 40.0 * std::sin(2.0 * pi * i / sides));
+        const Buildings city({polygon(ring, 12.0)});
+        for (const Edge& e : city.edges())
+            if (!e.vertical)
+                REQUIRE((std::isinf(e.beyond[0]) && std::isinf(e.beyond[1])));
+    }
+}
+
+// The last two go round their corner, and the first, which overlaps the third,
+// leads into them: the search for the arc they fill went on for ever.
+TEST_CASE("buildings that overlap at a corner of others are taken as given", "[buildings][solid]")
+{
+    const Buildings city({polygon({{0, 0}, {10, 0}, {10, 10}, {0, 10}}, 9.0),
+            polygon({{-10, 0}, {0, 0}, {0, 10}, {-10, 10}}, 9.0),
+            polygon({{-10, 0}, {-10, -10}, {10, -10}, {10, 10}, {0, 10}, {0, 0}}, 9.0)});
+    REQUIRE(city.edges().size() > 8);
+}
+
 // A party wall is no opening.  Along the plane two houses touch on, every leg
 // was open: a microphone behind the terrace heard the source through it (20 dB
 // at 1 kHz), and one standing in the wall was accepted.
@@ -323,6 +350,15 @@ TEST_CASE("a ray does not run between two buildings that touch", "[buildings][so
     REQUIRE(city.blocked(Vec3(-20, 0, -2), Vec3(20, 0, -2), true));
     // Over the lower roof it runs along the higher house's wall.
     REQUIRE_FALSE(city.blocked(Vec3(-20, 0, 8), Vec3(20, 0, 8)));
+    // Two that share part of a side: the leg goes on along the bare walls
+    // before the shared part and behind it, and over the lower roof.
+    const Buildings staggered({polygon({{0, 0}, {10, 0}, {10, 10}, {0, 10}}, 6.0),
+            polygon({{10, -8}, {20, -8}, {20, 2}, {10, 2}}, 4.0)});
+    REQUIRE(staggered.blocked(Vec3(10, -9, 3), Vec3(10, 11, 3)));
+    REQUIRE(staggered.blocked(Vec3(10, -2, 1.9), Vec3(10, 10, 13)));
+    REQUIRE_FALSE(staggered.blocked(Vec3(10, -9, 3), Vec3(10, 0, 3)));
+    REQUIRE_FALSE(staggered.blocked(Vec3(10, 2, 3), Vec3(10, 11, 3)));
+    REQUIRE_FALSE(staggered.blocked(Vec3(10, -9, 5), Vec3(10, 11, 5)));
     // Beside a wall that is no other's.
     REQUIRE_FALSE(city.blocked(Vec3(-20, 8, 2), Vec3(20, 8, 2)));
     REQUIRE(city.solid_at(Vec3(5, 0, 2)) == 0);

@@ -1,10 +1,13 @@
 #include "footprint_cleanup.hpp"
+#include "util/constants.hpp"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
 #include <map>
+#include <set>
+#include <stdexcept>
 #include <unordered_map>
 #include <utility>
 
@@ -413,6 +416,25 @@ struct Point2
     double x, y;
 };
 
+// Positive counterclockwise.
+double signed_area(const std::vector<double>& x, const std::vector<double>& y)
+{
+    double sum = 0.0;
+    for (std::size_t i = 0, n = x.size(); i < n; i++)
+        sum += (x[i] - x[0]) * (y[(i + 1) % n] - y[0]) - (x[(i + 1) % n] - x[0]) * (y[i] - y[0]);
+    return 0.5 * sum;
+}
+
+double perimeter(const Footprint& f)
+{
+    double sum = 0.0;
+    for_rings(f, [&](const std::vector<double>& x, const std::vector<double>& y) {
+        for (std::size_t i = 0, n = x.size(); i < n; i++)
+            sum += std::hypot(x[(i + 1) % n] - x[i], y[(i + 1) % n] - y[i]);
+    });
+    return sum;
+}
+
 // The parts of `f`'s sides between where `other`'s cross or meet them: the
 // middle of each, and a point `depth` into f from there; visit(middle, in).
 template <typename Visit>
@@ -460,6 +482,158 @@ void side_pieces(const Footprint& f, const Footprint& other, double depth, const
     for (const Ring& h : f.holes)
         one(h.x, h.y);
 }
+
+// Two footprints' sides cut where they meet, on one set of points: every side
+// of either is a chain of directed pieces, its solid on the left, and what the
+// two share is the same pieces.
+class Overlay
+{
+public:
+    Overlay(const Footprint& f, const Footprint& g)
+        : f_(f)
+        , g_(g)
+    {
+        // g's own points first: f takes them where the two agree.
+        for (const Footprint* p : {&g, &f})
+            each_side(*p, [&](double ax, double ay, double, double) { point(ax, ay); });
+        each_side(f, [&](double ax, double ay, double bx, double by) {
+            each_side(g, [&](double cx, double cy, double dx, double dy) {
+                const double ux = bx - ax, uy = by - ay, vx = dx - cx, vy = dy - cy, det = ux * vy - uy * vx;
+                if (std::abs(det) <= 1e-12 * std::hypot(ux, uy) * std::hypot(vx, vy))
+                    return;
+                const double t = ((cx - ax) * vy - (cy - ay) * vx) / det, s = ((cx - ax) * uy - (cy - ay) * ux) / det;
+                if (t > 0.0 && t < 1.0 && s > 0.0 && s < 1.0)
+                    point(cx + s * vx, cy + s * vy);
+            });
+        });
+        pieces(f, of_f_);
+        pieces(g, of_g_);
+    }
+
+    // The rings of f without g, the solid on their left; empty optional where
+    // a ring does not close.
+    std::optional<std::vector<Ring>> difference() const
+    {
+        return rings(of_f_, of_g_, g_, f_);
+    }
+    // And of g without f.
+    std::optional<std::vector<Ring>> reverse_difference() const
+    {
+        return rings(of_g_, of_f_, f_, g_);
+    }
+
+private:
+    using Piece = std::pair<std::size_t, std::size_t>;
+
+    template <typename Fn>
+    static void each_side(const Footprint& f, Fn fn)
+    {
+        bool outer = true;
+        for_rings(f, [&](const std::vector<double>& x, const std::vector<double>& y) {
+            const std::size_t n = x.size();
+            const bool forward = (signed_area(x, y) > 0.0) == outer;
+            outer = false;
+            for (std::size_t i = 0; i < n; i++)
+            {
+                const std::size_t j = (i + 1) % n;
+                if (forward)
+                    fn(x[i], y[i], x[j], y[j]);
+                else
+                    fn(x[j], y[j], x[i], y[i]);
+            }
+        });
+    }
+    std::size_t point(double x, double y)
+    {
+        for (std::size_t k = 0; k < points_.size(); k++)
+            if (std::hypot(points_[k].x - x, points_[k].y - y) < Buildings::contact)
+                return k;
+        points_.push_back({x, y});
+        return points_.size() - 1;
+    }
+    void pieces(const Footprint& f, std::set<Piece>& out)
+    {
+        each_side(f, [&](double ax, double ay, double bx, double by) {
+            std::vector<std::pair<double, std::size_t>> on;
+            const std::size_t a = point(ax, ay), b = point(bx, by);
+            for (std::size_t k = 0; k < points_.size(); k++)
+            {
+                double t;
+                if (k != a && k != b && distance(points_[k].x, points_[k].y, ax, ay, bx, by, &t) < Buildings::contact)
+                    on.emplace_back(t, k);
+            }
+            on.emplace_back(-1.0, a);
+            on.emplace_back(2.0, b);
+            std::sort(on.begin(), on.end());
+            for (std::size_t i = 0; i + 1 < on.size(); i++)
+                if (on[i].second != on[i + 1].second)
+                    out.insert({on[i].second, on[i + 1].second});
+        });
+    }
+    // The outline of `mine`'s solid, `own`, without that of `others`.
+    std::optional<std::vector<Ring>> rings(const std::set<Piece>& mine, const std::set<Piece>& others,
+            const Footprint& other, const Footprint& own) const
+    {
+        const auto inside = [&](const Footprint& f, const Piece& p) {
+            const Point2 &a = points_[p.first], &b = points_[p.second];
+            return in_footprint(f, 0.5 * (a.x + b.x), 0.5 * (a.y + b.y));
+        };
+        std::map<std::size_t, std::vector<std::size_t>> leaving;
+        std::size_t left = 0;
+        const auto keep = [&](std::size_t a, std::size_t b) {
+            leaving[a].push_back(b);
+            left++;
+        };
+        for (const Piece& p : mine)
+        {
+            if (others.count(p) != 0)
+                continue;
+            if (others.count({p.second, p.first}) != 0 || !inside(other, p))
+                keep(p.first, p.second);
+        }
+        for (const Piece& p : others)
+            if (mine.count(p) == 0 && mine.count({p.second, p.first}) == 0 && inside(own, p))
+                keep(p.second, p.first);
+        std::vector<Ring> out;
+        while (left > 0)
+        {
+            std::size_t from = leaving.begin()->first, at = leaving.begin()->second.back();
+            const std::size_t first = from;
+            leaving.begin()->second.pop_back();
+            left--;
+            Ring ring;
+            ring.x.push_back(points_[from].x);
+            ring.y.push_back(points_[from].y);
+            while (at != first)
+            {
+                ring.x.push_back(points_[at].x);
+                ring.y.push_back(points_[at].y);
+                const auto next = leaving.find(at);
+                // Two rings through one point: not one of Buildings' outlines.
+                if (next == leaving.end() || next->second.size() != 1)
+                    return std::nullopt;
+                from = at;
+                at = next->second.back();
+                leaving.erase(next);
+                left--;
+            }
+            if (!leaving.empty() && leaving.count(first) != 0)
+            {
+                if (!leaving[first].empty())
+                    return std::nullopt;
+                leaving.erase(first);
+            }
+            if (ring.x.size() < 3)
+                return std::nullopt;
+            out.push_back(std::move(ring));
+        }
+        return out;
+    }
+
+    const Footprint &f_, &g_;
+    std::vector<Point2> points_;
+    std::set<Piece> of_f_, of_g_;
+};
 
 // Whether a's solid is all within b's: over a, b's roof nowhere lower.  A
 // roof is concave, so its least over a is at a vertex of a's.
@@ -515,15 +689,9 @@ void box_pairs(const std::vector<Footprint>& footprints, const Visit& visit)
 
 double area(const Footprint& f)
 {
-    const auto one = [](const std::vector<double>& x, const std::vector<double>& y) {
-        double sum = 0.0;
-        for (std::size_t i = 0, n = x.size(); i < n; i++)
-            sum += (x[i] - x[0]) * (y[(i + 1) % n] - y[0]) - (x[(i + 1) % n] - x[0]) * (y[i] - y[0]);
-        return 0.5 * std::abs(sum);
-    };
-    double out = one(f.x, f.y);
+    double out = std::abs(signed_area(f.x, f.y));
     for (const Ring& h : f.holes)
-        out -= one(h.x, h.y);
+        out -= std::abs(signed_area(h.x, h.y));
     return out;
 }
 
@@ -637,6 +805,153 @@ Overlaps overlapping_footprints(const std::vector<Footprint>& footprints)
         else
             out.crossing.emplace_back(a, b);
     });
+    return out;
+}
+
+std::optional<std::vector<Footprint>> cut_round(const Footprint& f, const Footprint& by)
+{
+    const Overlay overlay(f, by);
+    const auto mine = overlay.difference(), theirs = overlay.reverse_difference();
+    if (!mine || !theirs)
+        return std::nullopt;
+    // What either loses is the ground they share.
+    const auto total = [](const std::vector<Ring>& rings) {
+        double sum = 0.0;
+        for (const Ring& r : rings)
+            sum += signed_area(r.x, r.y);
+        return sum;
+    };
+    if (std::abs((area(f) - total(*mine)) - (area(by) - total(*theirs)))
+            > 10.0 * Buildings::contact * (perimeter(f) + perimeter(by)))
+        return std::nullopt;
+    std::vector<Footprint> out;
+    for (const Ring& r : *mine)
+        if (signed_area(r.x, r.y) > 0.0)
+        {
+            Footprint piece;
+            piece.x = r.x;
+            piece.y = r.y;
+            piece.roof = f.roof;
+            piece.top = f.roof.empty() ? f.top : std::min(f.top, roof_top(piece));
+            out.push_back(std::move(piece));
+        }
+    for (const Ring& r : *mine)
+        if (!(signed_area(r.x, r.y) > 0.0))
+        {
+            // Rings neither cross nor touch, so one vertex settles it.
+            Footprint* in = nullptr;
+            for (Footprint& p : out)
+                if (in_ring(p.x, p.y, r.x[0], r.y[0])
+                        && (in == nullptr || signed_area(p.x, p.y) < signed_area(in->x, in->y)))
+                    in = &p;
+            if (in == nullptr)
+                return std::nullopt;
+            in->holes.push_back(r);
+        }
+    const double thin = std::min(line_tolerance, line_share * box_of(f).shorter());
+    out.erase(std::remove_if(out.begin(), out.end(),
+                      [&](const Footprint& p) { return 2.0 * area(p) < thin * perimeter(p); }),
+            out.end());
+    return out;
+}
+
+Cuts cut_overlaps(std::vector<Footprint>& footprints, const std::vector<std::pair<std::size_t, std::size_t>>& crossing)
+{
+    constexpr double strip = 0.5; // m
+    Cuts out;
+    const auto lowest = [](const Footprint& f) {
+        double z = f.top;
+        for_rings(f, [&](const std::vector<double>& x, const std::vector<double>& y) {
+            for (std::size_t i = 0; i < x.size(); i++)
+                z = std::min(z, roof_height(f, x[i], y[i]));
+        });
+        return z;
+    };
+    const auto highest = [](const Footprint& f) { return f.roof.empty() ? f.top : std::min(f.top, roof_top(f)); };
+    // The higher ones by the building they cut, whose outlines as given serve:
+    // what one of them loses, a higher one still covers.
+    std::map<std::size_t, std::vector<std::size_t>> above;
+    for (const auto& [a, b] : crossing)
+    {
+        const Footprint &f = footprints[a], &g = footprints[b];
+        if (lowest(f) >= highest(g) - Buildings::contact)
+            above[b].push_back(a);
+        else if (lowest(g) >= highest(f) - Buildings::contact)
+            above[a].push_back(b);
+        else if (const auto rest = cut_round(f, g))
+        {
+            double shared = area(f);
+            for (const Footprint& p : *rest)
+                shared -= area(p);
+            if (shared < strip * std::min(box_of(f).shorter(), box_of(g).shorter()))
+                (highest(f) < highest(g) ? above[a] : above[b]).push_back(highest(f) < highest(g) ? b : a);
+            else
+                out.left.emplace_back(a, b);
+        }
+        else
+            out.left.emplace_back(a, b);
+    }
+    std::vector<Footprint> cut;
+    for (std::size_t b = 0; b < footprints.size(); b++)
+    {
+        std::vector<Footprint> pieces {footprints[b]};
+        if (const auto found = above.find(b); found != above.end())
+            for (const std::size_t by : found->second)
+            {
+                std::vector<Footprint> next;
+                bool clean = true;
+                for (const Footprint& p : pieces)
+                {
+                    auto rest = cut_round(p, footprints[by]);
+                    // Whatever this has missed that Buildings would refuse.
+                    try
+                    {
+                        if (rest && !rest->empty())
+                            Buildings {*rest};
+                    }
+                    catch (const std::invalid_argument&)
+                    {
+                        rest.reset();
+                    }
+                    clean = clean && rest;
+                    if (rest)
+                        next.insert(next.end(), rest->begin(), rest->end());
+                }
+                if (clean)
+                    pieces = std::move(next);
+                (clean ? out.cut : out.left).emplace_back(b, by);
+            }
+        for (Footprint& p : pieces)
+        {
+            cut.push_back(std::move(p));
+            out.from.push_back(b);
+        }
+    }
+    footprints = std::move(cut);
+    return out;
+}
+
+std::vector<std::size_t> round_footprints(const std::vector<Footprint>& footprints)
+{
+    std::vector<std::size_t> out;
+    for (std::size_t b = 0; b < footprints.size(); b++)
+    {
+        const std::vector<double>&x = footprints[b].x, &y = footprints[b].y;
+        const std::size_t n = x.size();
+        const double way = signed_area(x, y) > 0.0 ? 1.0 : -1.0;
+        // Twice about, for a run over the first vertex.
+        double turned = 0.0, most = 0.0;
+        for (std::size_t k = 0; k < 2 * n; k++)
+        {
+            const std::size_t i = k % n, h = (i + n - 1) % n, j = (i + 1) % n;
+            const double ux = x[i] - x[h], uy = y[i] - y[h], vx = x[j] - x[i], vy = y[j] - y[i];
+            const double turn = way * std::atan2(ux * vy - uy * vx, ux * vx + uy * vy);
+            turned = turn > -1e-9 && turn < 40.0 * pi / 180.0 ? turned + turn : 0.0;
+            most = std::max(most, turned);
+        }
+        if (most > pi - 1e-6)
+            out.push_back(b);
+    }
     return out;
 }
 

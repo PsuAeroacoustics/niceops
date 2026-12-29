@@ -2203,6 +2203,46 @@ less the exact whole's, dB, with the outlines as given and as the reader tidies 
 The 3.42 dB is one microphone's 125 Hz band, 44 dB down, where the moved corners alone, uncut, give
 the same.
 
+#### Curved fronts and round towers
+
+The point-source model against `niceops_fdtd_field` (8 cells a wavelength, rigid): 6 m high blocks 8 m
+deep on an arc, drawn in pieces, the source 14 m in front and 3 m up, 18 microphones 1.5 m up at 9 and
+16 m behind. Model − FDTD, mean / rms, dB, with the pieces' roof edges one edge (the model) and with
+ends at each bend:
+
+| Arc's radius, turn, piece | 63 Hz | 125 Hz | 250 Hz | ends at each bend: 63 | 125 | 250 Hz |
+| --- | --- | --- | --- | --- | --- | --- |
+| 100 m, 24°, 4° | −1.5 / 1.6 | −0.5 / 0.7 | 0.0 / 0.3 | −2.7 / 3.2 | −2.8 / 3.6 | −2.5 / 3.9 |
+| 40 m, 60°, 1.9° | −0.9 / 1.0 | −1.0 / 1.3 | −1.6 / 2.0 | −2.7 / 3.7 | −7.7 / 8.0 | −10.7 / 10.9 |
+| 40 m, 60°, 5.5° | −1.1 / 1.2 | −1.1 / 1.4 | −1.7 / 2.1 | −2.5 / 2.8 | −5.2 / 5.3 | −5.0 / 5.3 |
+| 40 m, 60°, 12° | −1.2 / 1.3 | −1.2 / 1.5 | −1.4 / 1.7 | −1.9 / 2.1 | −3.1 / 3.7 | −3.2 / 3.9 |
+| 20 m, 100°, 3.4° | 0.0 / 0.6 | −0.5 / 1.5 | −0.3 / 2.7 | 0.0 / 1.2 | −1.9 / 3.5 | −2.2 / 4.6 |
+| 20 m, 100°, 8.3° | −0.5 / 1.0 | −0.8 / 1.8 | −1.1 / 2.6 | −0.5 / 1.4 | −2.5 / 3.5 | −2.9 / 4.3 |
+| 12 m, 150°, 10° | −2.2 / 4.0 | −1.4 / 3.5 | −2.4 / 4.2 | −2.3 / 4.5 | −2.8 / 4.8 | −4.3 / 5.5 |
+
+The 16 degrees up to which pieces are one edge were chosen on these seven, among limits of 2 to 31
+degrees; no curved front has been held out. At six microphones at roof height the one edge is nearer
+at 125 and 250 Hz in four of the seven, level or farther in one band or both in three, and farther at
+63 Hz in all (2.7 to 4.5 dB rms against 1.2 to 4.1). That is UTD's: with `--edge_source`
+three of them (5.5°, 3.4° and 8.3°) are within 0.3 to 1.6 dB rms there in every band.
+
+**The plane-wave tables** at 61 microphones behind four of the crescents, six directions, against the
+point-source model with its source 3 km off: 0.9 to 2.5 dB rms from 125 Hz to 1 kHz, where a straight
+terrace gives 0.7 to 1.3. Before the join had its paths, the front in pieces of 1.9 degrees gave 15,
+some microphones having no ray.
+
+**Round towers are not modeled well drawn round.** Against the FDTD of a tower of 48 sides, 8 m in
+radius and 6 m high, 18 microphones on the ground behind it (rms, 63 / 125 / 250 Hz):
+
+| Drawn for the model in | 8 sides | 12 | 16 | 24 | 48 |
+| --- | --- | --- | --- | --- | --- |
+| rms, dB | 1.8 / 2.0 / 3.6 | 7.3 / 4.2 / 4.2 | 11.6 / 6.1 / 7.8 | 10.4 / 8.2 / 11.0 | 15.6 / 14.8 / 15.7 |
+
+Of 36 sides and 16 m high, eight sides give 1.8 / 1.7 / 2.4 and 24 sides 64 to 65, some microphones
+having no ray at all; of 40 sides and 20 m in radius, eight sides 2.8 / 3.1 / 4.8 and 24 sides 10.2 /
+5.1 / 9.1. Eight was chosen on these three, among 6 to 24. What is missing
+is the wave that creeps round the wall, a little at each of many corners.
+
 #### Microphones on roofs and walls
 
 A source or a microphone lying on a wall or a flat roof (THEORY §6.5, "Ends on a surface"), against

@@ -8,6 +8,7 @@
 
 #include <cstddef>
 #include <limits>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -48,6 +49,32 @@ struct Overlaps
     std::vector<std::pair<std::size_t, std::size_t>> within, crossing;
 };
 Overlaps overlapping_footprints(const std::vector<Footprint>& footprints);
+
+// `f` without the ground under `by`: what is left of it in pieces, with holes
+// where `by` stands inside it, each vertex on by's outline one of by's or on
+// a side of its.  Pieces thinner than a wall's line_tolerance are dropped.
+// Nothing where the outlines cannot be told apart cleanly, as where `by`
+// touches f's outline from inside at one point.
+std::optional<std::vector<Footprint>> cut_round(const Footprint& f, const Footprint& by);
+
+// Cuts the lower of each of the `crossing` pairs round the higher, so that the
+// ground under each building is its own and the solid is the same.  One is the
+// higher if its roof is nowhere lower than the other's highest; of two flat
+// roofs alike the earlier stands; and where neither is but they overlap by a
+// strip, a map's error, the one with the higher top does.  `from` then gives
+// each footprint's place in the list as it was, a building in pieces having
+// several and one with nothing left none.
+struct Cuts
+{
+    std::vector<std::pair<std::size_t, std::size_t>> cut, left; // the lower first; not told apart
+    std::vector<std::size_t> from;
+};
+Cuts cut_overlaps(std::vector<Footprint>& footprints,
+        const std::vector<std::pair<std::size_t, std::size_t>>& crossing);
+
+// The footprints whose outer outline goes half round or more in bends of under
+// 40 degrees each.
+std::vector<std::size_t> round_footprints(const std::vector<Footprint>& footprints);
 
 // The footprints not in `part` that those in `part` within them cover to nine
 // tenths or more: a map's outline of a building it also gives by its parts.

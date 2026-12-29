@@ -2280,8 +2280,6 @@ TEST_CASE("a block a little out of square is the square one", "[point_paths]")
 // the field is the same with the district turned or mirrored, with a building
 // far away added (the plan grids take their cells from the whole district),
 // and with a wall made of pieces: a vertex in line, a house in two halves.
-// Without reflections beside the edges: which walls the image search tries is
-// sampled on each piece of a wall, so its rays may turn on the pieces.
 TEST_CASE("the ray set does not turn on the axes, the grid or a wall's pieces", "[point_paths]")
 {
     const std::vector<double> bands {125.0, 500.0, 2000.0};
@@ -2333,9 +2331,7 @@ TEST_CASE("the ray set does not turn on the axes, the grid or a wall's pieces", 
         const auto ps = turn(s.x, s.y), pm = turn(m.x, m.y);
         const std::vector<double> reflection(buildings.facades().size() * bands.size(), 0.9);
         std::vector<double> out(bands.size());
-        PointPathOptions options;
-        options.max_edge_reflections = options.max_twice_reflections = 0;
-        PointSourceField(buildings, Vec3(ps.first, ps.second, s.z), Vec3(pm.first, pm.second, m.z), options)
+        PointSourceField(buildings, Vec3(ps.first, ps.second, s.z), Vec3(pm.first, pm.second, m.z))
                 .band_levels(reflection, 1.0, bands, 343.2, out.data());
         return out;
     };
@@ -2996,6 +2992,111 @@ TEST_CASE("the edge source's end ratios hold for coupled edges, and each band is
         }
     }
     REQUIRE(checked >= 2);
+}
+
+// A curved block in eleven pieces, the front of a crescent: its edges are one
+// each, as the wave sees them.  With ends at every bend the shadow behind was
+// 5.3 dB rms too deep; the full-wave reference is niceops_fdtd_field's, the
+// microphones 1.5 m up behind it (Hz: 63, 125, 250).
+TEST_CASE("a crescent's edges go on round its bends", "[point_paths]")
+{
+    struct Heard
+    {
+        double x, y, level[3];
+    };
+    const std::vector<Heard> reference {
+            {-11, -17, {-45.26, -43.81, -45.50}},
+            {-9, -17, {-43.12, -45.08, -46.86}},
+            {-7, -17, {-43.59, -45.35, -47.71}},
+            {-5, -17, {-44.41, -46.27, -47.68}},
+            {-3, -17, {-50.10, -44.98, -47.72}},
+            {-1, -17, {-44.51, -45.86, -47.58}},
+            {1, -17, {-43.37, -45.67, -48.13}},
+            {3, -17, {-47.36, -45.19, -47.84}},
+            {5, -17, {-46.41, -44.60, -47.77}},
+            {7, -17, {-42.42, -44.40, -47.16}},
+            {9, -17, {-44.90, -42.97, -46.99}},
+            {11, -17, {-41.43, -42.93, -45.58}},
+            {-10, -24, {-45.24, -44.93, -44.45}},
+            {-6, -24, {-43.57, -46.71, -45.40}},
+            {-2, -24, {-41.30, -45.03, -45.83}},
+            {2, -24, {-43.45, -45.49, -46.18}},
+            {6, -24, {-41.91, -44.56, -44.91}},
+            {10, -24, {-41.91, -42.30, -44.64}}};
+    Footprint block;
+    block.top = 6.0;
+    const int pieces = 11;
+    const auto corner = [&](double radius, int i) {
+        const double a = (-30.0 + 60.0 * i / pieces) * pi / 180.0;
+        block.x.push_back(radius * std::sin(a));
+        block.y.push_back(radius * std::cos(a) - 40.0);
+    };
+    for (int i = 0; i <= pieces; i++)
+        corner(40.0, i);
+    for (int i = pieces; i >= 0; i--)
+        corner(32.0, i);
+    const Buildings city({block});
+    const std::vector<double> low {63.0, 125.0, 250.0};
+    double sum = 0.0;
+    for (const Heard& h : reference)
+    {
+        std::vector<double> out(3);
+        PointSourceField(city, Vec3(2.0, 14.0, 3.0), Vec3(h.x, h.y, 1.5))
+                .band_levels(std::vector<double>(city.facades().size() * 3, 1.0), 1.0, low, 340.0, out.data());
+        for (int b = 0; b < 3; b++)
+            sum += (out[static_cast<std::size_t>(b)] - h.level[b]) * (out[static_cast<std::size_t>(b)] - h.level[b]);
+    }
+    const double rms = std::sqrt(sum / (3.0 * static_cast<double>(reference.size())));
+    INFO(rms << " dB rms");
+    REQUIRE(rms < 1.8);
+}
+
+// Where a terrace bends by a degree or two, the point a path would have on one
+// house's eaves can fall on the next's, and on the next's on the first's: the
+// path is by the join, and was lost, 8 dB low over a hand's breadth.  Bent the
+// other way both have it, and it counted twice.
+TEST_CASE("a path by a terrace's bend is there once", "[point_paths]")
+{
+    const std::vector<double> bands {250.0, 1000.0, 4000.0};
+    const auto terrace = [&](double bend) {
+        const double a = bend * pi / 180.0, half = 0.5 * a, w = 10.0;
+        const double x[4] = {-7.5 - 15.0 * std::cos(a), -7.5, 7.5, 7.5 + 15.0 * std::cos(a)};
+        const double y[4] = {-15.0 * std::sin(a), 0.0, 0.0, -15.0 * std::sin(a)};
+        const double nx[4] = {-std::sin(a), -std::sin(half), std::sin(half), std::sin(a)};
+        const double ny[4] = {std::cos(a), std::cos(half), std::cos(half), std::cos(a)};
+        std::vector<Footprint> houses;
+        for (int i = 0; i < 3; i++)
+        {
+            const auto depth = [&](int k) { return k == 1 || k == 2 ? w / std::cos(half) : w; };
+            Footprint f;
+            f.x = {x[i], x[i + 1], x[i + 1] + depth(i + 1) * nx[i + 1], x[i] + depth(i) * nx[i]};
+            f.y = {y[i], y[i + 1], y[i + 1] + depth(i + 1) * ny[i + 1], y[i] + depth(i) * ny[i]};
+            f.top = 8.0;
+            houses.push_back(f);
+        }
+        return Buildings(houses);
+    };
+    const Buildings straight = terrace(0.0);
+    for (const double bend : {-1.9, -0.5, 0.5, 1.0})
+    {
+        const Buildings bent = terrace(bend);
+        double worst = 0.0;
+        for (double x = -20.0; x < 20.01; x += 0.2)
+        {
+            std::vector<double> out[2] = {std::vector<double>(3), std::vector<double>(3)};
+            for (int k = 0; k < 2; k++)
+            {
+                const Buildings& city = k == 0 ? straight : bent;
+                PointSourceField(city, Vec3(-3.0, -40.0, 6.0), Vec3(x, 45.0, 1.5))
+                        .band_levels(std::vector<double>(city.facades().size() * 3, 0.95), 0.95, bands, 340.0,
+                                out[k].data());
+            }
+            for (std::size_t b = 0; b < 3; b++)
+                worst = std::max(worst, std::abs(out[1][b] - out[0][b]));
+        }
+        INFO("bend " << bend << ": " << worst << " dB from straight");
+        CHECK(worst < 1.2 * std::abs(bend) + 0.2);
+    }
 }
 
 // A ray's walls are those near either of its ends, whichever is the source:

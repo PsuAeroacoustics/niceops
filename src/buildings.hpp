@@ -133,9 +133,14 @@ struct Edge
     // neighbour's wall -- goes on as its image there, its whole line
     // mirrored, and between two such planes for ever (infinity).  The ends a
     // ray takes (EdgeEnds) are its line's, and only a true end has rays past
-    // it.  An edge goes on as the next piece where the two bend by 2 degrees
-    // at most (pieces exactly in line are one edge already).
+    // it.  An edge goes on as the next piece where the two bend by 16 degrees
+    // at most (pieces exactly in line are one edge already), so that a curved
+    // front or a round tower drawn in pieces is one edge, closed on itself
+    // round the tower.
     double beyond[2] = {0.0, 0.0};
+    // Where the run bends at this piece's far end, the way it goes on there
+    // (the next piece's direction); zero elsewhere.
+    Vec3 onward;
 
     // The angle of `v` about the edge, from face0 through the air, in
     // [0, 2 pi): the wedge's own angle (wedge.hpp).
@@ -179,6 +184,17 @@ Edge continued(const Edge& g, double cap = unending_reach);
 inline bool past_true_end(const Edge& e, double t)
 {
     return (t < 0.0 && e.beyond[0] == 0.0) || (t > e.length && e.beyond[1] == 0.0);
+}
+
+// Whether a path diffracted at t, past the far end of a piece whose run bends
+// there, is least at the end itself: this piece's line would take it on, and
+// the next piece's back, so that neither has a point of its own for it and the
+// join stands in.  `slope(q)` is the path's gradient at a point q of the edge.
+template <typename Slope>
+bool least_at_bend(const Edge& e, double t, const Slope& slope)
+{
+    return t > e.length && e.onward.dot(e.onward) > 0.0
+            && slope(e.start + e.length * e.direction).dot(e.onward) >= 0.0;
 }
 
 class Buildings
@@ -329,6 +345,16 @@ public:
     const Run& edge_run(std::size_t edge) const
     {
         return edge_runs_[edge];
+    }
+    // Whether two edges are pieces of one run next to each other where it
+    // bends, and whether any run does.
+    bool at_one_bend(std::size_t a, std::size_t b) const
+    {
+        return bend_after_[a] == b || bend_after_[b] == a;
+    }
+    bool bent() const
+    {
+        return bent_;
     }
     // An edge's run's two ends.
     std::array<Vec3, 2> run_ends(std::size_t edge) const
@@ -545,6 +571,8 @@ private:
     std::vector<std::vector<Owner>> owners_; // per edge, in order along it
     std::vector<std::vector<std::uint32_t>> edges_of_;
     std::vector<Run> edge_runs_;
+    std::vector<std::size_t> bend_after_; // the piece past an edge's far end where its run bends, or none
+    bool bent_ = false;
     // Per building: x min, x max, y min, y max.
     std::vector<double> bounds_;
     double max_top_ = 0.0;

@@ -13,6 +13,7 @@
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -230,7 +231,9 @@ inline void read_roofs(const std::string& file, const BuildingInputOptions& o, B
 // Makes the footprints as read one solid's (footprint_cleanup.hpp): neighbors'
 // walls brought together and each wall into line, then the outlines left
 // out that their building's parts stand for (`part`, or none), and buildings
-// wholly within another.  Throws where two still overlap.
+// wholly within another, and the lower of any two that overlap cut round the
+// higher: a tower on a block, in maps one outline inside the other.  Warns of
+// each, and of overlaps it has to leave.
 inline void settle_district(const std::string& file, const std::vector<char>& part, BuildingInput& in)
 {
     const auto named = [&](std::vector<std::size_t> which) {
@@ -268,35 +271,52 @@ inline void settle_district(const std::string& file, const std::vector<char>& pa
                 inside.size() == 1 ? " building stands wholly inside another no lower, and is left out ("
                                    : " buildings stand wholly inside others no lower, and are left out (",
                 first, inside.size() > 1 ? ", ...)" : ")");
-    std::string pairs;
-    std::size_t crossing = 0;
-    for (const auto& [a, b] : over.crossing)
-        if (!out[a] && !out[b] && ++crossing <= 5)
-            pairs += (pairs.empty() ? "" : ", ") + in.ids[a] + " with " + in.ids[b];
-    if (crossing > 0)
-        throw std::runtime_error(file + ": buildings overlap, and the ground under each must be its own: building "
-                + pairs + (crossing > 5 ? " and " + std::to_string(crossing - 5) + " pairs more" : "")
-                + ". Cut one's outline along the other's, or leave one out");
+    // A building left out is under another, which the rest are cut round.
+    std::vector<std::pair<std::size_t, std::size_t>> crossing;
+    for (const auto& pair : over.crossing)
+        if (!out[pair.first] && !out[pair.second])
+            crossing.push_back(pair);
+    const auto pairs = [&](const std::vector<std::pair<std::size_t, std::size_t>>& which, const char* between) {
+        std::string text;
+        for (std::size_t i = 0; i < std::min<std::size_t>(which.size(), 5); i++)
+            text += (i == 0 ? "building " : ", ") + in.ids[which[i].first] + between + in.ids[which[i].second];
+        return which.size() > 5 ? text + " and " + std::to_string(which.size() - 5) + " more" : text;
+    };
+    const Cuts cuts = cut_overlaps(in.footprints, crossing);
+    if (!cuts.cut.empty())
+        warn(file, ": buildings overlap, and the lower of each two is cut round the higher: ",
+                pairs(cuts.cut, " round "));
+    if (!cuts.left.empty())
+        warn(file, ": buildings overlap and cannot be told apart, so that the walls of each inside the other count as "
+                   "well (levels near them may be some decibels off): ",
+                pairs(cuts.left, " with "), ". Cut one's outline along the other's, or leave one out");
 
-    if (std::count(out.begin(), out.end(), 1) > 0)
-    {
-        const auto keep = [&](auto& list) {
-            std::size_t n = 0;
-            for (std::size_t b = 0; b < out.size(); b++)
-                if (!out[b])
-                {
-                    if (n != b)
-                        list[n] = std::move(list[b]);
-                    n++;
-                }
-            list.erase(list.begin() + static_cast<std::ptrdiff_t>(n), list.end());
-        };
-        keep(in.footprints);
-        keep(in.absorption);
-        keep(in.scattering);
-        keep(in.ids);
-        keep(in.relief);
-    }
+    // Each list as the footprints now are, less those left out.
+    std::vector<std::size_t> kept;
+    std::size_t n = 0;
+    for (std::size_t i = 0; i < cuts.from.size(); i++)
+        if (!out[cuts.from[i]])
+        {
+            kept.push_back(cuts.from[i]);
+            if (n != i)
+                in.footprints[n] = std::move(in.footprints[i]);
+            n++;
+        }
+    in.footprints.resize(n);
+    const auto follow = [&](auto& list) {
+        std::remove_reference_t<decltype(list)> was = std::move(list);
+        list.clear();
+        for (const std::size_t b : kept)
+            list.push_back(was[b]);
+    };
+    follow(in.absorption);
+    follow(in.scattering);
+    follow(in.ids);
+    follow(in.relief);
+    if (const std::vector<std::size_t> round = round_footprints(in.footprints); !round.empty())
+        warn(file, ": ", round.size(), round.size() == 1 ? " building is round (" : " buildings are round (",
+                named(round), "), and in the model sound bends round one drawn in small sides too little: levels near "
+                "the ground behind it are far too low. Draw it with eight sides.");
     constexpr double far = 5000.0;
     if (const std::vector<std::size_t> alone = isolated_footprints(in.footprints, far); !alone.empty())
         warn(file, ": ", alone.size(), alone.size() == 1 ? " building stands" : " buildings stand", " over ",

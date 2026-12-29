@@ -463,3 +463,45 @@ TEST_CASE("a table's microphone on a wall or a roof of an L is one a hair off it
         CHECK(worst < 0.05);
     }
 }
+
+// A crescent is one whether its front is drawn in 11 pieces or 32: a path by
+// a join, whose point is past the end of the pieces either side, was no ray,
+// and some microphones behind the finer one heard nothing.
+TEST_CASE("a table hears round a crescent's bends", "[building_paths]")
+{
+    const auto crescent = [](int pieces) {
+        Footprint block;
+        block.top = 6.0;
+        const auto corner = [&](double radius, int i) {
+            const double a = (-30.0 + 60.0 * i / pieces) * pi / 180.0;
+            block.x.push_back(radius * std::sin(a));
+            block.y.push_back(radius * std::cos(a) - 40.0);
+        };
+        for (int i = 0; i <= pieces; i++)
+            corner(40.0, i);
+        for (int i = pieces; i >= 0; i--)
+            corner(32.0, i);
+        return Buildings({block});
+    };
+    const Buildings coarse = crescent(11), fine = crescent(32);
+    const std::vector<double> bands {125.0, 250.0};
+    double sum = 0.0;
+    int count = 0;
+    for (double x = -15.0; x < 15.01; x += 1.0)
+        for (double azimuth : {75.0, 90.0, 110.0})
+        {
+            std::vector<double> a(2), b(2);
+            const auto ratio = [&](const Buildings& city, std::vector<double>& out) {
+                BuildingReceiver(city, Vec3(x, -17.0, 1.5), {}, BuildingPathOptions {})
+                        .ratio(direction(azimuth, 8.0), std::vector<double>(city.facades().size() * 2, 1.0), 1.0, bands,
+                                340.0, out.data());
+            };
+            ratio(coarse, a);
+            ratio(fine, b);
+            for (std::size_t i = 0; i < 2; i++, count++)
+                sum += std::pow(10.0 * std::log10(a[i] / b[i]), 2.0);
+        }
+    const double rms = std::sqrt(sum / count);
+    INFO(rms << " dB rms");
+    REQUIRE(rms < 1.5);
+}

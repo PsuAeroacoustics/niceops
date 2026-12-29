@@ -38,11 +38,14 @@ double angle2(double x, double z)
 constexpr double contact = 1e-6;
 
 // An angle from the line between the edges turned to one from a wedge's face
-// `drop` below it.
+// `drop` below it.  A point on that face is at 0, whichever side of it
+// round-off has the angle: a turn round, it was past the wedge's other face,
+// and a microphone on a wall below a step took the aperture where the source
+// there took the cascade.
 double from_face(double angle, double drop)
 {
     angle += drop;
-    return angle >= 2.0 * pi ? angle - 2.0 * pi : angle;
+    return angle >= 2.0 * pi - 1e-7 ? std::max(angle - 2.0 * pi, 0.0) : angle;
 }
 
 // The end correction's share of the first wedge's Keller coefficient toward
@@ -78,7 +81,9 @@ double forward_weight(const SharedFace& face, double sx, double sz, double rx, d
     // without it summed the two edges' waves twice over, 8 dB high at a
     // microphone in a roof's plane behind it.  Its aperture is the limit's
     // (the source clamped to 1e-3 rad), whatever its tiny weight.
-    if (!(sz < 1e-9 && sx < 0.0))
+    // One on the wall under a right-angled edge stands at sx = 0, on either
+    // side of it by round-off: before the edge.
+    if (!(sz < 1e-9 && sx < contact))
         return 0.0;
     if (face.drop2 > 0.0)
     {

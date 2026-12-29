@@ -1081,7 +1081,8 @@ cells are within 0.5 dB, and the peak levels differ by 0.07 dB.
   to 17 dB, and a wall with a relief lost its grating rays, 0.2 to 0.9 dB of SEL, once the aircraft
   was 150 m away. A wall seen only over a lower building, or through a narrow gap, could be missed
   as well. The demo district moves by up to 0.001 dB, and by 0.09 dB at one of seven microphones with
-  scattering walls.
+  scattering walls (`golden/buildings_scattering.csv`). Among a thousand houses a run takes a third
+  more arithmetic.
 - **An L with a notch half its size** could have the notch taken for solid by the path search's
   pruning proof, depending on the last digit of its coordinates: up to 8.5 dB at a microphone near it.
   **A gable's end wall above a lower neighbor** could lose half its length the same way (up to
@@ -1092,8 +1093,21 @@ cells are within 0.5 dB, and the peak levels differ by 0.07 dB.
   rounding let sound between touching houses and diffracted it at every vertex, 1.3 to 2.2 dB rms and
   up to 35 dB off in a band. A building wholly inside another is left out, and so is a GeoJSON
   outline that its `building:part` features cover; both used to double walls and edges (3 to 6 dB rms).
-  Other overlaps are refused. The shipped districts, DigiCity's and EDGE's among them, are read as
-  they were, but for one vertex of DigiCity's that lies in line.
+  Of two that overlap otherwise, the lower is cut round the higher. The shipped districts,
+  DigiCity's and EDGE's among them, are read as they were, but for one vertex of DigiCity's that
+  lies in line.
+- **Levels among buildings are the same with source and microphone exchanged.** Four causes were
+  left: the search for a ray over two or three edges could start where they cross and find nothing
+  (up to 4 dB beside an L); an end on a wall under a roof's edge, or on the riser of a step, was taken
+  before the edge or past it by round-off (up to 9 dB); a step's notch was judged in a section that
+  depended on the end (up to 3 dB); and a leg along a party wall was judged at one point between the
+  walls it crosses, not between the neighbors behind the wall (up to 1.2 dB). Behind a curved front
+  0.4 dB can remain.
+- **A curved front's roof edge is one edge.** Pieces that bend by up to 16 degrees go on one as the
+  next; each had two ends of its own, and at 125 and 250 Hz the ground behind a crescent was 3.5 to
+  11 dB rms off the full-wave field, where it is 0.3 to 4.2 now. A plane-wave table behind a front
+  in pieces of 1.9 degrees had microphones that heard nothing. A round building in many sides, whose
+  shadow is still too deep, draws a warning.
 - **An `absorption` or `scattering` in GeoJSON that is not a number** (`"90%"`) is refused. It was
   taken as not given, a hard wall.
 - **One building far from the rest** took memory with the square of its distance (2 GB at 100 km);

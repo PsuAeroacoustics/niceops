@@ -425,7 +425,9 @@ void joined_corners(double x, double y, const std::vector<Wedge>& wedges, std::v
                 continue;
             std::vector<std::size_t> arc {wedges[i].building};
             std::size_t last = i;
-            while (stands(after[last]))
+            // At most once round: buildings that overlap can lead one into
+            // others' round that it is no part of.
+            while (stands(after[last]) && arc.size() < n)
             {
                 last = after[last];
                 arc.push_back(wedges[last].building);
@@ -1220,7 +1222,14 @@ std::size_t Buildings::building_at(std::size_t edge, double t) const
 std::vector<std::vector<std::size_t>> Buildings::edge_runs(double bend) const
 {
     const double near = 10.0 * contact;
-    const auto same = [&](const Vec3& u, const Vec3& v) { return (u - v).norm() < bend; };
+    // The wedge itself turns with the line and by no more than 2 degrees
+    // besides: an eave does not go on as one of another pitch.
+    const double twist = std::min(bend, 2.0 * pi / 180.0);
+    const auto one_wedge = [&](const Edge& e, const Edge& f) {
+        const double turn = (f.direction - e.direction).norm();
+        return turn < bend && (f.face0 - e.face0).norm() < turn + twist && (f.air - e.air).norm() < turn + twist
+                && std::abs(f.n - e.n) < twist;
+    };
     const std::size_t none = static_cast<std::size_t>(-1);
     // The piece that goes on from each edge's far end: an edge of the same
     // wedge on the same line, starting there.
@@ -1247,8 +1256,7 @@ std::vector<std::vector<std::size_t>> Buildings::edge_runs(double bend) const
                     {
                         const Edge& f = edges_[j];
                         if (j != i && previous[j] == none && (f.start - end).norm() < near
-                                && same(f.direction, e.direction) && same(f.face0, e.face0) && same(f.air, e.air)
-                                && std::abs(f.n - e.n) < bend)
+                                && one_wedge(e, f))
                         {
                             next[i] = j;
                             previous[j] = i;
@@ -1258,14 +1266,22 @@ std::vector<std::vector<std::size_t>> Buildings::edge_runs(double bend) const
                 }
     }
     std::vector<std::vector<std::size_t>> runs;
+    std::vector<char> taken(edges_.size(), 0);
+    const auto run_from = [&](std::size_t first) {
+        runs.emplace_back();
+        for (std::size_t i = first; i != none && !taken[i]; i = next[i])
+        {
+            taken[i] = 1;
+            runs.back().push_back(i);
+        }
+    };
     for (std::size_t first = 0; first < edges_.size(); first++)
-    {
-        if (previous[first] != none)
-            continue;
-        runs.push_back({first});
-        while (next[runs.back().back()] != none)
-            runs.back().push_back(next[runs.back().back()]);
-    }
+        if (previous[first] == none)
+            run_from(first);
+    // What is left closes on itself: a round tower's roof.
+    for (std::size_t first = 0; first < edges_.size(); first++)
+        if (!taken[first])
+            run_from(first);
     return runs;
 }
 
@@ -1373,10 +1389,11 @@ void Buildings::continue_edges()
         for (std::size_t i : run)
             edge_runs_[i] = {run.front(), run.back()};
     // Each run of pieces from its first: its length and its ends' planes.  A
-    // wall drawn a degree or two out of line, as a terrace's houses are,
+    // curved front drawn in pieces, or a terrace a degree or two out of line,
     // diffracts as one: ends at each bend would each take their share off
     // rays by the next piece.
-    const double bend = 2.0 * pi / 180.0;
+    const double bend = 16.0 * pi / 180.0;
+    bend_after_.assign(edges_.size(), static_cast<std::size_t>(-1));
     for (const std::vector<std::size_t>& run : edge_runs(bend))
     {
         const Edge& head = edges_[run.front()];
@@ -1384,8 +1401,10 @@ void Buildings::continue_edges()
         double length = 0.0;
         for (std::size_t i : run)
             length += edges_[i].length;
-        const bool lo = mirrors(head, head.start, -1.0 * head.direction);
-        const bool hi = mirrors(tail, tail.start + tail.length * tail.direction, tail.direction);
+        const Vec3 end = tail.start + tail.length * tail.direction;
+        const bool closed = run.size() > 2 && (end - head.start).norm() < near;
+        const bool lo = closed || mirrors(head, head.start, -1.0 * head.direction);
+        const bool hi = closed || mirrors(tail, end, tail.direction);
         const double inf = std::numeric_limits<double>::infinity();
         double before = 0.0;
         for (std::size_t i : run)
@@ -1396,6 +1415,15 @@ void Buildings::continue_edges()
             e.beyond[0] = lo && hi ? inf : before + (lo ? length : 0.0);
             e.beyond[1] = lo && hi ? inf : after + (hi ? length : 0.0);
             before += e.length;
+        }
+        for (std::size_t k = closed ? 0 : 1; k < run.size(); k++)
+        {
+            const std::size_t i = run[k], from = run[k > 0 ? k - 1 : run.size() - 1];
+            if (edge_runs_[from].last == edge_runs_[i].last)
+                continue;
+            edges_[from].onward = edges_[i].direction;
+            bend_after_[from] = i;
+            bent_ = true;
         }
     }
 }
@@ -1634,37 +1662,53 @@ bool Buildings::blocked_by(std::size_t building, const Vec3& a, const Vec3& b, b
             t_values.push_back(t);
     };
     if (d.z != 0.0)
-    {
-        add((z_high - a.z) / d.z);
         add((z_low - a.z) / d.z);
-    }
-    // Under a pitched roof, where the segment crosses each plane (and below
-    // the floor its image).
-    for (const RoofPlane& plane : f.roof)
-    {
-        const double rate = d.z - plane.a * d.x - plane.b * d.y;
-        if (rate != 0.0)
-            add((plane.at(a.x, a.y) - a.z) / rate);
-        if (below_floor)
+    // A roof's height; under a pitched one, where the segment crosses each
+    // plane (and below the floor its image).
+    const auto add_roof = [&](const Footprint& under) {
+        if (d.z != 0.0)
+            add((under.top - a.z) / d.z);
+        for (const RoofPlane& plane : under.roof)
         {
-            const double image = d.z + plane.a * d.x + plane.b * d.y;
-            if (image != 0.0)
-                add((-plane.at(a.x, a.y) - a.z) / image);
+            const double rate = d.z - plane.a * d.x - plane.b * d.y;
+            if (rate != 0.0)
+                add((plane.at(a.x, a.y) - a.z) / rate);
+            if (below_floor)
+            {
+                const double image = d.z + plane.a * d.x + plane.b * d.y;
+                if (image != 0.0)
+                    add((-plane.at(a.x, a.y) - a.z) / image);
+            }
         }
-    }
+    };
+    add_roof(f);
+    const double plan2 = d.x * d.x + d.y * d.y, hair = contact * std::sqrt(plan2);
+    const std::vector<std::uint32_t>& party = party_[building];
+    std::size_t first = 0;
     for_each_ring(f, [&](const std::vector<double>& rx, const std::vector<double>& ry) {
         for (std::size_t i = 0, n = rx.size(), h = n - 1; i < n; h = i++)
         {
+            const double px = rx[h] - a.x, py = ry[h] - a.y;
+            // Along a wall, the vertices it passes, where a party wall ends or
+            // one neighbor behind it and the next begins, and the neighbor's
+            // roof, which the solid there ends at as well (within).
+            if (seam > 0.0 && std::abs(cross2(px, py, d.x, d.y)) < hair)
+            {
+                add((px * d.x + py * d.y) / plan2);
+                if (first + h < party.size() && party[first + h] != no_party
+                        && std::abs(cross2(rx[i] - a.x, ry[i] - a.y, d.x, d.y)) < hair)
+                    add_roof(footprints_[party[first + h]]);
+            }
             const double ex = rx[i] - rx[h], ey = ry[i] - ry[h];
             const double denominator = cross2(d.x, d.y, ex, ey);
             if (denominator == 0.0)
                 continue;
-            const double px = rx[h] - a.x, py = ry[h] - a.y;
             const double t = cross2(px, py, ex, ey) / denominator;
             const double s = cross2(px, py, d.x, d.y) / denominator;
             if (s >= -1e-12 && s <= 1.0 + 1e-12)
                 add(t);
         }
+        first += rx.size();
     });
     std::sort(t_values.begin(), t_values.end());
     for (std::size_t k = 0; k + 1 < t_values.size(); k++)

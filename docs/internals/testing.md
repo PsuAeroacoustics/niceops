@@ -207,6 +207,8 @@ Notes on each:
 - **`urban_buildings{,_plate,_diffuse}.csv`** moved again when UTD's edges took their ends (up to
   0.06 dB), and when the plane-wave tables took the roofs, which keeps a corner's end wave the
   foot prefilter had dropped (0.001 dB; 0.005 for the diffuse one, with the roofs scattering).
+  The diffuse one moved once more when walls out of the diffuse reach reflected whole (0.0034 dB
+  at one microphone).
   The moves are in [HISTORY](../HISTORY.md#changes-that-affect-results).
 - **`buildings_scattering.csv`** was made by the build that added `--facade_scattering` under
   `--buildings`: the test district's seven microphones in a trajectory run, every wall scattering
@@ -216,7 +218,7 @@ Notes on each:
   the point model's rays under it: it was regenerated with each deliberate change to those rays
   (reflections at a twice-diffracted ray's ends and between its edges, three roof edges, a floor
   bounce between two edges, UTD's edge ends, a shared face's aperture at its limit, a flat face's
-  twice-diffracted ray through its plane). Beside it,
+  twice-diffracted ray through its plane, walls near either end). Beside it,
   `buildings_scattering_out_of_reach_is_specular` holds a district out of every microphone's
   `--diffuse_radius` to the specular run.
 

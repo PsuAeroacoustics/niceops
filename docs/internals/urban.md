@@ -327,6 +327,10 @@ long buildings reproduce `canyon_ratio` to 1e-9 dB (FIDELITY, Buildings). What t
     they gave.
   - Overlaps are judged after that, by the pieces of each outline between the other's sides, a
     centimeter in. Doubled walls and edges were 5 dB rms and up to 18 dB loud, without a message.
+  - `cut_overlaps` then cuts the lower of each two round the higher (`cut_round`, a polygon
+    difference on the outlines' common points): maps draw a tower inside its block's outline, and one
+    such pair must not refuse a district. The areas must add up and `Buildings` must take the result,
+    or the pair stays as it was, with a warning. Never let it throw.
 - **The plan grid's cells are at most 64 an item** (`PlanGrid`; never held below 4096), so that one
   building 100 km off does not take 2 GB. Where that binds, larger cells give a query more
   candidates, no fewer.
@@ -956,20 +960,28 @@ exactly. What to keep:
   - **Under `--edge_source` the end ratios multiply the bare cascade** (`edge_source_factors`):
     the ended cascade counted the ends twice (1.2 dB at 500 Hz on the S-bend).
   - **Where an edge goes on** (`Edge::beyond`, `Buildings::continue_edges`, `continued`,
-    `past_true_end`). Pieces of one wedge that bend by 2 degrees at most chain together (those
-    exactly in line are one edge already), and an end on the floor (a
-    vertical edge) or square on walls that cover its wedge (a horizontal edge whose direction is
-    within 1e-9 of the facades' normal, and nine points round the wedge's air, a tenth of the edge
-    or 0.1 m out, each on a facade in the end's plane) mirrors the chain's whole length. Covering
-    is what matters: on EDGE's flush terraces (UE06, UE07) the taller house's side wall stands only
-    behind the low eave's facade, and taking it for a mirror put UTD's UE07 floor row 3.7 dB rms
-    off the FDTD and the edge source's 5.3, where a vertex there leaves 2.9 and 2.55. Both ends
-    mirrored is infinity, which the excesses
-    take as no end and `continued` caps at `unending_reach` (10 km) for the integral. A ray past an
-    end the line goes on beyond is not traced: it is the next piece's ray, or the image's, which is
-    the same ray. Split pieces had put false ends at every T-junction seam, and a low roof running
-    into a taller wall missed the image-theory sum by 1.3 dB (1.4 under `--edge_source`, which had
-    the same false end); both are now the doubled block's to 0.02 dB.
+    `past_true_end`). Pieces of one wedge that bend by 16 degrees at most chain together (those
+    exactly in line are one edge already; the wedge itself may differ by 2 degrees), and an end on
+    the floor (a vertical edge) or square on walls that cover its wedge (a horizontal edge whose
+    direction is within 1e-9 of the facades' normal, and nine points round the wedge's air, a tenth
+    of the edge or 0.1 m out, each on a facade in the end's plane) mirrors the chain's whole length.
+    Covering is what matters: on EDGE's flush terraces (UE06, UE07) the taller house's side wall
+    stands only behind the low eave's facade, and taking it for a mirror put UTD's UE07 floor row
+    3.7 dB rms off the FDTD and the edge source's 5.3, where a vertex there leaves 2.9 and 2.55.
+    Both ends mirrored is infinity, which the excesses take as no end and `continued` caps at
+    `unending_reach` (10 km) for the integral. A ray past an end the line goes on beyond is not
+    traced: it is the next piece's ray, or the image's, which is the same ray. Split pieces had put
+    false ends at every T-junction seam, and a low roof running into a taller wall missed the
+    image-theory sum by 1.3 dB (1.4 under `--edge_source`, which had the same false end); both are
+    now the doubled block's to 0.02 dB. At a bend a path's point can lie past the end of either
+    piece, or on both: `least_at_bend` gives it to the join, and `drop_doubled_at_bends` keeps the
+    shorter of two a hair apart. Without them a terrace a degree or two out of line had gaps of 8 dB
+    a hand's breadth wide. The 16 degrees take a circle of 24 sides; on seven crescents in pieces of
+    2 to 12 degrees the chain is nearer the full-wave field at the ground behind than the ends are
+    in every one (FIDELITY), so do not lower it without scoring those. A straight run (`edge_run`),
+    which decides what counts as one edge, stays exact: a round tower's opposite sides are two.
+    Paths over three edges and more are not looked for at a bend, and the tables do not drop a
+    doubled one.
   - **The plane-wave tables** (`building_paths.cpp`) take the same ends, the source's leg a plane
     wave; their foot prefilter is bypassed when ends are on, since a past-end ray's Keller point is
     off the edge by construction.
@@ -1288,10 +1300,14 @@ from 0.33 to 0.043 s a pair. Grouped by where they act:
   one square root an edge, not two, and a once-diffracted ray's Keller point takes none: both
   ends' places are the views', worked out once an end rather than once a pair of images.
 - **A field's pairs and the ways between them are kept in blocks** (`Pool`), not vectors: a vector's
-  doubling holds up to three times what it keeps, on every thread. On grids of 256 and 1024 houses 30 m
-  apart, two microphones, the default radius, one thread, the peak is 960 and 3186 MB, where vectors
-  took 1.5 times that for 1024, 4778 MB, for the same bytes out. A reference to a pair lasts the
-  field.
+  doubling holds up to three times what it keeps, on every thread. Of each pair and way only the
+  ranges the reach test reads are kept, in float and widened by their rounding (`Reach`, 16 bytes
+  for a `Side`'s 96), and the whole geometry (`PairTable::pair`, `formed`) once an end reaches by
+  it: most are met and never reached. The widening can only let a pair on to the solve, which
+  refuses it. An end likewise keeps only the views that see their edge (`PathEnd::Views`; one in
+  thirteen among 1024 houses). On grids of 256 and 1024 houses 30 m apart, two microphones, the
+  default radius, one thread, the peak is 590 and 2130 MB, where whole `Side`s took 960 and 3190,
+  for the same bytes out. A reference to a pair lasts the field.
 - **The source's reach pre-checks are kept on the pair** (`PairTable::Met`, `Via::reach`).
   Which of the source's ends reach the first edge, by each way, depends only on those ends and
   the way's `Side`, and the loops meet a pair from the same ends once per microphone image.

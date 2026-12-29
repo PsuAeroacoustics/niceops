@@ -791,10 +791,13 @@ std::vector<BuildingRay> BuildingReceiver::rays(const Vec3& u_in) const
         // the point is another piece's or its image's.
         const bool outside = t < 0.0 || t > edge.length;
         const bool past = outside && past_true_end(edge, t);
-        if ((outside && !(past && options_.edge_ends)) || (!outside && !in.lit))
+        // Where the run bends there and neither has it, it is the join's.
+        const bool bend = outside && !past
+                && least_at_bend(edge, t, [&](const Vec3& x) { return (x - target).normalized() - u; });
+        if ((outside && !(past && options_.edge_ends) && !bend) || (!past && !in.lit))
             return;
         const Vec3 keller = edge.start + t * edge.direction;
-        const Vec3 q = past ? edge.start + std::clamp(t, 0.0, edge.length) * edge.direction : keller;
+        const Vec3 q = past || bend ? edge.start + std::clamp(t, 0.0, edge.length) * edge.direction : keller;
         // The plane wave's path through x, less the Keller path.
         const double s_keller = (target - keller).norm();
         const auto excess = [&](const Vec3& x) { return -u.dot(x - keller) + (target - x).norm() - s_keller; };
