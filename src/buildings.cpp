@@ -242,7 +242,9 @@ std::size_t active_plane(const Footprint& f, double x, double y)
 // A footprint that is not convex cut into convex pieces, each with its top and
 // roof, counterclockwise; empty for one that is convex, or has courtyards,
 // which is left whole.  Ears are clipped (a left turn whose triangle holds no
-// other vertex, its sides included) until what is left is convex, and then
+// other vertex, within `contact` of its sides included: an ear cut past a
+// notch's vertex on its diagonal would take in open air) until what is left
+// is convex, and then
 // two pieces that share a diagonal are merged wherever the merged ring still
 // turns left throughout.  Every piece lies within the footprint and under its
 // roof, so whatever passes through a piece passes through the building; a
@@ -253,6 +255,10 @@ std::vector<Footprint> convex_pieces_of(const Footprint& f)
     const std::size_t n = f.x.size();
     auto turn = [&](std::size_t a, std::size_t b, std::size_t c) {
         return cross2(f.x[b] - f.x[a], f.y[b] - f.y[a], f.x[c] - f.x[b], f.y[c] - f.y[b]);
+    };
+    // Whether p lies more than `contact` to the right of the line from a to b.
+    auto right_of = [&](std::size_t a, std::size_t b, std::size_t p) {
+        return turn(a, b, p) < -Buildings::contact * std::hypot(f.x[b] - f.x[a], f.y[b] - f.y[a]);
     };
     auto convex = [&](const std::vector<std::size_t>& ring) {
         const std::size_t m = ring.size();
@@ -278,8 +284,7 @@ std::vector<Footprint> convex_pieces_of(const Footprint& f)
                 continue;
             ear = i;
             for (const std::size_t p : left)
-                if (p != a && p != b && p != c && turn(a, b, p) >= 0.0 && turn(b, c, p) >= 0.0
-                        && turn(c, a, p) >= 0.0)
+                if (p != a && p != b && p != c && !right_of(a, b, p) && !right_of(b, c, p) && !right_of(c, a, p))
                 {
                     ear = m;
                     break;
@@ -853,7 +858,9 @@ Buildings::Buildings(std::vector<Footprint> footprints, double orientation_toler
         // above, whole across a point where the roofs only touch.  A side
         // above all along with no cut inside a wall keeps its walls and edges,
         // their bottoms raised.
+        // A stretch no longer than contact is round-off in the cuts, no wall.
         const std::size_t walls = side.facade_end - side.facade;
+        const double sliver = contact / std::hypot(dx, dy);
         const auto along = [&](double x, double y) {
             return ((x - side.x0) * dx + (y - side.y0) * dy) / (dx * dx + dy * dy);
         };
@@ -881,7 +888,7 @@ Buildings::Buildings(std::vector<Footprint> footprints, double orientation_toler
                 for (const auto& [u0, u1] : exposed)
                 {
                     const double a = std::max(u0, t0), b = std::min(u1, t1);
-                    if (!(b > a))
+                    if (!(b - a > sliver))
                         continue;
                     const Vec3 from(side.x0 + a * dx, side.y0 + a * dy, height(mine, a));
                     const Vec3 to(side.x0 + b * dx, side.y0 + b * dy, height(mine, b));
@@ -895,7 +902,7 @@ Buildings::Buildings(std::vector<Footprint> footprints, double orientation_toler
             for (std::size_t m = 0; m + 1 < cuts.size(); m++)
             {
                 const double a = std::max(cuts[m], t0), b = std::min(cuts[m + 1], t1);
-                if (!(b > a) || !(above(0.5 * (a + b)) > level_tolerance))
+                if (!(b - a > sliver) || !(above(0.5 * (a + b)) > level_tolerance))
                     continue;
                 Facade piece = original;
                 piece.x0 = side.x0 + b * dx;
@@ -938,6 +945,10 @@ Buildings::Buildings(std::vector<Footprint> footprints, double orientation_toler
         for (std::size_t i = 0; i < edges_.size(); i++)
             if (!drop_edge[i])
                 kept_edges.push_back(edges_[i]);
+        // The pieces of partly exposed sides came last: back building by
+        // building, which edge_begin_ needs.
+        std::stable_sort(kept_edges.begin(), kept_edges.end(),
+                [](const Edge& u, const Edge& v) { return u.building < v.building; });
         facades_ = std::move(kept_facades);
         facade_building_ = std::move(kept_building);
         edges_ = std::move(kept_edges);
@@ -997,8 +1008,6 @@ Buildings::Buildings(std::vector<Footprint> footprints, double orientation_toler
         }
         std::sort(edge_buriers_[i].begin(), edge_buriers_[i].end());
     }
-    // The edges were made building by building, and dropping the shared ones
-    // kept their order.
     edge_begin_.assign(footprints_.size() + 1, edges_.size());
     for (std::size_t i = edges_.size(); i-- > 0;)
         edge_begin_[edges_[i].building] = i;

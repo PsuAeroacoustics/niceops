@@ -386,6 +386,7 @@ add_executable(niceops_unit_tests
   tests/test_edge_source.cpp
   tests/test_fdtd.cpp
   tests/test_buildings.cpp
+  tests/test_buildings_solid.cpp
   tests/test_building_paths.cpp
   tests/test_diffuse_facades.cpp
   tests/test_geojson_buildings.cpp
