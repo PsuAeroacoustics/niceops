@@ -501,7 +501,7 @@ std::vector<std::pair<std::size_t, double>> roof_chain(const Buildings& building
         const Vec3 p(a.x + c.d * ux, a.y + c.d * uy, c.z);
         std::size_t best = edges.size();
         double nearest = 1e-6 + 1e-9 * span, along = 0.0;
-        for (std::size_t e = buildings.edge_begin(c.building); e < buildings.edge_begin(c.building + 1); e++)
+        for (const std::size_t e : buildings.edges_of(c.building))
         {
             const Edge& g = edges[e];
             if (g.vertical || !std::binary_search(near.begin(), near.end(), e))
@@ -923,7 +923,7 @@ bool leg_edges(const Buildings& buildings, const Vec3& a, const Vec3& b, bool be
         }
         const std::size_t first = out.size();
         const bool across = buildings.blocked_by(building, a, b, below_floor);
-        for (std::size_t e = buildings.edge_begin(building); e < buildings.edge_begin(building + 1); e++)
+        for (const std::size_t e : buildings.edges_of(building))
         {
             const Edge& edge = edges[e];
             for (int image = 0; image < (below_floor ? 2 : 1); image++)
@@ -1748,7 +1748,7 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
                                 if (traced && !options.fade_traced)
                                     return !buildings.blocked(p, r, floor);
                                 return leg_edges(buildings, p, r, floor, options.fade_reach,
-                                        m == 0 ? edge.building : buildings.facade_building(facades[count - m]),
+                                        m == 0 ? buildings.building_at(e, tq) : buildings.facade_building(facades[count - m]),
                                         m == count ? no_building : buildings.facade_building(facades[count - 1 - m]),
                                         start, chain, pending);
                             };
@@ -3155,13 +3155,16 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
         buildings.near_box(x0 - grow, x1 + grow, y0 - grow, y1 + grow, blocks);
         std::sort(blocks.begin(), blocks.end());
         for (const std::uint32_t building : blocks)
-            for (std::size_t e2 = buildings.edge_begin(building); e2 < buildings.edge_begin(building + 1); e2++)
+            for (const std::size_t e2 : buildings.edges_of(building))
             {
                 const Edge& g2 = edges[e2];
                 if (e2 != e1 && e2 != e3 && !(roofs_only && g2.vertical) && !meet(g1, g2) && !meet(g2, g3)
                         && sees_air(g2, g1) && sees_air(g2, g3) && sees_air(g1, g2) && sees_air(g3, g2))
                     list.push_back(e2);
             }
+        // An edge along two buildings is in both's.
+        std::sort(list.begin(), list.end());
+        list.erase(std::unique(list.begin(), list.end()), list.end());
         return list;
     };
     std::vector<Vec3> to_third_source, to_third_microphone;

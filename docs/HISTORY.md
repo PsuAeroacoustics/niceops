@@ -921,3 +921,19 @@ three settings are reachable from the C++ build; the contour levels are the defa
 was feet then (−6000 ft). Matched that way, the two runs land on the same 124 × 124 grid at the
 default 25 m step and agree cell for cell: the largest difference anywhere is **1.05 dB**, 99% of
 cells are within 0.5 dB, and the peak levels differ by 0.07 dB.
+
+## Review fixes, December 2026
+
+A review of the whole code found defects that moved some results. The shipped databases, goldens and
+demo district are unaffected unless a point says so.
+
+- **Buildings that touch are one solid.** A corner or a ridge that two buildings sharing a side make
+  together did not diffract, a side cut by a vertex in line or a neighbor lost or doubled rays at
+  the cut, and shared vertices had to agree to their last digits. The same blocks cut on a diagonal
+  were up to 30 dB (3.7 dB rms) quieter than whole, and cut across or lengthwise up to 6.5 dB off;
+  they now agree to 0.07 dB ([FIDELITY](FIDELITY.md#the-same-blocks-cut-up)).
+- **An L with a notch half its size** could have the notch taken for solid by the path search's
+  pruning proof, depending on the last digit of its coordinates: up to 8.5 dB at a microphone near it.
+  **A gable's end wall above a lower neighbor** could lose half its length the same way (up to
+  2.8 dB in front of it), and **a flat roof between a gable's eave and its ridge** put edges with the
+  wrong building (up to 1.5 dB).

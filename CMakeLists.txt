@@ -263,6 +263,7 @@ add_library(niceops_core STATIC
   src/profile_pe.cpp
   src/edge_source.cpp
   src/buildings.cpp
+  src/footprint_cleanup.cpp
   src/building_paths.cpp
   src/diffuse_facades.cpp
   src/geojson_buildings.cpp

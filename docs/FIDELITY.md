@@ -2028,6 +2028,21 @@ aperture's limit against the cascade. At the exact point the compilers are 0.55 
 field there is up to 6 dB off its neighbors 1 µm away: rays grazing exactly along the plane are
 admitted there and nowhere else.
 
+#### The same blocks cut up
+
+Whole buildings against the same solid entered as several that share sides: 120 random districts of
+one to three blocks, flat and gabled, at random headings, one source and one microphone at street
+level each, seven bands from 63 Hz to 4 kHz, walls and floor reflecting 0.9, without the row's
+profile field. The levels cut up less those whole, dB:
+
+| The cut | rms | largest |
+| --- | --- | --- |
+| On a diagonal | 0.0000 | 0.000 |
+| Across, at a random place | 0.0026 | 0.063 |
+| Lengthwise (a gable at its ridge) | 0.0027 | 0.054 |
+| In four about an inner point | 0.0032 | 0.063 |
+| Not cut, with vertices in line on every side | 0.0037 | 0.063 |
+
 #### Microphones on roofs and walls
 
 A source or a microphone lying on a wall or a flat roof (THEORY §6.5, "Ends on a surface"), against

@@ -2460,7 +2460,8 @@ refused unless `--default_height` is given. A feature raised off the ground (`mi
 `building:min_level` above zero: a bridge, an overhang) is left out and counted. Optional numeric
 properties `absorption` and `scattering` set the walls'. Buildings that share a side exactly, as
 terraced houses in OpenStreetMap do, stand against each other there: the shared wall is inside the
-taller one, which keeps only what stands above the lower roof.
+taller one, which keeps only what stands above the lower roof. However a block is divided into such
+buildings, it is the same block to the model.
 
 | Option | Meaning |
 | --- | --- |

@@ -227,8 +227,9 @@ long buildings reproduce `canyon_ratio` to 1e-9 dB (FIDELITY, Buildings). What t
   of the last; inner rings are courtyards. Every ring keeps the solid on its left (outer
   counterclockwise, holes clockwise), so one code path makes the facades, edges and visibility of
   all of them. A feature raised off the ground is left out, not extruded from the floor.
-- **Shared sides are found exactly** (the same two vertices, run the other way, to a micrometer),
-  as OpenStreetMap terraces share nodes. The lower roof's edge along a taller wall would otherwise
+- **Shared sides are found exactly** (the same two vertices, run the other way), as OpenStreetMap
+  terraces share nodes; `weld_vertices` first makes vertices of two buildings within `contact`
+  of each other one, so that their last digits do not matter. The lower roof's edge along a taller wall would otherwise
   diffract as a convex wedge, and it is reentrant. Two things make that hold for real outlines:
   - **A side shared in part is split first** (`split_at_junctions`): at each vertex of another
     building that lies on it, where that building runs along it -- a T-junction, or walls
@@ -243,6 +244,20 @@ long buildings reproduce `canyon_ratio` to 1e-9 dB (FIDELITY, Buildings). What t
   - **Two roofs level across a shared side are one roof there** (`ceded_`): the later building
     cedes the side, so a bounce on the join is one ray (`on_roof`), where both buildings' roofs
     took it, 1.4 dB loud.
+  - **The two make corners and ridges neither has alone** (`joined_corners`, and the ridge in the
+    shared sides' loop): each building's own vertex or outline is flat or on its border there. The
+    corners are found height by height, the buildings standing at that height round the vertex
+    linked side to side into arcs. Without them a box cut on its diagonal was up to 30 dB too
+    quiet, and a gable entered as two sheds had no ridge to diffract at.
+  - **Edges that run on in line are one edge** (`join_edges`), whatever cut them: a vertex in line,
+    a split, a row of eaves of one height. A search over pieces found a ray whose point lies on
+    their join once by each (9 dB on a line of symmetry), and past-end tests on lengths summed in
+    another order lost rays past the last piece. One edge can so stand on several buildings:
+    `Edge::building` is its first, `edges_of(b)` lists each building's, and `building_at(e, t)`
+    gives the one at a point. Do not go back to a range of edges per building.
+  - **An ear is cut only if no vertex is within `contact` of it** (`convex_pieces_of`): a notch on
+    the diagonal between its neighbors, half a house's width square, went under an ear by round-off
+    and the pruning proof hid real rays. A piece of a shared side shorter than `contact` is none.
 - **Round-off is the enemy of aligned geometry, three ways**, each found by reading the demo
   district back from GeoJSON, where 1e-8 m of round-off made walls that were parallel or square
   1e-10 rad off:
@@ -853,7 +868,8 @@ exactly. What to keep:
   - **Under `--edge_source` the end ratios multiply the bare cascade** (`edge_source_factors`):
     the ended cascade counted the ends twice (1.2 dB at 500 Hz on the S-bend).
   - **Where an edge goes on** (`Edge::beyond`, `Buildings::continue_edges`, `continued`,
-    `past_true_end`). Collinear pieces of one wedge chain together, and an end on the floor (a
+    `past_true_end`). Pieces of one wedge that bend by 2 degrees at most chain together (those
+    exactly in line are one edge already), and an end on the floor (a
     vertical edge) or square on walls that cover its wedge (a horizontal edge whose direction is
     within 1e-9 of the facades' normal, and nine points round the wedge's air, a tenth of the edge
     or 0.1 m out, each on a facade in the end's plane) mirrors the chain's whole length. Covering

@@ -1270,7 +1270,10 @@ over a neighbor's pitched roof a wall's bottom slopes with it. A side shared in 
 part of another's, at a T-junction -- is first split at the other's vertices on it, so that the
 part they share is shared exactly; a vertex within $10^{-6}$ m of the line through its neighbors
 is no corner. Two roofs level across a shared side are one roof there, the side the earlier
-building's. An edge point or a facade patch inside another
+building's. The buildings that share a side are one solid: a corner or a ridge that two or more
+make together -- each layer of height taken by itself, the buildings standing at that height being
+the solid's angle there -- diffracts as a wedge of the angle they fill, and edges that run on in
+line from one building to the next are one edge. An edge point or a facade patch inside another
 building takes no part. Two exactly aligned surfaces are a knife edge for these rules -- a wave
 exactly parallel to a wall is neither reflected by it nor diffracted at its corner, and a hair
 off it is -- so the table evaluates each direction $10^{-6}$ rad clockwise of its azimuth. Walls
