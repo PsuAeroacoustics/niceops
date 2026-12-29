@@ -73,6 +73,13 @@ inline LabeledCsv read_numeric_rows(const std::string& file, const std::string& 
     return csv;
 }
 
+// Refuses an option's value that is not a positive, finite number.
+inline void require_positive(const std::string& option, double value)
+{
+    if (!(value > 0.0) || !std::isfinite(value))
+        throw std::runtime_error(option + " must be positive and finite; given " + exact_text(value));
+}
+
 // A scattering coefficient band by band, as tools/profile_scattering.py
 // writes it: a CSV of band_hz and s, returned sorted by frequency.
 inline std::vector<std::pair<double, double>> read_scattering_spectrum(const std::string& file,

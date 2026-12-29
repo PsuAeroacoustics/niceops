@@ -1959,6 +1959,12 @@ scale models. It is not part of any prediction. What to keep:
   along them, and a canyon's near-trapped modes need a fine wavenumber grid. A scalar 7-point
   scheme halves the memory but has no simple PML in second-order form, and a sponge needs a
   wavelength of depth.
+- **A solid is the cells whose centers lie in it**, so one thinner than a cell can hold none and
+  vanish: a 10 cm wall did at the tool's default cell for 100-200 Hz, 9 to 11 dB out behind it.
+  `fdtd_gridding` says so solid by solid, over the solid's own box with the march's cells, and the
+  tool names them; half a solid beyond `--mirror`'s plane counts whole.
+- **The clean cells are marked apart from the flags** (`make_grid`): other threads read a cell's
+  flags while it is being marked. The spent `solid` array holds the marks, merged in a pass after.
 - **Keep test geometry on the grid.** A face between cell faces is moved to the nearest one: a
   concave corner with both planes 4 mm off the grid, at 8 mm cells, was 0.56 dB out at 500-800 Hz,
   and 0.01 dB once they were on it.

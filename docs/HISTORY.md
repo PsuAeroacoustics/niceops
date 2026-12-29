@@ -947,3 +947,7 @@ cells are within 0.5 dB, and the peak levels differ by 0.07 dB.
   phase there, 2πmx/Λ, was left out of their sum. Bands move by about 0.3 dB rms at 500 Hz for a
   loudspeaker in a street, 0.8 at worst, and by nothing much for an aircraft; and the ground's
   `--roughness`, which every other floor bounce took, now takes a grating ray's down too.
+- **The full-wave tool takes a district's absorption** (`niceops_fdtd_field`). It marched rigid
+  walls whatever the buildings' `absorption` column said, unless `--wall_absorption` was given, so
+  its levels differed from `niceops_point_field`'s with the same file by up to 1 dB in front of a
+  wall and 2-7 dB in a canyon. A run whose district has no such column does not move.

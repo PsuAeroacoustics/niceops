@@ -1691,6 +1691,35 @@ add_test(NAME fdtd_field_runs COMMAND niceops_fdtd_field --buildings tests/data/
 add_test(NAME fdtd_field_order2_runs COMMAND niceops_fdtd_field --buildings tests/data/fdtd_block.csv --microphones tests/data/fdtd_microphones.csv --source 0 0 0.1 --bands 250 500 --units m --cell 0.02 --margin 0.2 --mirror --order 2 -j 2 --no-gpu -o integrated/fdtd_field_order2.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 add_test(NAME fdtd_field_order_refused COMMAND niceops_fdtd_field --buildings tests/data/fdtd_block.csv --microphones tests/data/fdtd_microphones.csv --source 0 0 0.1 --bands 250 --units m --order 3 -o integrated/never.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(fdtd_field_order_refused PROPERTIES WILL_FAIL TRUE)
+# What the march cannot hold is refused or said: buildings of several absorptions (one is taken as
+# --wall_absorption, to the digit, and a scattering column warned about), a cell too coarse for the top
+# band, solids thinner than the grid, a layer too thin to absorb, a run over before the pulse arrives,
+# a file that cannot be written, solids read as buildings are.
+set(FDTD_BLOCK niceops_fdtd_field --microphones tests/data/fdtd_microphones.csv --source 0 0 0.1 --units m --margin 0.2 --mirror -j 2 --no-gpu)
+add_test(NAME fdtd_field_absorbing_runs COMMAND ${FDTD_BLOCK} --buildings tests/data/fdtd_block.csv --bands 250 500 --cell 0.02 --wall_absorption 0.4 -o integrated/fdtd_field_absorbing.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+add_test(NAME fdtd_field_district_absorption_runs COMMAND ${FDTD_BLOCK} --buildings tests/data/fdtd_absorbing.csv --bands 250 500 --cell 0.02 -o integrated/fdtd_field_district_absorption.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(fdtd_field_absorbing_runs fdtd_field_district_absorption_runs PROPERTIES FIXTURES_SETUP fdtd_field_absorption)
+set_tests_properties(fdtd_field_district_absorption_runs PROPERTIES PASS_REGULAR_EXPRESSION "gives buildings scattering or a relief, which the march leaves out")
+add_test(NAME fdtd_field_district_absorption_is_wall_absorption COMMAND ${CMAKE_COMMAND} -E compare_files integrated/fdtd_field_district_absorption.csv integrated/fdtd_field_absorbing.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(fdtd_field_district_absorption_is_wall_absorption PROPERTIES FIXTURES_REQUIRED fdtd_field_absorption)
+add_test(NAME fdtd_field_absorptions_refused COMMAND ${FDTD_BLOCK} --buildings tests/data/urban_buildings.geojson --origin 39.8104276 -74.4263086 --frame_bearing 210 --bands 20 -o integrated/never.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(fdtd_field_absorptions_refused PROPERTIES PASS_REGULAR_EXPRESSION "the buildings' absorptions run from 0\\.05 to 0\\.2, and the march has one impedance for them all: give --wall_absorption")
+add_test(NAME fdtd_field_warns_coarse_cell COMMAND ${FDTD_BLOCK} --buildings tests/data/fdtd_block.csv --bands 4000 --cell 0.02 -o integrated/fdtd_field_coarse.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(fdtd_field_warns_coarse_cell PROPERTIES PASS_REGULAR_EXPRESSION "the cell of 20 mm is only 3\\.8")
+add_test(NAME fdtd_field_warns_lost_solids COMMAND ${FDTD_BLOCK} --buildings tests/data/fdtd_block.csv --bands 250 500 --cell 0.02 --solids tests/data/fdtd_solids.csv -o integrated/fdtd_field_lost_solids.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(fdtd_field_warns_lost_solids PROPERTIES PASS_REGULAR_EXPRESSION "the march leaves out what has no cell's center in it: solid 1, solid 2\\.")
+add_test(NAME fdtd_field_warns_thin_solid COMMAND ${FDTD_BLOCK} --buildings tests/data/fdtd_block.csv --bands 250 --cell 0.13 -o integrated/fdtd_field_thin.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(fdtd_field_warns_thin_solid PROPERTIES PASS_REGULAR_EXPRESSION "as thick as the grid makes it: building 1\\.")
+add_test(NAME fdtd_field_refuses_split_solid COMMAND ${FDTD_BLOCK} --buildings tests/data/fdtd_block.csv --bands 250 500 --cell 0.02 --solids tests/data/fdtd_solids_split.csv -o integrated/never.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(fdtd_field_refuses_split_solid PROPERTIES PASS_REGULAR_EXPRESSION "row 6: solid 1's rows are not consecutive")
+add_test(NAME fdtd_field_refuses_thin_layer COMMAND ${FDTD_BLOCK} --buildings tests/data/fdtd_block.csv --bands 250 500 --cell 0.02 --pml 5 -o integrated/never.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(fdtd_field_refuses_thin_layer PROPERTIES PASS_REGULAR_EXPRESSION "--pml must be at least 6 cells; given 5")
+add_test(NAME fdtd_field_refuses_negative_margin COMMAND niceops_fdtd_field --microphones tests/data/fdtd_microphones.csv --source 0 0 0.1 --units m --no-gpu --buildings tests/data/fdtd_block.csv --bands 250 500 --cell 0.02 --margin -1 -o integrated/never.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(fdtd_field_refuses_negative_margin PROPERTIES PASS_REGULAR_EXPRESSION "--margin must not be negative")
+add_test(NAME fdtd_field_warns_short_run COMMAND ${FDTD_BLOCK} --buildings tests/data/fdtd_block.csv --bands 250 500 --cell 0.02 --duration 0.001 -o integrated/fdtd_field_short.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(fdtd_field_warns_short_run PROPERTIES PASS_REGULAR_EXPRESSION "microphone 2: the run ends at 0\\.00102[0-9]* s, before the source's pulse can arrive")
+add_test(NAME fdtd_field_refuses_unwritable_spectrum COMMAND ${FDTD_BLOCK} --buildings tests/data/fdtd_block.csv --bands 250 500 --cell 0.02 --spectrum tests/data -o integrated/never.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(fdtd_field_refuses_unwritable_spectrum PROPERTIES PASS_REGULAR_EXPRESSION "cannot write tests/data")
 add_test(NAME point_field_sources_runs COMMAND niceops_point_field --buildings tests/data/urban_buildings.csv --sources tests/data/point_sources.csv --microphones tests/data/urban_observers.csv --bands 125 250 500 1000 --rays integrated/point_field_sources_rays.csv -j 2 --humidity 70 --no-gpu -o integrated/point_field_sources.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 # The shared faces sampled (the default) against their integral at every wavenumber
 # (--exact_shared_faces): within 0.1 dB in every band.

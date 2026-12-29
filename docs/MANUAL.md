@@ -2675,12 +2675,17 @@ leaves. `--mirror` takes the plane `y` = the source's `y` as one of symmetry and
 space: right only where the buildings are symmetric about it. A microphone on the far side is
 taken at its mirror point.
 
-The walls and solids are rigid unless `--wall_absorption` gives their absorption at normal
-incidence, the same at every frequency; the floor stays rigid. The air is lossless in the march, and `--humidity`
+The walls and solids have one absorption at normal incidence, the same at every frequency; the
+floor stays rigid. It is the district's own (its `absorption` column) where every building has the
+same, 0 without one, unless `--wall_absorption` gives another. A district whose buildings differ
+is refused without `--wall_absorption`, as is an absorption of 1, and a `scattering` or `relief`
+column is left out with a warning: the march's walls are smooth. The air is lossless in the march, and `--humidity`
 (with `--temperature` and `--pressure`) applies its absorption to every arrival afterwards by its
-delay, as `niceops_point_field` absorbs each ray along its length. `--solids` adds prisms, rigid
+delay, as `niceops_point_field` absorbs each ray along its length; the levels take it, the transfer
+function of `--spectrum` does not. `--solids` adds prisms, rigid
 or absorbing as the walls are,
-from a CSV of `solid`, `x`, `y`, `bottom` and `top` (each solid's vertices in order around it), for
+from a CSV of `solid`, `x`, `y`, `bottom` and `top` (each solid's vertices in order around it, on
+consecutive rows with one bottom and one top), for
 geometry LoD1 buildings cannot hold, such as a facade's relief. `--roofs` gives a CSV district
 pitched roofs, as `niceops --roofs` takes them; a cell is solid where its center lies under the
 roof, so a slope is a staircase of cells, which diffracts as a smooth slope only well below the
@@ -2696,25 +2701,29 @@ give such walls their absorption. On a machine with a GPU (Metal, on a Mac) the 
 GPU's, in single precision as the CPU's march, wherever the GPU can hold the grid; a grid too large
 for it marches on the CPU, and the line on the standard error says so. `--gpu` asks for the GPU and
 is refused where there is none or it cannot hold the grid; `--no-gpu` keeps the CPU, which is for
-small grids. Check a result by repeating it with a finer `--cell`.
+small grids. Check a result by repeating it with a finer `--cell`. Warnings name what a grid plainly
+cannot hold: a top band under 5 cells to a wavelength, a building or solid with no cell in it, which
+the march does not see, or one less than two cells thick, which it takes as thick as its cells; and
+a microphone whose run ends before the source's pulse can reach it.
 
 | Option | Meaning |
 | --- | --- |
 | `--buildings`, `--source`, `--microphones`, `--bands`, `--units`, `-o` | As `niceops_point_field`'s. |
+| `--origin`, `--frame_bearing`, `--level_height`, `--default_height` | With a GeoJSON district, as `niceops_point_field`'s. |
 | `--solids` | More prisms, as above. |
 | `--roofs` | Pitched roofs for a CSV district, as above. |
 | `--cell`, `--points_per_wavelength` | The grid's cell, or how many make a wavelength at the top band's upper edge. Default 8 (12 with `--order 2`). |
 | `--order` | The differences' order, 4 (default) or 2. |
 | `--margin` | Air beyond everything each way before the absorbing layer. |
-| `--pml` | The absorbing layer's thickness, cells. Default 20. |
+| `--pml` | The absorbing layer's thickness, cells. Default 20, at least 6. |
 | `--mirror` | Grid half the space, the plane `y` = the source's `y` one of symmetry. |
-| `--wall_absorption` | The walls' (and solids') absorption at normal incidence. Default 0, rigid. |
+| `--wall_absorption` | The walls' (and solids') absorption at normal incidence, below 1. Default the district's, as above; else 0, rigid. |
 | `--humidity`, `--temperature`, `--pressure` | The air's absorption, applied by delay. Default none. |
 | `--duration` | Simulated time, s. |
 | `--courant` | The time step as a fraction of the scheme's limit. Default 0.99. |
 | `--pulse_frequency` | Where the pulse's spectrum peaks, Hz. Default the top band's upper edge over 2.25. |
 | `--sound_speed` | m/s. Default 343.2. |
-| `--spectrum` | Also write the transfer function across the bands, every quarter of the inverse duration: microphone, frequency, real and imaginary parts. |
+| `--spectrum` | Also write the transfer function across the bands, every quarter of the inverse duration: microphone, frequency, real and imaginary parts. Without the air's absorption, whatever `--humidity`. |
 | `--recording` | Also write the pulse and every microphone's pressure at every step. |
 | `--gpu`, `--no-gpu`, `-j` | March on the GPU (the default wherever there is one that holds the grid) or keep the CPU; CPU threads. |
 
