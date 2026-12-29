@@ -20,17 +20,33 @@ requires, whatever its label, so the file splits a shared fixture: its extended 
 `<fixture>_extended` instead. A new test is on CI unless listed there; a new comparison must still
 name the fixture of every run it reads.
 
-CI also runs only what a change can affect. A push that changes only documentation, reports,
-research notes, Python tools or batch scripts starts no run (`paths-ignore` in
-`.github/workflows/ci.yml`). Otherwise `.github/ci_select.py` reads what changed since the
-branch's last run: a change to the library, the build, the tests' scripts or data, or the workflow
-runs everything; a change to one binary's own source (`src/niceops.cpp`, `tools/<name>.cpp`,
-`tests/check_*.cpp`, the Catch2 sources) runs the tests that call that binary and those reading
-what they write, and builds only the targets they need; a golden runs the tests that name it. It
-finds a test's binaries in its command, so a test that reached a binary some other way (through a
-file another program wrote, say) needs a fixture to be found. A few mutation-guarded tests are extended where a kept test
-exercises the same code (the file says which); they still run in the whole suite, which is the one to
-run before a merge.
+CI also runs only what a change can affect. Every push starts a run, whose first job lists what
+changed since the branch's last *successful* run (`.github/ci_changed.py`), or since the branch left
+master where it has none. Not since the push before: that push's run may have failed, or been
+canceled by the next, and an untested change to the library would then sit under a passing head. For
+the same reason a push of documentation alone starts a run, of seconds, unless something before it is
+still to be tested. From that list `.github/ci_select.py --jobs` chooses the jobs:
+
+- **build and test**, on Linux, for anything but documentation, reports, research notes, batch
+  scripts, Python and `mcp/`. `ci_select.py` then narrows it: a change to the library, the build, the
+  tests' scripts or data, or the workflow runs everything; a change to one binary's own source
+  (`src/niceops_main.cpp`, `tools/<name>.cpp`, `tests/check_*.cpp`, the Catch2 sources) builds that
+  binary, whether or not a test runs it, and runs the tests that call it and those reading what they
+  write; a golden runs the tests that name it. It finds a test's binaries in its command, so a test
+  that reached a binary some other way (through a file another program wrote, say) needs a fixture to
+  be found.
+- **Python tools and MCP server**, for the Python in `tools/`, `tests/` and `mcp/`:
+  `tests/test_fidelity_tools.py` and `mcp/tests`, which run the `niceops` they build and no network.
+- **GPU backend (macOS)**, for `src/gpu` and the CPU code its kernels restate: the Metal build, the
+  `[gpu]` cases and `ctest -R gpu`. On a runner without a Metal device it only compiles, and warns.
+
+`tests/test_ci_select.py` holds the two scripts to this and runs in the first job, with
+`tests/check_docs.cmake`. `.github/workflows/sanitizers.yml` runs the unit tests under ASan and UBSan
+weekly, or by hand.
+
+A few mutation-guarded tests are extended where a kept test exercises the same code
+(`tests/extended.cmake` says which); they still run in the whole suite, which is the one to run before
+a merge.
 
 `ctest -N` lists the tests; this file gives no count, because it goes stale. Every CTest runs
 with the **source root** as its working directory. Most of them run `niceops` and compare its

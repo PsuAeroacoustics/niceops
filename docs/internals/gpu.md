@@ -153,9 +153,12 @@ band's middle), then `band_pair_sum` and `band_quadrature` over their problems.
   PML slab cell, the recording). Otherwise the default marches on the CPU and says so, and
   `--gpu` (`FdtdSetup::gpu_required`) is refused with the reason; `FdtdRecording::gpu` says which
   ran.
-- **CI never builds the Metal backend.** It runs on Linux, where `NICEOPS_GPU=AUTO` is `OFF`.
-  `point_field_gpu_refused` and `buildings_gpu_refused` cover the disabled backend there; everything
-  else here is tested only on a Mac (`[gpu]`, `point_field_gpu_*`, `buildings_gpu_*`).
+- **CI's main job never builds the Metal backend.** It runs on Linux, where `NICEOPS_GPU=AUTO` is
+  `OFF`. `point_field_gpu_refused` and `buildings_gpu_refused` cover the disabled backend there;
+  everything else here is tested only on a Mac (`[gpu]`, `point_field_gpu_*`, `buildings_gpu_*`). A
+  macOS job does that for a change to `src/gpu` or to the CPU code the kernels restate (`GPU` in
+  `.github/ci_select.py`), and only compiles where its runner has no Metal device: still run them on
+  a Mac before a merge.
 
 ## The canyon wave solver
 
