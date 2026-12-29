@@ -2717,6 +2717,54 @@ with the shipped database:
 How these scores compare with earlier builds of the same databases is in
 [HISTORY](HISTORY.md#the-2017-noise-abatement-databases).
 
+### The databases' hovers
+
+The 2017 aircraft flew hovers over the center of a 500 ft half circle of 13 ground boards, at four
+headings. Their recordings, depropagated by PANAM as the flight spheres are, against each
+database's hover sphere in the same directions: hover minus measured, A-weighted over
+50 Hz–5 kHz, mean / rms in dB.
+
+| Database | Below the horizon | Runs | Hover from the slowest level pass | Corrected by the measured hovers | The same, each heading left out |
+| --- | --- | --- | --- | --- | --- |
+| B407 | 15–30° | 8 | −4.6 / 5.6 | **−0.3 / 2.9** | — / 2.8 per band |
+| Be206L3 | 19–30° | 8 | **−3.8 / 5.0** | 0.0 / 2.5 | +0.7 / 3.3 |
+| RO-66 | 25–85° | 10 | **−3.9 / 4.6** | +0.1 / 2.4 | +0.4 / 2.6 |
+| EC130 | 20–22° | 4 | **−1.3 / 3.7** | not built | |
+| Be206L3, in ground effect | 2–3° | 8 | **+1.4 / 6.4** | +1.7 / 6.5 (this ring left alone) | +0.4 / 6.2 (if fitted) |
+| RO-66, in ground effect | 1–3° | 8 | **−1.0 / 4.3** | −0.3 / 3.8 | 0.0 / 4.0 |
+
+Bold is what is shipped. The corrected column is scored on the hovers that made the correction; the
+last column is the fair test, though each fit's Fourier order (0 to 4) was picked by that same
+score. The EC130's row is a smaller, separate check (4 of the 13
+microphones on each run, and a different depropagation): by it the Be206L3 reads −2.6 / 3.7. The
+AS350's and RO-44's hovers cannot be checked.
+
+- **The synthesized hovers are quiet in the middle bands**, by 2–7 dB from 315 to 1600 Hz on the
+  Be206L3 and RO-66, and by about 7 dB from 315 to 1250 Hz on the B407. RO-66's error
+  is −3.1 dB at 30–40° below the horizon and −4.7 at 60–90°.
+- **The Be206L3's azimuths** come from the flight card's headings, because the recorded heading
+  drifts away from them. The recorded heading gives 2.8–2.9 dB held-out rms by heading where the card's
+  gives 3.3, but is the worse of the two between repeated cards, so its azimuth pattern is
+  uncertain. Its level is not.
+- **RO-66's weather** is its flight card's (75.4 °F, 88.6% humidity) with an assumed pressure. From
+  70% to 95% its error moves by 0.02 dB in A-weighted level and by about 1 dB at 5 kHz.
+- **The corrected Be206L3 and RO-66 are not shipped, because the approaches get worse.** Same
+  runs and station air, median / rms: Be206L3 +0.16 / 1.47 to +0.17 / 1.53, RO-66 +0.81 / 1.55 to
+  +0.82 / 1.58; over runs, the rises in rms are 0.04–0.09 and 0.02–0.05 dB (95%). An approach's last
+  seconds blend the hover with the 38–45 kt spheres, and were too loud before:
+
+| Microphones (mean / rms) | Be206L3, shipped → corrected | RO-66, shipped → corrected |
+| --- | --- | --- |
+| Under 12° of elevation and 45 kt | +2.2 / 3.0 → +2.6 / 3.4 (28 mic-runs) | +2.7 / 3.2 → +3.0 / 3.4 (31) |
+| Under 30 kt, any elevation | +2.6 / 3.2 → +3.1 / 3.6 (23) | +1.5 / 2.3 → +2.4 / 2.8 (21) |
+
+  So a hover at its measured level does not remove the low-elevation excess of slow approaches; it
+  adds to it. No database holds a decelerating or flaring condition, which may be what is missing.
+- **The ring in ground effect is mostly the ground.** The B407's and Be206L3's levels there carry one
+  pattern by microphone, whatever the heading: 3–9 dB over the mean to the north and south, 3–9 dB
+  under it to the west (400–1250 Hz; correlation 0.94 between the two aircraft). It bounds what a
+  correction fitted there can say about the source at the horizon.
+
 ### The S-76D at Coyle Field (2019)
 
 The 2019 Noise Abatement test flew the S-76D over 39 flush ground plates at Coyle Field, NJ. Its
@@ -3459,4 +3507,5 @@ range-dependent source fit would confound descent state drift with path loss.
   - The FDTD's staircase makes it no reference for a sloped roof at cells of 1.5 mm or
     coarser at EDGE's scale.
 - **Source coverage.** Every aircraft over-predicts at low elevation; the B407 hover between 3°
-  and 17° below the horizon, and under the aircraft, is an interpolation.
+  and 17° below the horizon, and under the aircraft, is an interpolation. The hovers of the others
+  are synthesized, and read [1–4 dB low](#the-databases-hovers) where they were checked.
