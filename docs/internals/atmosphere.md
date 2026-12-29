@@ -177,7 +177,7 @@ equations are in [THEORY.md](../THEORY.md) §7. The things to preserve:
   `--atmosphere` makes of the same wind written as speed and direction; the speed's units; no calm
   level above the ground for any class, roughness or anemometer height; and the written profile
   reads back to the bit (heights to an ULP of the unit conversion).
-- **`--write_atmosphere` replays to 1e-9** (`wind_is_its_written_profile`): 17 digits, the wind as
+- **`--write_atmosphere` replays to 1e-6 dB** (`wind_is_its_written_profile`): 17 digits, the wind as
   u/v components rather than speed and direction (no trigonometric round trip), and the pressure
   written, so the replay does not re-integrate it.
 - **A replay compares the run with itself**, so it is blind to the plumbing in `run()` and
