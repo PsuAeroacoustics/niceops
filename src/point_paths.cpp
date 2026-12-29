@@ -821,7 +821,8 @@ std::vector<std::size_t> joined(const std::vector<std::size_t>& a, const std::ve
 const std::vector<std::size_t>& ascending(const std::vector<std::size_t>& partners)
 {
     if (std::adjacent_find(partners.begin(), partners.end(), std::greater_equal<std::size_t>()) != partners.end())
-        throw std::invalid_argument("PathEnd: the partners' edges must be ascending, without repeats (edges_near)");
+        throw std::invalid_argument("PathEnd: the partners' edges and walls must be ascending, without repeats "
+                                    "(edges_near, facades_near)");
     return partners;
 }
 
@@ -1108,14 +1109,16 @@ bool same_tracing(const PointPathOptions& a, const PointPathOptions& b)
 } // namespace
 
 PathEnd::PathEnd(const Buildings& buildings, const Vec3& point, bool source, const PointPathOptions& options,
-        const std::vector<std::size_t>& partners)
+        const std::vector<std::size_t>& partners, const std::vector<std::size_t>& partner_walls)
     : point_(point)
     , source_(source)
     , options_(options)
     , near_(edges_near(buildings, point, options.radius))
     , candidates_(joined(near_, ascending(partners)))
-    , tree_(image_tree(buildings, point, options.radius, tree_order(buildings, source, options), options.max_images, true,
-              candidates_, edge_order(options)))
+    , walls_(facades_near(buildings, {point}, options.radius))
+    , tree_walls_(joined(walls_, ascending(partner_walls)))
+    , tree_(image_tree(buildings, point, tree_walls_, tree_order(buildings, source, options), options.max_images, true,
+              candidates_, edge_order(options), options.fade_reach))
 {
     // A wall, a level roof or a slope the point lies on gives every ray its
     // reflection at the point; an edge would need what the model does not
@@ -1245,6 +1248,19 @@ PathEnd::PathEnd(const Buildings& buildings, const Vec3& point, bool source, con
     }
 }
 
+std::vector<char> PathEnd::images_with(const PathEnd& partner) const
+{
+    std::vector<char> has(tree_.images.size(), 1);
+    if (tree_walls_.size() == walls_.size())
+        return has; // it reflects in its own walls only
+    for (std::size_t i = 0; i < has.size(); i++)
+        for (const std::size_t f : tree_.images[i].facades)
+            if (!std::binary_search(walls_.begin(), walls_.end(), f)
+                    && !std::binary_search(partner.walls_.begin(), partner.walls_.end(), f))
+                has[i] = 0;
+    return has;
+}
+
 PointSourceField::PointSourceField(const Buildings& buildings, const Vec3& source, const Vec3& microphone,
         const PointPathOptions& options)
     : facade_count_(buildings.facades().size())
@@ -1254,8 +1270,10 @@ PointSourceField::PointSourceField(const Buildings& buildings, const Vec3& sourc
     , reliefs_(options.reliefs)
     , edge_source_threads_(options.edge_source_threads)
 {
-    const PathEnd source_end(buildings, source, true, options, edges_near(buildings, microphone, options.radius));
-    const PathEnd microphone_end(buildings, microphone, false, options, edges_near(buildings, source, options.radius));
+    const PathEnd source_end(buildings, source, true, options, edges_near(buildings, microphone, options.radius),
+            facades_near(buildings, {microphone}, options.radius));
+    const PathEnd microphone_end(buildings, microphone, false, options, edges_near(buildings, source, options.radius),
+            source_end.walls());
     finish(buildings, source_end, microphone_end, options);
 }
 
@@ -1308,18 +1326,27 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
     for (const PathEnd* end : {&source_end, &microphone_end})
         if (!std::includes(end->candidates().begin(), end->candidates().end(), near_edges.begin(), near_edges.end()))
             throw std::invalid_argument("a PathEnd was traced without the edges near the end it is paired with");
+    if (!std::includes(source_end.tree_walls().begin(), source_end.tree_walls().end(), microphone_end.walls().begin(),
+                microphone_end.walls().end())
+            || !std::includes(microphone_end.tree_walls().begin(), microphone_end.tree_walls().end(),
+                    source_end.walls().begin(), source_end.walls().end()))
+        throw std::invalid_argument("a PathEnd was traced without the walls near the end it is paired with");
+    // The images this pair has of either end's: the others' edges are left
+    // out here, which keeps them from every diffracted search.
+    const std::vector<char> source_has = source_end.images_with(microphone_end),
+                            microphone_has = microphone_end.images_with(source_end);
     const auto& edges = buildings.edges();
     thread_local std::vector<char> is_near;
     is_near.resize(edges.size(), 0);
     for (std::size_t e : near_edges)
         is_near[e] = 1;
-    auto keep = [&](const PathEnd& end, std::vector<std::vector<std::size_t>>& kept,
+    auto keep = [&](const PathEnd& end, const std::vector<char>& has, std::vector<std::vector<std::size_t>>& kept,
                         std::vector<std::vector<std::uint32_t>>& at) {
         const ImageTree& tree = end.tree();
         kept.assign(tree.edges.size(), {});
         at.assign(tree.edges.size(), {});
         for (std::size_t i = 0; i < tree.edges.size(); i++)
-            for (std::size_t k = 0; k < tree.edges[i].size(); k++)
+            for (std::size_t k = 0; has[i] && k < tree.edges[i].size(); k++)
                 if (is_near[tree.edges[i][k]])
                 {
                     kept[i].push_back(tree.edges[i][k]);
@@ -1328,8 +1355,8 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
     };
     std::vector<std::vector<std::size_t>> src_edges, mic_edges;
     std::vector<std::vector<std::uint32_t>> src_at, mic_at;
-    keep(source_end, src_edges, src_at);
-    keep(microphone_end, mic_edges, mic_at);
+    keep(source_end, source_has, src_edges, src_at);
+    keep(microphone_end, microphone_has, mic_edges, mic_at);
     // Each end's roof bounces' edges near this pair (PathEnd::bounces), by
     // their places in the bounce's list.
     auto keep_bounces = [&](const PathEnd& end, std::vector<std::vector<std::uint32_t>>& at) {
@@ -1404,9 +1431,10 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
     };
 
     // Specular rays.
-    for (const PointImage& image : mic.images)
+    for (std::size_t j = 0; j < mic.images.size(); j++)
     {
-        if (image.facades.size() > options.max_reflections)
+        const PointImage& image = mic.images[j];
+        if (!microphone_has[j] || image.facades.size() > options.max_reflections)
             continue;
         for (int floor = 0; floor < 2; floor++)
         {
@@ -1452,9 +1480,10 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
     }
     // Specular rays off a roof below both ends, in place of the floor.
     if (options.roofs)
-        for (const PointImage& image : mic.images)
+        for (std::size_t j = 0; j < mic.images.size(); j++)
         {
-            if (image.facades.size() + 1 > options.max_reflections)
+            const PointImage& image = mic.images[j];
+            if (!microphone_has[j] || image.facades.size() + 1 > options.max_reflections)
                 continue;
             for (std::uint32_t b : buildings_along({source, microphone}, image.facades))
             {
@@ -1598,11 +1627,12 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
                     continue;
                 const Vec3 n = plane.normal();
                 // Each side's images on the plane's air side.
-                const auto gather = [&](const std::vector<PointImage>& images, std::vector<Candidate>& out) {
+                const auto gather = [&](const std::vector<PointImage>& images, const std::vector<char>& has,
+                                            std::vector<Candidate>& out) {
                     out.clear();
                     for (std::size_t k = 0; k < images.size(); k++)
                     {
-                        if (images[k].facades.size() + 1 > options.max_reflections)
+                        if (!has[k] || images[k].facades.size() + 1 > options.max_reflections)
                             continue;
                         for (int fl = 0; fl < 2; fl++)
                         {
@@ -1613,8 +1643,8 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
                         }
                     }
                 };
-                gather(source_images, source_side);
-                gather(mic.images, microphone_side);
+                gather(source_images, source_has, source_side);
+                gather(mic.images, microphone_has, microphone_side);
                 for (const Candidate& a : source_side)
                     for (const Candidate& c : microphone_side)
                     {
@@ -2162,7 +2192,7 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
             Vec3 point; // the end's image through its chain, after the floor or not
             Vec3 mirrored;
         };
-        const auto slope_images = [&](const Ends& end) {
+        const auto slope_images = [&](const Ends& end, const std::vector<char>& has) {
             std::vector<SlopeImage> out;
             thread_local std::vector<std::uint32_t> near_b;
             buildings.near_box(std::min(source.x, microphone.x) - options.radius,
@@ -2174,7 +2204,7 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
             {
                 for (int fl = 0; fl < 2; fl++)
                 {
-                    if (end.images[i].facades.size() + 1 + fl > options.max_edge_reflections)
+                    if (!has[i] || end.images[i].facades.size() + 1 + fl > options.max_edge_reflections)
                         continue;
                     const Vec3 pt = fl ? below(end.images[i].point) : end.images[i].point;
                     for (const std::uint32_t b : near_b)
@@ -2195,8 +2225,8 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
             }
             return out;
         };
-        const std::vector<SlopeImage> source_slope_images = slope_images(src);
-        const std::vector<SlopeImage> microphone_slope_images = slope_images(mic);
+        const std::vector<SlopeImage> source_slope_images = slope_images(src, source_has);
+        const std::vector<SlopeImage> microphone_slope_images = slope_images(mic, microphone_has);
         std::vector<Vec3> to_source, to_microphone;
         std::vector<std::size_t> reversed_chain;
         // A plain image's edges some floor of it sees, with their plan boxes:
@@ -4712,7 +4742,6 @@ void PointSourceField::split_tilted_steps(const Buildings& buildings, const Path
     // own end does not hold them, and the edges it was traced with: the two
     // sides' feet usually have the same.
     std::optional<PathEnd> retraced;
-    std::vector<std::size_t> retraced_near;
     for (const auto& [e1, e2] : pairs)
     {
         const Edge& g1 = edges[e1];
@@ -4819,15 +4848,16 @@ void PointSourceField::split_tilted_steps(const Buildings& buildings, const Path
             const Vec3 at = foot + ((side == 0 ? 1.0 : -1.0) * TiltedStepSplit::eps) * n;
             try
             {
-                const PathEnd end(buildings, at, false, plain, source.near());
-                const std::vector<std::size_t> near_edges = joined(source.near(), end.near());
-                const bool shared = std::includes(source.candidates().begin(), source.candidates().end(),
-                        near_edges.begin(), near_edges.end());
-                if (!shared && !(retraced && retraced_near == end.near()))
-                {
-                    retraced.emplace(buildings, s, true, plain, end.near());
-                    retraced_near = end.near();
-                }
+                const PathEnd end(buildings, at, false, plain, source.near(), source.walls());
+                const auto covers = [&](const PathEnd& from) {
+                    return std::includes(from.candidates().begin(), from.candidates().end(), end.near().begin(),
+                                   end.near().end())
+                            && std::includes(from.tree_walls().begin(), from.tree_walls().end(), end.walls().begin(),
+                                    end.walls().end());
+                };
+                const bool shared = covers(source);
+                if (!shared && !(retraced && covers(*retraced)))
+                    retraced.emplace(buildings, s, true, plain, end.near(), end.walls());
                 PointSourceField field(buildings, shared ? source : *retraced, end, plain);
                 for (PointRay& ray : field.rays_)
                 {

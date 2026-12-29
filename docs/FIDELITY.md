@@ -2248,6 +2248,15 @@ same run unsampled:
 - **Cost**, 14 threads on an M4 Pro (the development build, asserts on): 3.2 s with `--no-gpu`,
   1.2 s with the rays formed and summed on the GPU, against 0.3 s for the run without buildings.
 
+**The paths' reach** (`--path_radius`, 150 m). Random districts of 36 blocks 30-45 m wide and
+6-24 m high on a 60 m grid, source up to 45 m and microphone up to 3 m high, seven bands from 63 Hz to
+4 kHz, one pair a district, against the same with every wall and edge within reach:
+
+| The pair's distance | Pairs | rms | Pairs over 1 dB in some band | Exchanging the ends, rms (largest) |
+| --- | --- | --- | --- | --- |
+| Under 150 m | 60 | 0.18 dB | 2 | 0.0002 dB (0.003) |
+| 150-290 m | 80 | 0.78 dB | 13 | 0.0003 dB (0.007) |
+
 **Fast modes** (`--path_radius`, `--no_profile_pe`), against the default model, per microphone
 for one fixed source, with a flat source spectrum A-weighted. The time is the trace and the
 coherent band sum on one core:

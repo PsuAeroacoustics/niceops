@@ -2239,14 +2239,16 @@ TEST_CASE("a field from ends traced once is the pair's own", "[point_paths]")
     const std::vector<Vec3> sources {{70.0, 70.0, 30.0}, {70.0, 30.0, 5.0}, {300.0, 300.0, 40.0}};
     const std::vector<Vec3> microphones {{30.0, 70.0, 1.5}, {110.0, 150.0, 1.5}, {350.0, 380.0, 1.2}};
     const std::vector<std::size_t> near_sources = edges_near(blocks, sources, options.radius),
-                                   near_microphones = edges_near(blocks, microphones, options.radius);
+                                   near_microphones = edges_near(blocks, microphones, options.radius),
+                                   source_walls = facades_near(blocks, sources, options.radius),
+                                   microphone_walls = facades_near(blocks, microphones, options.radius);
     std::size_t compared = 0;
     for (const Vec3& s : sources)
     {
-        const PathEnd source(blocks, s, true, options, near_microphones);
+        const PathEnd source(blocks, s, true, options, near_microphones, microphone_walls);
         for (const Vec3& m : microphones)
         {
-            const PathEnd microphone(blocks, m, false, options, near_sources);
+            const PathEnd microphone(blocks, m, false, options, near_sources, source_walls);
             const PointSourceField alone(blocks, s, m, options);
             const PointSourceField shared(blocks, source, microphone, options);
             REQUIRE(alone.rays().size() == shared.rays().size());
@@ -2260,14 +2262,16 @@ TEST_CASE("a field from ends traced once is the pair's own", "[point_paths]")
         }
     }
     REQUIRE(compared > 1000);
-    // An end traced without the edges near its partner is refused.
-    const PathEnd lonely(blocks, sources[2], true, options, {});
-    const PathEnd far_microphone(blocks, microphones[0], false, options, near_sources);
+    // An end traced without the edges or the walls near its partner is refused.
+    const PathEnd lonely(blocks, sources[2], true, options, {}, microphone_walls);
+    const PathEnd walled(blocks, sources[2], true, options, near_microphones);
+    const PathEnd far_microphone(blocks, microphones[0], false, options, near_sources, source_walls);
     REQUIRE_THROWS_AS(PointSourceField(blocks, lonely, far_microphone, options), std::invalid_argument);
+    REQUIRE_THROWS_AS(PointSourceField(blocks, walled, far_microphone, options), std::invalid_argument);
     // So are ends in the wrong roles, ends traced with other options, and
     // partners out of order.
-    const PathEnd source(blocks, sources[0], true, options, near_microphones);
-    const PathEnd microphone(blocks, microphones[0], false, options, near_sources);
+    const PathEnd source(blocks, sources[0], true, options, near_microphones, microphone_walls);
+    const PathEnd microphone(blocks, microphones[0], false, options, near_sources, source_walls);
     REQUIRE_THROWS_AS(PointSourceField(blocks, microphone, source, options), std::invalid_argument);
     PointPathOptions other = options;
     other.max_edge_reflections = 1;
@@ -2803,4 +2807,33 @@ TEST_CASE("the edge source's end ratios hold for coupled edges, and each band is
         }
     }
     REQUIRE(checked >= 2);
+}
+
+// A ray's walls are those near either of its ends, whichever is the source:
+// over blocks farther apart than the radius, exchanging the two changes
+// nothing.  Each end's tree once took the walls near itself alone, so that a
+// wall beside one end reflected nothing on the other's side of an edge: up to
+// 22 dB between the two here.
+TEST_CASE("a far source and its microphone exchange", "[point_paths]")
+{
+    std::vector<Footprint> district;
+    for (int i = 0; i < 5; i++)
+        for (int j = 0; j < 2; j++)
+            district.push_back(box(50.0 * i + 3.0 * j, 32.0 * j, 50.0 * i + 33.0 - 2.0 * i, 32.0 * j + 19.0,
+                    7.0 + 5.0 * ((3 * i + 2 * j) % 4)));
+    const Buildings city(district);
+    PointPathOptions options;
+    options.radius = 70.0;
+    for (const auto& [source, microphone] : {std::pair {Vec3(221.0, 0.0, 20.0), Vec3(6.0, 22.0, 1.5)},
+                 std::pair {Vec3(214.0, -3.0, 22.0), Vec3(127.0, 61.0, 1.5)},
+                 std::pair {Vec3(73.0, 62.0, 13.0), Vec3(200.0, 47.0, 1.5)}})
+    {
+        const PointSourceField there(city, source, microphone, options), back(city, microphone, source, options);
+        REQUIRE(there.rays().size() > 100);
+        REQUIRE(there.rays().size() == back.rays().size());
+        const std::vector<double> a = levels(city, source, microphone, 0.9, 0.9, options),
+                                  b = levels(city, microphone, source, 0.9, 0.9, options);
+        for (std::size_t k = 0; k < a.size(); k++)
+            REQUIRE(a[k] == Catch::Approx(b[k]).margin(1e-6));
+    }
 }

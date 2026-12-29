@@ -206,7 +206,7 @@ is a physical quantity, given here in meters with its value in feet.
 | `--exact_shared_faces` | With `--buildings`: take the integral over a flat roof between its two edges, or down a step between two roofs' edges, at every wavenumber, not only where the cascade of the two edges cannot stand in for it. The reference; much slower. |
 | `--no_profile_pe` | With `--buildings`: over a row of flat-roofed blocks with a street (or a roof lower than both its neighbors), crossed near grazing, the cascades' rays rather than the row's profile marched by a parabolic equation, for comparison, or as a fast mode ([Speed and fast modes](#speed-and-fast-modes)). |
 | `--tilted_step_split` | With `--buildings`: across the line through a ridge or roof edge and the edge of the lower roof it steps down to, split the field's jump either side rather than take it as the rays leave it, which steps where the microphone crosses the line. It removes that seam from maps behind a step, and about doubles those microphones' cost. Not taken under `--ray_coherence energy`, which has no jump to split. Off by default: fitted on one step, and on another worse above the line ([FIDELITY](FIDELITY.md#a-point-source-among-buildings), "Across a step"). |
-| `--path_radius` | With `--buildings`: the horizontal distance from a source or microphone within which buildings' edges and walls enter its rays. Default 150 m (492.13 ft); less is a fast mode, at a cost in dB that depends on the layout ([Speed and fast modes](#speed-and-fast-modes)). |
+| `--path_radius` | With `--buildings`: the horizontal distance from the source or the microphone within which buildings' edges and walls enter the rays between them. Default 150 m (492.13 ft); less is a fast mode, at a cost in dB that depends on the layout ([Speed and fast modes](#speed-and-fast-modes)). |
 | `--gpu`, `--no-gpu` | With `--buildings`: form and sum each state's rays on the GPU (Metal, on a Mac), the default wherever there is one and the rays add `cone`, `coherent` or `energy` without `--phase_interval`; `measured`, the interval and `--edge_source` are the CPU's. `--gpu` asks for it and is refused where it cannot run; `--no-gpu` keeps the CPU ([On the GPU](#on-the-gpu)). |
 | `--terrain` | A bare-earth elevation grid (netCDF, for example USGS 3DEP) ([Terrain](#terrain)). Needs the run's frame: `--origin` (with `--frame_bearing` for rotated axes; the AC tracks use 210), or a geodetic track. Not with `--refraction`. The three rows below are refused without it. |
 | `--terrain_offset` | Added to every terrain height to put the grid on the trajectory's vertical datum. Default 0. |
@@ -1524,6 +1524,11 @@ everything is near. `--no_profile_pe` takes the cascades' rays over a row of roo
 row's march, most of the time wherever such rows are crossed. What each costs is measured in
 [FIDELITY](FIDELITY.md#the-point-source-model-in-a-run).
 
+A source or microphone closely surrounded by a great many walls can have more ways to reflect than
+the search follows (20,000 images of it). The deepest reflections are then left out and the run
+warns, with how many source positions and microphones it concerns; a smaller `--path_radius`
+searches less.
+
 ## Metrics and output files
 
 ### Output files
@@ -2613,7 +2618,7 @@ not cover is refused. The patches cost time and memory as the square of their nu
 | `--max_thrice_reflections` | Facade reflections on each side of a triple diffraction. Default 0. |
 | `--roofs` | Pitched roofs for a CSV district, one row per plane, as `niceops --roofs` takes them. |
 | `--max_chain` | Rays diffracted at more than three roof edges, up to this many: the corners of the taut string over the buildings' cross-section between the source and the microphone, the floor at either end or not. Default 8, at most 14; 3 for none. |
-| `--radius` | Facades and edges within this horizontal distance of the source or a microphone. Default 150 m. |
+| `--radius` | Facades and edges within this horizontal distance of the source or the microphone. Default 150 m. |
 | `--no_diffraction`, `--no_double_diffraction` | Leave out every diffracted ray, or those at two edges or more. |
 | `--no_roofs` | Roofs do not reflect, for comparison. |
 | `--no_slope_facades`, `--no_twice_roofs`, `--no_roof_lighting` | Leave out, for comparison: the rays off both a slope and a wall; a level roof's or slope's reflection on a twice-diffracted ray; with scattering, the patches' lighting off a level roof or a slope. |

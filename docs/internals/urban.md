@@ -172,11 +172,16 @@ long buildings reproduce `canyon_ratio` to 1e-9 dB (FIDELITY, Buildings). What t
   `the beams find every diffracted ray the unpruned search does` compares the rays with
   `BuildingPathOptions::beams` off. Breadth first, so that a search stopped at `max_images`
   has dropped the highest orders rather than whole branches; depth first, a stopped search
-  read 0.36 dB low in energy on the FIDELITY district. The facades' mutual visibility is a
-  sampled prefilter (20 points on each face, in the mirror world), a heuristic that a gap
-  narrower than its samples could fool; every ray is still tested exactly. It is worked out
-  when first asked, after the beam's own test, with the samples in the same order as before:
-  most pairs are never asked, and a point source's two trees per pair went from 6.3 to 2.1 ms.
+  read 0.36 dB low in energy on the FIDELITY district.
+- **A wall is left out of an image's beam only where a proof hides it** (`wall_visible`,
+  `edge_visibility.cpp`): among vertical walls a path runs under the straight line to the next
+  wall's top, so where the buildings between cover every line to the top edge, every path is
+  blocked. It is one linear-fractional interval a building, as the edges' stretches are. Do not go
+  back to sampling points on the faces: 20 a wall missed a tower's wall seen over a lower house, a
+  gap narrower than their spacing, and was not even symmetric between the two ends, and it cost
+  more than the proof (`the image tree has every chain of walls a path takes`). Under `--fade` a
+  leg may cut an edge, so the proof's buildings are smaller by the depth whose detour is
+  `fade_reach` on a leg that long.
 - **Everything that does not depend on the direction is built once per microphone**: the
   frames, the orientations, the edges within `radius`, the images and their edges, and each
   (image, edge, floor)'s foot on the edge (`BuildingReceiver::Foot`): its distance along and
@@ -368,7 +373,8 @@ long buildings reproduce `canyon_ratio` to 1e-9 dB (FIDELITY, Buildings). What t
   - **The share goes in the per-ray complex factor beside the floor's**, so the CPU sums and the
     GPU's complex rows (`complex_reflections`) take it alike.
   - **Grating rays are found from the image trees**: a source image and a microphone image that both
-    end in the relief wall (each tree's beam reaches it), the point on the wall by Newton's method on
+    end in the relief wall (each tree's beam reaches it, whichever end the wall is near:
+    `PathEnd::tree_walls`), the point on the wall by Newton's method on
     a convex function from the specular point (`grating_point`), the tube by perturbing the launch
     (`grating_spreading`, 1/L^2 at order 0 -- a test). Per band, at its center.
   - **A group's floor variants add with their phases** (`grating_band_energies`). In energy they
@@ -420,9 +426,8 @@ checks. What to keep:
   under a taller flat roof, kept its eave in the inside corner, gave corners negative lengths and
   dropped the flat roof's own side (`a gable's eave against a taller flat roof`). Two flat roofs
   come out as before, to the bit.
-- **Every reader of a wall's bottom goes through `facade_bottom`**, as of its top. The image
-  tree's prefilter samples each wall between them: sampled at fixed fractions of its top, a wall
-  raised above half its top by a neighbor was sampled where the neighbor stands and never
+- **Every reader of a wall's bottom goes through `facade_bottom`**, as of its top. A wall
+  raised above half its top by a neighbor was once taken as starting at the floor, and never
   reflected.
 - **`blocked_by` breaks a segment at the roof planes' crossings** as at the footprint's sides, and
   below the floor tests against the mirrored roof. `on_roof` is true on a pitched building only
@@ -1261,10 +1266,14 @@ from 0.33 to 0.043 s a pair. Grouped by where they act:
 #### Each end traced once
 
 - **A moving source traces each end once** (`PathEnd`, `--sources`). A field's image trees depend
-  on the pair only through which near edges each image keeps, so an end traced with the edges
-  near every end it will meet (its `partners`, `edges_near` over their points, ascending), each
-  pair then keeping those near it, gives the pair's own lists in the pair's own order. A pair
-  whose edges an end was not traced with is refused, as are ends in the wrong roles or traced with
+  on the pair only through the walls and the edges near its partner, so an end traced with those
+  near every end it will meet (`partners` and `partner_walls`: `edges_near` and `facades_near` over
+  their points, ascending), each pair then keeping the edges near it and the images whose walls are
+  near one of its two ends (`images_with`), gives the pair's own lists in the pair's own order.
+  Both ends' trees need both ends' walls: with its own alone, a source over 150 m off had no wall
+  to reflect in beside the microphone, a relief no grating ray, and exchanging the ends moved
+  levels by up to 17 dB. The scattering patches' trees keep the walls near the patch alone. A pair
+  whose edges or walls an end was not traced with is refused, as are ends in the wrong roles or traced with
   other options, and `a field from ends traced once is the pair's own` checks all of it. The
   single-pair constructor builds its two ends the same way, so every field goes by this road.
   Images deeper than the edge order keep no edges (`image_tree`'s `edge_order`): nothing diffracts

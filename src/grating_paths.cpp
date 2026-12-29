@@ -186,21 +186,23 @@ void grating_rays(const Buildings& buildings, const PathEnd& source, const PathE
     const Vec3& s = source.point();
     const Vec3& m = microphone.point();
     auto is_relief = [&](std::size_t f) { return f < reliefs.size() && reliefs[f] != nullptr; };
+    const std::vector<char> source_has = source.images_with(microphone), microphone_has = microphone.images_with(source);
     // The microphone's images that reach a relief last, by that facade.
     std::map<std::size_t, std::vector<std::size_t>> reaching;
     for (std::size_t j = 0; j < microphones.size(); j++)
     {
         const auto& fs = microphones[j].facades;
-        if (!fs.empty() && is_relief(fs.back()) && fs.size() - 1 <= input.max_reflections)
+        if (microphone_has[j] && !fs.empty() && is_relief(fs.back()) && fs.size() - 1 <= input.max_reflections)
             reaching[fs.back()].push_back(j);
     }
     const int source_floors = input.source_reflections ? 2 : 1;
     std::size_t groups = out.empty() ? 0 : out.back().group + 1;
     std::vector<std::pair<int, double>> shares;
     std::vector<Vec3> to_source, to_microphone;
-    for (const PointImage& a_image : sources)
+    for (std::size_t i = 0; i < sources.size(); i++)
     {
-        if (a_image.facades.empty() || !is_relief(a_image.facades.back()))
+        const PointImage& a_image = sources[i];
+        if (!source_has[i] || a_image.facades.empty() || !is_relief(a_image.facades.back()))
             continue;
         const std::size_t f = a_image.facades.back();
         const auto found = reaching.find(f);

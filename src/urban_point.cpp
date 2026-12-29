@@ -821,7 +821,9 @@ std::size_t UrbanDistrict::levels(const Database& database, const std::vector<Da
     for (std::size_t k = 0; k < ns; k++)
         sources[k] = states[k].position;
     const std::vector<std::size_t> near_sources = edges_near(city, sources, paths.radius),
-                                   near_microphones = edges_near(city, microphones, paths.radius);
+                                   near_microphones = edges_near(city, microphones, paths.radius),
+                                   source_walls = facades_near(city, sources, paths.radius),
+                                   microphone_walls = facades_near(city, microphones, paths.radius);
     const unsigned workers = std::max(1u, threads);
     const std::size_t block = std::max<std::size_t>(64, 4 * workers);
 
@@ -1195,6 +1197,8 @@ std::size_t UrbanDistrict::levels(const Database& database, const std::vector<Da
     for (std::size_t b = 0; b < nb; b++)
         parts[b] = sub_bands(bands[b], sound_speed);
     std::vector<std::unique_ptr<PathEnd>> microphone_ends(nm);
+    // The ends whose image search stopped short (ImageTree::truncated).
+    std::vector<char> source_cut(ns, 0), microphone_cut(nm, 0);
     std::vector<std::size_t> held_microphones, group_microphones, missing_microphones;
     auto evaluate_pairs = [&](const std::vector<std::pair<std::size_t, std::size_t>>& todo, std::vector<Pair>& out) {
         out.assign(todo.size(), Pair {});
@@ -1227,8 +1231,11 @@ std::size_t UrbanDistrict::levels(const Database& database, const std::vector<Da
             source_ends.resize(block_states.size());
             parallel_chunks(block_states.size(), workers, [&](std::size_t begin, std::size_t end) {
                 for (std::size_t k = begin; k < end; k++)
+                {
                     source_ends[k] = std::make_unique<PathEnd>(
-                            city, sources[block_states[k]], true, paths, near_microphones);
+                            city, sources[block_states[k]], true, paths, near_microphones, microphone_walls);
+                    source_cut[block_states[k]] = source_ends[k]->tree().truncated;
+                }
             });
             work.resize(last - first);
             std::iota(work.begin(), work.end(), first);
@@ -1253,7 +1260,8 @@ std::size_t UrbanDistrict::levels(const Database& database, const std::vector<Da
                         {
                             const std::size_t m = missing_microphones[k];
                             microphone_ends[m] = std::make_unique<PathEnd>(
-                                    city, microphones[m], false, paths, near_sources);
+                                    city, microphones[m], false, paths, near_sources, source_walls);
+                            microphone_cut[m] = microphone_ends[m]->tree().truncated;
                         }
                     });
                     held_microphones.swap(group_microphones);
@@ -1326,6 +1334,15 @@ std::size_t UrbanDistrict::levels(const Database& database, const std::vector<Da
             stream->finish();
     };
 
+    const auto warn_cut = [&] {
+        const auto cut_sources = std::count(source_cut.begin(), source_cut.end(), 1);
+        const auto cut_microphones = std::count(microphone_cut.begin(), microphone_cut.end(), 1);
+        if (cut_sources + cut_microphones > 0)
+            warn("--buildings: the search for wall reflections stopped at ", paths.max_images, " images for ",
+                    cut_sources, " of ", ns, " source positions and ", cut_microphones, " of ", nm,
+                    " microphones, and their highest orders are left out; a smaller --path_radius searches less.");
+    };
+
     if (!(state_tolerance > 0.0) || ns < 3)
     {
         // Every state, a block at a time.
@@ -1341,6 +1358,7 @@ std::size_t UrbanDistrict::levels(const Database& database, const std::vector<Da
             for (std::size_t i = 0; i < todo.size(); i++)
                 store(todo[i].first, todo[i].second, out[i]);
         }
+        warn_cut();
         return ns * nm;
     }
 

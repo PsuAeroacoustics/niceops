@@ -171,8 +171,10 @@ TEST_CASE("grating rays leave on the incident cone in their orders' shares", "[f
     reliefs[wall] = &relief;
     PointPathOptions options;
     options.reliefs = &reliefs;
-    const PathEnd source(city, s, true, options, edges_near(city, {m}, options.radius));
-    const PathEnd microphone(city, m, false, options, edges_near(city, {s}, options.radius));
+    const PathEnd source(city, s, true, options, edges_near(city, {m}, options.radius),
+            facades_near(city, {m}, options.radius));
+    const PathEnd microphone(city, m, false, options, edges_near(city, {s}, options.radius),
+            facades_near(city, {s}, options.radius));
     GratingInput input;
     input.reliefs = &reliefs;
     input.bands = {1000.0};
@@ -299,8 +301,8 @@ TEST_CASE("grating rays: their reach, the hybrid's, and the floor's phase", "[fa
             reliefs[f] = &relief;
     const std::vector<double> rho(city.facades().size(), 1.0);
     auto rays = [&](const PointPathOptions& o, const GratingInput& in) {
-        const PathEnd source(city, s, true, o, edges_near(city, {m}, o.radius));
-        const PathEnd microphone(city, m, false, o, edges_near(city, {s}, o.radius));
+        const PathEnd source(city, s, true, o, edges_near(city, {m}, o.radius), facades_near(city, {m}, o.radius));
+        const PathEnd microphone(city, m, false, o, edges_near(city, {s}, o.radius), facades_near(city, {s}, o.radius));
         std::vector<GratingRay> out;
         grating_rays(city, source, microphone, in, out);
         return out;

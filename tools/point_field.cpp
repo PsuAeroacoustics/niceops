@@ -43,6 +43,7 @@
 #include <CLI/CLI.hpp>
 
 #include <algorithm>
+#include <atomic>
 #include <array>
 #include <cmath>
 #include <complex>
@@ -500,10 +501,12 @@ int main(int argc, char** argv)
             throw std::runtime_error("--fade_reach and --fade_incident go with --fade");
         options.radius = radius;
 
-        // Every edge near some source, and near some microphone: what each
+        // Every edge and wall near some source, and near some microphone: what each
         // end's tree must hold for any pair it joins (PathEnd).
         const std::vector<std::size_t> near_sources = edges_near(city, sources, options.radius),
-                                       near_microphones = edges_near(city, points, options.radius);
+                                       near_microphones = edges_near(city, points, options.radius),
+                                       source_walls = facades_near(city, sources, options.radius),
+                                       microphone_walls = facades_near(city, points, options.radius);
         const unsigned workers = tool_thread_count(threads);
         const std::size_t ns = sources.size(), nm = points.size();
         // A run of fewer pairs than threads shares each pair's integrals out.
@@ -726,6 +729,10 @@ int main(int argc, char** argv)
         std::vector<double> levels;
         std::vector<std::size_t> counts;
         std::vector<std::string> ray_rows;
+        // The ends whose image search stopped short (ImageTree::truncated); a
+        // microphone's is traced by more than one worker.
+        std::vector<char> source_cut(ns, 0);
+        std::vector<std::atomic<bool>> microphone_cut(nm);
         for (std::size_t first = 0; first < ns; first += block)
         {
             const std::size_t nk = std::min(block, ns - first);
@@ -733,7 +740,11 @@ int main(int argc, char** argv)
             source_ends.resize(nk);
             parallel_chunks(nk, workers, [&](std::size_t begin, std::size_t end) {
                 for (std::size_t k = begin; k < end; k++)
-                    source_ends[k] = std::make_unique<PathEnd>(city, sources[first + k], true, options, near_microphones);
+                {
+                    source_ends[k] = std::make_unique<PathEnd>(
+                            city, sources[first + k], true, options, near_microphones, microphone_walls);
+                    source_cut[first + k] = source_ends[k]->tree().truncated;
+                }
             });
             levels.assign(nk * nm * nb, 0.0);
             counts.assign(nk * nm, 0);
@@ -752,8 +763,11 @@ int main(int argc, char** argv)
                         const std::size_t row = index / nk, k = index % nk;
                         if (row != microphone_row)
                         {
-                            microphone = std::make_unique<PathEnd>(city, points[row], false, options, near_sources);
+                            microphone = std::make_unique<PathEnd>(
+                                    city, points[row], false, options, near_sources, source_walls);
                             microphone_row = row;
+                            if (microphone->tree().truncated)
+                                microphone_cut[row] = true;
                         }
                         const std::size_t pair = k * nm + row;
                         const PointSourceField field(city, *source_ends[k], *microphone, microphone_options[row]);
@@ -845,6 +859,14 @@ int main(int argc, char** argv)
         }
         if (!out || (!rays_file.empty() && !rays))
             throw std::runtime_error("cannot write " + (!out ? output : rays_file));
+        const auto cut_sources = std::count(source_cut.begin(), source_cut.end(), 1);
+        const auto cut_microphones = std::count(microphone_cut.begin(), microphone_cut.end(), true);
+        if (cut_sources + cut_microphones > 0)
+            std::cerr << "niceops_point_field: warning: the search for wall reflections stopped at "
+                      << options.max_images << " images for " << cut_sources << " of " << ns << " sources and "
+                      << cut_microphones << " of " << nm
+                      << " microphones, and their highest orders are left out; a smaller --max_reflections or --radius "
+                         "searches less\n";
         if (!sources_file.empty())
             std::cerr << ns << " sources, ";
         std::cerr << nm << " microphones, " << total << " rays";

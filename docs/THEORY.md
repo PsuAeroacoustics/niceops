@@ -1260,7 +1260,9 @@ $\sqrt{s\sin\beta_0}$ for the distance $s = |\mathbf T - \mathbf Q|$, which for 
 oblique-incidence form [44] with $L = s\sin^2\beta_0$. The targets are the microphone, $M_f$ and
 their images in the facades within a radius. The images are found by beam tracing in plan view:
 each carries the part of its last facade through which the microphone can be reached, a further
-facade counts only where it lies in that beam, and an edge only where it crosses it. Every
+facade counts only where it lies in that beam and buildings do not hide it whole -- a path among
+vertical walls runs under the straight line to the next wall's top, so they do where they block
+every such line -- and an edge only where it crosses it. Every
 candidate is then tested exactly in three dimensions: within each facade it reflects in, from in
 front, with no leg through a building. Buildings that share a side stand against each other
 there: of the shared wall only what rises above the other's roof is a facade, and an edge or a
@@ -1343,7 +1345,8 @@ loses $\rho \le 1$ and needs nothing more.
 loudspeaker in a street, a drone among the roofs -- a plane wave will not do, and the field at a
 microphone is a sum of rays from the source itself, every leg through the visibility tests above.
 The facades and edges taken are those within a horizontal radius of the source or the microphone
-(150 m by default; `--radius` in `niceops_point_field`, `--path_radius` in a run).
+(150 m by default; `--radius` in `niceops_point_field`, `--path_radius` in a run), whichever side of
+an edge they reflect on, so that a source and a microphone may be exchanged.
 Specular rays are the microphone's images in the facades (to `--max_reflections`, 4 by default)
 and the floor, each $\prod\sqrt\rho\;e^{ikL}/L$ for a unit source. A ray diffracted once runs from
 an image of the source to one of the microphone, each to `--max_edge_reflections` facade
