@@ -4389,6 +4389,66 @@ TEST_CASE("a phased tone is read between grid nodes from rotating modes, to 0.01
     std::filesystem::remove(path);
 }
 
+TEST_CASE("a tone's rotating modes do not depend on the tones fitted beside it", "[sphere_database][format2][tones]")
+{
+    // The loader factors the fit once for each set of cells that holds a tone, and leaves a fit
+    // at the condition that rejects it.  Four tones of one smooth field: whole; missing from three
+    // cells; rough at the last condition only; whole again.  Each must be what it is alone.
+    const auto field = [](double phi_deg, double theta_deg) {
+        const auto [f, st, up] = grid_direction(phi_deg, theta_deg);
+        const std::complex<double> i(0.0, 1.0);
+        return 2.0 + (f + i * st) * (f + i * st) + 0.6 * up * (f - i * st) + 0.3 * up;
+    };
+    ToneFixture fixture;
+    fixture.tags = {"front"};
+    fixture.shaft_rates = {40.0};
+    fixture.grid_phis.clear();
+    fixture.grid_thetas.clear();
+    for (int d = -90; d <= 90; d += 10)
+        fixture.grid_phis.push_back(d);
+    for (int d = 0; d <= 180; d += 10)
+        fixture.grid_thetas.push_back(d);
+    const auto phis = fixture.grid_phis, thetas = fixture.grid_thetas;
+    const std::size_t last_condition = fixed_load_factor_conditions.size() - 1;
+    // The tones by shaft order: 2 and 8 whole, 4 with a hole, 6 rough.
+    const auto write = [&](const std::string& name, const std::vector<int>& harmonics) {
+        fixture.harmonics = harmonics;
+        fixture.condition_amplitude = [&, harmonics](std::size_t, std::size_t, std::size_t m, std::size_t n, std::size_t k) {
+            if (harmonics[k] == 4 && m == 5 && n >= 6 && n <= 8)
+                return -std::numeric_limits<double>::infinity();
+            return 80.0 + 20.0 * std::log10(std::abs(field(phis[m], thetas[n])));
+        };
+        fixture.condition_phase = [&, harmonics](std::size_t condition, std::size_t, std::size_t m, std::size_t n,
+                                          std::size_t k) {
+            const double smooth = std::arg(field(phis[m], thetas[n])) * 180.0 / pi;
+            return harmonics[k] == 6 && condition == last_condition ? smooth + 137.0 * static_cast<double>((3 * m + 7 * n) % 5)
+                                                                    : smooth;
+        };
+        return write_tone_test_database(name, fixture);
+    };
+    const auto path = write("niceops_tone_modes_together.nod", {2, 4, 6, 8});
+    const Database together(path);
+    const auto& source = together.tone_sources()[0];
+    REQUIRE(source.mode_degree == std::vector<int> {4, 4, 0, 4});
+    std::filesystem::remove(path);
+    const auto coefficients = [](const ToneSource& s, std::size_t k, std::size_t conditions) {
+        std::vector<std::complex<double>> c;
+        for (std::size_t i = 0; i < conditions; i++)
+        {
+            const auto from = s.modes.begin() + static_cast<std::ptrdiff_t>((i * s.tone_count() + k) * s.mode_stride);
+            c.insert(c.end(), from, from + static_cast<std::ptrdiff_t>(s.mode_stride));
+        }
+        return c;
+    };
+    const std::size_t conditions = fixed_load_factor_conditions.size();
+    CHECK(coefficients(source, 0, conditions) == coefficients(source, 3, conditions));
+    CHECK(coefficients(source, 0, conditions) != coefficients(source, 1, conditions));
+    const auto hole_path = write("niceops_tone_modes_alone.nod", {4});
+    const Database hole(hole_path);
+    CHECK(coefficients(hole.tone_sources()[0], 0, conditions) == coefficients(source, 1, conditions));
+    std::filesystem::remove(hole_path);
+}
+
 TEST_CASE("band_type pure_tone passes only a format 2 database that lists tone sources", "[sphere_database][format2]")
 {
     // A format 2 database carries its tones beside its band spheres, so its

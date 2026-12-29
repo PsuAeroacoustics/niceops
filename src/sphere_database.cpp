@@ -2768,6 +2768,19 @@ void Database::fit_tone_modes(ToneBlend blend)
     std::vector<char> solved(degrees.size());
     std::vector<double> worst(degrees.size());
     std::vector<std::size_t> loud;
+    // The normal equations depend only on which cells hold the tone, which is often the same set
+    // for many tones and conditions (all of them, in a prediction), so each set is factored once:
+    // the last few sets' factors are kept, 0.8 MB each at degree 14.
+    struct Factored
+    {
+        std::vector<char> holds; // by cell
+        std::vector<std::complex<double>> factor;
+        std::size_t rank = 0;
+    };
+    constexpr std::size_t factors_kept = 40;
+    std::vector<Factored> factored;
+    std::size_t factorizations = 0;
+    std::vector<char> holds(n_cells);
     std::size_t fitted = 0, total = 0;
     for (auto& source : tone_sources_)
     {
@@ -2797,16 +2810,20 @@ void Database::fit_tone_modes(ToneBlend blend)
                 for (std::size_t cell = 0; cell < n_cells; cell++)
                 {
                     const double magnitude = std::abs(amplitude(c, cell));
+                    holds[cell] = magnitude > 0.0;
                     present += magnitude > 0.0;
                     peak = std::max(peak, magnitude);
                 }
                 usable = present >= 16;
                 if (!usable)
                     break;
+                const auto known = std::find_if(factored.begin(), factored.end(),
+                        [&](const Factored& f) { return f.holds == holds; });
+                const bool form = known == factored.end();
                 const bool from_present = 2 * present <= n_cells;
-                if (from_present)
+                if (form && from_present)
                     std::fill(work.begin(), work.end(), 0.0);
-                else
+                else if (form)
                     work = gram_all;
                 std::fill(rhs.begin(), rhs.end(), 0.0);
                 loud.clear();
@@ -2817,24 +2834,34 @@ void Database::fit_tone_modes(ToneBlend blend)
                     const auto* row = &y[cell * stride];
                     if (!(magnitude > 0.0))
                     {
-                        if (!from_present)
+                        if (form && !from_present)
                             add_outer(row, stride, -1.0, work.data());
                         continue;
                     }
-                    if (from_present)
+                    if (form && from_present)
                         add_outer(row, stride, 1.0, work.data());
                     if (magnitude >= peak * 0.0316227766)   // within 30 dB
                         loud.push_back(cell);
                     for (std::size_t i = 0; i < stride; i++)
                         rhs[i] += std::conj(row[i]) * a;
                 }
-                const double n = static_cast<double>(present);
-                for (std::size_t i = 0; i < stride; i++)
+                auto slot = static_cast<std::size_t>(known - factored.begin());
+                if (form)
                 {
-                    const double l = std::floor(std::sqrt(static_cast<double>(i)));
-                    work[i * stride + i] += lambda * n * l * (l + 1.0);
+                    const double n = static_cast<double>(present);
+                    for (std::size_t i = 0; i < stride; i++)
+                    {
+                        const double l = std::floor(std::sqrt(static_cast<double>(i)));
+                        work[i * stride + i] += lambda * n * l * (l + 1.0);
+                    }
+                    const std::size_t rank = cholesky(work.data(), stride, stride);
+                    slot = factorizations++ % factors_kept; // the oldest, once there are that many
+                    if (slot == factored.size())
+                        factored.emplace_back();
+                    factored[slot] = {holds, work, rank};
                 }
-                const std::size_t rank = cholesky(work.data(), stride, stride);
+                const std::complex<double>* factor = factored[slot].factor.data();
+                const std::size_t rank = factored[slot].rank;
                 for (std::size_t d = 0; d < degrees.size(); d++)
                 {
                     const auto m = static_cast<std::size_t>((degrees[d] + 1) * (degrees[d] + 1));
@@ -2844,7 +2871,7 @@ void Database::fit_tone_modes(ToneBlend blend)
                         continue;
                     }
                     auto* x = &coefs[(d * conditions + c) * stride];
-                    cholesky_solve(work.data(), stride, m, rhs.data(), x);
+                    cholesky_solve(factor, stride, m, rhs.data(), x);
                     double err = 0.0, norm = 0.0;
                     for (const std::size_t cell : loud)
                     {
@@ -2857,6 +2884,13 @@ void Database::fit_tone_modes(ToneBlend blend)
                     }
                     worst[d] = std::max(worst[d], norm > 0.0 ? std::sqrt(err / norm) : 0.0);
                 }
+                // A residual only grows from condition to condition: once no degree can be
+                // accepted, the conditions left decide nothing.
+                bool open = false;
+                for (std::size_t d = 0; d < degrees.size(); d++)
+                    open = open || (solved[d] && worst[d] <= acceptable);
+                if (!open)
+                    break;
             }
             if (!usable)
                 continue;
@@ -2877,7 +2911,12 @@ void Database::fit_tone_modes(ToneBlend blend)
             degrees_used << (k ? ", " : "") << source.harmonics[k] << ": ";
             if (!(best_residual <= acceptable))
             {
-                degrees_used << "grid (" << std::setprecision(2) << 100.0 * best_residual << " %)";
+                // At least this much: the fit stops at the condition that rejects it.
+                degrees_used << "grid (";
+                if (std::isfinite(best_residual))
+                    degrees_used << "over " << std::setprecision(2) << 100.0 * best_residual << " %)";
+                else
+                    degrees_used << "too few cells)";
                 continue;
             }
             degrees_used << "L " << degrees[best] << " (" << std::setprecision(2) << 100.0 * best_residual << " %)";
