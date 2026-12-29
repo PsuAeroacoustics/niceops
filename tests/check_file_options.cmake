@@ -10,8 +10,8 @@ set(outputs output state dnlfile lden_file cnel_file lday_file levening_file lni
   nax_file ta_file csel_file provenance_file provenance_spheres coverage_file powerfile epnl_file band_frames
   metricfile contour_file raster_file figfile statefigfile screen_database write_atmosphere export_sphere
   export_aam)
-# The log and the manifest have checks of their own below; the history options
-# take a prefix, and the rest are not files.
+# The log, the manifest and the history options, which take a prefix, have checks
+# of their own below, and the rest are not files.
 set(others logfile manifest history band_history wind rotor_azimuth sync_group plate_mic_azimuth config)
 
 execute_process(COMMAND "${NICEOPS}" --help OUTPUT_VARIABLE help)
@@ -63,6 +63,20 @@ endforeach()
 file(WRITE "${OUT}/197405AC_state.csv" "precious\n")
 expect_refusal("-S would overwrite the vehicle it reads" -v "${OUT}/197405AC_state.csv" -S "${OUT}/s.csv"
   -t tracks/S-76D/197405AC.csv -t tracks/S-76D/197421AC.csv -o "${OUT}/a.csv")
+# So do the histories, one to an observer: the track below is the second's.
+foreach(option -i --band_history)
+  file(COPY_FILE tracks/S-76D/197405AC.csv "${OUT}/history_i1.csv")
+  file(SHA256 "${OUT}/history_i1.csv" before)
+  expect_refusal("${option} would overwrite the trajectory it reads" -t "${OUT}/history_i1.csv" ${option}
+    "${OUT}/history" -o "${OUT}/a.csv" --gridstep 1500)
+  file(SHA256 "${OUT}/history_i1.csv" after)
+  if(NOT after STREQUAL before)
+    message(FATAL_ERROR "${option} wrote over the track it read")
+  endif()
+endforeach()
+expect_refusal("--band_history output .* would overwrite another output" -i "${OUT}/both" --band_history "${OUT}/both"
+  -o "${OUT}/a.csv")
+expect_refusal("-i output .* would overwrite another output" -i "${OUT}/h" -o "${OUT}/h_i2.csv")
 # Two outputs, one file; and the manifest, written on the way out, must not replace what is there.
 expect_refusal("--lden_file output .* would overwrite another output" -D "${victim}" --lden_file "${victim}")
 expect_refusal("-o output .* would overwrite another output" -o "${victim}" --manifest "${victim}")

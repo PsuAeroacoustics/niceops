@@ -263,6 +263,16 @@ void refuse_clashing_files(const std::vector<NamedFile>& inputs, const std::vect
     }
 }
 
+// One observer's history file (-i, --band_history).  The observer index restarts
+// at 0 for every trajectory, so with several in one run a bare prefix has each
+// overwrite the files of the one before it, silently: each file is named for its
+// track as well (run() checks that the names differ).  A run of one keeps the
+// plain names.
+std::string history_file(const std::string& prefix, std::size_t job_count, const std::string& job_name, std::size_t index)
+{
+    return prefix + (job_count == 1 ? std::string() : "_" + job_name) + "_i" + std::to_string(index) + ".csv";
+}
+
 // The file beside a level file for one end of --phase_interval: "_phase_lower"
 // or "_phase_upper" before its extension.
 std::string phase_companion(const std::string& level_file, const char* end)
@@ -2217,14 +2227,6 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
         if (!directory.empty())
             std::filesystem::create_directories(directory);
     }
-    // The observer index restarts at 0 for every trajectory, so with several in
-    // one run a bare prefix has each trajectory overwrite the files of the one
-    // before it -- silently, with exit status 0, and only the last flight's
-    // histories survive.  A run of one keeps the plain names; with more, each
-    // file is named for its track as well (run() has checked the stems differ).
-    const std::string history_infix = job.count == 1
-            ? std::string()
-            : "_" + job.name;
 
     // Each observer's receiver, and where its level is evaluated: at the
     // microphone, the observer's point raised by the microphone's height above
@@ -5139,8 +5141,7 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
             if (options.write_time_history)
             {
                 // Write out time history files
-                auto time_history_filename = options.time_history_prefix + history_infix + "_i"
-                        + std::to_string(index) + ".csv";
+                auto time_history_filename = history_file(options.time_history_prefix, job.count, job.name, index);
                 write_time_history_file(levels, integration_step, observer(0), observer(1),
                         time_history_filename, options.unit);
             }
@@ -5209,8 +5210,7 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
                 }
                 write_band_history_file(band_rows, levels, band_levels, database.band_centers(),
                         first_band, last_band, observer, options.unit,
-                        options.band_history_prefix + history_infix + "_i" + std::to_string(index)
-                                + ".csv");
+                        history_file(options.band_history_prefix, job.count, job.name, index));
             }
         }
         culled_samples += culled_here;
@@ -6872,10 +6872,27 @@ static int run_program(int argc, char* argv[], const niceops::RunHooks* hooks)
             require_distinct(run_names, "history or --powerfile name (their tracks share a file name)");
     }
 
-    // Every file the run writes but the per-observer histories, whose names
-    // hold the observer's index.
+    // Every file the run writes.  The per-observer histories join them once the
+    // observers are read, which say how many there are.
+    std::vector<NamedFile> outputs {{"-l", log_file}, {"--manifest", manifest_file}};
+    const auto refuse_clashing_outputs = [&] {
+        try
+        {
+            refuse_clashing_files(files_read(), outputs);
+        }
+        catch (const std::exception&)
+        {
+            // Nor may the refused run's manifest, written on the way out,
+            // replace what stands at a name two outputs share.
+            if (auto& request = manifest_request(); request
+                    && std::any_of(outputs.begin(), outputs.end(), [&](const NamedFile& output) {
+                           return output.name != "--manifest" && same_file(output.path, manifest_file);
+                       }))
+                request.reset();
+            throw;
+        }
+    };
     {
-        std::vector<NamedFile> outputs {{"-l", log_file}, {"--manifest", manifest_file}};
         const auto add = [&](const char* option, const std::string& path) {
             if (!path.empty())
                 outputs.push_back({option, path});
@@ -6911,21 +6928,7 @@ static int run_program(int argc, char* argv[], const niceops::RunHooks* hooks)
             for (const auto& f : out_files)
                 for (const char* end : {"lower", "upper"})
                     add("--phase_interval", phase_companion(f, end));
-        try
-        {
-            refuse_clashing_files(files_read(), outputs);
-        }
-        catch (const std::exception&)
-        {
-            // Nor may the refused run's manifest, written on the way out,
-            // replace what stands at a name two outputs share.
-            if (auto& request = manifest_request(); request
-                    && std::any_of(outputs.begin(), outputs.end(), [&](const NamedFile& output) {
-                           return output.name != "--manifest" && same_file(output.path, manifest_file);
-                       }))
-                request.reset();
-            throw;
-        }
+        refuse_clashing_outputs();
     }
 
     if (grid_bounds.empty())
@@ -7216,6 +7219,25 @@ static int run_program(int argc, char* argv[], const niceops::RunHooks* hooks)
     auto& observers = observer_set.observers;
     auto& x_obs = observer_set.x;
     auto& y_obs = observer_set.y;
+    if (!time_history_prefix.empty() || !band_history_prefix.empty())
+    {
+        // A grid has thousands of observers and each comparison asks the disk, so
+        // only a history whose name one of the run's other files has is compared,
+        // and the first of each option's, for a prefix the two share.
+        std::set<std::string> names;
+        for (const auto& files : {files_read(), outputs})
+            for (const auto& file : files)
+                names.insert(std::filesystem::path(file.path).filename().string());
+        for (const auto& [option, prefix] : {std::pair {"-i", &time_history_prefix}, {"--band_history", &band_history_prefix}})
+            for (std::size_t track = 0; track < run_names.size() && !prefix->empty(); track++)
+                for (std::size_t i = 0; i < observers.size(); i++)
+                {
+                    const std::string path = history_file(*prefix, run_names.size(), run_names[track], i);
+                    if (i == 0 || names.count(std::filesystem::path(path).filename().string()) > 0)
+                        outputs.push_back({option, path});
+                }
+        refuse_clashing_outputs();
+    }
     // --ground_classes and the observer file's sixth column name each other:
     // one without the other is refused, as is a class the file does not define.
     std::optional<GroundClassFile> ground_class_file;
