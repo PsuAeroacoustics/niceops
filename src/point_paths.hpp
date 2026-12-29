@@ -562,18 +562,21 @@ struct FloorModel
 // on the other end, for a run that pairs it with many (a moving source): its
 // image tree.  `partners` are the edges near every end it will be paired
 // with -- edges_near over their points, at options.radius -- and its images
-// keep those and its own near edges (`candidates`) that cross their beams.  A
-// pair then keeps the ones near it, which are the lists the pair's own tree
-// would have; a pair whose edges an end was not traced with is refused.
+// keep those and its own near edges (`candidates`) that cross their beams.
+// `partner_walls` are the facades near them (facades_near), in which its
+// images reflect as in its own near ones, so that a ray's walls do not depend
+// on which end is the source.  A pair then keeps the edges and the images near
+// it, which are the ones the pair's own trees would have; a pair whose edges or
+// walls an end was not traced with is refused.
 // Built and used with the same options.
 class PathEnd
 {
 public:
-    // Throws std::invalid_argument where `partners` is not ascending without
-    // repeats, and where the point lies on an edge (Buildings::support), where
+    // Throws std::invalid_argument where `partners` or `partner_walls` is not
+    // ascending without repeats, and where the point lies on an edge (Buildings::support), where
     // no one surface's reflection stands for it.
     PathEnd(const Buildings& buildings, const Vec3& point, bool source, const PointPathOptions& options,
-            const std::vector<std::size_t>& partners);
+            const std::vector<std::size_t>& partners, const std::vector<std::size_t>& partner_walls = {});
 
     const Vec3& point() const
     {
@@ -589,10 +592,23 @@ public:
     {
         return candidates_;
     }
+    // The facades within options.radius of the point, and those its tree
+    // reflects in, ascending.
+    const std::vector<std::size_t>& walls() const
+    {
+        return walls_;
+    }
+    const std::vector<std::size_t>& tree_walls() const
+    {
+        return tree_walls_;
+    }
     const ImageTree& tree() const
     {
         return tree_;
     }
+    // Per image of the tree, whether the pair with `partner` has it: whether
+    // each of its walls is near one of the two.
+    std::vector<char> images_with(const PathEnd& partner) const;
     // How an image, or its mirror in the floor, stands about one of its edges,
     // which does not depend on the partner: its parameter along the edge's
     // line and its distance off it, which place keller's point; the stretch
@@ -685,6 +701,8 @@ private:
     PointPathOptions options_;
     std::vector<std::size_t> near_;
     std::vector<std::size_t> candidates_;
+    std::vector<std::size_t> walls_;
+    std::vector<std::size_t> tree_walls_;
     ImageTree tree_;
     std::vector<std::vector<View>> views_;
 };
@@ -700,7 +718,7 @@ public:
     // The same field from two ends traced beforehand, the same to the bit;
     // throws std::invalid_argument where the ends are not a source and a
     // microphone traced with these options, or one was not traced with the
-    // edges near the other.
+    // edges and the walls near the other.
     PointSourceField(const Buildings& buildings, const PathEnd& source, const PathEnd& microphone,
             const PointPathOptions& options = {});
 

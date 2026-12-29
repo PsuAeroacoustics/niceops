@@ -1046,3 +1046,35 @@ cells are within 0.5 dB, and the peak levels differ by 0.07 dB.
   only because the route itself set that end is now under `held_by_route`, and is not relaxed.
 - **`niceops_procedure` refuses a path angle of 90° or more** on `climb`, `descent` and `speed`, as on
   `turn`. It had flown them backward.
+- **Buildings that touch are one solid.** A corner or a ridge that two buildings sharing a side make
+  together did not diffract, a side cut by a vertex in line or a neighbor lost or doubled rays at
+  the cut, and shared vertices had to agree to their last digits. The same blocks cut on a diagonal
+  were up to 30 dB (3.7 dB rms) quieter than whole, and cut across or lengthwise up to 6.5 dB off;
+  they now agree to 0.07 dB ([FIDELITY](FIDELITY.md#the-same-blocks-cut-up)).
+- **A ray in the very plane of two touching buildings' party wall** ran through them, and one
+  between a source and a microphone both at z = 0 ran under any building, with two floor bounces too
+  many at each corner. Both now give the field a hair off the plane, 5 to 40 dB lower by band behind
+  one block. A microphone or source standing in a party wall, below both roofs, is refused.
+- **Walls near either end reflect.** Among buildings, each ray's walls were those within
+  `--path_radius` (`--radius` in `niceops_point_field`) of the end on their side of an edge, not of
+  either as documented. Exchanging a source and a microphone 150 to 290 m apart moved the level by up
+  to 17 dB, and a wall with a relief lost its grating rays, 0.2 to 0.9 dB of SEL, once the aircraft
+  was 150 m away. A wall seen only over a lower building, or through a narrow gap, could be missed
+  as well. The demo district moves by up to 0.001 dB, and by 0.09 dB at one of seven microphones with
+  scattering walls.
+- **An L with a notch half its size** could have the notch taken for solid by the path search's
+  pruning proof, depending on the last digit of its coordinates: up to 8.5 dB at a microphone near it.
+  **A gable's end wall above a lower neighbor** could lose half its length the same way (up to
+  2.8 dB in front of it), and **a flat roof between a gable's eave and its ridge** put edges with the
+  wrong building (up to 1.5 dB).
+- **Districts are tidied as they are read.** Neighbors' outlines within 2 cm of each other are brought
+  together and vertices within 5 cm of their wall's line onto it; as the model took them, a map's
+  rounding let sound between touching houses and diffracted it at every vertex, 1.3 to 2.2 dB rms and
+  up to 35 dB off in a band. A building wholly inside another is left out, and so is a GeoJSON
+  outline that its `building:part` features cover; both used to double walls and edges (3 to 6 dB rms).
+  Other overlaps are refused. The shipped districts, DigiCity's and EDGE's among them, are read as
+  they were, but for one vertex of DigiCity's that lies in line.
+- **An `absorption` or `scattering` in GeoJSON that is not a number** (`"90%"`) is refused. It was
+  taken as not given, a hard wall.
+- **One building far from the rest** took memory with the square of its distance (2 GB at 100 km);
+  the district's grid is now bounded, and a building over 5 km from any other draws a warning.

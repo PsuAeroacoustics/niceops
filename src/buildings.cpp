@@ -15,6 +15,7 @@
 #include <unordered_map>
 
 #include "edge_visibility.hpp"
+#include "footprint_cleanup.hpp"
 #include "util/constants.hpp"
 
 namespace niceops {
@@ -242,7 +243,9 @@ std::size_t active_plane(const Footprint& f, double x, double y)
 // A footprint that is not convex cut into convex pieces, each with its top and
 // roof, counterclockwise; empty for one that is convex, or has courtyards,
 // which is left whole.  Ears are clipped (a left turn whose triangle holds no
-// other vertex, its sides included) until what is left is convex, and then
+// other vertex, within `contact` of its sides included: an ear cut past a
+// notch's vertex on its diagonal would take in open air) until what is left
+// is convex, and then
 // two pieces that share a diagonal are merged wherever the merged ring still
 // turns left throughout.  Every piece lies within the footprint and under its
 // roof, so whatever passes through a piece passes through the building; a
@@ -253,6 +256,10 @@ std::vector<Footprint> convex_pieces_of(const Footprint& f)
     const std::size_t n = f.x.size();
     auto turn = [&](std::size_t a, std::size_t b, std::size_t c) {
         return cross2(f.x[b] - f.x[a], f.y[b] - f.y[a], f.x[c] - f.x[b], f.y[c] - f.y[b]);
+    };
+    // Whether p lies more than `contact` to the right of the line from a to b.
+    auto right_of = [&](std::size_t a, std::size_t b, std::size_t p) {
+        return turn(a, b, p) < -Buildings::contact * std::hypot(f.x[b] - f.x[a], f.y[b] - f.y[a]);
     };
     auto convex = [&](const std::vector<std::size_t>& ring) {
         const std::size_t m = ring.size();
@@ -278,8 +285,7 @@ std::vector<Footprint> convex_pieces_of(const Footprint& f)
                 continue;
             ear = i;
             for (const std::size_t p : left)
-                if (p != a && p != b && p != c && turn(a, b, p) >= 0.0 && turn(b, c, p) >= 0.0
-                        && turn(c, a, p) >= 0.0)
+                if (p != a && p != b && p != c && !right_of(a, b, p) && !right_of(b, c, p) && !right_of(c, a, p))
                 {
                     ear = m;
                     break;
@@ -375,6 +381,84 @@ std::vector<std::tuple<double, double, std::size_t>> roof_stretches(const Footpr
 
 namespace {
 
+// A building's sides at one of its vertices, from there: to its next vertex
+// and to the one before, the solid between them, and its roof's height there.
+struct Wedge
+{
+    std::size_t building;
+    double next_x, next_y, back_x, back_y, top;
+};
+
+// The corners that buildings sharing sides at (x, y) make together.  Between
+// the floor and each roof in turn, the buildings standing that high there
+// fill arcs about the vertical, a side of one the next one's; an arc of two or
+// more turning convex is a corner of the solid, which none of them has alone
+// (a building standing alone at that height keeps its own).  Appended to
+// `edges`, their buildings to `made_by`.
+void joined_corners(double x, double y, const std::vector<Wedge>& wedges, std::vector<Edge>& edges,
+        std::map<std::size_t, std::vector<std::size_t>>& made_by)
+{
+    const std::size_t n = wedges.size(), none = static_cast<std::size_t>(-1);
+    std::vector<double> tops;
+    for (const Wedge& w : wedges)
+        tops.push_back(w.top);
+    std::sort(tops.begin(), tops.end());
+    // The wedge each one's far side is the near side of.
+    std::vector<std::size_t> after(n, none), before(n, none);
+    for (std::size_t i = 0; i < n; i++)
+        for (std::size_t j = 0; j < n; j++)
+            if (i != j && wedges[i].back_x == wedges[j].next_x && wedges[i].back_y == wedges[j].next_y)
+            {
+                after[i] = j;
+                before[j] = i;
+            }
+    const std::size_t first_edge = edges.size();
+    double low = 0.0;
+    for (const double high : tops)
+    {
+        if (!(high - low > Buildings::contact))
+            continue;
+        const auto stands = [&](std::size_t i) { return i != none && wedges[i].top > high - Buildings::contact; };
+        for (std::size_t i = 0; i < n; i++)
+        {
+            if (!stands(i) || stands(before[i]) || !stands(after[i]))
+                continue;
+            std::vector<std::size_t> arc {wedges[i].building};
+            std::size_t last = i;
+            while (stands(after[last]))
+            {
+                last = after[last];
+                arc.push_back(wedges[last].building);
+            }
+            const Wedge& a = wedges[i];
+            const Wedge& b = wedges[last];
+            const double along = std::hypot(a.next_x, a.next_y), back = std::hypot(b.back_x, b.back_y);
+            if (!(cross2(a.next_x, a.next_y, b.back_x, b.back_y) > Buildings::contact * (along + back)))
+                continue; // straight on, or reentrant
+            Edge e;
+            e.start = Vec3(x, y, low);
+            e.direction = Vec3(0.0, 0.0, 1.0);
+            e.length = high - low;
+            e.face0 = Vec3(a.next_x / along, a.next_y / along, 0.0);
+            e.air = Vec3(e.face0.y, -e.face0.x, 0.0);
+            e.n = e.angle(Vec3(b.back_x / back, b.back_y / back, 0.0)) / pi;
+            e.building = a.building;
+            e.vertical = true;
+            // The same corner on past a roof that is no part of it.
+            const auto same = std::find_if(edges.begin() + static_cast<std::ptrdiff_t>(first_edge), edges.end(),
+                    [&](const Edge& o) { return o.building == e.building && o.n == e.n && o.start.z + o.length == low; });
+            if (same != edges.end())
+            {
+                same->length = high - same->start.z;
+                continue;
+            }
+            made_by[edges.size()] = std::move(arc);
+            edges.push_back(e);
+        }
+        low = high;
+    }
+}
+
 // A pitched roof's ridges: where two of its planes cross and are both the
 // least, over the footprint.  The roof is the least of its planes, so every
 // one is convex: a ridge or a hip.
@@ -454,6 +538,10 @@ std::vector<Ridge> roof_ridges(const Footprint& f)
                 const double mx = px + s * dx, my = py + s * dy;
                 if (!least_is(l, mx + ex, my + ey) || !least_is(k, mx - ex, my - ey))
                     continue;
+                // Along a side it is no ridge of this building's, whichever
+                // side of it round-off puts the line.
+                if (!in_footprint(f, mx + ex, my + ey) || !in_footprint(f, mx - ex, my - ey))
+                    continue;
                 Ridge r;
                 r.a = Vec3(px + s0 * dx, py + s0 * dy, 0.0);
                 r.b = Vec3(px + s1 * dx, py + s1 * dy, 0.0);
@@ -531,6 +619,9 @@ Buildings::Buildings(std::vector<Footprint> footprints, double orientation_toler
 {
     static std::atomic<std::uint64_t> next_id {1};
     id_ = next_id++;
+    // Neighbors' vertices a hair apart are one vertex, on which every shared
+    // side below is found.
+    weld_vertices(footprints_, contact);
     ceded_.resize(footprints_.size());
     x_min_ = y_min_ = std::numeric_limits<double>::infinity();
     x_max_ = y_max_ = -std::numeric_limits<double>::infinity();
@@ -775,20 +866,32 @@ Buildings::Buildings(std::vector<Footprint> footprints, double orientation_toler
 
     // Sides two buildings share exactly: a side's neighbour runs the other
     // way between the same two points.
-    auto key = [](double ax, double ay, double bx, double by) {
-        auto r = [](double v) { return static_cast<long long>(std::llround(v * 1e6)); };
-        return std::array<long long, 4> {r(ax), r(ay), r(bx), r(by)};
-    };
-    std::map<std::array<long long, 4>, std::size_t> by_ends;
+    std::map<std::array<double, 4>, std::size_t> by_ends;
     for (std::size_t k = 0; k < sides.size(); k++)
-        by_ends.emplace(key(sides[k].x0, sides[k].y0, sides[k].x1, sides[k].y1), k);
+        by_ends.emplace(std::array<double, 4> {sides[k].x0, sides[k].y0, sides[k].x1, sides[k].y1}, k);
+    // The vertices such sides end at, for the corners two buildings or more
+    // make together.
+    std::map<std::array<double, 2>, std::vector<Wedge>> joins;
+    // The edges more than one building makes, and which.
+    std::map<std::size_t, std::vector<std::size_t>> made_by;
     std::vector<char> drop_facade(facades_.size(), 0), drop_edge(edges_.size(), 0);
-    for (const Side& side : sides)
+    party_.resize(footprints_.size());
+    for (std::size_t k = 0, first = 0; k < sides.size(); k++)
     {
-        const auto other = by_ends.find(key(side.x1, side.y1, side.x0, side.y0));
+        const Side& side = sides[k];
+        if (side.building != sides[first].building)
+            first = k;
+        const auto other = by_ends.find({side.x1, side.y1, side.x0, side.y0});
         if (other == by_ends.end() || sides[other->second].building == side.building)
             continue;
         shared_sides_++;
+        // The sides stand building by building, in their rings' order.
+        std::vector<std::uint32_t>& party = party_[side.building];
+        if (party.size() <= k - first)
+            party.resize(k - first + 1, no_party);
+        party[k - first] = static_cast<std::uint32_t>(sides[other->second].building);
+        joins[{side.x0, side.y0}];
+        joins[{side.x1, side.y1}];
         // Only what stands above the neighbour's roof is outside, judged along
         // the side: both roofs' heights over it, t from (x0, y0) to (x1, y1),
         // straight between the ends of either's stretches and where they cross.
@@ -833,6 +936,35 @@ Buildings::Buildings(std::vector<Footprint> footprints, double orientation_toler
         // earlier's alone (on_roof), and neither keeps a wall or an edge on it.
         if (level && sides[other->second].building < side.building)
             ceded_[side.building].push_back({side.x0, side.y0, side.x1, side.y1});
+        // Where they are as high as each other and fall away on both sides, the
+        // two make a ridge that neither has alone: two sheds back to back are
+        // a gable.
+        if (sides[other->second].building < side.building)
+        {
+            const double l = std::hypot(dx, dy);
+            const Vec3 in(-dy / l, dx / l, 0.0); // into this building, on the side's left
+            const auto plane_at = [&](const Footprint& f, double t, double off) {
+                if (f.roof.empty())
+                    return RoofPlane {0.0, 0.0, f.top};
+                return f.roof[active_plane(f, side.x0 + t * dx + off * in.x, side.y0 + t * dy + off * in.y)];
+            };
+            const auto at = [&](double t) { return Vec3(side.x0 + t * dx, side.y0 + t * dy, height(mine, t)); };
+            for (std::size_t k = 0; k + 1 < cuts.size(); k++)
+            {
+                const double mid = 0.5 * (cuts[k] + cuts[k + 1]);
+                if (!((cuts[k + 1] - cuts[k]) * l > contact) || std::abs(above(cuts[k])) > level_tolerance
+                        || std::abs(above(mid)) > level_tolerance || std::abs(above(cuts[k + 1])) > level_tolerance)
+                    continue;
+                const RoofPlane here = plane_at(mine, mid, 2.0 * contact), there = plane_at(theirs, mid, -2.0 * contact);
+                const double rise = here.a * in.x + here.b * in.y, fall = there.a * in.x + there.b * in.y;
+                if (!(rise - fall < -1e-4))
+                    continue; // in one plane, or a valley
+                made_by[edges_.size()] = {side.building, sides[other->second].building};
+                edges_.push_back(roof_edge(at(cuts[k]), at(cuts[k + 1]), here, in, Vec3(-in.x, -in.y, -fall),
+                        side.building));
+                drop_edge.push_back(0);
+            }
+        }
         // A corner stands only above the neighbour's roof at its vertex.
         for (const auto& [c, t] : {std::pair {side.corner0, 0.0}, std::pair {side.corner1, 1.0}})
             if (c != none)
@@ -853,7 +985,9 @@ Buildings::Buildings(std::vector<Footprint> footprints, double orientation_toler
         // above, whole across a point where the roofs only touch.  A side
         // above all along with no cut inside a wall keeps its walls and edges,
         // their bottoms raised.
+        // A stretch no longer than contact is round-off in the cuts, no wall.
         const std::size_t walls = side.facade_end - side.facade;
+        const double sliver = contact / std::hypot(dx, dy);
         const auto along = [&](double x, double y) {
             return ((x - side.x0) * dx + (y - side.y0) * dy) / (dx * dx + dy * dy);
         };
@@ -881,7 +1015,7 @@ Buildings::Buildings(std::vector<Footprint> footprints, double orientation_toler
                 for (const auto& [u0, u1] : exposed)
                 {
                     const double a = std::max(u0, t0), b = std::min(u1, t1);
-                    if (!(b > a))
+                    if (!(b - a > sliver))
                         continue;
                     const Vec3 from(side.x0 + a * dx, side.y0 + a * dy, height(mine, a));
                     const Vec3 to(side.x0 + b * dx, side.y0 + b * dy, height(mine, b));
@@ -895,7 +1029,7 @@ Buildings::Buildings(std::vector<Footprint> footprints, double orientation_toler
             for (std::size_t m = 0; m + 1 < cuts.size(); m++)
             {
                 const double a = std::max(cuts[m], t0), b = std::min(cuts[m + 1], t1);
-                if (!(b > a) || !(above(0.5 * (a + b)) > level_tolerance))
+                if (!(b - a > sliver) || !(above(0.5 * (a + b)) > level_tolerance))
                     continue;
                 Facade piece = original;
                 piece.x0 = side.x0 + b * dx;
@@ -924,8 +1058,22 @@ Buildings::Buildings(std::vector<Footprint> footprints, double orientation_toler
             }
         }
     }
+    std::vector<std::vector<Owner>> owners;
     if (shared_sides_ > 0)
     {
+        for (std::size_t b = 0; b < footprints_.size(); b++)
+            for_each_ring(footprints_[b], [&](const std::vector<double>& x, const std::vector<double>& y) {
+                for (std::size_t i = 0, m = x.size(); i < m; i++)
+                    if (const auto at = joins.find({x[i], y[i]}); at != joins.end())
+                    {
+                        const std::size_t j = (i + 1) % m, h = (i + m - 1) % m;
+                        at->second.push_back({b, x[j] - x[i], y[j] - y[i], x[h] - x[i], y[h] - y[i],
+                                roof_height(footprints_[b], x[i], y[i])});
+                    }
+            });
+        for (const auto& [at, wedges] : joins)
+            joined_corners(at[0], at[1], wedges, edges_, made_by);
+        drop_edge.resize(edges_.size(), 0);
         std::vector<Facade> kept_facades;
         std::vector<std::size_t> kept_building;
         for (std::size_t i = 0; i < facades_.size(); i++)
@@ -934,14 +1082,35 @@ Buildings::Buildings(std::vector<Footprint> footprints, double orientation_toler
                 kept_facades.push_back(facades_[i]);
                 kept_building.push_back(facade_building_[i]);
             }
-        std::vector<Edge> kept_edges;
+        // The pieces of partly exposed sides, the ridges and the corners two
+        // buildings make came last: back building by building.
+        std::vector<std::size_t> order;
         for (std::size_t i = 0; i < edges_.size(); i++)
             if (!drop_edge[i])
-                kept_edges.push_back(edges_[i]);
+                order.push_back(i);
+        std::stable_sort(order.begin(), order.end(),
+                [&](std::size_t u, std::size_t v) { return edges_[u].building < edges_[v].building; });
+        std::vector<Edge> kept_edges;
+        for (const std::size_t i : order)
+        {
+            kept_edges.push_back(edges_[i]);
+            owners.push_back({{edges_[i].length, edges_[i].building}});
+            if (const auto made = made_by.find(i); made != made_by.end())
+            {
+                owners.back().clear();
+                for (const std::size_t b : made->second)
+                    owners.back().push_back({edges_[i].length, b});
+            }
+        }
         facades_ = std::move(kept_facades);
         facade_building_ = std::move(kept_building);
         edges_ = std::move(kept_edges);
     }
+    else
+        for (const Edge& e : edges_)
+            owners.push_back({{e.length, e.building}});
+    join_edges(owners);
+    owners_ = std::move(owners);
     for (Edge& e : edges_)
         e.air1 = std::sin(e.n * pi) * e.face0 - std::cos(e.n * pi) * e.air;
     roof_facade_.assign(footprints_.size(), no_facade);
@@ -997,15 +1166,11 @@ Buildings::Buildings(std::vector<Footprint> footprints, double orientation_toler
         }
         std::sort(edge_buriers_[i].begin(), edge_buriers_[i].end());
     }
-    // The edges were made building by building, and dropping the shared ones
-    // kept their order.
-    edge_begin_.assign(footprints_.size() + 1, edges_.size());
-    for (std::size_t i = edges_.size(); i-- > 0;)
-        edge_begin_[edges_[i].building] = i;
-    for (std::size_t b = footprints_.size(); b-- > 0;)
-        edge_begin_[b] = std::min(edge_begin_[b], edge_begin_[b + 1]);
-    for (std::size_t i = 0; i + 1 < edges_.size(); i++)
-        assert(edges_[i].building <= edges_[i + 1].building);
+    edges_of_.assign(footprints_.size(), {});
+    for (std::size_t i = 0; i < edges_.size(); i++)
+        for (const Owner& o : owners_[i])
+            if (edges_of_[o.building].empty() || edges_of_[o.building].back() != i)
+                edges_of_[o.building].push_back(static_cast<std::uint32_t>(i));
     continue_edges();
     convex_pieces_.reserve(footprints_.size());
     for (const Footprint& f : footprints_)
@@ -1044,12 +1209,18 @@ const std::uint64_t* Buildings::front_facades(std::size_t edge) const
     return row;
 }
 
-void Buildings::continue_edges()
+std::size_t Buildings::building_at(std::size_t edge, double t) const
 {
-    // Ends within this of each other, or of a plane, meet it (m): a
-    // junction's split puts a vertex within `contact` of the line.
+    for (const Owner& o : owners_[edge])
+        if (t <= o.to)
+            return o.building;
+    return owners_[edge].back().building;
+}
+
+std::vector<std::vector<std::size_t>> Buildings::edge_runs(double bend) const
+{
     const double near = 10.0 * contact;
-    const auto same = [](const Vec3& u, const Vec3& v) { return (u - v).norm() < 1e-6; };
+    const auto same = [&](const Vec3& u, const Vec3& v) { return (u - v).norm() < bend; };
     const std::size_t none = static_cast<std::size_t>(-1);
     // The piece that goes on from each edge's far end: an edge of the same
     // wedge on the same line, starting there.
@@ -1077,7 +1248,7 @@ void Buildings::continue_edges()
                         const Edge& f = edges_[j];
                         if (j != i && previous[j] == none && (f.start - end).norm() < near
                                 && same(f.direction, e.direction) && same(f.face0, e.face0) && same(f.air, e.air)
-                                && std::abs(f.n - e.n) < 1e-6)
+                                && std::abs(f.n - e.n) < bend)
                         {
                             next[i] = j;
                             previous[j] = i;
@@ -1086,6 +1257,76 @@ void Buildings::continue_edges()
                     }
                 }
     }
+    std::vector<std::vector<std::size_t>> runs;
+    for (std::size_t first = 0; first < edges_.size(); first++)
+    {
+        if (previous[first] != none)
+            continue;
+        runs.push_back({first});
+        while (next[runs.back().back()] != none)
+            runs.back().push_back(next[runs.back().back()]);
+    }
+    return runs;
+}
+
+void Buildings::join_edges(std::vector<std::vector<Owner>>& owners)
+{
+    std::vector<char> gone(edges_.size(), 0);
+    for (const std::vector<std::size_t>& run : edge_runs(1e-6))
+    {
+        if (run.size() < 2)
+            continue;
+        const Vec3 start = edges_[run.front()].start;
+        const Edge& tail = edges_[run.back()];
+        const Vec3 line = tail.start + tail.length * tail.direction - start;
+        const Vec3 along = line / line.norm();
+        const bool straight = std::all_of(run.begin() + 1, run.end(), [&](std::size_t i) {
+            const Vec3 p = edges_[i].start - start;
+            return (p - p.dot(along) * along).norm() < 2.0 * contact;
+        });
+        if (!straight)
+            continue; // each piece within its tolerance of the next, but not all of one line
+        Edge whole = edges_[run.front()];
+        std::vector<Owner> owner;
+        for (const std::size_t i : run)
+        {
+            const double from = (edges_[i].start - start).dot(along);
+            for (const Owner& o : owners[i])
+                owner.push_back({from + o.to, o.building});
+            gone[i] = 1;
+        }
+        whole.length = line.norm();
+        whole.direction = along;
+        whole.face0 = (whole.face0 - whole.face0.dot(along) * along).normalized();
+        whole.air = (whole.air - whole.air.dot(along) * along - whole.air.dot(whole.face0) * whole.face0).normalized();
+        // In the place of its earliest piece, so that the edges stay in their
+        // buildings' order.
+        const std::size_t at = *std::min_element(run.begin(), run.end());
+        whole.building = edges_[at].building;
+        edges_[at] = whole;
+        owners[at] = std::move(owner);
+        gone[at] = 0;
+    }
+    std::size_t kept = 0;
+    for (std::size_t i = 0; i < edges_.size(); i++)
+        if (!gone[i])
+        {
+            if (kept != i)
+            {
+                edges_[kept] = edges_[i];
+                owners[kept] = std::move(owners[i]);
+            }
+            kept++;
+        }
+    edges_.resize(kept);
+    owners.resize(kept);
+}
+
+void Buildings::continue_edges()
+{
+    // Ends within this of each other, or of a plane, meet it (m): a
+    // junction's split puts a vertex within `contact` of the line.
+    const double near = 10.0 * contact;
     // Whether an edge's end at p, its line running on along `out`, meets a
     // rigid plane square to it that its image is whole in: the floor, or walls
     // in one plane that cover the wedge's air about p -- a taller neighbour
@@ -1123,15 +1364,14 @@ void Buildings::continue_edges()
         }
         return on_wall(p);
     };
-    // Each run of pieces from its first: its length and its ends' planes.
-    for (std::size_t first = 0; first < edges_.size(); first++)
+    // Each run of pieces from its first: its length and its ends' planes.  A
+    // wall drawn a degree or two out of line, as a terrace's houses are,
+    // diffracts as one: ends at each bend would each take their share off
+    // rays by the next piece.
+    const double bend = 2.0 * pi / 180.0;
+    for (const std::vector<std::size_t>& run : edge_runs(bend))
     {
-        if (previous[first] != none)
-            continue;
-        std::vector<std::size_t> run {first};
-        while (next[run.back()] != none && run.size() <= edges_.size())
-            run.push_back(next[run.back()]);
-        const Edge& head = edges_[first];
+        const Edge& head = edges_[run.front()];
         const Edge& tail = edges_[run.back()];
         double length = 0.0;
         for (std::size_t i : run)
@@ -1143,7 +1383,8 @@ void Buildings::continue_edges()
         for (std::size_t i : run)
         {
             Edge& e = edges_[i];
-            const double after = length - before - e.length;
+            // Exactly 0 at the run's last piece: a true end (past_true_end).
+            const double after = i == run.back() ? 0.0 : length - before - e.length;
             e.beyond[0] = lo && hi ? inf : before + (lo ? length : 0.0);
             e.beyond[1] = lo && hi ? inf : after + (hi ? length : 0.0);
             before += e.length;
@@ -1170,6 +1411,42 @@ bool Buildings::strictly_inside(std::size_t building, double x, double y) const
             near = distance_to_side(x, y, rx[h], ry[h], rx[i], ry[i]) < contact;
     });
     return !near;
+}
+
+bool Buildings::within(std::size_t building, double x, double y, double z) const
+{
+    if (strictly_inside(building, x, y))
+        return true;
+    if (party_[building].empty())
+        return false;
+    // On its outline.  From each building about the point across the sides
+    // shared there to the next, until none is new: all round is solid if every
+    // side there has a neighbor standing higher than z.
+    thread_local std::vector<std::size_t> about;
+    about.assign(1, building);
+    for (std::size_t k = 0; k < about.size(); k++)
+    {
+        const std::vector<std::uint32_t>& party = party_[about[k]];
+        std::size_t first = 0, sides = 0;
+        bool open = false;
+        for_each_ring(footprints_[about[k]], [&](const std::vector<double>& rx, const std::vector<double>& ry) {
+            for (std::size_t i = 0, n = rx.size(); i < n && !open; i++)
+            {
+                const std::size_t j = (i + 1) % n;
+                if (!(distance_to_side(x, y, rx[i], ry[i], rx[j], ry[j]) < contact))
+                    continue;
+                sides++;
+                const std::uint32_t next = first + i < party.size() ? party[first + i] : no_party;
+                open = next == no_party || !(z < roof_height(footprints_[next], x, y) - 1e-9);
+                if (!open && std::find(about.begin(), about.end(), next) == about.end())
+                    about.push_back(next);
+            }
+            first += rx.size();
+        });
+        if (open || sides == 0)
+            return false;
+    }
+    return true;
 }
 
 bool Buildings::on_roof(std::size_t building, double x, double y) const
@@ -1232,19 +1509,25 @@ std::size_t Buildings::inside(double x, double y) const
 
 bool Buildings::buried_in(std::size_t building, const Vec3& p) const
 {
-    return p.z > contact && p.z < roof_height(footprints_[building], p.x, p.y) - contact
-            && strictly_inside(building, p.x, p.y);
+    return p.z > -contact && p.z < roof_height(footprints_[building], p.x, p.y) - contact
+            && within(building, p.x, p.y, p.z + contact);
+}
+
+std::size_t Buildings::solid_at(const Vec3& p) const
+{
+    std::size_t found = footprints_.size();
+    building_grid_.walk(p.x, p.y, 0.0, 0.0, 0.0, [&](const std::uint32_t* first, const std::uint32_t* last, double) {
+        for (const std::uint32_t* i = first; i != last; i++)
+            if (*i < found && buried_in(*i, p))
+                found = *i;
+        return false;
+    });
+    return found;
 }
 
 bool Buildings::buried(const Vec3& p) const
 {
-    bool found = false;
-    building_grid_.walk(p.x, p.y, 0.0, 0.0, 0.0, [&](const std::uint32_t* first, const std::uint32_t* last, double) {
-        for (const std::uint32_t* i = first; i != last && !found; i++)
-            found = buried_in(*i, p);
-        return false;
-    });
-    return found;
+    return solid_at(p) < footprints_.size();
 }
 
 bool Buildings::buried_on(std::size_t edge, const Vec3& p) const
@@ -1300,7 +1583,7 @@ Buildings::Support Buildings::support(const Vec3& p) const
     }
     // An edge, or more than one surface.
     for (const std::uint32_t b : near)
-        for (std::size_t e = edge_begin(b); e < edge_begin(b + 1) && surfaces < 2; e++)
+        for (const std::uint32_t e : edges_of(b))
         {
             const Edge& g = edges_[e];
             const double t = std::clamp((p - g.start).dot(g.direction), 0.0, g.length);
@@ -1315,15 +1598,18 @@ Buildings::Support Buildings::support(const Vec3& p) const
 bool Buildings::blocked_by(std::size_t building, const Vec3& a, const Vec3& b, bool below_floor) const
 {
     const Footprint& f = footprints_[building];
-    const double z_low = below_floor ? -f.top : 0.0;
+    // The solid goes on below the floor, for legs that run along it.
+    const double z_low = below_floor ? -f.top : -1.0;
     const double z_high = f.top;
     // Heights strictly inside, by more than round-off.
     const double z_margin = 1e-9;
     if (std::min(a.z, b.z) >= z_high - z_margin || std::max(a.z, b.z) <= z_low + z_margin)
         return false;
+    // A leg in the plane of a party wall runs along its two buildings' boxes.
     const double* box = &bounds_[4 * building];
-    if (std::max(a.x, b.x) <= box[0] || std::min(a.x, b.x) >= box[1] || std::max(a.y, b.y) <= box[2]
-            || std::min(a.y, b.y) >= box[3])
+    const double seam = party_[building].empty() ? 0.0 : contact;
+    if (std::max(a.x, b.x) <= box[0] - seam || std::min(a.x, b.x) >= box[1] + seam
+            || std::max(a.y, b.y) <= box[2] - seam || std::min(a.y, b.y) >= box[3] + seam)
         return false;
     const Vec3 d = b - a;
     const double length = d.norm();
@@ -1386,10 +1672,10 @@ bool Buildings::blocked_by(std::size_t building, const Vec3& a, const Vec3& b, b
         if (!f.roof.empty())
         {
             const double h = roof_height(f, x, y);
-            if (!(z > (below_floor ? -h : 0.0) + z_margin && z < h - z_margin))
+            if (!(z > (below_floor ? -h : z_low) + z_margin && z < h - z_margin))
                 continue;
         }
-        if (strictly_inside(building, x, y))
+        if (within(building, x, y, std::abs(z)))
             return true;
     }
     return false;

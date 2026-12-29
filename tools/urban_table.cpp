@@ -283,7 +283,7 @@ int main(int argc, char** argv)
             }
             catch (const std::invalid_argument& e)
             {
-                throw std::runtime_error(buildings_file + ": " + e.what() + " (counting buildings from 1 in file order)");
+                throw std::runtime_error(buildings_file + ": " + e.what() + " (counting buildings from 1 in file order, but for any left out)");
             }
             if (city.shared_sides() > 0)
             {
@@ -347,16 +347,11 @@ int main(int argc, char** argv)
                                                      "surfaces meet: move it off by a millimetre or more");
                 const bool on_wall = on.kind == Buildings::Support::Kind::facade;
                 const bool on_roof = on.kind == Buildings::Support::Kind::roof || on.kind == Buildings::Support::Kind::slope;
-                if (!on_wall && city.inside(x, y) < city.size())
-                {
-                    const std::size_t b = city.inside(x, y);
-                    const bool over = on_roof || height > roof_height(city.footprints()[b], x, y);
-                    if (!over)
-                        throw std::runtime_error(where + "the microphone stands inside building " + ids[b]);
-                    if (no_roofs)
-                        throw std::runtime_error(where + "the microphone stands on or over the roof of building "
-                                + ids[b] + ", which the tables model only with their roofs (not --no_roofs)");
-                }
+                if (const std::size_t b = city.solid_at(local); b < city.size())
+                    throw std::runtime_error(where + "the microphone stands inside building " + ids[b]);
+                if (const std::size_t b = city.inside(x, y); no_roofs && !on_wall && b < city.size())
+                    throw std::runtime_error(where + "the microphone stands on or over the roof of building " + ids[b]
+                            + ", which the tables model only with their roofs (not --no_roofs)");
                 const auto run = on_wall || on_roof ? std::vector<std::size_t> {}
                                                     : facing_facades(city, local, facade_radius);
                 const BuildingReceiver receiver(city, local, run, options);

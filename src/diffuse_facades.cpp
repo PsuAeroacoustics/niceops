@@ -452,8 +452,9 @@ const std::vector<DiffuseFacades::PatchImage>& DiffuseFacades::patch_images(std:
 {
     if (!patch_images_.empty() && patch_image_order_ == max_order)
         return patch_images_[a];
-    const ImageTree tree = image_tree(*buildings_, patches_[active_[a]].center, options_.radius, max_order,
-            options_.max_images, true, {}, 0);
+    const Vec3& center = patches_[active_[a]].center;
+    const ImageTree tree = image_tree(*buildings_, center, facades_near(*buildings_, {center}, options_.radius),
+            max_order, options_.max_images, true, {}, 0);
     scratch.clear();
     for (const PointImage& image : tree.images)
         // The patch's own face reflects what arrives, it does not light the

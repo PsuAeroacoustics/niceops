@@ -1271,7 +1271,9 @@ $\sqrt{s\sin\beta_0}$ for the distance $s = |\mathbf T - \mathbf Q|$, which for 
 oblique-incidence form [44] with $L = s\sin^2\beta_0$. The targets are the microphone, $M_f$ and
 their images in the facades within a radius. The images are found by beam tracing in plan view:
 each carries the part of its last facade through which the microphone can be reached, a further
-facade counts only where it lies in that beam, and an edge only where it crosses it. Every
+facade counts only where it lies in that beam and buildings do not hide it whole -- a path among
+vertical walls runs under the straight line to the next wall's top, so they do where they block
+every such line -- and an edge only where it crosses it. Every
 candidate is then tested exactly in three dimensions: within each facade it reflects in, from in
 front, with no leg through a building. Buildings that share a side stand against each other
 there: of the shared wall only what rises above the other's roof is a facade, and an edge or a
@@ -1281,7 +1283,10 @@ over a neighbor's pitched roof a wall's bottom slopes with it. A side shared in 
 part of another's, at a T-junction -- is first split at the other's vertices on it, so that the
 part they share is shared exactly; a vertex within $10^{-6}$ m of the line through its neighbors
 is no corner. Two roofs level across a shared side are one roof there, the side the earlier
-building's. An edge point or a facade patch inside another
+building's. The buildings that share a side are one solid: a corner or a ridge that two or more
+make together -- each layer of height taken by itself, the buildings standing at that height being
+the solid's angle there -- diffracts as a wedge of the angle they fill, and edges that run on in
+line from one building to the next are one edge. An edge point or a facade patch inside another
 building takes no part. Two exactly aligned surfaces are a knife edge for these rules -- a wave
 exactly parallel to a wall is neither reflected by it nor diffracted at its corner, and a hair
 off it is -- so the table evaluates each direction $10^{-6}$ rad clockwise of its azimuth. Walls
@@ -1351,7 +1356,8 @@ loses $\rho \le 1$ and needs nothing more.
 loudspeaker in a street, a drone among the roofs -- a plane wave will not do, and the field at a
 microphone is a sum of rays from the source itself, every leg through the visibility tests above.
 The facades and edges taken are those within a horizontal radius of the source or the microphone
-(150 m by default; `--radius` in `niceops_point_field`, `--path_radius` in a run).
+(150 m by default; `--radius` in `niceops_point_field`, `--path_radius` in a run), whichever side of
+an edge they reflect on, so that a source and a microphone may be exchanged.
 Specular rays are the microphone's images in the facades (to `--max_reflections`, 4 by default)
 and the floor, each $\prod\sqrt\rho\;e^{ikL}/L$ for a unit source. A ray diffracted once runs from
 an image of the source to one of the microphone, each to `--max_edge_reflections` facade

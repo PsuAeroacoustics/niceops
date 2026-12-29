@@ -2095,6 +2095,35 @@ aperture's limit against the cascade. At the exact point the compilers are 0.55 
 field there is up to 6 dB off its neighbors 1 µm away: rays grazing exactly along the plane are
 admitted there and nowhere else.
 
+#### The same blocks cut up
+
+Whole buildings against the same solid entered as several that share sides: 120 random districts of
+one to three blocks, flat and gabled, at random headings, one source and one microphone at street
+level each, seven bands from 63 Hz to 4 kHz, walls and floor reflecting 0.9, without the row's
+profile field. The levels cut up less those whole, dB:
+
+| The cut | rms | largest |
+| --- | --- | --- |
+| On a diagonal | 0.0000 | 0.000 |
+| Across, at a random place | 0.0026 | 0.063 |
+| Lengthwise (a gable at its ridge) | 0.0027 | 0.054 |
+| In four about an inner point | 0.0032 | 0.063 |
+| Not cut, with vertices in line on every side | 0.0037 | 0.063 |
+
+The same as a map gives them: the 120 districts with flat roofs only, each building's coordinates off
+by up to 5.5 mm on their own (a rounding to 1e-7 degrees or a centimeter), read from a CSV. The levels
+less the exact whole's, dB, with the outlines as given and as the reader tidies them:
+
+| The cut | As given, rms | largest | Tidied, rms | largest |
+| --- | --- | --- | --- | --- |
+| Not cut, with vertices in line on every side | 2.23 | 33.4 | 0.020 | 0.15 |
+| In two | 2.11 | 35.0 | 0.032 | 0.59 |
+| In three, at a T-junction | 1.32 | 10.4 | 0.129 | 3.42 |
+| Not cut, no vertex added (the rounding itself) | | | 0.033 | 0.43 |
+
+The 3.42 dB is one microphone's 125 Hz band, 44 dB down, where the moved corners alone, uncut, give
+the same.
+
 #### Microphones on roofs and walls
 
 A source or a microphone lying on a wall or a flat roof (THEORY §6.5, "Ends on a surface"), against
@@ -2299,6 +2328,15 @@ same run unsampled:
   integral's.
 - **Cost**, 14 threads on an M4 Pro (the development build, asserts on): 3.2 s with `--no-gpu`,
   1.2 s with the rays formed and summed on the GPU, against 0.3 s for the run without buildings.
+
+**The paths' reach** (`--path_radius`, 150 m). Random districts of 36 blocks 30-45 m wide and
+6-24 m high on a 60 m grid, source up to 45 m and microphone up to 3 m high, seven bands from 63 Hz to
+4 kHz, one pair a district, against the same with every wall and edge within reach:
+
+| The pair's distance | Pairs | rms | Pairs over 1 dB in some band | Exchanging the ends, rms (largest) |
+| --- | --- | --- | --- | --- |
+| Under 150 m | 60 | 0.18 dB | 2 | 0.0002 dB (0.003) |
+| 150-290 m | 80 | 0.78 dB | 13 | 0.0003 dB (0.007) |
 
 **Fast modes** (`--path_radius`, `--no_profile_pe`), against the default model, per microphone
 for one fixed source, with a flat source spectrum A-weighted. The time is the trace and the

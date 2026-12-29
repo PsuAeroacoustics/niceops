@@ -13,8 +13,8 @@
 // in that order of preference, or `default_height` where none gives one.  A
 // feature raised off the ground (min_height or building:min_level above
 // zero: a bridge, an overhang, a building part on another) is no extruded
-// footprint, and is left out and counted.  Optional numeric properties
-// `absorption` and `scattering` set the walls' coefficients.
+// footprint, and is left out and counted.  Optional properties `absorption`
+// and `scattering`, numbers or their text, set the walls' coefficients.
 
 #include <cstddef>
 #include <limits>
@@ -39,6 +39,7 @@ struct GeojsonBuilding
     std::string id;      // the feature's id, or its position in the file
     double absorption = std::numeric_limits<double>::quiet_NaN();
     double scattering = std::numeric_limits<double>::quiet_NaN();
+    bool part = false; // tagged building:part, a part of another's outline
 };
 
 struct GeojsonReport
@@ -52,8 +53,8 @@ struct GeojsonReport
 };
 
 // Throws std::runtime_error for a file that is not GeoJSON, a coordinate
-// reference system other than WGS84 longitude and latitude, or a malformed
-// polygon.
+// reference system other than WGS84 longitude and latitude, a malformed
+// polygon, or an absorption or scattering that is no number.
 std::vector<GeojsonBuilding> read_geojson_buildings(const std::string& path, const LocalFrame& frame,
         const GeojsonOptions& options, GeojsonReport& report);
 

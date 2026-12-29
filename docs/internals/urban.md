@@ -172,11 +172,16 @@ long buildings reproduce `canyon_ratio` to 1e-9 dB (FIDELITY, Buildings). What t
   `the beams find every diffracted ray the unpruned search does` compares the rays with
   `BuildingPathOptions::beams` off. Breadth first, so that a search stopped at `max_images`
   has dropped the highest orders rather than whole branches; depth first, a stopped search
-  read 0.36 dB low in energy on the FIDELITY district. The facades' mutual visibility is a
-  sampled prefilter (20 points on each face, in the mirror world), a heuristic that a gap
-  narrower than its samples could fool; every ray is still tested exactly. It is worked out
-  when first asked, after the beam's own test, with the samples in the same order as before:
-  most pairs are never asked, and a point source's two trees per pair went from 6.3 to 2.1 ms.
+  read 0.36 dB low in energy on the FIDELITY district.
+- **A wall is left out of an image's beam only where a proof hides it** (`wall_visible`,
+  `edge_visibility.cpp`): among vertical walls a path runs under the straight line to the next
+  wall's top, so where the buildings between cover every line to the top edge, every path is
+  blocked. It is one linear-fractional interval a building, as the edges' stretches are. Do not go
+  back to sampling points on the faces: 20 a wall missed a tower's wall seen over a lower house, a
+  gap narrower than their spacing, and was not even symmetric between the two ends, and it cost
+  more than the proof (`the image tree has every chain of walls a path takes`). Under `--fade` a
+  leg may cut an edge, so the proof's buildings are smaller by the depth whose detour is
+  `fade_reach` on a leg that long.
 - **Everything that does not depend on the direction is built once per microphone**: the
   frames, the orientations, the edges within `radius`, the images and their edges, and each
   (image, edge, floor)'s foot on the edge (`BuildingReceiver::Foot`): its distance along and
@@ -227,8 +232,9 @@ long buildings reproduce `canyon_ratio` to 1e-9 dB (FIDELITY, Buildings). What t
   of the last; inner rings are courtyards. Every ring keeps the solid on its left (outer
   counterclockwise, holes clockwise), so one code path makes the facades, edges and visibility of
   all of them. A feature raised off the ground is left out, not extruded from the floor.
-- **Shared sides are found exactly** (the same two vertices, run the other way, to a micrometer),
-  as OpenStreetMap terraces share nodes. The lower roof's edge along a taller wall would otherwise
+- **Shared sides are found exactly** (the same two vertices, run the other way), as OpenStreetMap
+  terraces share nodes; `weld_vertices` first makes vertices of two buildings within `contact`
+  of each other one, so that their last digits do not matter. The lower roof's edge along a taller wall would otherwise
   diffract as a convex wedge, and it is reentrant. Two things make that hold for real outlines:
   - **A side shared in part is split first** (`split_at_junctions`): at each vertex of another
     building that lies on it, where that building runs along it -- a T-junction, or walls
@@ -243,6 +249,30 @@ long buildings reproduce `canyon_ratio` to 1e-9 dB (FIDELITY, Buildings). What t
   - **Two roofs level across a shared side are one roof there** (`ceded_`): the later building
     cedes the side, so a bounce on the join is one ray (`on_roof`), where both buildings' roofs
     took it, 1.4 dB loud.
+  - **The two make corners and ridges neither has alone** (`joined_corners`, and the ridge in the
+    shared sides' loop): each building's own vertex or outline is flat or on its border there. The
+    corners are found height by height, the buildings standing at that height round the vertex
+    linked side to side into arcs. Without them a box cut on its diagonal was up to 30 dB too
+    quiet, and a gable entered as two sheds had no ridge to diffract at.
+  - **Edges that run on in line are one edge** (`join_edges`), whatever cut them: a vertex in line,
+    a split, a row of eaves of one height. A search over pieces found a ray whose point lies on
+    their join once by each (9 dB on a line of symmetry), and past-end tests on lengths summed in
+    another order lost rays past the last piece. One edge can so stand on several buildings:
+    `Edge::building` is its first, `edges_of(b)` lists each building's, and `building_at(e, t)`
+    gives the one at a point. Do not go back to a range of edges per building.
+  - **A party wall is solid** (`Buildings::within`, `party_`): a point on a building's outline is
+    inside the solid where every side there has a neighbor standing higher across it, walked round
+    from building to building, so that a corner of the solid whose middle building has both its
+    sides shared is not. `blocked`, `buried` and `solid_at` ask that. Judged by each footprint
+    alone, the plane between two houses was an opening: rays ran through a terrace along it, and a
+    microphone standing in the wall was accepted.
+  - **An ear is cut only if no vertex is within `contact` of it** (`convex_pieces_of`): a notch on
+    the diagonal between its neighbors, half a house's width square, went under an ear by round-off
+    and the pruning proof hid real rays. A piece of a shared side shorter than `contact` is none.
+- **The floor's plane is the solid's too.** `blocked` takes a building to go on below z = 0, so a
+  leg along the floor does not pass under it; and where a ray diffracts at points on the floor, a
+  bounce before the edges and one after them are the same ray, taken once
+  (`both ends on the floor are as a hair above it`).
 - **Round-off is the enemy of aligned geometry, three ways**, each found by reading the demo
   district back from GeoJSON, where 1e-8 m of round-off made walls that were parallel or square
   1e-10 rad off:
@@ -262,6 +292,29 @@ long buildings reproduce `canyon_ratio` to 1e-9 dB (FIDELITY, Buildings). What t
   - The table is evaluated 1e-6 rad clockwise of its azimuths (`building_gains`): a direction
     exactly parallel to a wall or through a corner is a knife edge of the model, and a grid
     district samples those lines.
+
+- **A district is tidied as it is read** (`settle_district`, `src/footprint_cleanup`), since a
+  map's rounding undoes all of the above. Two houses a centimeter apart or over each other were 2 dB
+  rms and up to 35 dB off ([FIDELITY](../FIDELITY.md#the-same-blocks-cut-up)), and a vertex a
+  millimeter out of line up to 20.
+  - `weld_vertices` brings vertices of two buildings together, `Outlines::settle` a vertex onto
+    another's side, which takes that vertex as its own at once (moved in turns until nothing
+    moved, two slightly bent sides slid along each other for dozens of rounds), and
+    `Outlines::straighten` brings each run of vertices onto its line (Douglas and Peucker's division, so an arc keeps its shape within the
+    tolerance). Copies of a vertex move together. Dropping a building's own vertices in line does
+    not do instead: where a party wall ends, the vertex is a corner of both houses, and the front's
+    bend of a tenth of a degree there left 0.8 dB rms and 10 dB at worst.
+  - A vertex at the crossing of two walls in line stays, as does one with another building a gap of
+    up to 5 cm away, which a move could close or cross.
+  - The tolerances are above the 1.2 cm of a coordinate of seven decimals and, by their shares of a
+    building's extent, below the detail of a scale model (EDGE's, at 1/12, is read as given).
+  - `Buildings` itself welds only within `contact`: tests and tools that make footprints get what
+    they gave.
+  - Overlaps are judged after that, by the pieces of each outline between the other's sides, a
+    centimeter in. Doubled walls and edges were 5 dB rms and up to 18 dB loud, without a message.
+- **The plan grid's cells are at most 64 an item** (`PlanGrid`; never held below 4096), so that one
+  building 100 km off does not take 2 GB. Where that binds, larger cells give a query more
+  candidates, no fewer.
 
 ### Scattering walls
 
@@ -343,7 +396,8 @@ long buildings reproduce `canyon_ratio` to 1e-9 dB (FIDELITY, Buildings). What t
   - **The share goes in the per-ray complex factor beside the floor's**, so the CPU sums and the
     GPU's complex rows (`complex_reflections`) take it alike.
   - **Grating rays are found from the image trees**: a source image and a microphone image that both
-    end in the relief wall (each tree's beam reaches it), the point on the wall by Newton's method on
+    end in the relief wall (each tree's beam reaches it, whichever end the wall is near:
+    `PathEnd::tree_walls`), the point on the wall by Newton's method on
     a convex function from the specular point (`grating_point`), the tube by perturbing the launch
     (`grating_spreading`, 1/L^2 at order 0 -- a test). Per band, at its center.
   - **A group's floor variants add with their phases** (`grating_band_energies`). In energy they
@@ -395,9 +449,8 @@ checks. What to keep:
   under a taller flat roof, kept its eave in the inside corner, gave corners negative lengths and
   dropped the flat roof's own side (`a gable's eave against a taller flat roof`). Two flat roofs
   come out as before, to the bit.
-- **Every reader of a wall's bottom goes through `facade_bottom`**, as of its top. The image
-  tree's prefilter samples each wall between them: sampled at fixed fractions of its top, a wall
-  raised above half its top by a neighbor was sampled where the neighbor stands and never
+- **Every reader of a wall's bottom goes through `facade_bottom`**, as of its top. A wall
+  raised above half its top by a neighbor was once taken as starting at the floor, and never
   reflected.
 - **`blocked_by` breaks a segment at the roof planes' crossings** as at the footprint's sides, and
   below the floor tests against the mirrored roof. `on_roof` is true on a pitched building only
@@ -853,7 +906,8 @@ exactly. What to keep:
   - **Under `--edge_source` the end ratios multiply the bare cascade** (`edge_source_factors`):
     the ended cascade counted the ends twice (1.2 dB at 500 Hz on the S-bend).
   - **Where an edge goes on** (`Edge::beyond`, `Buildings::continue_edges`, `continued`,
-    `past_true_end`). Collinear pieces of one wedge chain together, and an end on the floor (a
+    `past_true_end`). Pieces of one wedge that bend by 2 degrees at most chain together (those
+    exactly in line are one edge already), and an end on the floor (a
     vertical edge) or square on walls that cover its wedge (a horizontal edge whose direction is
     within 1e-9 of the facades' normal, and nine points round the wedge's air, a tenth of the edge
     or 0.1 m out, each on a facade in the end's plane) mirrors the chain's whole length. Covering
@@ -1235,10 +1289,14 @@ from 0.33 to 0.043 s a pair. Grouped by where they act:
 #### Each end traced once
 
 - **A moving source traces each end once** (`PathEnd`, `--sources`). A field's image trees depend
-  on the pair only through which near edges each image keeps, so an end traced with the edges
-  near every end it will meet (its `partners`, `edges_near` over their points, ascending), each
-  pair then keeping those near it, gives the pair's own lists in the pair's own order. A pair
-  whose edges an end was not traced with is refused, as are ends in the wrong roles or traced with
+  on the pair only through the walls and the edges near its partner, so an end traced with those
+  near every end it will meet (`partners` and `partner_walls`: `edges_near` and `facades_near` over
+  their points, ascending), each pair then keeping the edges near it and the images whose walls are
+  near one of its two ends (`images_with`), gives the pair's own lists in the pair's own order.
+  Both ends' trees need both ends' walls: with its own alone, a source over 150 m off had no wall
+  to reflect in beside the microphone, a relief no grating ray, and exchanging the ends moved
+  levels by up to 17 dB. The scattering patches' trees keep the walls near the patch alone. A pair
+  whose edges or walls an end was not traced with is refused, as are ends in the wrong roles or traced with
   other options, and `a field from ends traced once is the pair's own` checks all of it. The
   single-pair constructor builds its two ends the same way, so every field goes by this road.
   Images deeper than the edge order keep no edges (`image_tree`'s `edge_order`): nothing diffracts

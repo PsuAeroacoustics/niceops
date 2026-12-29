@@ -176,10 +176,11 @@ struct PointImage
 };
 
 // The images of a point through which a ray can reach it, found by beam
-// tracing in plan view: breadth first over the facades within `radius`, to
+// tracing: breadth first over the facades `near` (ascending), to
 // `max_order` reflections and at most `max_images` images, each carrying the
-// part of its last facade through which the point can be reached; a further
-// facade counts only where it lies in that beam, and of `candidate_edges` an
+// part of its last facade through which the point can be reached in plan; a
+// further facade counts only where it lies in that beam and is not proved
+// hidden (wall_visible; `fade_reach` is PointPathOptions'), and of `candidate_edges` an
 // image keeps those whose plan crosses it -- an image of more than
 // `edge_order` reflections none, for a caller that diffracts nothing so deep.
 // The point itself is the first.
@@ -189,9 +190,11 @@ struct ImageTree
     std::vector<std::vector<std::size_t>> edges;
     bool truncated = false; // stopped at max_images
 };
-ImageTree image_tree(const Buildings& buildings, const Vec3& point, double radius, std::size_t max_order,
-        std::size_t max_images, bool beams, const std::vector<std::size_t>& candidate_edges,
-        std::size_t edge_order = static_cast<std::size_t>(-1));
+ImageTree image_tree(const Buildings& buildings, const Vec3& point, const std::vector<std::size_t>& near,
+        std::size_t max_order, std::size_t max_images, bool beams, const std::vector<std::size_t>& candidate_edges,
+        std::size_t edge_order = static_cast<std::size_t>(-1), double fade_reach = 0.0);
+// The facades within `radius` (m, in plan) of any of `points`, ascending.
+std::vector<std::size_t> facades_near(const Buildings& buildings, const std::vector<Vec3>& points, double radius);
 
 // Whether a ray from `from` reaches `point` (or, below the floor, its floor
 // image) by reflecting in `facades` (the point's side first): the unfolded

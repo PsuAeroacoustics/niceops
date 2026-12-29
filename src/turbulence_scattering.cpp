@@ -66,7 +66,7 @@ ShadowScreen shadow_screen(const Buildings& buildings, const Vec3& source, const
         {
             // A pitched roof: its eaves, rakes and ridges where the line
             // crosses them, at their heights there.
-            for (std::size_t e = buildings.edge_begin(b); e < buildings.edge_begin(b + 1); e++)
+            for (const std::size_t e : buildings.edges_of(b))
             {
                 const Edge& g = buildings.edges()[e];
                 if (g.vertical)

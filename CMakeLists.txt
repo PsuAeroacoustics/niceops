@@ -267,6 +267,7 @@ add_library(niceops_core STATIC
   src/profile_pe.cpp
   src/edge_source.cpp
   src/buildings.cpp
+  src/footprint_cleanup.cpp
   src/building_paths.cpp
   src/diffuse_facades.cpp
   src/geojson_buildings.cpp
@@ -393,8 +394,10 @@ add_executable(niceops_unit_tests
   tests/test_edge_source.cpp
   tests/test_fdtd.cpp
   tests/test_buildings.cpp
+  tests/test_buildings_solid.cpp
   tests/test_building_paths.cpp
   tests/test_diffuse_facades.cpp
+  tests/test_footprint_cleanup.cpp
   tests/test_geojson_buildings.cpp
   tests/test_point_paths.cpp
   tests/test_profile_pe.cpp
@@ -1748,6 +1751,9 @@ set_tests_properties(urban_table_builder_checks_units PROPERTIES PASS_REGULAR_EX
 add_test(NAME point_field_runs COMMAND niceops_point_field --buildings tests/data/urban_buildings.csv --source -1000 150 10 --microphones tests/data/urban_observers.csv --bands 125 250 500 1000 --rays integrated/point_field_rays.csv -j 2 --humidity 70 --no-gpu -o integrated/point_field.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 add_test(NAME point_field_refuses_inside COMMAND niceops_point_field --buildings tests/data/urban_buildings.csv --source -1060 230 10 --microphones tests/data/urban_observers.csv --bands 125 --no_air_absorption -o integrated/never.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(point_field_refuses_inside PROPERTIES PASS_REGULAR_EXPRESSION "--source stands inside building 4")
+# In a closed courtyard at 120 reflections the image search stops at its limit, and says so.
+add_test(NAME point_field_warns_of_cut_reflections COMMAND niceops_point_field --buildings tests/data/urban_courtyard.csv --source 10 10 2 --microphones tests/data/urban_courtyard_microphone.csv --units m --bands 125 --max_reflections 120 --no-gpu --no_air_absorption -o integrated/point_field_courtyard.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(point_field_warns_of_cut_reflections PROPERTIES PASS_REGULAR_EXPRESSION "warning: the search for wall reflections stopped at 20000 images for 0 of 1 sources and 1 of 1 microphones")
 # The air's absorption depends strongly on the humidity, so a run without one is refused rather than assumed.
 add_test(NAME point_field_refuses_no_humidity COMMAND niceops_point_field --buildings tests/data/urban_buildings.csv --source -1000 150 10 --microphones tests/data/urban_observers.csv --bands 125 -o integrated/never.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(point_field_refuses_no_humidity PROPERTIES PASS_REGULAR_EXPRESSION "needs --humidity")
