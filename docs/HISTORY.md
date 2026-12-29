@@ -921,3 +921,15 @@ three settings are reachable from the C++ build; the contour levels are the defa
 was feet then (−6000 ft). Matched that way, the two runs land on the same 124 × 124 grid at the
 default 25 m step and agree cell for cell: the largest difference anywhere is **1.05 dB**, 99% of
 cells are within 0.5 dB, and the peak levels differ by 0.07 dB.
+
+## Review fixes, December 2026
+
+- **Round-off on the spectral path.** Exponentials, logarithms and the sums over bands, sub-bands and
+  rotating modes are taken in pairs. Levels move by at most 2.8e-14 dB (a last bit), in 1 to 4% of
+  the values; the broadband path is unchanged to the byte.
+- **Turbulent PE tables** (`niceops_propagation_table --gamma_t`): the phase screens come from a
+  transform of half the length, from the same random phases. Levels moved by at most 2.6e-10 dB in
+  the tables compared. Still tables are unchanged to the bit.
+- **The logged residual of a tone's rejected rotating-mode fit** is where the fit stopped ("over
+  15 %"), no longer the worst over all conditions. Which tones are fitted, and every level, are the
+  same.
