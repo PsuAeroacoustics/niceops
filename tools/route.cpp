@@ -69,7 +69,7 @@ using namespace niceops; // NOLINT(google-build-using-namespace) -- ported code 
 
 namespace {
 
-constexpr double infeasible_key = 1.0e6;
+constexpr double infeasible_key = route_infeasible_key;
 constexpr double not_a_number = std::numeric_limits<double>::quiet_NaN();
 
 // A candidate's levels: per weather day, combined, and its scores.
@@ -850,7 +850,7 @@ int main(int argc, char* argv[])
                 }
                 c.feasible = true;
                 c.levels = score_procedure(c, !clustered, worker);
-                c.key = c.levels.score.objective + 1.0e2 * moved;
+                c.key = route_key(problem.metric, c.levels.score.objective, search_points) + 1.0e2 * moved;
             };
             const auto evaluate = [&](const std::vector<double>& raw, const RouteProblem& p, std::size_t worker) {
                 Candidate c;

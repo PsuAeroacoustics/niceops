@@ -3423,7 +3423,11 @@ $$v = \sum_i \max\Big(0, -\frac{m_i}{s_i}\Big),$$
 each margin over its scale $s_i$ (1 for the checks and the ratios, 0.03 for $m_V$, 100 m for heights,
 500 m for a no-overflight area's distance, 60 s for times); a candidate that cannot be flown for any
 other reason has $v = 10$. The search ranks a feasible candidate by its metric
-$J$ and puts every infeasible one after all feasible ones, in order of $v$: key $J$, or $10^6 + 10^3 v$.
+$J$ and puts every infeasible one after all feasible ones, in order of $v$: key $J$, or $10^6 + 10^3 v$. The
+key of the weight above a threshold (below) is $100 J / \sum w_k$, its percent of all the weight.
+
+**Peak power.** A route's highest engine power over the states and winds checked, $P_e$ of §12, is
+reported over the takeoff power and warned of above 1; it is not a margin.
 
 **The metrics**, over points of weight $w_k$ (people, or 1 for a place) at levels $L_k$ (SEL or
 LAmax, niceops's own at each point):

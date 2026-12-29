@@ -1665,6 +1665,16 @@ std::vector<RoutePoint> niceops::read_route_points(const std::string& path)
     return points;
 }
 
+double niceops::route_key(const RouteMetric& metric, double objective, const std::vector<RoutePoint>& points)
+{
+    if (metric.kind != RouteMetric::Kind::above)
+        return objective;
+    double weight = 0.0;
+    for (const auto& p : points)
+        weight += p.weight;
+    return 100.0 * objective / weight;
+}
+
 RouteScore niceops::score_route(const RouteMetric& metric, const std::vector<double>& levels,
         const std::vector<RoutePoint>& points)
 {

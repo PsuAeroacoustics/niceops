@@ -198,6 +198,25 @@ TEST_CASE("the end of a coordinate's range is the planner's or the route's own",
         CHECK((route_planner_range(c.range) != nullptr) == (!c.range.empty() && c.range != "corridor"));
 }
 
+TEST_CASE("the rank key of a weight above a threshold does not depend on the weights' scale", "[route]")
+{
+    RouteMetric metric;
+    metric.kind = RouteMetric::Kind::above;
+    metric.threshold = 65.0;
+    const std::vector<double> levels {60.0, 66.0, 70.0};
+    std::vector<RoutePoint> few {{"a", 0.0, 0.0, 10.0}, {"b", 0.0, 0.0, 20.0}, {"c", 0.0, 0.0, 30.0}}, many = few;
+    for (auto& q : many)
+        q.weight *= 1e6;
+    const double a = route_key(metric, score_route(metric, levels, few).objective, few);
+    const double b = route_key(metric, score_route(metric, levels, many).objective, many);
+    CHECK(a == Catch::Approx(b).epsilon(1e-12));
+    // A feasible route's key is under every infeasible one's, though 50 million people hear it.
+    CHECK(score_route(metric, levels, many).objective > route_infeasible_key);
+    CHECK(b < 100.0);
+    metric.kind = RouteMetric::Kind::energy_mean;
+    CHECK(route_key(metric, 71.5, many) == 71.5);
+}
+
 TEST_CASE("the route's margins carry the flight checks' refusals", "[route]")
 {
     auto p = read_route_problem(problem_file);

@@ -85,7 +85,9 @@ ranking are in [THEORY §12.2](../THEORY.md#122-margins-for-a-route-search).
   the setup reads no trajectory, and the middle of the ranges may be unflyable where other routes are
   not (`route_without_a_flyable_middle`).
 - **The search ranks infeasible candidates by how far they miss**, after every feasible one, so it
-  is drawn toward the feasible region rather than lost in it. The unflyable (but for a missed speed,
+  is drawn toward the feasible region rather than lost in it. That needs a feasible key under 10^6
+  always, so `above` is ranked by its percent of the weight (`route_key`), not by the weight: over a large
+  city the weight passed 10^6, and slightly infeasible routes led. The unflyable (but for a missed speed,
   above) share one rank, 10 on the violation's scale.
 - **Results do not depend on `workers`.** Each worker has its own niceops setup (nested
   `RunHooks::drive` calls, one per weather day and worker, so every setup is alive at once), its own
@@ -392,6 +394,7 @@ saving (1.5-1.9x) is worth having only on large point sets, and unclustered scor
   rescored, byte for byte; and the published approach angles within their range.
 - `route_front`: no searched point of the front quieter than the best route, where a relaxation is.
 - `route_names_what_holds_a_range`: altitudes the start holds under `monotone` are not called the planner's.
+- `route_above_any_scale`: metric `above` with its weights times 100,000 finds the same route.
 - `route_warns_outside_the_aircraft`: states past the database's top speed (counted as a plain run
   counts them) and power past the rating; `route_needs_the_overspeed_keys`: the refusal.
 - `route_history`: a killed run's history.

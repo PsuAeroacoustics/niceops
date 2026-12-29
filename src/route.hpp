@@ -436,6 +436,12 @@ struct RouteScore
 RouteScore score_route(const RouteMetric& metric, const std::vector<double>& levels,
         const std::vector<RoutePoint>& points);
 
+// A feasible route's rank key: its objective, or for Kind::above the percent of the points' weight, so
+// that the key stays far under an infeasible route's (which starts at route_infeasible_key) and the
+// search does not depend on the weights' scale.
+inline constexpr double route_infeasible_key = 1.0e6;
+double route_key(const RouteMetric& metric, double objective, const std::vector<RoutePoint>& points);
+
 // A distance between two designs, in meters: the mean of their flown tracks' horizontal separation
 // and of their altitude difference over the fraction of the way, each sampled at 50 points.  For
 // telling finalists apart.

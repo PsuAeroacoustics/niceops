@@ -2743,6 +2743,11 @@ add_test(NAME route_names_what_holds_a_range COMMAND ${CMAKE_COMMAND}
   -DROUTE=$<TARGET_FILE:niceops_route> -DOUT=${CMAKE_CURRENT_BINARY_DIR}/route_held
   -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_route_held.cmake
   WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+# Metric "above": the weights' scale changes nothing.
+add_test(NAME route_above_any_scale COMMAND ${CMAKE_COMMAND}
+  -DROUTE=$<TARGET_FILE:niceops_route> -DOUT=${CMAKE_CURRENT_BINARY_DIR}/route_above
+  -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_route_above.cmake
+  WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 # history.csv grows as the search goes, and a killed run leaves whole rows.
 add_test(NAME route_history COMMAND ${CMAKE_COMMAND}
   -DROUTE=$<TARGET_FILE:niceops_route> -DOUT=${CMAKE_CURRENT_BINARY_DIR}/route_history
