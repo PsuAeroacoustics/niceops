@@ -4225,6 +4225,14 @@ void Database::screen_suspect_cells(const std::string& datafile_path, const Data
             }
             if (around.size() < 5)
                 continue;
+            // Where most bands lie within the margin of the largest, so does their
+            // median, and no band can stand the margin above it: nearly every cell,
+            // without the selection a median takes.
+            const double largest = *std::max_element(around.begin(), around.end());
+            const auto near = static_cast<std::size_t>(std::count_if(around.begin(), around.end(),
+                    [&](double v) { return largest - v <= suspect_band_margin_db; }));
+            if (2 * near > around.size())
+                continue;
             const double reference = median_of(around);
             for (std::size_t band = 0; band < n_bands; band++)
             {

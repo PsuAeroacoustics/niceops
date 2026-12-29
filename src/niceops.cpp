@@ -2715,10 +2715,8 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
                     log("  ground effect for microphones ", height / options.unit.to_meters, " ",
                             options.unit.name, " up",
                             options.ground_classes.empty() ? std::string() : " over " + class_name(ground_class),
-                            " tabulated to ", r_max, " m in ",
-                            std::chrono::duration<double>(std::chrono::steady_clock::now() - table_start)
-                                    .count(),
-                            " s (--exact_ground to evaluate it directly).");
+                            " read from a table to ", r_max, " m, its nodes evaluated as they are first wanted "
+                            "(--exact_ground to evaluate it directly).");
                 }
             }
             // Each table is float [range][angle][band], about 10 MB on the demo.
@@ -2734,7 +2732,6 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
                         last_band);
                 if (!options.exact_ground && !options.buildings)
                 {
-                    const auto table_start = std::chrono::steady_clock::now();
                     const double r_max = reach();
                     plate->tabulate(r_max, 161, 40);
                     log("  plate reflection coefficients tabulated to ", r_max, " m in ",

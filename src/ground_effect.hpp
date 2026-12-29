@@ -30,8 +30,11 @@
 // spectral path (the default since the 2017 approach validation).
 
 #include <array>
+#include <atomic>
 #include <complex>
 #include <cstddef>
+#include <memory>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -248,6 +251,11 @@ void add_bounce_loss(double grazing, int bounces,
 // points where the 10 dB-down window's first-to-last rule flips on a
 // secondary hump at the threshold (a perturbation of any size can do that).
 // --exact_ground bypasses the table.
+//
+// A node is evaluated the first time a lookup wants a cell it bounds: a run's
+// geometry reaches 13 to 20% of them, and filling the rest was a sixth of a short
+// run.  Its value does not depend on which lookup came first, and any number of
+// threads may look up at once.
 class GroundTable
 {
 public:
@@ -292,9 +300,21 @@ private:
     int n_r_ = 0;
     double log_r_min_ = 0.0;
     double log_r_step_ = 1.0;
+    // What a node is evaluated from.
+    GroundModel ground_;
+    std::vector<std::complex<double>> impedance_;
+    std::vector<double> frequencies_;
+    double sound_speed_ = 0.0;
     // [r][s][band], float: 1e-7 relative is 4e-7 dB, and half the memory
     // keeps more of a large table in cache.
-    std::vector<float> values_;
+    mutable std::vector<float> values_;
+    // Which nodes hold their value, and which cells (by their lower node) all four
+    // of theirs, [r][s].  A lookup reads a cell's flag alone.
+    std::unique_ptr<std::atomic<bool>[]> node_ready_, cell_ready_;
+    static constexpr std::size_t node_lock_count = 64;
+    std::unique_ptr<std::mutex[]> node_locks_; // node n's is n modulo the count
+    // Evaluate those of the four nodes of cell (ir, is) that are not yet.
+    void fill_cell(int ir, int is) const;
 };
 
 // Excess ground attenuation in dB for each band center, for a source at

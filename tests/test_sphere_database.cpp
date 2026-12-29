@@ -16,6 +16,7 @@
 #include <functional>
 #include <iterator>
 #include <limits>
+#include <random>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -1764,6 +1765,45 @@ TEST_CASE("a dropped dBA cell drops its spectrum too", "[sphere_database][screen
         CHECK(sphere.amplitudes[gated_channel * bands.size() + band] <= Database::no_energy_floor_db + 1.0);
     CHECK(sphere.amplitudes[(gated_channel + 1) * bands.size()] == 90.0);
     std::filesystem::remove(path);
+}
+
+TEST_CASE("the band screen flags what the median says, however the bands lie", "[sphere_database][screen][spectrum]")
+{
+    // The screen skips the median where most bands lie near the largest.  Spectra of two or three
+    // well separated levels, gated bands among them, put cells on both sides of that and on it.
+    for (const std::size_t n_bands : {std::size_t {5}, std::size_t {6}, std::size_t {9}})
+    {
+        std::vector<double> bands;
+        for (std::size_t b = 0; b < n_bands; b++)
+            bands.push_back(100.0 * std::pow(2.0, static_cast<double>(b)));
+        const auto level = [&](std::size_t condition, std::size_t cell, std::size_t band) {
+            std::mt19937 random(static_cast<unsigned>(1000 * condition + 37 * cell + band + 100000 * n_bands));
+            random.discard(5);
+            const double steps[4] = {40.0, 85.0, 85.5, 131.0};
+            return random() % 9 == 0 ? -std::numeric_limits<double>::infinity() : steps[random() % 4];
+        };
+        const auto path = write_shared_grid_test_database("niceops_band_screen_medians.nod", uniform_conditions, false,
+                true, 30.48, {}, false, bands, level);
+        std::size_t expected = 0;
+        for (std::size_t condition = 0; condition < uniform_conditions.size(); condition++)
+            for (std::size_t cell = 0; cell < 16; cell++)
+            {
+                std::vector<double> held;
+                for (std::size_t band = 0; band < n_bands; band++)
+                    if (std::isfinite(level(condition, cell, band)))
+                        held.push_back(level(condition, cell, band));
+                if (held.size() < 5)
+                    continue;
+                std::sort(held.begin(), held.end());
+                const double median = 0.5 * (held[(held.size() - 1) / 2] + held[held.size() / 2]);
+                for (const double v : held)
+                    expected += v - median > Database::suspect_band_margin_db;
+            }
+        INFO(n_bands << " bands");
+        CHECK(expected > 0);
+        CHECK(Database(path).suspect_bands() == expected);
+        std::filesystem::remove(path);
+    }
 }
 
 TEST_CASE("a band far above its cell's spectrum is reported, listed and dropped when asked",
