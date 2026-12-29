@@ -1075,6 +1075,13 @@ cells are within 0.5 dB, and the peak levels differ by 0.07 dB.
   between a source and a microphone both at z = 0 ran under any building, with two floor bounces too
   many at each corner. Both now give the field a hair off the plane, 5 to 40 dB lower by band behind
   one block. A microphone or source standing in a party wall, below both roofs, is refused.
+- **A microphone or a source exactly in the plane of a wall** it does not lie on, as on a grid aligned
+  with the buildings, had some of the rays of either side of that plane, not one side's: up to 2 dB
+  off both in a band behind one block, 8 behind two of unequal height. In `--buildings` and
+  `niceops_point_field` an end within 10 µm of the plane now has the field on the wall's air side. Four of EDGE's microphones, in line with a
+  wall between two houses, moved by up to 7.5 dB in a band with this and the party walls above; over
+  EDGE's 13 full-wave runs the UTD rays go from 1.55 to 1.17 dB rms off and the edge source from 1.24
+  to 1.14 ([FIDELITY](FIDELITY.md#edges-scale-models-against-the-fdtd)). No golden moved.
 - **Walls near either end reflect.** Among buildings, each ray's walls were those within
   `--path_radius` (`--radius` in `niceops_point_field`) of the end on their side of an edge, not of
   either as documented. Exchanging a source and a microphone 150 to 290 m apart moved the level by up
@@ -1082,7 +1089,10 @@ cells are within 0.5 dB, and the peak levels differ by 0.07 dB.
   was 150 m away. A wall seen only over a lower building, or through a narrow gap, could be missed
   as well. The demo district moves by up to 0.001 dB, and by 0.09 dB at one of seven microphones with
   scattering walls (`golden/buildings_scattering.csv`). Among a thousand houses a run takes a third
-  more arithmetic.
+  more arithmetic. DigiCity's microphone 7 keeps its score (−4.1 dB mean, 5.2 rms), EDGE's change in
+  the second decimal, and in a suburb of gable houses exchanging the ends of a pair near the ground
+  is good to 0.002 dB rms where it was 0.6
+  ([FIDELITY](FIDELITY.md#the-point-source-model-in-a-run)).
 - **An L with a notch half its size** could have the notch taken for solid by the path search's
   pruning proof, depending on the last digit of its coordinates: up to 8.5 dB at a microphone near it.
   **A gable's end wall above a lower neighbor** could lose half its length the same way (up to
@@ -1129,7 +1139,7 @@ cells are within 0.5 dB, and the peak levels differ by 0.07 dB.
   the plane-wave tables (`--urban_table`). Before, their rays were dropped or took the whole
   factor: exchanging the ends in an L's court moved a band by up to 7 dB, an L's roof across its notch
   was 4.9 dB rms off the full-wave solution where it is 2.7, a wall in line with another across a
-  passage 5.7 where it is 3.7 (at six reflections; at the default two, 6.0 where it is 6.5, two
+  passage 5.7 where it is 3.5 (at six reflections; at the default two, 6.0 where it is 6.3, two
   errors no longer canceling), and a table's band was up to 14.6 dB off the microphone 10 µm from
   the wall. Ends off every surface, and on an isolated wall or roof, are unchanged. No golden moved.
 - **Corners that turn by less than 45°.** With both ends in front of a wall and near 2β off the line of

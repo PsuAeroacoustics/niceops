@@ -1926,6 +1926,10 @@ a hair off the surface, whose partners are traced, hears the same but for an edg
 along the face, which the point on the face leaves out
 ([FIDELITY](FIDELITY.md#microphones-on-roofs-and-walls)).
 
+An end off every surface but in the plane of a wall, within 10 µm, is taken 2 µm before that plane:
+its legs along the wall would graze it exactly, and the field, which may step there, has the value
+on the wall's air side. Of walls that face each other in one plane the nearest decides.
+
 #### Diffuse reflection and facade relief
 
 **Diffuse reflection from a point source** (`niceops_point_field --scattering`). The radiosity of

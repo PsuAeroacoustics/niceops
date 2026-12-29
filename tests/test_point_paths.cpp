@@ -369,10 +369,10 @@ TEST_CASE("the point-source field is reciprocal", "[point_paths]")
             // The path drawn is the ray: it runs from the source to the
             // microphone through its points (a bounce on the floor between two
             // edges among them), and off the floor's mirror it is as long as
-            // the ray.
+            // the ray.  An end in a wall's plane is a hair before it.
             REQUIRE(ray.path.size() >= 2);
-            REQUIRE((ray.path.front() - s).norm() == 0.0);
-            REQUIRE((ray.path.back() - m).norm() == 0.0);
+            REQUIRE((ray.path.front() - s).norm() < 1e-5);
+            REQUIRE((ray.path.back() - m).norm() < 1e-5);
             REQUIRE(ray.path.size()
                     == 2 + ray.facades.size() + static_cast<std::size_t>(ray.wedges) + (ray.between_floor ? 1 : 0));
             if (ray.floor == 0)

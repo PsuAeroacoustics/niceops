@@ -1239,7 +1239,7 @@ the rule reaches ground microphones. Against the cascade, on DigiCity's field 1.
 microphones) with the loudspeaker at its hover spot 2 m up, it moves 4.3% of the microphones by more
 than 0.1 dB and none by more than 0.38; with a source 12 m up, 25% by more than 0.1 dB and up to
 4.4 dB, the rays grazing along a container's wall between its corners. The four measured
-microphones move by 0.04 dB at most, and microphone 7's error stays −4.1 dB mean, 5.3 rms. On EDGE
+microphones move by 0.04 dB at most, and microphone 7's error stays −4.1 dB mean, 5.2 rms. On EDGE
 only UE20's and UE27's rays move, by 0.38 dB at most in a band, and no score moves at two decimals.
 Where an end passes over its own edge, from before the wall or roof to over it, the pair goes back
 to the cascade; the level steps there by up to 1.8 dB at 125 Hz with the end low over the edge, as
@@ -1677,12 +1677,12 @@ hemi-anechoic room, rigid floor, receivers on the floor mostly in the buildings'
 given its loudspeaker's measured directivity at its emission angle and the air's absorption,
 summed coherently over the band; pairs at least 15 dB over noise whose repeats agree to 0.5 dB,
 1.6-20 kHz at model scale; one gain per loudspeaker fitted, the archive's being undocumented),
-the two are close: 4.04 and 4.07 dB rms over 1124 band levels, 4.30 and 4.33 over the 845 in
+the two are close: 4.06 and 4.09 dB rms over 1124 band levels, 4.32 and 4.35 over the 845 in
 shadow. At model scale the buildings are many wavelengths long, so their ends matter little, and
 what is left is not diffraction's form. Read with the archive's UE06 and UE07 measurements swapped,
 as the full-wave runs suggest ([below](#edges-scale-models-against-the-fdtd); not confirmed), the
-two models are 3.77 and 3.76 dB rms over all, 3.96 and 3.94 in shadow. The floor-source rows in UE06 and UE07 are 2.88 and 2.66 dB rms by
-UTD and 2.12 and 2.53 by the edge source, against the FDTD's 2.30 and 2.32.
+two models are 3.74 and 3.76 dB rms over all, 3.91 and 3.94 in shadow. The floor-source rows in UE06 and UE07 are 2.41 and 2.11 dB rms by
+UTD and 2.28 and 2.27 by the edge source, against the FDTD's 2.22 and 2.31.
 
 **Continuity.** On 20 of the sweep's lines (3771 positions, the loudspeaker at hover spot 5 only),
 `--edge_source` left 30 steps of more than 1 dB where the model without it left 31 (9.1 and
@@ -1938,7 +1938,7 @@ With the corrugation's coefficients microphone 7 rises by 1.0-7.7 dB from 800 Hz
 −7.8 → −2.9 dB, 5 kHz −10.4 → −2.7). Below 630 Hz nothing moves, so the shortfall at 200-250 Hz
 (−3.4 dB) stays. This table, and the relief table's DigiCity row below, were measured on the model
 as it stood for these studies: its specular row is within 0.1 dB of the current one ([DigiCity
-below](#a-loudspeaker-among-buildings-nlr-drone-digicity): −4.1 dB mean, 5.3 rms, −10.5 to +1.3).
+below](#a-loudspeaker-among-buildings-nlr-drone-digicity): −4.1 dB mean, 5.2 rms, −10.5 to +1.2).
 
 **Reliefs as gratings** (`--relief`, `--facade_relief`; THEORY §6.5). The same scenes with each
 relief's grating orders (`tools/profile_scattering.py --orders`: the sawtooth 3.72 m long, the ribs
@@ -1950,12 +1950,12 @@ predicted − measured):
 
 | Scene | Measured | FDTD | Random-incidence s(f) | Orders | Lambert at incidence | Hybrid (default) |
 | --- | --- | --- | --- | --- | --- | --- |
-| UE24, sawtooth (64 pairs) | −1.03 | −1.35 (−0.20 / 1.25) | −0.22 (+0.81 / 1.48) | −1.50 (−0.47 / 1.26) | −0.25 (+0.78 / 1.46) | −0.74 (+0.29 / 1.25) |
+| UE24, sawtooth (64 pairs) | −1.03 | −1.35 (−0.20 / 1.25) | −0.22 (+0.81 / 1.48) | −1.50 (−0.47 / 1.27) | −0.25 (+0.78 / 1.46) | −0.74 (+0.29 / 1.25) |
 | UE25, ribs (64) | −1.11 | −0.92 (+0.24 / 1.60) | −0.02 (+1.09 / 1.85) | −0.50 (+0.61 / 1.59) | −0.05 (+1.05 / 1.80) | −0.23 (+0.88 / 1.70) |
-| UE26, both (64) | −1.62 | −1.16 (−0.29 / 1.60) | −0.10 (+1.52 / 2.25) | −2.01 (−0.40 / 1.66) | −0.16 (+1.46 / 2.16) | −0.75 (+0.87 / 1.80) |
-| UE28, in sight (72) | +0.23 | | +0.03 (−0.20 / 0.77) | +0.01 (−0.22 / 0.70) | +0.02 (−0.21 / 0.76) | +0.01 (−0.22 / 0.70) |
-| UE28, shadow (22) | +0.40 | | +0.03 (−0.36 / 0.60) | +0.06 (−0.34 / 0.58) | +0.08 (−0.32 / 0.56) | +0.06 (−0.34 / 0.58) |
-| DigiCity microphone 7 | | | −2.33 / 2.93 | −3.26 / 4.15 | −1.76 / 2.46 | −1.91 / 2.64 |
+| UE26, both (64) | −1.62 | −1.16 (−0.29 / 1.60) | −0.10 (+1.52 / 2.25) | −2.01 (−0.40 / 1.66) | −0.15 (+1.46 / 2.16) | −0.75 (+0.87 / 1.80) |
+| UE28, in sight (72) | +0.23 | | +0.03 (−0.20 / 0.77) | +0.01 (−0.22 / 0.71) | +0.03 (−0.21 / 0.76) | +0.01 (−0.22 / 0.71) |
+| UE28, shadow (22) | +0.40 | | 0.00 (−0.39 / 0.64) | 0.00 (−0.40 / 0.64) | +0.02 (−0.38 / 0.62) | 0.00 (−0.39 / 0.63) |
+| DigiCity microphone 7 | | | −2.37 / 2.96 | −3.22 / 4.14 | −1.80 / 2.50 | −1.93 / 2.68 |
 
 In the canyon the orders carry the relief's redirection, and their error is the FDTD's: what the
 sawtooth sends out along the canyon or back is lost to the microphones, where Lambert's law returns
@@ -2145,9 +2145,8 @@ microphones, source at 60 m) they move 236 of 810 band levels by more than 0.1 d
 measurable cost. Over DigiCity's flat containers (20 drone positions, 5632 points, 17 bands) they
 move 1.6% of the band levels by more than 0.1 dB, at most 3.1 dB, mean +0.0004 dB, for 6% more
 time (122 to 130 s). On EDGE they move only UE07's drone rows, the drone over a low roof between
-taller ones, and those the wrong way by a little: against the FDTD 2.27 to 2.31 dB rms by UTD and
-0.67 to 0.75 by the edge source (where they take UTD), against the measurements 2.30 to 2.35 and
-1.11 to 1.18; `--no_twice_roofs` gives the rows without them to the hundredth. With a roof at both ends --
+taller ones, and those little: against the FDTD 1.21 to 1.17 dB rms by UTD and 0.63 to 0.62 by the
+edge source (where they take UTD); `--no_twice_roofs` gives the rows without them. With a roof at both ends --
 a drone over the suburb, 21 microphones 1.5 m over its roofs -- they add 0.5% more rays and move
 the band levels by 0.078 dB at most (mean −0.0006 dB), for 5% more time; the street microphones
 not at all (`a twice-diffracted ray reflects in a roof at each end` holds their length to image
@@ -2278,10 +2277,10 @@ surface and 0.1 mm off it:
 | On the walls of an L's court | 40 | 1.29 | 1.24 |
 | The same, both ends behind the building | 20 | 7.00 | 6.99 |
 | On an L's roof, the source beyond its notch | 44 | 2.74 | 2.28 |
-| On a wall in line with another across a passage, six reflections at an edge | 48 | 3.68 | 4.03 |
+| On a wall in line with another across a passage, six reflections at an edge | 48 | 3.53 | 3.81 |
 
 The deep shadow's 7 dB is the model's either way, and at six reflections as at two. The passage
-needs its reflections: at the default two it is 6.5 and 7.2 dB. What is left between the columns is
+needs its reflections: at the default two it is 6.3 and 7.1 dB. What is left between the columns is
 the backscatter along the face again. In the
 plane-wave tables, over an L's court with the edges unending, the microphone on a wall is the one
 10 µm off it to 0.001 dB in 288 directions and five bands; judged on the last edge's own faces alone
@@ -2318,17 +2317,24 @@ receivers each, on the floor). Model − FDTD over every band level, mean and rm
 | UE00 (one row 0.49 m high), floor | rigid, 3 mm | −0.25, 0.36 (−1.0 to 0.0) | −0.20, 0.34 | Over one long row the model is the full-wave field |
 | UE00, drone | | +0.02, 0.06 (−0.1 to +0.1) | +0.01, 0.05 | |
 | UE23 (deep canyon), floor | walls 0.05, 4 mm, 90 ms; line of sight | −0.25, 0.38 (−0.8 to +0.4) | −0.25, 0.38 | With 12 reflections −0.3 to +0.6: a canyon's field is right with orders enough |
-| UE06 (five houses, the middle tall), floor | rigid, 3 mm | −0.02, 1.33 (−2.8 to +2.6) | −0.67, 1.00 (−1.6 to +2.3) | The low roofs' notches reflect between their edges: R2-R4 each within 1.35 dB rms; behind the tall house −1.1 dB by UTD, −0.1 with the edge source (below) |
-| UE06, drone | | +0.48, 2.07 (−3.9 to +5.1) | −0.10, 1.21 | |
-| UE07 (the middle low), floor | | −0.21, 2.91 (−8.6 to +4.2) | −0.48, 2.55 (−7.5 to +4.9) | |
-| UE07, drone | | −0.20, 2.31 (−9.4 to +3.3) | −0.01, 0.75 (−1.6 to +1.9) | A 1 m roof edge between taller houses: its ends count; the low roof reflects |
+| UE06 (five houses, the middle tall), floor | rigid, 3 mm | −0.74, 1.30 (−3.2 to +1.5) | −0.55, 0.99 (−1.6 to +2.3) | The low roofs' notches reflect between their edges: R2-R4 each within 1.6 dB rms; behind the tall house −1.1 dB by UTD, −0.1 with the edge source (below) |
+| UE06, drone | | −0.41, 1.21 (−2.2 to +3.4) | +0.09, 1.12 | |
+| UE07 (the middle low), floor | | −0.40, 1.65 (−4.4 to +2.4) | −0.50, 1.98 (−7.5 to +2.9) | |
+| UE07, drone | | −0.61, 1.17 (−2.5 to +2.5) | −0.03, 0.62 (−1.6 to +1.2) | A 1 m roof edge between taller houses: its ends count; the low roof reflects |
 | UE13 (two rows, the first higher), floor | walls 0.05, 4 mm, 90 ms | −1.01, 2.61 (−7.6 to +1.6) | −0.99, 2.60 | Behind the second row (R3), the row's profile field: +1.07, 1.14 |
 | | | between the rows: −1.71, 2.95 (−7.6 to +0.7) | −1.67, 2.93 | The reflections between the rows after the roof, two each side; the floor's null at 5 kHz |
 | UE12 (two rows of one height), floor | walls 0.05, 4 mm, 90 ms | −0.68, 1.66 (−4.0 to +1.4) | −0.66, 1.66 | Behind the second row (R3), the row's profile field: −1.00, 1.73 (−4.0 to +0.4) |
 | UE14 (one house 0.96 by 1 m), floor | rigid, 3 mm | +0.09, 0.84 (−2.1 to +1.7) | +0.06, 0.74 (−2.0 to +1.7) | A house a few wavelengths long: its edges' ends count, which UTD takes |
 | UE14, drone | | +0.10, 0.45 (−1.0 to +1.2) | −0.01, 0.22 (−0.8 to +0.4) | From above too, the house's ends count |
 | UE12, drone | | +0.21, 0.35 (−0.3 to +0.8) | +0.21, 0.35 | From above, one edge to each receiver: the model is the field |
-| UE13, drone | | +0.29, 0.37 (−0.2 to +0.9) | +0.27, 0.37 | |
+| UE13, drone | | +0.33, 0.40 (−0.2 to +0.9) | +0.32, 0.39 | |
+
+Receivers 3 and 4 of UE06 and UE07 stand exactly in the plane of the wall between the middle house
+and the next, where the model's field steps: the ray set of one side or of the other. They are
+taken on the wall's air side (THEORY §6.5, "Ends on a surface"). A tenth of a millimeter to the
+other side the four rows, in the table's order, are 1.28, 1.46, 1.83 and 1.22 dB rms by UTD and
+1.00, 1.42, 1.82 and 1.06 by the edge source. In the plane itself, with rays of both sides or of
+neither, they were 1.28, 1.85, 3.08 and 1.36 and 1.00, 1.34, 1.82 and 1.09.
 
 Behind both rows (R3 in UE12 and UE13) the row's profile field stands in for the cascades over
 the roofs' edges ("Over a row of roofs" in [A point source among
@@ -2374,20 +2380,20 @@ loudspeaker and band from the line-of-sight pairs, as above). Measured − predi
 | UE00, floor | 32, shadow | +0.05 dB mean, 1.78 rms | +0.30, 1.96 | +0.26, 1.96 |
 | UE00, drone | 32, shadow | −0.07, 0.62 | −0.09, 0.62 | −0.10, 0.62 |
 | UE23, floor | 28, line of sight | +0.39, 0.86 | +0.39, 0.84 | +0.39, 0.84 |
-| UE06 (read swapped), floor | 32, shadow | −1.26, 2.30 | −1.23, 2.88 | −0.39, 2.12 |
-| UE06 (read swapped), drone | 31, shadow | −0.05, 0.75 | −0.50, 2.35 | +0.17, 1.35 |
-| UE07 (read swapped), floor | 32, shadow | −0.98, 2.32 | −0.77, 2.66 | −0.56, 2.53 |
-| UE07 (read swapped), drone | 32, shadow | −0.22, 1.18 | −0.03, 2.35 | −0.20, 1.18 |
-| UE06 (as labeled), floor | 32, shadow | −2.01, 5.04 | −1.99, 5.31 | −1.15, 4.61 |
-| UE06 (as labeled), drone | 32, shadow | +2.45, 3.86 | +1.97, 3.63 | +2.63, 3.99 |
-| UE07 (as labeled), floor | 32, shadow | −0.23, 4.25 | −0.02, 4.04 | +0.19, 4.18 |
-| UE07 (as labeled), drone | 31, shadow | −2.72, 4.09 | −2.50, 4.05 | −2.74, 3.97 |
+| UE06 (read swapped), floor | 32, shadow | −1.11, 2.22 | −0.36, 2.41 | −0.55, 2.28 |
+| UE06 (read swapped), drone | 31, shadow | +0.02, 0.68 | +0.49, 1.28 | −0.01, 1.13 |
+| UE07 (read swapped), floor | 32, shadow | −1.01, 2.31 | −0.60, 2.11 | −0.53, 2.27 |
+| UE07 (read swapped), drone | 32, shadow | −0.22, 1.17 | +0.39, 1.39 | −0.17, 1.04 |
+| UE06 (as labeled), floor | 32, shadow | −1.86, 4.98 | −1.12, 4.97 | −1.30, 4.68 |
+| UE06 (as labeled), drone | 32, shadow | +2.52, 3.91 | +2.93, 4.10 | +2.45, 4.06 |
+| UE07 (as labeled), floor | 32, shadow | −0.26, 4.25 | +0.15, 4.21 | +0.22, 4.38 |
+| UE07 (as labeled), drone | 31, shadow | −2.72, 4.09 | −2.07, 3.73 | −2.72, 4.12 |
 | UE13, floor (walls 0.05, 90 ms) | 26, shadow | +2.00, 4.84 | +2.97, 6.06 | +2.94, 6.06 |
 | UE12, floor (walls 0.05, 90 ms) | 27, shadow | +1.14, 3.58 | +1.59, 4.80 | +1.57, 4.80 |
 | UE12, drone | 21, shadow | +0.37, 1.13 | −0.01, 1.09 | −0.01, 1.09 |
 | UE14, floor | 32, shadow | −0.05, 1.34 | −0.14, 1.60 | −0.11, 1.48 |
 | UE14, drone | 24, shadow | +0.16, 0.74 | +0.02, 0.97 | +0.15, 0.73 |
-| UE13, drone | 28, shadow | −0.20, 1.58 | −0.60, 1.63 | −0.59, 1.64 |
+| UE13, drone | 28, shadow | −0.19, 1.57 | −0.65, 1.65 | −0.64, 1.66 |
 
 Behind the second row of both UE12 and UE13 the measurement is louder than the full-wave field of
 the LoD1 rows, by 3-5 dB at 1.6-2.5 kHz and more above (+4.4 dB mean in UE12, +8.5 in UE13); that
@@ -2395,25 +2401,25 @@ is not explained.
 
 The drone's runs are the cleanest test, the source far from the floor and from anything that
 might be under it: over UE00, UE06 and UE07 (the last two read swapped) the full-wave field is
-the measurement to 0.6, 0.8 and 1.2 dB rms, band by band. Where one edge brings the drone's sound
+the measurement to 0.6, 0.7 and 1.2 dB rms, band by band. Where one edge brings the drone's sound
 to each receiver -- UE00, UE12, UE13 -- the ray model is as good; over UE06 and UE07, where the
-paths cross several houses' edges and ends, UTD is 2.3 and 2.3 and the edge source 1.4 and 1.1. As labeled, the full-wave field
-misses UE06 and UE07 by 3.9 and 4.1 dB rms and the ray model by 3.6 and 4.0, so the full-wave
-field favors the swap. The ray model's floor-source rows favor it too (UE06 2.9 swapped against
-5.3 as labeled, UE07 2.7 against 4.0 dB rms).
+paths cross several houses' edges and ends, UTD is 1.3 and 1.4 and the edge source 1.1 and 1.0. As labeled, the full-wave field
+misses UE06 and UE07 by 3.9 and 4.1 dB rms and the ray model by 4.1 and 3.7, so both favor the
+swap. The ray model's floor-source rows favor it too (UE06 2.4 swapped against 5.0 as labeled,
+UE07 2.1 against 4.2 dB rms).
 
 In UE06 the FDTD's strongest arrival behind the tall house is a reflection off the low neighbor's
 roof and the next tall house's side wall, a corner whose double reflection misses its wall by 1.4 cm
 and so arrives at about half its strength. It meets that roof between two edges. Without a
 reflection between two edges (`--max_between_reflections 0`) the model is 5.7 dB low at the
 receiver farther behind (R2) and 2.3 dB low at the nearer (R1); with it, R2-R4 are each within
-1.35 dB rms. At R1 the model's ray reflects 3 cm inside the wall's end, where the FDTD has it at about
+1.6 dB rms. At R1 the model's ray reflects 3 cm inside the wall's end, where the FDTD has it at about
 half: its partner would diffract at the tall house's corner, which meets the low roof's front edge
 at a vertex. The front edge's end there is that vertex's wave, which UTD takes (THEORY §6.5, "An
 edge's ends"): R1 is −1.1 dB mean (1.7 rms) by UTD. With `--edge_source` the ray takes the integral
 unfolded about the wall, over the front edge as far as it runs: R1 is −0.1 dB mean (1.1 rms) and
-the scene 1.0 dB rms. Over EDGE's 13 runs, 396 band levels, UTD is 1.55 dB rms against the FDTD
-and the edge source 1.24.
+the scene 1.0 dB rms. Over EDGE's 13 runs, 396 band levels, UTD is 1.17 dB rms against the FDTD
+and the edge source 1.14.
 
 What is left after the FDTD is mostly the floor source itself. Its own floor reflection makes a
 null where the path over the first roof leaves at θ, near c / (4 h sin θ) (h = 29 mm): 4.9 kHz in
@@ -2475,6 +2481,11 @@ same run unsampled:
 | --- | --- | --- | --- | --- |
 | Under 150 m | 60 | 0.18 dB | 2 | 0.0002 dB (0.003) |
 | 150-290 m | 80 | 0.78 dB | 13 | 0.0003 dB (0.007) |
+
+In a suburb of 64 gable houses (10 by 15 m, eaves 6 m, ridge 9 m, 25 m apart; 162 microphones 1.5 m
+up, 125 Hz to 2 kHz), exchanging the ends moves the 810 band levels by 0.002 dB rms (0.05 at most)
+for a source 1.5 m up in a street and by 0.004 (0.04) for one 60 m up. With each ray's walls taken
+only near the end on their side of an edge the first was 0.63 dB (10.4).
 
 **Fast modes** (`--path_radius`, `--no_profile_pe`), against the default model, per microphone
 for one fixed source, with a flat source spectrum A-weighted. The time is the trace and the
@@ -3372,23 +3383,23 @@ predicted minus measured:
 
 | Model | Mean | Rms | Range |
 | --- | --- | --- | --- |
-| `niceops_point_field` | −4.1 dB | 5.3 dB | −10.5 to +1.3 dB |
+| `niceops_point_field` | −4.1 dB | 5.2 dB | −10.5 to +1.2 dB |
 | NLR's CNOSSOS-EU model (as published) | −12.9 dB | 13.3 dB | −19.9 to −7.3 dB |
 
-Below 1 kHz the prediction is within 3.6 dB in every band. It is 8.1–10.5 dB short
+Below 1 kHz the prediction is within 3.7 dB in every band. It is 8.1–10.5 dB short
 at 1.25–1.6 kHz and 5 kHz. Most of what reaches microphone 7 is diffracted once at a vertical
 corner after one or two reflections off a stack's wall: the strongest ray, a third of the energy
 with its floor partner, reflects off that wall and diffracts at the south-east stack's corner, and
 the next at the bar's own end. Without that wall's stack microphone 7 drops by 8–22 dB. Double diffraction over the bar or around its end is 8–15 dB weaker,
 and the cascade gives the same result here as the shared-face form. Walls rigid or absorbing 0.1, a
 floor absorbing 0.1, the source 0.2 m higher, or calibration on fewer microphones each move the
-mean by 0.4 dB at most. Allowing only one reflection either side of an edge loses 1.9 dB, and three
+mean by 0.4 dB at most. Allowing only one reflection either side of an edge loses 1.8 dB, and three
 gain nothing. Over 60 reconstructions with the figure's scale within 3% and every container group
-and microphone within 0.28 m, the mean ranges from −5.2 to −2.9 dB (10–90%).
+and microphone within 0.28 m, the mean ranges from −5.2 to −3.0 dB (10–90%).
 
 The shortfall at 1–2 kHz is larger than that spread. The corrugated walls scatter: with the
-corrugation's own s(f), computed from its profile and not fitted, the error comes to −2.3 dB mean,
-2.9 rms, and the 1.25 kHz and 5 kHz bands to within 3 dB
+corrugation's own s(f), computed from its profile and not fitted, the error comes to −2.4 dB mean,
+3.0 rms, and the 1.25 kHz and 5 kHz bands to within 3 dB
 ([Scattering walls (point source)](#scattering-walls-point-source)). A run takes the same field with
 `--facade_scattering_spectrum`. The source is not omnidirectional above about 500 Hz and is
 calibrated in other directions, which has not been measured here.
