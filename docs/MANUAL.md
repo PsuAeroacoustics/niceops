@@ -1111,6 +1111,11 @@ decays along the least attenuated creeping wave and is held at most `--shadow_fl
 the boundary comes from a tabulated exact field, since ray theory fails within a couple of
 diffraction lengths of it.
 
+Under `stratified`, a source in the fastest air below it (the top of an inversion, a low-level jet)
+has another kind of shadow, where the last ray still meets the ground at an angle. There is no
+tabulated field for it: the ground effect stays at that angle, the creeping-wave loss is held at
+`--shadow_floor` as above, and `--scattering` adds nothing there.
+
 What to know before relying on it:
 
 - **Wind directions are compass bearings**, turned by `--frame_bearing` (default +x east). The

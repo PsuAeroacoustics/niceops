@@ -2638,7 +2638,10 @@ ground-grazing boundary stands.
 The spreading of each arrival comes from the ray tube,
 $R_\mathrm{eq}^2 = r\lvert dX/d\theta_s\rvert\sin\lvert\theta_r\rvert/\cos\theta_s$, with any
 focusing gain capped at 10 dB per ray. In the shadow the limiting ray's tube is carried out in
-proportion to range and its travel time continued at $c(0)$, as in §8.1.
+proportion to range and its travel time continued at $c(0)$, as in §8.1. Where the limiting ray
+turns at the ground, the shadow is §8.1's, with its transition. Where it
+turns at faster air further up, the ground term keeps the limiting ray's own grazing angle,
+$\cos\psi = c(0)/c_\mathrm{max}$, and the shadow takes the creeping-wave loss alone.
 
 **Ducts.** When the air above the source outruns all of the air below it, a ray that reaches
 the ground turns aloft and comes back down. Rays that bounce $m$ times arrive at

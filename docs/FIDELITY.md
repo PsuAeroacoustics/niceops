@@ -318,6 +318,18 @@ behind its design and constants:
 - **The day-286 PE matrix** past 1,000 ft, after the near-source boundary and cramped-band
   rules: `stratified` against the PE went from 9.5 to 7.5 dB rms at 200–630 Hz, from 11.7 to
   9.2 at 800–2,000 Hz, and from 5.4 to 5.1 at 50–160 Hz.
+- **The day-286 PE matrix**, all five source heights (100–1,640 ft), flush and 1.2 m, past
+  1,000 ft, `stratified` against the PE, dB rms:
+
+  | | 50–160 Hz | 200–630 Hz | 800–2,000 Hz |
+  | --- | --- | --- | --- |
+  | current, last profile of each run | 4.2 | 5.1 | 4.8 |
+  | current, the runs' two earlier profiles | 4.7 | 4.9 | 5.0 |
+  | with the ground term at grazing in every shadow, last profile | 4.8 | 7.5 | 9.2 |
+
+  The last row is how a source in the fastest air of its path (330 and 660 ft here, past about
+  7,000 ft) used to be taken: a ground term in its grazing null, 32–42 dB under the PE in the
+  mean over those points.
 - **Plates.** The plate over bare ground, K, varies by under 0.1 dB from 0.5° to 10° of
   elevation near grazing. It is about 0 dB up to 1 kHz, +0.9 dB at 2 kHz, +2.6 at 4 kHz and +7
   at 8 kHz, and varies with azimuth by ±1 to ±2.5 dB.
@@ -418,6 +430,11 @@ predicted minus measured, dB:
 | 25 runs, 200–630 Hz | −0.1 | −15.5 | −10.7 | −7.2 | −5.0 | |
 | 25 runs, 800–2,000 Hz | −7.6 | −20.6 | −20.6 | −20.7 | −18.9 | |
 | 5 runs, sources under 150 ft at 3–6 kft, 50–630 Hz | +1.0 to +1.6 | −11.5 to −13.3 | | | −2.5 to −4.5 | +0.3 to +2.5 |
+
+The 25 runs' `stratified` column, and with it the choice of frames, is from a build that took every
+shadow's ground term at grazing. On the same frames the current one gives −6.1, −11.0 and
+−21.8 dB. On the frames where it is itself 10 dB under straight rays (1.6%) it is −10.0, −11.0 and
+−20.1 dB off.
 
 None moves the SEL: the exposure within 10 dB of each microphone's measured peak is unchanged to
 0.02 dB under every option. What they leave:

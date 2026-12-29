@@ -931,6 +931,12 @@ cells are within 0.5 dB, and the peak levels differ by 0.07 dB.
   1.2 m microphones, all lifted by 30 m, had moved by up to 1.7 dB at 1.5 km and flush plates by up
   to 2.3 dB, and now do not. The 2017 arrays, surveyed within a few feet of z = 0, moved their
   scores by at most 0.013 dB rms with the nose on the heading.
+- **`--refraction stratified`: a shadow behind a source in the fastest air keeps its ground term
+  at the last ray's angle.** It was taken at grazing, in the ground's null: levels fell 30–50 dB
+  past the last ray where the parabolic equation falls by a few
+  ([FIDELITY](FIDELITY.md#shadow-transition-calibration)). Day 286's PE matrix went from
+  4.8 / 7.5 / 9.2 to 4.2 / 5.1 / 4.8 dB rms (50–160, 200–630 and 800–2,000 Hz). The
+  `stratified_duct_*` goldens rose by at most 0.013 dB.
 - **A plate's offset from bare ground, in refraction shadows and through `--propagation_table`,
   is taken in still air.** The run's turbulence and roughness stood in the bare term alone: plates
   upwind lost up to 2.6 dB with `--turbulence 4e-4`, and plates through a table were up to 1.3 dB

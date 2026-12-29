@@ -197,6 +197,11 @@ pair.
   in the log law's lowest meters and took the whole ground term on top, far over the PE at
   63 Hz. The effect on the measured frames is in
   [FIDELITY](../FIDELITY.md#refraction-against-flight-data).
+- **A shadow with no ground-grazing boundary keeps its ground term at an angle.** With the source
+  in the fastest air, the limiting ray meets the ground at its own invariant's angle, so the
+  shadow's `arrival` and equivalent geometry take that angle, as the last lit ray's do. At 0 the
+  ground model sat in its grazing null under the creeping-wave loss, 30 dB down within a few
+  hundred feet. There is still no transition and no `--scattering` there.
 - **`layered_direct_ray` solves for a microphone below the plane as if on it.** The layers
   hold their lowest speed below z = 0 and the direct-ray solve knows no ground, so it sent a
   ray grazing along under the plane: a "lit" arrival of -0.003 degrees whose tube was 46 times

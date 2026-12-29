@@ -6,6 +6,8 @@
 
 #include <cmath>
 #include <complex>
+#include <filesystem>
+#include <fstream>
 #include <limits>
 #include <vector>
 
@@ -263,6 +265,63 @@ TEST_CASE("a band whose boundary is within the ray model's reach of the source k
             loss.data()));
     CHECK(weight[0] == 0.0);
     CHECK(weight[1] == 0.0);
+}
+
+TEST_CASE("in the shadow of air fastest at the source the ground term keeps its grazing angle", "[shadow]")
+{
+    // A surface inversion capped at the source, 60 m up: the last ray leaves
+    // level and comes down onto the ground at 4.5 degrees, so past its reach the
+    // shadow does not graze the ground.  Taken at grazing, the ground term is in
+    // its null, on top of the creeping-wave loss: 500 Hz fell from +0.5 dB to
+    // -38 dB in 150 m, where niceops_pe_compare's PE (below) goes on smoothly.
+    const auto file = std::filesystem::temp_directory_path() / "niceops_capped_inversion.csv";
+    std::ofstream(file) << "z_m,T_K,RH\n0,288.15,70\n60,289.95,70\n400,287,70\n";
+    auto profile = read_atmosphere_profile(file.string(), meters, 0.0);
+    profile = profile.with_hydrostatic_pressure(reference_pressure);
+    const double c0 = profile.at(0.0).sound_speed();
+    constexpr double z_s = 60.0, z_r = 0.003;
+    const LayeredSoundSpeed layered(profile, 90.0);
+    const EffectiveSoundSpeed linear(profile, 90.0, 0.0, profile.top());
+    GroundModel ground;
+    ground.impedance_model = ImpedanceModel::variable_porosity;
+    ground.flow_resistance = 200.0;
+    ground.receiver_height = z_r;
+    struct Band
+    {
+        double frequency;
+        std::vector<double> pe;
+    };
+    const std::vector<double> ranges = {1500.0, 1650.0, 1700.0, 1750.0, 1800.0};
+    const std::vector<Band> bands = {
+        {125.0, {1.00, 0.32, 0.08, -0.18, -0.45}},
+        {500.0, {-1.48, -2.66, -3.11, -3.58, -4.08}},
+    };
+    const Vec3 source(0.0, 0.0, z_s);
+    std::vector<double> scratch;
+    for (const Band& band : bands)
+    {
+        const std::vector<double> f = {band.frequency};
+        const auto admittance = ground_impedance(ground, f, c0);
+        const ShadowAttenuation attenuation(f, admittance, 0, 1);
+        const ShadowTransition transition(f, admittance, z_r, c0, 0, 1);
+        for (std::size_t i = 0; i < ranges.size(); i++)
+        {
+            const double r = ranges[i];
+            const Vec3 receiver(r, 0.0, z_r);
+            RefractedRay ray = layered_direct_ray(layered, linear, source, linear.moments(z_s), receiver,
+                    linear.moments(z_r), scratch, true);
+            layered_finish_ground(layered, ray, GroundGeometry::point, z_r, scratch);
+            CHECK(ray.direct.lit == (i == 0));
+            CHECK(std::atan2(ray.path.source_height, ray.path.ground_distance) > 4.0 * pi / 180.0);
+            double weight = 1.0, loss = 0.0;
+            REQUIRE_FALSE(transition.apply(ray, attenuation, 20.0, 0, 1, &weight, &loss));
+            shadow_loss(ray, attenuation, 20.0, 0, 1, &loss);
+            const double level = 20.0 * std::log10(std::hypot(r, z_s - z_r) / ray.path.range) - loss
+                    + excess_ground_attenuation(ground, ray.path.source_height, ray.path.ground_distance, c0, f)[0];
+            INFO(band.frequency << " Hz, " << r << " m: PE " << band.pe[i] << ", model " << level);
+            CHECK(std::abs(level - band.pe[i]) < 6.0);
+        }
+    }
 }
 
 TEST_CASE("each band's shadow boundary lies between the layered one and the fit's", "[shadow]")

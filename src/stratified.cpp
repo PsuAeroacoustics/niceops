@@ -964,7 +964,15 @@ DirectEigenray layered_direct_eigenray(const Layers& layers, double z_s, double 
     const double p_limit = fams.limiting_p;
     const auto full = trace_p<true>(path, z_s, z_r, p_limit, family.arm, false);
     out.launch = launch_of(p_limit, c_s, false);
+    // Where the limiting ray turns at the ground (a ground-grazing shadow) what
+    // comes further arrives along it.  Where it turns at faster air above the
+    // ground -- a source in an inversion's top or a jet -- it goes on down past
+    // the receiver and meets the ground at its own invariant's angle, as the
+    // last lit ray does.  Taken as grazing there, the ground term sat in its
+    // null and the level fell 30 dB at the shadow's edge.
     out.arrival = 0.0;
+    if (!std::isfinite(out.boundary) && p_limit * path.fastest(0.0, z_r) < 1.0)
+        out.arrival = -std::asin(sine(p_limit, c_r));
     // The tube a little inside the limit, carried out in proportion to range.
     const double inside_theta = out.launch + (family.rising ? -1e-4 : 1e-4);
     const double p_inside = std::clamp(std::cos(inside_theta) / c_s, family.p_lo, family.p_hi);
@@ -2043,12 +2051,14 @@ void layered_finish_ground(const LayeredSoundSpeed& air, RefractedRay& ray, Grou
                     : ReflectedEigenray {};
             grazing = reflected.exists ? reflected.grazing : 0.0;
             length = reflected.exists ? reflected.path_length : direct.path_length;
-            if (!reflected.exists && direct.lit && direct.arrival < 0.0)
+            if (!reflected.exists && direct.arrival < 0.0)
             {
                 // The reflected solve takes its families to be monotonic, so it
                 // misses its ray wherever the direct one is not (a source at a
                 // local maximum of the sound speed), and grazing 0 put the pair in
-                // the ground's null.  The partner of a ray arriving from above
+                // the ground's null.  Past every ray's reach there is no reflected
+                // ray to solve for, and the limiting ray, if it is one that
+                // meets the ground, stands for it.  The partner of a ray arriving from above
                 // meets the ground at its own invariant's angle, as the arrivals'
                 // do, if nothing below the receiver turns it first.
                 const Path through {layers};
