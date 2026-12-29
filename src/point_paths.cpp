@@ -589,11 +589,14 @@ public:
     {
         const std::array<Vec3, 2> a = buildings.run_ends(e1), b = buildings.run_ends(e2);
         ends_ = {a[0], a[1], b[0], b[1]};
-        double widest = 1.0;
+        double widest2 = 1.0;
         for (std::size_t i = 0; i < 4; i++)
             for (std::size_t j = 0; j < i; j++)
-                widest = std::max(widest, std::hypot(ends_[i].x - ends_[j].x, ends_[i].y - ends_[j].y));
-        reach_ = diameters * widest;
+            {
+                const double dx = ends_[i].x - ends_[j].x, dy = ends_[i].y - ends_[j].y;
+                widest2 = std::max(widest2, dx * dx + dy * dy);
+            }
+        reach_ = diameters * std::sqrt(widest2);
         const auto [x0, x1] = std::minmax({ends_[0].x, ends_[1].x, ends_[2].x, ends_[3].x});
         const auto [y0, y1] = std::minmax({ends_[0].y, ends_[1].y, ends_[2].y, ends_[3].y});
         box = {x0 - reach_, x1 + reach_, y0 - reach_, y1 + reach_};
@@ -2616,17 +2619,18 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
                 g2.start + g2.length * g2.direction};
         const auto z = std::minmax({ends[0].z, ends[1].z, ends[2].z, ends[3].z});
         const PairReach reach(buildings, e1, e2);
-        // The facade's other tests, its ends' fronts once known.
+        // The facade's other tests, its ends' fronts once known, in its own
+        // frame: a mirror in it keeps the distance along it.
         const auto consider = [&](std::uint32_t f, bool fronts) {
             const Facade& facade = buildings.facades()[f];
-            if (facade.top < z.first - Buildings::contact || facade.bottom > z.second + Buildings::contact
-                    || !reach.near(facade.x0, facade.y0, facade.x1, facade.y1))
+            if (facade.top < z.first - Buildings::contact || facade.bottom > z.second + Buildings::contact)
                 return;
-            double side[4];
+            const Buildings::FacadeFrame& frame = buildings.frame(f);
+            double side[4], along[4];
             bool front1 = false, front2 = false, all = true;
             for (int k = 0; k < 4; k++)
             {
-                side[k] = facade_side(facade, ends[k]);
+                side[k] = frame.side(ends[k]);
                 (k < 2 ? front1 : front2) |= side[k] > Buildings::contact;
                 all = all && side[k] > Buildings::contact;
             }
@@ -2634,22 +2638,21 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
                 return;
             if (all)
             {
-                const double fx = facade.x1 - facade.x0, fy = facade.y1 - facade.y0, f2 = fx * fx + fy * fy;
+                for (int k = 0; k < 4; k++)
+                    along[k] = (ends[k].x - frame.x0) * frame.ax + (ends[k].y - frame.y0) * frame.ay;
                 double lo = std::numeric_limits<double>::infinity(), hi = -lo;
                 for (int k = 0; k < 2; k++)
                     for (int l = 2; l < 4; l++)
                     {
-                        const Vec3 m = mirror_in(facade, ends[l]);
-                        const double w = side[k] / (side[k] + side[l]);
-                        const double u = ((ends[k].x + w * (m.x - ends[k].x) - facade.x0) * fx
-                                                 + (ends[k].y + w * (m.y - ends[k].y) - facade.y0) * fy)
-                                / f2;
+                        const double u = along[k] + side[k] / (side[k] + side[l]) * (along[l] - along[k]);
                         lo = std::min(lo, u);
                         hi = std::max(hi, u);
                     }
-                if (hi < -1e-9 || lo > 1.0 + 1e-9)
+                if (hi < -Buildings::contact || lo > frame.length + Buildings::contact)
                     return;
             }
+            if (!reach.near(facade.x0, facade.y0, facade.x1, facade.y1))
+                return;
             Via via;
             via.facade = f;
             via.on1 = side_of(g1, mirrored_line(facade, g2));
@@ -3306,7 +3309,7 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
             {
                 const Edge& g2 = edges[e2];
                 if (!one_edge(e2, e1) && !one_edge(e2, e3) && !(roofs_only && g2.vertical)
-                        && !meet(buildings, e1, e2) && !meet(buildings, e2, e3) && in_reach(e2) && sees_air(g2, g1)
+                        && in_reach(e2) && !meet(buildings, e1, e2) && !meet(buildings, e2, e3) && sees_air(g2, g1)
                         && sees_air(g2, g3) && sees_air(g1, g2) && sees_air(g3, g2))
                     list.push_back(e2);
             }
