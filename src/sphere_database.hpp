@@ -807,20 +807,6 @@ public:
         return frequencies_;
     }
 
-    double level_along_bearing(double range, double bearing, double altitude,
-            const Vec3& velocity, const Vec3& normal,
-            double advance_ratio, double flight_path_angle,
-            double thrust_coefficient) const;
-
-    double zero_range_level(double altitude, const Vec3& velocity,
-            const Vec3& normal, double advance_ratio,
-            double flight_path_angle, double thrust_coefficient) const;
-
-    double find_range(double contour_level, double bearing, double altitude,
-            const Vec3& velocity, const Vec3& normal,
-            double advance_ratio, double flight_path_angle,
-            double thrust_coefficient, double threshold, bool zero_range_check) const;
-
     void self_test(const std::string& datafile_path);
 
     // The dBA level and EAA excess-attenuation factor of one (phi, theta) grid

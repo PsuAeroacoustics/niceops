@@ -267,7 +267,7 @@ struct WedgeTerm
     double sin_beta = 1.0;
     double distance = 0.0;
     bool grazing = false;
-    EdgeEnds ends;
+    EdgeEnds ends {}; // initialized so that a term braced without it draws no warning
 };
 
 // A ray diffracted over a shared face: the face and the two ends in the plane

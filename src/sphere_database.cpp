@@ -27,7 +27,6 @@
 #include "util/netcdf.hpp"
 #include "util/paths.hpp"
 #include "util/constants.hpp"
-#include "util/rootfind.hpp"
 
 using namespace niceops; // NOLINT(google-build-using-namespace) -- ported code reads like the D original
 
@@ -1426,7 +1425,8 @@ Database::Database(const std::string& datafile_path, const DatabaseLoadOptions& 
     thrust_coefficients.reserve(group_ids.size());
 
     // Local operating parameters
-    double advance_ratio, flight_path_angle, thrust_coefficient, radius, scale, dimensional_radius;
+    double advance_ratio, flight_path_angle, thrust_coefficient, radius, scale;
+    double dimensional_radius = 0.0; // the first sphere's; the rest must match it
     std::vector<double> phis_scattered, thetas_scattered, dBAs_scattered, EAAs_scattered;
     std::size_t nchannels0;
     auto dba_max = -std::numeric_limits<double>::infinity();
@@ -4522,91 +4522,6 @@ double Database::level_at_observer(const Vec3& observer, const Vec3& source,
     return level_at_observer(observer,
             source_state(source, velocity, normal, advance_ratio, flight_path_angle,
                     thrust_coefficient));
-}
-
-double Database::level_along_bearing(double range, double bearing, double altitude,
-        const Vec3& velocity, const Vec3& normal, double advance_ratio,
-        double flight_path_angle, double thrust_coefficient) const
-{
-    bearing *= pi / 180.0;
-    // Define ground velocity, and get heading vector from it
-    double ground_velocity[2] = {velocity(0), velocity(1)};
-    double hnorm = std::sqrt(ground_velocity[0] * ground_velocity[0] + ground_velocity[1] * ground_velocity[1]);
-    double heading[2] = {ground_velocity[0] / hnorm, ground_velocity[1] / hnorm};
-    // Place observer on ground at heading rotated by bearing
-    // NOTE: second component faithfully reproduces the D original, which uses
-    // heading[0] twice (likely a latent bug in level_along_bearing).
-    Vec3 observer = {range * (std::cos(bearing) * heading[0] + std::sin(bearing) * heading[1]),
-            range * (std::sin(-bearing) * heading[0] + std::cos(bearing) * heading[0]), 0.0};
-    // Put source at altitude above ground
-    Vec3 source = {0.0, 0.0, altitude};
-    return level_at_observer(observer, source, velocity, normal, advance_ratio, flight_path_angle,
-            thrust_coefficient);
-}
-
-double Database::zero_range_level(double altitude, const Vec3& velocity,
-        const Vec3& normal, double advance_ratio, double flight_path_angle,
-        double thrust_coefficient) const
-{
-    Vec3 observer = {0.0, 0.0, 0.0};
-    Vec3 source = {0.0, 0.0, altitude};
-    return level_at_observer(observer, source, velocity, normal, advance_ratio, flight_path_angle,
-            thrust_coefficient);
-}
-
-double Database::find_range(double contour_level, double bearing, double altitude,
-        const Vec3& velocity, const Vec3& normal, double advance_ratio,
-        double flight_path_angle, double thrust_coefficient, double threshold,
-        bool zero_range_check) const
-{
-    // Check if level directly below sphere (i.e. range = 0) is above the requested contour level.
-    auto zero_level = zero_range_level(altitude, velocity, normal, advance_ratio, flight_path_angle,
-            thrust_coefficient);
-    trace("Zero range level is: ", zero_level);
-    // Initialize range to zero
-    double range = 0.0;
-    // If level is greater than contour level, then search for the range associated with the contour level.
-    if (!zero_range_check || zero_level > contour_level)
-    {
-        trace("Proceeding, zero range level above contour level.");
-        // Range error
-        auto residual = [this, bearing, altitude, &velocity, &normal, advance_ratio, flight_path_angle,
-                        thrust_coefficient, contour_level](double x) {
-            auto level = level_along_bearing(x, bearing, altitude, velocity, normal, advance_ratio,
-                    flight_path_angle, thrust_coefficient);
-            return level - contour_level;
-        };
-        // Set maximum range bound from max_level assuming spherical spreading
-        // only.  max_level_ is the database's raw stored maximum, which does
-        // not know about a fixed_load_factor correction (see blend_at()); add
-        // it here or a query above the reference load factor could have a
-        // true zero-range level past this bound, and the bisection below
-        // would search short and miss the real crossing.
-        const auto correction = blend_at(advance_ratio, flight_path_angle, thrust_coefficient)
-                .level_correction_db;
-        auto range_max = sphere_radius() * std::pow(10.0, 0.05 * (max_level_ + correction - contour_level));
-        // Inside the sphere, with --source_radius, absorption is a gain spreading
-        // alone does not bound; search the whole sphere then.
-        if (source_radius() < sphere_radius())
-            range_max = std::max(range_max, sphere_radius());
-        trace("Max search range set to: ", range_max);
-        range = bisect(residual, 0.0, range_max, threshold);
-        trace("Found range: ", range);
-        // Verify solution if zero_range_check is false
-        if (!zero_range_check)
-        {
-            auto check_level = level_along_bearing(range, bearing, altitude, velocity, normal, advance_ratio,
-                    flight_path_angle, thrust_coefficient);
-            trace("Check level: ", check_level);
-            if (check_level < (contour_level - threshold))
-            {
-                // Bad solution, set range back to zero
-                range = 0.0;
-                trace("Reset bad range to 0.0.");
-            }
-        }
-    }
-    return range;
 }
 
 namespace {

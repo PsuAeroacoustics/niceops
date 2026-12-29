@@ -1333,14 +1333,6 @@ double evanescent_integral(const Layers& L, double p, double za, double zb)
     return total + piece(z0, c0, zb, L.at(zb));
 }
 
-// Ai(x)^2 for real x >= 0.
-double airy_squared(double x)
-{
-    std::complex<double> ai, ai_prime;
-    airy(std::complex<double>(x, 0.0), ai, ai_prime);
-    return ai.real() * ai.real();
-}
-
 constexpr double airy_zero_squared = 0.355028053887817239 * 0.355028053887817239; // Ai(0)^2
 // Ai's largest value, at its first maximum x = -1.0188, squared: what a caustic's
 // tube is normalized by, lit side included.

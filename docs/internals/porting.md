@@ -11,7 +11,6 @@ check the D-side original named in the header comment.
 | `std.json` | nlohmann_json |
 | `std.csv` `csvReader!(double)` | `src/util/csv.hpp` (`read_numeric_csv`, plus `read_labeled_csv` for the header-named formats, which have no D original) |
 | `std.experimental.logger` | `src/util/logger.hpp` (`log`/`info`/`trace`/`fatal`) |
-| `std.numeric.findRoot` | `src/util/rootfind.hpp` (bisection) |
 | `std.math.approxEqual` | `approx_equal()` in `sphere_database.hpp` |
 | `std.range.iota` (floating point) | `iota_exclusive()` in `src/util/iota.hpp` |
 | `unittest` blocks | Catch2 cases in `tests/` |
@@ -62,8 +61,6 @@ measured case that the D behavior is wrong, not a reading that it looks wrong.
 ## Quirks kept on purpose
 
 - `write_levels` emits one extra trailing newline because the D original did.
-- `level_along_bearing` (`sphere_database.cpp`) uses `heading[0]` twice where the second
-  component wants `heading[1]`. That is the D original's latent bug, kept.
 - The `-F` state figures are named `state_CT_.png` and so on, with the separator before the
   extension, as the D original named them ([build.md](build.md#plotting)).
 - θ is not periodic, but the sphere lookup reads it through the D original's

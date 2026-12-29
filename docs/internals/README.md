@@ -51,7 +51,7 @@ Sources are in `src/`; a name without an extension means its `.cpp` and `.hpp`.
 | AC and geodetic tracks, smoothing spline, hover nose, lateral subtracks, `--nose`, `--speed_reference`, `niceops_procedure` | `trajectory`, `geodetic`, `smoothing_spline`, `util/csv.hpp`, `procedure`, `state_condition`, `tools/procedure.cpp` | [trajectory.md](trajectory.md) |
 | `--units`, input checking, the operations file (`--operations`) | `run()` in `niceops.cpp`, the readers, `operations` | [inputs.md](inputs.md) |
 | Goldens, `self_test`, mutation-guarded tests | `golden/`, `tests/` | [testing.md](testing.md) |
-| Replacements for D and its libraries, port quirks kept on purpose | `util/iota.hpp`, `util/rootfind.hpp`, `util/logger.hpp`, `vec3.hpp` | [porting.md](porting.md) |
+| Replacements for D and its libraries, port quirks kept on purpose | `util/iota.hpp`, `util/logger.hpp`, `vec3.hpp` | [porting.md](porting.md) |
 | Routes under constraints (`niceops_route`): the problem, the decoding into a procedure, the margins, the metrics, the CMA-ES search | `route`, `tools/route.cpp` | [route.md](route.md) |
 | Contour polygons (`--contour_file`) | `contour` | [metrics.md](metrics.md#contours) |
 | Gridded levels as CF netCDF (`--raster_file`) | `raster` | [metrics.md](metrics.md#raster) |
