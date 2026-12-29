@@ -47,6 +47,7 @@
 #include <cmath>
 #include <complex>
 #include <fstream>
+#include <initializer_list>
 #include <iomanip>
 #include <iostream>
 #include <limits>
@@ -283,6 +284,15 @@ int main(int argc, char** argv)
                 throw std::runtime_error(database_file + " carries no spectra");
             bands = database.band_centers();
         }
+        for (const double band : bands)
+            require_positive("--bands", band);
+        require_positive("--sound_speed", sound_speed);
+        // Each has a default, which stands where it is not given.
+        for (const auto& [option, value] : std::initializer_list<std::pair<const char*, double>> {{"--radius", radius},
+                     {"--patch_size", patch_size}, {"--diffuse_radius", diffuse_radius},
+                     {"--fade_reach", fade_reach_given}})
+            if (app.count(option) > 0)
+                require_positive(option, value);
         if (!(absorption >= 0.0 && absorption <= 1.0) || !(floor_absorption >= 0.0 && floor_absorption <= 1.0))
             throw std::runtime_error("absorption coefficients must lie within [0, 1]");
         // The floor: an energy coefficient, or a ground's admittance at the

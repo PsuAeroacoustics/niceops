@@ -1755,6 +1755,15 @@ add_test(NAME point_field_refuses_two_sources COMMAND niceops_point_field --buil
 set_tests_properties(point_field_refuses_two_sources PROPERTIES PASS_REGULAR_EXPRESSION "excludes")
 add_test(NAME point_field_refuses_nonfinite COMMAND niceops_point_field --buildings tests/data/urban_buildings.csv --sources tests/data/point_sources_nan.csv --microphones tests/data/urban_observers.csv --bands 125 --no_air_absorption -o integrated/never.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(point_field_refuses_nonfinite PROPERTIES PASS_REGULAR_EXPRESSION "row 2's y is not a finite number")
+# A value that would give nan, -300 dB or a run without end.
+add_test(NAME point_field_refuses_band COMMAND niceops_point_field --buildings tests/data/urban_buildings.csv --source -1000 150 10 --microphones tests/data/urban_observers.csv --no_air_absorption --bands 125 0 -o integrated/never.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(point_field_refuses_band PROPERTIES PASS_REGULAR_EXPRESSION "--bands must be positive and finite; given 0")
+add_test(NAME point_field_refuses_sound_speed COMMAND niceops_point_field --buildings tests/data/urban_buildings.csv --source -1000 150 10 --microphones tests/data/urban_observers.csv --no_air_absorption --bands 125 --sound_speed nan -o integrated/never.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(point_field_refuses_sound_speed PROPERTIES PASS_REGULAR_EXPRESSION "--sound_speed must be positive and finite; given nan")
+add_test(NAME point_field_refuses_patch_size COMMAND niceops_point_field --buildings tests/data/urban_buildings.csv --source -1000 150 10 --microphones tests/data/urban_observers.csv --no_air_absorption --bands 125 --scattering 0.5 --patch_size 0 -o integrated/never.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(point_field_refuses_patch_size PROPERTIES PASS_REGULAR_EXPRESSION "--patch_size must be positive and finite; given 0")
+add_test(NAME point_field_refuses_radius COMMAND niceops_point_field --buildings tests/data/urban_buildings.csv --source -1000 150 10 --microphones tests/data/urban_observers.csv --no_air_absorption --bands 125 --radius -5 -o integrated/never.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(point_field_refuses_radius PROPERTIES PASS_REGULAR_EXPRESSION "--radius must be positive and finite; given -5")
 # --gpu: the same run on the GPU writes the same rays, and levels within
 # 0.05 dB of the CPU's, its shared faces sampled as the CPU samples them
 # (the GPU integrates the low bands over every pair,
