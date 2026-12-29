@@ -271,8 +271,8 @@ and the figure axes.
 **`--units` says what your files already are; it does not convert them.** The shipped tracks
 and observer sets are in feet, so running them with `--units m` reads feet as meters and flies
 the aircraft three times too far, which nothing can detect. Where a file names its unit in a
-column header (`alt_ft`, `alt_m`, `z_ft`, `Alt (ft)`), the name is checked against `--units` and
-a disagreement fails the file; a bare `alt` claims nothing and is accepted.
+column header (`alt_ft`, `alt_m`, `z_ft`, `Alt (ft)`; `x_m` or `height (ft)` in an observer
+file), the name is checked against `--units` and a disagreement fails the file; a bare `alt` claims nothing and is accepted.
 
 - **Defaults are physical quantities**, the same ground in either unit: the observer grid is
   −1500 … 1475 m, which reads as −4921.26 … 4839.24 ft. Scaled with the flag, the default grid
@@ -301,7 +301,9 @@ go below the ground plane, with no `--terrain`, is warned about (beyond the larg
 WGS84 track's `--path_smoothing`, and after `--trim`): its altitude datum and `--ground_elevation`
 disagree, or an AC track's z is not height above the ground. A `--trim` that leaves fewer than
 two states is refused, naming where the track's crop ends. An observer file must keep one
-width and yield at least one observer. An `--atmosphere` file must be finite, reach every state,
+width, yield at least one observer, and name no other length unit than `--units` in its header.
+No output may name a file the run reads, or another output's file, and an output the disk has no
+room for is an error, not a file cut short. An `--atmosphere` file must be finite, reach every state,
 and name its wind units. A helicopter database must vary in μ, γ and (unless `fixed_load_factor`)
 C<sub>T</sub>, a multirotor one in at least one of its axes ([Multirotor
 databases](#multirotor-databases)), with no two spheres at one condition, and no group may hold
@@ -326,6 +328,8 @@ The main ones:
 | `--provenance_spheres` without `--provenance_file` | It is a companion to that file, and takes its limits. |
 | `--csel_file` with `--db_cutoff` | The cutoff is proven on the A-weighted level. |
 | `--db_cutoff` with a period level (`--lday_file`, `--levening_file`, `--lnight_file`, `--laeq_file`); with `--ta_file` or `--nax_file` whose threshold is more than 10 dB below it; on the spectral path, with `-a`, `--coverage_file` or `--provenance_file` | It would skip states the first two count, and the last three need every state. |
+| `--gamma_t` without `--turbulence_model harmonoise`, or `--turbulence` with it; `--porosity_rate` without `--impedance_model variable_porosity` and `--layer_depth` without `delany_bazley_layer`, unless `--ground_classes` may name those models | The model chosen would not read them. |
+| A `--flow_resistance` or `--layer_depth` that is not above 0; a negative `--roughness`, `--turbulence`, `--gamma_t` or `--porosity_rate` | No ground has them. |
 | `--refraction` without `--atmosphere` or `--wind`; `--atmosphere` with `--wind` | One profile, stated once. |
 | `--shadow_model resolved` without `--refraction stratified` and the ground effect; `--scattering` without `--refraction` and the ground effect | They act through the shadow transition, which needs a ground model. |
 | `--tunneling`, `--skip_fill` or `--ray_stride` without `--refraction stratified` | They are stratified-ray options. |
@@ -469,8 +473,9 @@ values, 14,400 observers), set by `--grid` and `--gridstep`. Grid observers stan
 the terrain. `-b FILE` reads scattered observers instead, in `--units`: `x,y,z`, `id,x,y,z`,
 `id,x,y,z,height` or `id,x,y,z,height,ground`, the fifth column being each microphone's height
 above the ground ([Receivers](#receivers)) and the sixth the ground class it stands on
-([Mixed ground](#mixed-ground)). The first line is always a header, and is discarded even when it
-holds numbers. `tests/data/mixed_receivers.csv` is an example (coordinates shortened here):
+([Mixed ground](#mixed-ground)). The first line is always a header: its columns are taken by position whatever it calls
+them, and numbers in it are discarded, but a length unit it names (`x_m`, `z (ft)`) must be
+`--units`'. `tests/data/mixed_receivers.csv` is an example (coordinates shortened here):
 
 ```csv
 id,x_ft,y_ft,z_ft,height_ft
@@ -1238,6 +1243,10 @@ one value means every direction), `source_height` and `receiver_height` (above t
   built with, and the run's `--turbulence`, `--gamma_t` and `--roughness` reach only the pairs
   that fall back. Build the table with the run's (`niceops_propagation_table --turbulence`,
   `--gamma_t`, `--roughness`); a run whose settings differ from what the table records is warned.
+- **So do the ground and the air.** A run over another ground (`--impedance_model`,
+  `--flow_resistance`) or with another `--atmosphere` file than the table was built with is
+  warned, as is `--refraction` with a table built without an atmosphere. A run without `--atmosphere` may
+  read a table built in the day's: its pairs then carry that air's refraction.
 - **With `--refraction` too**, every state is evaluated rather than windowed from the peak.
 - **Over terrain** each pair reads the table at its heights above, and range along, its path's
   mean ground plane ([Terrain](#terrain)), as the ground model does there. A point microphone's
@@ -1322,6 +1331,10 @@ so this is for a street's microphones, not a grid.
 
 **Not with** `--urban_table`, `--terrain`, `--refraction`, `--propagation_table`, `--atmosphere`,
 `--wind`, `--db_cutoff` or `--coverage_file`.
+
+A run absorbs each whole band at its center frequency, as over open ground, where
+`niceops_point_field` absorbs each third of a band at its own: above 3 kHz the two can differ by
+a few tenths of a dB over long paths.
 
 #### The district, the microphones and the database
 

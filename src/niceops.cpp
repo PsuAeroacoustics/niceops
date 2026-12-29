@@ -70,6 +70,7 @@
 #include "util/paths.hpp"
 #include "util/parallel.hpp"
 #include "util/sel.hpp"
+#include "util/sha256.hpp"
 #include "util/time_weighting.hpp"
 #include "niceops.hpp"
 
@@ -623,6 +624,51 @@ double windowed_sound_exposure_level(const Database& database,
             [&](std::size_t it) { return (observer - states[it].position).norm(); });
 }
 
+// Refuses an observer file whose header names another length unit than the
+// run's: x_m read as feet puts every microphone at 0.3 of its distance, 8 to 11
+// dB loud, with nothing to show for it.  The columns are taken by position, so
+// only their units are read, as "x (m)" or "x_m"; a header that names none,
+// or is itself a row of numbers, says nothing.
+void check_observer_units(const std::string& observer_file, std::size_t width, LengthUnit unit)
+{
+    std::ifstream in(observer_file);
+    std::string line;
+    while (std::getline(in, line) && (line.empty() || line == "\r"))
+    {
+    }
+    std::istringstream text(line);
+    const LabeledCsv csv = read_labeled_csv(text);
+    if (csv.header.size() != width)
+        return;
+    static const std::map<std::string, std::string> lengths {{"ft", "ft"}, {"feet", "ft"}, {"foot", "ft"},
+            {"m", "m"}, {"meter", "m"}, {"meters", "m"}, {"metre", "m"}, {"metres", "m"}, {"km", "km"},
+            {"mi", "mi"}, {"nmi", "nmi"}, {"yd", "yd"}};
+    // x, y, z after the id, then the microphone's height.
+    const std::size_t first = width == 3 ? 0 : 1;
+    const std::size_t last = std::min<std::size_t>(width, 5);
+    for (std::size_t c = first; c < last; c++)
+    {
+        std::string token = csv.unit_token(c);
+        if (token.empty())
+        {
+            std::string name = csv.header[c];
+            while (!name.empty() && !std::isalnum(static_cast<unsigned char>(name.back())))
+                name.pop_back();
+            const auto underscore = name.rfind('_');
+            if (underscore == std::string::npos)
+                continue;
+            token = name.substr(underscore + 1);
+            std::transform(token.begin(), token.end(), token.begin(),
+                    [](unsigned char letter) { return static_cast<char>(std::tolower(letter)); });
+        }
+        const auto declared = lengths.find(token);
+        if (declared != lengths.end() && declared->second != unit.name)
+            input_error("Observer file ", observer_file, ": its header gives column ", c + 1, ", '", csv.header[c],
+                    "', in ", declared->second, ", and this run reads lengths in ", unit.name, " (--units). Nothing "
+                    "is converted: give the file in ", unit.name, ", or change --units.");
+    }
+}
+
 void read_observer_file(const std::string& observer_file, std::vector<Vec3>& observers,
         std::vector<double>& microphone_heights, std::vector<std::int64_t>& ground_class_ids, LengthUnit unit)
 {
@@ -642,6 +688,8 @@ void read_observer_file(const std::string& observer_file, std::vector<Vec3>& obs
                 ". After the header every line must be x,y,z, id,x,y,z, id,x,y,z,height or "
                 "id,x,y,z,height,ground.");
     }
+    if (!records.empty())
+        check_observer_units(observer_file, records.front().size(), unit);
     // One shape for the whole file: a 3-field row is x,y,z and a 4-field one is
     // id,x,y,z, and the width was decided row by row, so a row cut short became
     // an observer at the wrong coordinates (x,y,z of "4,700,800" is 4 ft east,
@@ -4875,7 +4923,7 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
                     const double weight = sel_weight[it];
                     if (weight == 0.0)
                         continue;
-                    const Vec3 direction = (observers[index] - source_states[it].position).normalized();
+                    const Vec3 direction = (microphones[index] - source_states[it].position).normalized();
                     const auto angles = lookup_angles(source_states[it].frame, direction,
                             !database.upper_hemisphere_measured());
                     energy += weight;
@@ -7519,6 +7567,31 @@ static int run_program(int argc, char* argv[], const niceops::RunHooks* hooks)
                 "be above its ceiling.");
     }
     options.accept_vehicle_mismatch = accept_vehicle_mismatch;
+    // A ground option the model at hand does not read would be a run without it,
+    // and exit 0.  A ground class may name another impedance model (its file's
+    // column), so the two it could read stand with --ground_classes.
+    const auto given = [&](const char* option, double value) { return app.count(option) > 0 && value != 0.0; };
+    if (given("--gamma_t", gamma_t) && turbulence_model != "harmonoise")
+        input_error("--gamma_t is the strength --turbulence_model harmonoise reads, and the model here is ",
+                turbulence_model, ", which reads --turbulence. Add --turbulence_model harmonoise.");
+    if (given("--turbulence", turbulence) && turbulence_model != "chessell")
+        input_error("--turbulence is the strength --turbulence_model chessell reads, and the model here is ",
+                turbulence_model, ", which reads --gamma_t.");
+    if (given("--porosity_rate", porosity_rate) && impedance_model != "variable_porosity"
+            && ground_classes_file.empty())
+        input_error("--porosity_rate is read by --impedance_model variable_porosity alone, and the model here is ",
+                impedance_model, ".");
+    if (given("--layer_depth", layer_depth) && impedance_model != "delany_bazley_layer" && ground_classes_file.empty())
+        input_error("--layer_depth is read by --impedance_model delany_bazley_layer alone, and the model here is ",
+                impedance_model, ".");
+    if (!(flow_resistance > 0.0) || !std::isfinite(flow_resistance))
+        input_error("--flow_resistance must be above 0, got ", flow_resistance, ".");
+    if (!(layer_depth > 0.0) || !std::isfinite(layer_depth))
+        input_error("--layer_depth must be above 0, got ", layer_depth / unit.to_meters, " ", unit.name, ".");
+    for (const auto& [option, value] : {std::pair {"--roughness", roughness}, {"--turbulence", turbulence},
+                 {"--gamma_t", gamma_t}, {"--porosity_rate", porosity_rate}})
+        if (!(value >= 0.0) || !std::isfinite(value))
+            input_error(option, " must not be negative.");
     options.ground.flow_resistance = flow_resistance;
     options.ground.receiver_height = receiver_height;
     options.ground.turbulence = turbulence;
@@ -7554,6 +7627,26 @@ static int run_program(int argc, char* argv[], const niceops::RunHooks* hooks)
                     "run's settings (niceops_propagation_table --turbulence, --gamma_t, --roughness), or give "
                     "the run the table's.");
         }
+        // The ground and the air go the same way.  A table that records neither
+        // says nothing; a run without --atmosphere takes the table's air there,
+        // which is what such a table is for.
+        const auto& provenance = options.propagation_table->provenance();
+        if (ground_effect && ground_classes_file.empty())
+            if (const std::string other = ground_mismatch(options.ground, provenance); !other.empty())
+                warn("--propagation_table ", propagation_table, ": ", other, ". Give both the same "
+                        "--impedance_model and --flow_resistance.");
+        const auto table_air = provenance.find("atmosphere");
+        if (table_air != provenance.end() && table_air->second == "none" && refraction != "none")
+            warn("--propagation_table ", propagation_table, ": the table was built for straight rays in uniform air, "
+                    "and its pairs take that; --refraction ", refraction, " reaches only the pairs it does not cover. "
+                    "Build the table with --atmosphere, or leave out one of the two.");
+        if (const auto digest = provenance.find("atmosphere_sha256"); digest != provenance.end())
+            for (const auto& f : std::set<std::string>(atmosphere_files.begin(), atmosphere_files.end()))
+                if (const auto own = sha256_of_file(f); own && *own != digest->second)
+                    warn("--propagation_table ", propagation_table, ": the table was built in the air of ",
+                            table_air == provenance.end() ? std::string("another file") : table_air->second,
+                            ", and its pairs take that; --atmosphere ", f, ", which differs, reaches only absorption "
+                            "and the pairs the table does not cover.");
     }
     if (!urban_table.empty())
     {

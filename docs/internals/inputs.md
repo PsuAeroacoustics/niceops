@@ -104,6 +104,8 @@ with exit status 0. Know these before adding a reader, and follow the same rules
   run it belongs to. The per-observer histories are not listed: their names hold the observer's index.
 - **A writer ends with `finish_output`** (or checks its stream after closing it): a full disk fails the
   writes without a word, and the file would be cut mid-number.
+- **An observer file's header is read for its units alone** (`check_observer_units`), by position, as the
+  columns are; one it does not know is ignored, and a header of numbers names none.
 - **Several trajectories in one run** derive their output names as `-o` does, and two
   trajectories asked to write one file are refused. The naming is in the manual's
   [Several trajectories](../MANUAL.md#several-trajectories-and-the-day-night-level).

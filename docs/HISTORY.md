@@ -944,6 +944,8 @@ cells are within 0.5 dB, and the peak levels differ by 0.07 dB.
   period's edge keeps the states its penalty brings into the window (DNL was up to 0.13 dB low). Period
   levels (up to 3.7 dB low) and times and numbers above a threshold under the skipped levels are refused.
 - **Totals of a run with a skipped trajectory** no longer hold what the trajectory had added before it failed.
+- **`--coverage_file`** looks from the microphone, not from its observer's point on the ground: with a
+  microphone at 25 m, a source at 60 m and 60 m aside, a share of 0.50 becomes 0.
 - **`--condition_density atmosphere` with a `fixed_load_factor` database** no longer scales the
   load factor by the density ratio: at 75 kPa it added 1.2 dB to every state.
 - **`--provenance_file`** writes NaN, not 0, for the shares from extended and synthesized spheres of a

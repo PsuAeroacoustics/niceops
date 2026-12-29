@@ -130,6 +130,7 @@ std::vector<std::complex<double>> ground_impedance(const GroundModel& ground,
 
 // Parse an impedance or turbulence model name (as spelled in the enums).
 ImpedanceModel parse_impedance_model(const std::string& name);
+const char* to_string(ImpedanceModel model);
 TurbulenceModel parse_turbulence_model(const std::string& name);
 
 // Excess ground attenuation into a caller-provided buffer, with the impedance

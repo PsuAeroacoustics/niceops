@@ -191,6 +191,18 @@ ImpedanceModel parse_impedance_model(const std::string& name)
     return ImpedanceModel::delany_bazley;
 }
 
+const char* to_string(ImpedanceModel model)
+{
+    switch (model)
+    {
+    case ImpedanceModel::miki: return "miki";
+    case ImpedanceModel::variable_porosity: return "variable_porosity";
+    case ImpedanceModel::delany_bazley_layer: return "delany_bazley_layer";
+    case ImpedanceModel::delany_bazley: break;
+    }
+    return "delany_bazley";
+}
+
 TurbulenceModel parse_turbulence_model(const std::string& name)
 {
     if (name == "chessell") return TurbulenceModel::chessell;

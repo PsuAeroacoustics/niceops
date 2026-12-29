@@ -16,6 +16,7 @@
 
 #include <netcdf.h>
 
+#include "ground_effect.hpp"
 #include "propagation_table.hpp"
 
 using namespace niceops;
@@ -458,6 +459,38 @@ TEST_CASE("a table's turbulence and roughness are read back from its provenance"
 
     // A model named with no strength is still air.
     CHECK(table_coherence({{"turbulence_model", "chessell"}}).model == "none");
+}
+
+TEST_CASE("a run's ground is held to its table's", "[propagation_table]")
+{
+    using Catch::Matchers::ContainsSubstring;
+    GroundModel grass;
+    grass.flow_resistance = 225.0;
+    std::map<std::string, std::string> provenance;
+    record_ground(provenance, grass);
+    CHECK(ground_mismatch(grass, provenance).empty());
+    GroundModel hard = grass;
+    hard.flow_resistance = 20000.0;
+    CHECK_THAT(ground_mismatch(hard, provenance), ContainsSubstring("built over delany_bazley, flow resistance 225"));
+    // What the impedance model does not read is no difference; what it reads is.
+    GroundModel deep = grass;
+    deep.layer_depth = 0.2;
+    CHECK(ground_mismatch(deep, provenance).empty());
+    GroundModel layer = grass;
+    layer.impedance_model = ImpedanceModel::delany_bazley_layer;
+    CHECK_FALSE(ground_mismatch(layer, provenance).empty());
+    record_ground(provenance, layer);
+    layer.layer_depth = 0.2;
+    CHECK_THAT(ground_mismatch(layer, provenance), ContainsSubstring("layer depth 0.05 m"));
+    // A table from before the record, at the six decimals of its text; one that says nothing.
+    GroundModel third = grass;
+    third.flow_resistance = 200.0 / 3.0;
+    record_ground(provenance, third);
+    const std::map<std::string, std::string> old {{"ground", provenance["ground"]}};
+    CHECK(ground_mismatch(third, old).empty());
+    CHECK_FALSE(ground_mismatch(grass, old).empty());
+    CHECK(ground_mismatch(hard, {}).empty());
+    CHECK(ground_mismatch(hard, {{"ground", "a lawn"}}).empty());
 }
 
 TEST_CASE("a run's turbulence and roughness are held to its table's, either way round", "[propagation_table]")

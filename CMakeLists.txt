@@ -725,6 +725,12 @@ set_tests_properties(uneven_track_gap_is_reported PROPERTIES FIXTURES_REQUIRED u
 add_test(NAME uneven_track_is_the_even_one COMMAND golden_compare integrated/uneven_windowed.csv integrated/demo_coarse.csv 0.1 WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 add_test(NAME uneven_track_windowed_is_exact COMMAND golden_compare integrated/uneven_windowed.csv integrated/uneven_marched.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(uneven_track_is_the_even_one uneven_track_windowed_is_exact PROPERTIES FIXTURES_REQUIRED "uneven_runs;demo_coarse_run")
+# An observer file whose header names the other length unit, either way round, and one that agrees.
+add_test(NAME observers_in_meters_refused COMMAND niceops --no-spectral --no-ground_effect -b tests/data/observers_in_meters.csv -L warn -o integrated/observers_in_meters_refused.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(observers_in_meters_refused PROPERTIES PASS_REGULAR_EXPRESSION "column 2, 'x_m', in m, and this run reads lengths in ft")
+add_test(NAME observers_in_feet_refused COMMAND niceops --no-spectral --no-ground_effect --units m -b tests/data/observers_in_feet.csv -L warn -o integrated/observers_in_feet_refused.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(observers_in_feet_refused PROPERTIES PASS_REGULAR_EXPRESSION "column 1, 'x .ft.', in ft, and this run reads lengths in m")
+add_test(NAME observers_in_feet_read COMMAND niceops --no-spectral --no-ground_effect -b tests/data/observers_in_feet.csv -L warn -o integrated/observers_in_feet.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 # --db_cutoff: what it cannot serve is refused; the ambient of a skipped state still counts; and a day
 # metric over a period's edge keeps every state its own window needs.
 add_test(NAME db_cutoff_refuses_a_lower_time_above COMMAND niceops ${B407_COARSE} --db_cutoff 70 --ta_file integrated/never_ta.csv --ta_threshold 50 -L warn -o integrated/db_cutoff_refuses_a_lower_time_above.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
@@ -745,6 +751,12 @@ add_test(NAME db_cutoff_across_ten_reference COMMAND niceops -d databases/B407_f
 add_test(NAME db_cutoff_keeps_the_dnl_window COMMAND golden_compare integrated/cutoff_dnl.csv integrated/no_cutoff_dnl.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(db_cutoff_across_ten_run db_cutoff_across_ten_reference PROPERTIES FIXTURES_SETUP db_cutoff_across_ten)
 set_tests_properties(db_cutoff_keeps_the_dnl_window PROPERTIES FIXTURES_REQUIRED db_cutoff_across_ten)
+# --coverage_file looks from the microphone, not from the ground under it.
+add_test(NAME coverage_on_poles COMMAND niceops -d databases/B407_fixed_load_factor.nod -v databases/B407.json --humidity 20 --no-ground_effect -L error -b tests/data/observers_on_poles.csv --coverage_file integrated/coverage_on_poles.csv -o integrated/coverage_on_poles_sel.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+add_test(NAME coverage_aloft COMMAND niceops -d databases/B407_fixed_load_factor.nod -v databases/B407.json --humidity 20 --no-ground_effect -L error -b tests/data/observers_aloft.csv --coverage_file integrated/coverage_aloft.csv -o integrated/coverage_aloft_sel.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+add_test(NAME coverage_is_the_microphones COMMAND ${CMAKE_COMMAND} -E compare_files integrated/coverage_on_poles.csv integrated/coverage_aloft.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(coverage_on_poles coverage_aloft PROPERTIES FIXTURES_SETUP coverage_heights)
+set_tests_properties(coverage_is_the_microphones PROPERTIES FIXTURES_REQUIRED coverage_heights)
 # Source data the run leans on without its saying so: a loudest state whose own sphere is empty toward
 # the microphone, and a database that does not record which of its spheres were measured.
 add_test(NAME empty_sphere_is_reported COMMAND niceops --units m -d databases/EC130_fixed_load_factor.nod -v databases/EC130.json --humidity 50 -t tests/data/level_run_empty_sphere.csv --origin 40 -77 -b tests/data/observer_at_origin.csv -L warn -o integrated/empty_sphere.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
@@ -753,6 +765,19 @@ add_test(NAME unrecorded_origins_are_reported COMMAND niceops --no-spectral --no
 set_tests_properties(unrecorded_origins_are_reported PROPERTIES PASS_REGULAR_EXPRESSION "take more than half their source from spheres at the ends of the database.s flight path angle range.*does not record its spheres. origins")
 add_test(NAME unrecorded_origins_are_not_shares COMMAND ${CMAKE_COMMAND} -E cat integrated/provenance.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(unrecorded_origins_are_not_shares PROPERTIES FIXTURES_REQUIRED provenance_runs PASS_REGULAR_EXPRESSION "62\\.583[^\n]*,nan,nan\n")
+# Ground options the chosen model does not read, and values no ground has.
+add_test(NAME ground_refuses_gamma_t COMMAND niceops ${B407_COARSE} --gamma_t 1e-5 -L warn -o integrated/ground_refuses_gamma_t.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(ground_refuses_gamma_t PROPERTIES PASS_REGULAR_EXPRESSION "--gamma_t is the strength --turbulence_model harmonoise reads")
+add_test(NAME ground_refuses_turbulence COMMAND niceops ${B407_COARSE} --turbulence_model harmonoise --turbulence 4e-4 -L warn -o integrated/ground_refuses_turbulence.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(ground_refuses_turbulence PROPERTIES PASS_REGULAR_EXPRESSION "--turbulence is the strength --turbulence_model chessell reads")
+add_test(NAME ground_refuses_porosity_rate COMMAND niceops ${B407_COARSE} --porosity_rate 50 -L warn -o integrated/ground_refuses_porosity_rate.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(ground_refuses_porosity_rate PROPERTIES PASS_REGULAR_EXPRESSION "--porosity_rate is read by --impedance_model variable_porosity alone")
+add_test(NAME ground_refuses_layer_depth COMMAND niceops ${B407_COARSE} --layer_depth 0.1 -L warn -o integrated/ground_refuses_layer_depth.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(ground_refuses_layer_depth PROPERTIES PASS_REGULAR_EXPRESSION "--layer_depth is read by --impedance_model delany_bazley_layer alone")
+add_test(NAME ground_refuses_no_flow_resistance COMMAND niceops ${B407_COARSE} --flow_resistance 0 -L warn -o integrated/ground_refuses_no_flow_resistance.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(ground_refuses_no_flow_resistance PROPERTIES PASS_REGULAR_EXPRESSION "--flow_resistance must be above 0")
+add_test(NAME ground_refuses_negative_roughness COMMAND niceops ${B407_COARSE} --roughness -0.1 -L warn -o integrated/ground_refuses_negative_roughness.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(ground_refuses_negative_roughness PROPERTIES PASS_REGULAR_EXPRESSION "--roughness must not be negative")
 add_test(NAME fixed_load_factor_takes_no_density COMMAND niceops -d databases/B407_fixed_load_factor.nod -v databases/B407.json --no-spectral --no-ground_effect --gridstep 2000 --condition_density atmosphere --pressure 75 -L warn -o integrated/fixed_load_factor_takes_no_density.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(fixed_load_factor_takes_no_density PROPERTIES PASS_REGULAR_EXPRESSION "--condition_density atmosphere changes nothing here")
 # -D on a geodetic track with no utcsec column and no --start_utc used to date the
@@ -1306,6 +1331,12 @@ add_test(NAME propagation_table_turbulent_run COMMAND niceops -d databases/B407_
 add_test(NAME propagation_table_turbulent_reference COMMAND niceops -d databases/B407_fixed_load_factor.nod -v databases/B407.json --humidity 20 -t tracks/S-76D/197421AC.csv --ground_effect --exact_ground --turbulence 4e-4 --roughness 0.3 --gridstep 492 -L warn -o integrated/propagation_table_turbulent_reference.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 add_test(NAME propagation_table_harmonoise_run COMMAND niceops -d databases/B407_fixed_load_factor.nod -v databases/B407.json --humidity 20 -t tracks/S-76D/197421AC.csv --propagation_table tables/ground_model_harmonoise_test.nc --turbulence_model harmonoise --gamma_t 3e-5 --gridstep 492 -L warn -o integrated/propagation_table_harmonoise.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 add_test(NAME propagation_table_harmonoise_reference COMMAND niceops -d databases/B407_fixed_load_factor.nod -v databases/B407.json --humidity 20 -t tracks/S-76D/197421AC.csv --ground_effect --exact_ground --turbulence_model harmonoise --gamma_t 3e-5 --gridstep 492 -L warn -o integrated/propagation_table_harmonoise_reference.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+# A run over another ground than its table's, and one whose refraction the table's straight rays lack.
+add_test(NAME propagation_table_other_ground COMMAND niceops -d databases/B407_fixed_load_factor.nod -v databases/B407.json --humidity 20 -t tracks/S-76D/197421AC.csv --propagation_table tables/ground_model_test.nc --gridstep 2000 -L warn --flow_resistance 20000 -o integrated/propagation_table_other_ground.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+add_test(NAME propagation_table_other_air COMMAND niceops -d databases/B407_fixed_load_factor.nod -v databases/B407.json -t tracks/S-76D/197421AC.csv --propagation_table tables/ground_model_test.nc --gridstep 2000 -L warn --atmosphere atmospheres/example_inversion.csv --refraction linear -o integrated/propagation_table_other_air.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(propagation_table_other_ground PROPERTIES FIXTURES_REQUIRED propagation_table_file PASS_REGULAR_EXPRESSION "the table was built over delany_bazley, flow resistance 225 kPa s/m.2, and its pairs take that")
+set_tests_properties(propagation_table_other_air PROPERTIES FIXTURES_REQUIRED propagation_table_file PASS_REGULAR_EXPRESSION "the table was built for straight rays in uniform air")
+set_tests_properties(propagation_table_run PROPERTIES FAIL_REGULAR_EXPRESSION "the table was built")
 set_tests_properties(propagation_table_turbulent_run propagation_table_harmonoise_run PROPERTIES FIXTURES_REQUIRED propagation_table_turbulent_files FAIL_REGULAR_EXPRESSION "was built with")
 set_tests_properties(propagation_table_turbulent_run propagation_table_turbulent_reference propagation_table_harmonoise_run propagation_table_harmonoise_reference PROPERTIES FIXTURES_SETUP propagation_table_turbulent_runs)
 add_test(NAME propagation_table_carries_turbulence COMMAND golden_compare integrated/propagation_table_turbulent.csv integrated/propagation_table_turbulent_reference.csv 0.1 WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
