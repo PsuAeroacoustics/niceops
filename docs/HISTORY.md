@@ -1074,6 +1074,12 @@ cells are within 0.5 dB, and the peak levels differ by 0.07 dB.
   outline that its `building:part` features cover; both used to double walls and edges (3 to 6 dB rms).
   Other overlaps are refused. The shipped districts, DigiCity's and EDGE's among them, are read as
   they were, but for one vertex of DigiCity's that lies in line.
+- **Levels among buildings are the same with source and microphone exchanged.** Four causes were
+  left: the search for a ray over two or three edges could start where they cross and find nothing
+  (up to 4 dB beside an L); an end on a wall under a roof's edge, or on the riser of a step, was taken
+  before the edge or past it by round-off (up to 9 dB); a step's notch was judged in a section that
+  depended on the end (up to 3 dB); and a leg along a party wall was judged at one point between the
+  walls it crosses, not between the neighbors behind the wall (up to 1.2 dB).
 - **An `absorption` or `scattering` in GeoJSON that is not a number** (`"90%"`) is refused. It was
   taken as not given, a hard wall.
 - **One building far from the rest** took memory with the square of its distance (2 GB at 100 km);

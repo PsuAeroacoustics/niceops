@@ -323,6 +323,15 @@ TEST_CASE("a ray does not run between two buildings that touch", "[buildings][so
     REQUIRE(city.blocked(Vec3(-20, 0, -2), Vec3(20, 0, -2), true));
     // Over the lower roof it runs along the higher house's wall.
     REQUIRE_FALSE(city.blocked(Vec3(-20, 0, 8), Vec3(20, 0, 8)));
+    // Two that share part of a side: the leg goes on along the bare walls
+    // before the shared part and behind it, and over the lower roof.
+    const Buildings staggered({polygon({{0, 0}, {10, 0}, {10, 10}, {0, 10}}, 6.0),
+            polygon({{10, -8}, {20, -8}, {20, 2}, {10, 2}}, 4.0)});
+    REQUIRE(staggered.blocked(Vec3(10, -9, 3), Vec3(10, 11, 3)));
+    REQUIRE(staggered.blocked(Vec3(10, -2, 1.9), Vec3(10, 10, 13)));
+    REQUIRE_FALSE(staggered.blocked(Vec3(10, -9, 3), Vec3(10, 0, 3)));
+    REQUIRE_FALSE(staggered.blocked(Vec3(10, 2, 3), Vec3(10, 11, 3)));
+    REQUIRE_FALSE(staggered.blocked(Vec3(10, -9, 5), Vec3(10, 11, 5)));
     // Beside a wall that is no other's.
     REQUIRE_FALSE(city.blocked(Vec3(-20, 8, 2), Vec3(20, 8, 2)));
     REQUIRE(city.solid_at(Vec3(5, 0, 2)) == 0);

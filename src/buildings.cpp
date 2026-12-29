@@ -1634,37 +1634,53 @@ bool Buildings::blocked_by(std::size_t building, const Vec3& a, const Vec3& b, b
             t_values.push_back(t);
     };
     if (d.z != 0.0)
-    {
-        add((z_high - a.z) / d.z);
         add((z_low - a.z) / d.z);
-    }
-    // Under a pitched roof, where the segment crosses each plane (and below
-    // the floor its image).
-    for (const RoofPlane& plane : f.roof)
-    {
-        const double rate = d.z - plane.a * d.x - plane.b * d.y;
-        if (rate != 0.0)
-            add((plane.at(a.x, a.y) - a.z) / rate);
-        if (below_floor)
+    // A roof's height; under a pitched one, where the segment crosses each
+    // plane (and below the floor its image).
+    const auto add_roof = [&](const Footprint& under) {
+        if (d.z != 0.0)
+            add((under.top - a.z) / d.z);
+        for (const RoofPlane& plane : under.roof)
         {
-            const double image = d.z + plane.a * d.x + plane.b * d.y;
-            if (image != 0.0)
-                add((-plane.at(a.x, a.y) - a.z) / image);
+            const double rate = d.z - plane.a * d.x - plane.b * d.y;
+            if (rate != 0.0)
+                add((plane.at(a.x, a.y) - a.z) / rate);
+            if (below_floor)
+            {
+                const double image = d.z + plane.a * d.x + plane.b * d.y;
+                if (image != 0.0)
+                    add((-plane.at(a.x, a.y) - a.z) / image);
+            }
         }
-    }
+    };
+    add_roof(f);
+    const double plan2 = d.x * d.x + d.y * d.y, hair = contact * std::sqrt(plan2);
+    const std::vector<std::uint32_t>& party = party_[building];
+    std::size_t first = 0;
     for_each_ring(f, [&](const std::vector<double>& rx, const std::vector<double>& ry) {
         for (std::size_t i = 0, n = rx.size(), h = n - 1; i < n; h = i++)
         {
+            const double px = rx[h] - a.x, py = ry[h] - a.y;
+            // Along a wall, the vertices it passes, where a party wall ends or
+            // one neighbor behind it and the next begins, and the neighbor's
+            // roof, which the solid there ends at as well (within).
+            if (seam > 0.0 && std::abs(cross2(px, py, d.x, d.y)) < hair)
+            {
+                add((px * d.x + py * d.y) / plan2);
+                if (first + h < party.size() && party[first + h] != no_party
+                        && std::abs(cross2(rx[i] - a.x, ry[i] - a.y, d.x, d.y)) < hair)
+                    add_roof(footprints_[party[first + h]]);
+            }
             const double ex = rx[i] - rx[h], ey = ry[i] - ry[h];
             const double denominator = cross2(d.x, d.y, ex, ey);
             if (denominator == 0.0)
                 continue;
-            const double px = rx[h] - a.x, py = ry[h] - a.y;
             const double t = cross2(px, py, ex, ey) / denominator;
             const double s = cross2(px, py, d.x, d.y) / denominator;
             if (s >= -1e-12 && s <= 1.0 + 1e-12)
                 add(t);
         }
+        first += rx.size();
     });
     std::sort(t_values.begin(), t_values.end());
     for (std::size_t k = 0; k + 1 < t_values.size(); k++)

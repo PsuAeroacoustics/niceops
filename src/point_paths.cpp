@@ -104,6 +104,10 @@ bool keller_point(double ta, double ra, double tb, double rb, double& t)
     return true;
 }
 
+// Where along an edge a search for its Keller point starts over, if it can't
+// from the middle.
+constexpr double off_middle = 0.375;
+
 // An edge mirrored in a facade's plane, its faces' directions with it, so
 // that its own angles (Edge::angle reads face0 and air) are unchanged.
 Edge mirrored_edge(const Facade& facade, const Edge& g)
@@ -348,7 +352,9 @@ void faces_either_side(const Edge& e, const Vec3& toward, const Vec3& z, double&
 // takes in waves the rays never would; no face may lie along it; and the two
 // faces below it must meet, a step closed beneath the line, as the aperture's
 // second wedge takes its face to run back to the first's.  Across a street
-// the lower roof stops short and the street opens below.
+// the lower roof stops short and the street opens below.  The section is the
+// caller's, through q1: halfway along the leg between the edges, so that it is
+// the same one with the ends exchanged.
 bool tilted_pair(const Buildings& buildings, const Edge& g1, const Edge& g2, const Vec3& q1, double width,
         const Vec3& x, Vec3& z, SharedFace& face)
 {
@@ -2849,9 +2855,12 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
                     || (slope1(from_source.to + margin1, slope) && slope < 0.0))
                 return;
         }
+        // From the second edge's middle, or off it where the first one's line
+        // crosses it there, a point the map has no value at: the wall of an L's
+        // notch halfway along its front.
         double t1 = 0.0, t2 = 0.5 * h2.length, first = 0.0, x1 = 0.0;
         bool converged = pair.parallel && parallel_stationary(g1, h2, pa, pb, t2);
-        bool ok = converged || map(t2, first, x1);
+        bool ok = converged || map(t2, first, x1) || map(t2 = off_middle * h2.length, first, x1);
         for (int iteration = 0; iteration < 100 && ok && !converged; iteration++)
         {
             // x1 is the map of t2.
@@ -3010,7 +3019,8 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
             {
                 // Which turns z to the line's open side.
                 pair = via == nullptr
-                        && tilted_pair(buildings, g1, h2, q1, width, x, z, term.face);
+                        && tilted_pair(buildings, g1, h2, q1 + 0.5 * mid.dot(g1.direction) * g1.direction, width, x, z,
+                                term.face);
                 ray.tilted = pair;
             }
             const Vec3 sa = pa - q1, sb = pb - q1;
@@ -3421,7 +3431,7 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
                                 };
                                 double t1 = 0.0, t3 = 0.0, t2 = 0.5 * g2.length, x1 = 0.0;
                                 bool converged = false;
-                                bool ok = map(t2, t1, t3, x1);
+                                bool ok = map(t2, t1, t3, x1) || map(t2 = off_middle * g2.length, t1, t3, x1);
                                 for (int iteration = 0; iteration < 100 && ok && !converged; iteration++)
                                 {
                                     if (std::abs(x1 - t2) < 1e-10)
@@ -4266,9 +4276,11 @@ double shared_face_transition_rate(const SharedFaceTerm& t)
         const double s = std::hypot(along, off);
         rate = std::min(rate, t.sin_beta * s * w / (s + w) * (1.0 - along / s));
     };
-    if (t.sx < 0.0)
+    // Each end the aperture takes, one on the wall under its edge too
+    // (forward_weight).
+    if (t.sx < Buildings::contact)
         end(-t.sx, t.sz);
-    if (t.rx > w)
+    if (t.rx > w - Buildings::contact)
         end(t.rx - w, t.rz);
     return rate;
 }

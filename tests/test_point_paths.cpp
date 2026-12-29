@@ -2280,8 +2280,6 @@ TEST_CASE("a block a little out of square is the square one", "[point_paths]")
 // the field is the same with the district turned or mirrored, with a building
 // far away added (the plan grids take their cells from the whole district),
 // and with a wall made of pieces: a vertex in line, a house in two halves.
-// Without reflections beside the edges: which walls the image search tries is
-// sampled on each piece of a wall, so its rays may turn on the pieces.
 TEST_CASE("the ray set does not turn on the axes, the grid or a wall's pieces", "[point_paths]")
 {
     const std::vector<double> bands {125.0, 500.0, 2000.0};
@@ -2333,9 +2331,7 @@ TEST_CASE("the ray set does not turn on the axes, the grid or a wall's pieces", 
         const auto ps = turn(s.x, s.y), pm = turn(m.x, m.y);
         const std::vector<double> reflection(buildings.facades().size() * bands.size(), 0.9);
         std::vector<double> out(bands.size());
-        PointPathOptions options;
-        options.max_edge_reflections = options.max_twice_reflections = 0;
-        PointSourceField(buildings, Vec3(ps.first, ps.second, s.z), Vec3(pm.first, pm.second, m.z), options)
+        PointSourceField(buildings, Vec3(ps.first, ps.second, s.z), Vec3(pm.first, pm.second, m.z))
                 .band_levels(reflection, 1.0, bands, 343.2, out.data());
         return out;
     };
