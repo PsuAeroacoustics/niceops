@@ -69,6 +69,25 @@ with exit status 0. Know these before adding a reader, and follow the same rules
   `src/util/unit_label.hpp`; a separate list in each let one refuse `metres` and another read it as feet.
   A word that names no unit (`MSL`) makes no claim and passes. `-D` on a geodetic track with no clock needs
   `--start_utc`, rather than defaulting to UTC midnight and so to the night penalty.
+- **Velocity columns against positions** (`check_velocity_columns`, `src/trajectory.cpp`). Only the
+  positions can tell a wrong unit or axis from good values. The columns' mean over 5 s is held to the
+  positions' difference over it: 1 s was too short for logs with 25 ft altitudes and 11 m positions,
+  5 of 399 of which it refused. The limits, 20 percent of the speed and 3 m/s, are between what sound
+  columns give and what wrong ones do (378 flight tracks, each restated in WGS84):
+
+  | Columns | rms difference over speed |
+  | --- | --- |
+  | as recorded; rounded to 1 kt | at most 0.006; 0.009 |
+  | positions noisy by 1 m; velocity 1 s late | 0.10; 0.15 |
+  | points 10 s apart | 0.20 |
+  | turned by 14 degrees | 0.24 to 0.25 |
+  | kt or m/s under ft/s | 0.41; 0.70 |
+
+  A median difference over 30 percent, or a `vUp` that runs opposite to the altitude, is refused where
+  samples are at most 2 s apart; the rest warns. Of the 1344 shipped and 2017 tracks only three are
+  refused, and rightly: the R66 runs 231832, 231833 and 231842 carry velocities 48 degrees off their
+  own positions. Rounded columns (`warn_of_rounded_velocity`) are told by isolated steps worth more
+  than 0.2 g: a smooth column at most 0.005 g, 0.1 kt at 50 Hz 0.26 g.
 - **CSV layout.** Every line that is not a row of numbers is an error (`CsvReport`), except a line of
   text alone above the first row of data, which is a header or its units. A line above the data that
   holds a number is a broken first row: taken for a header, it starts a track late or takes a

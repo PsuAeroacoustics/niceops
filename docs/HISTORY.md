@@ -932,3 +932,8 @@ cells are within 0.5 dB, and the peak levels differ by 0.07 dB.
 - **A declared unit is read wherever it stands in a header.** `Altitude (metres)` under `--units ft`,
   `(MSL ft)` under `--units m`, `(km)` and `(kft)` passed the unit check and were read in `--units`
   (up to 26 dB off); they are refused, as are a static hold's `x`, `y` and `z` in another unit.
+- **A WGS84 track's velocity columns are held to its positions.** Nothing checked them, and a file in
+  m/s or kt under `--units ft`, or with `vUp` positive down or in ft/min, ran with exit status 0 (on the
+  demo track 2.5 to 3.7 dB rms off). Such files are refused, smaller disagreements and coarsely rounded
+  columns warn, and columns named like a velocity that are not read are named. Files that agree with
+  their positions are unchanged.

@@ -14,6 +14,7 @@
 #include <fstream>
 #include <functional>
 #include <iomanip>
+#include <iostream>
 #include <sstream>
 #include <string>
 #include <unistd.h>
@@ -1710,7 +1711,8 @@ TEST_CASE("a geodetic track's velocity columns orient the offset and are then dr
 TEST_CASE("the fold radius does not depend on a geodetic track's recorded speed", "[lateral_offset]")
 {
     const auto points = left_turn();
-    for (const double scale : {0.5, 1.0, 2.0})
+    // As far off as a recorded speed may be without being refused for it.
+    for (const double scale : {0.75, 1.0, 1.25})
     {
         INFO("recorded speed scale " << scale);
         std::vector<std::array<double, 3>> velocities;
@@ -1726,7 +1728,7 @@ TEST_CASE("the fold radius does not depend on a geodetic track's recorded speed"
             INFO("smoothing " << smoothing);
             // Both false refusals (low recorded speed) and missed folds (high
             // recorded speed) expose mixing measured v with fitted a.
-            CHECK_NOTHROW(Trajectory(track.path, "databases/S-76D.json", offset_input(200.0, smoothing), meters));
+            CHECK_NOTHROW(Trajectory(track.path, "databases/S-76D.json", offset_input(650.0, smoothing), meters));
             CHECK_THAT(refusal([&] {
                 Trajectory(track.path, "databases/S-76D.json", offset_input(1100.0, smoothing), meters);
             }), Catch::Matchers::ContainsSubstring("folds the path"));
@@ -1853,4 +1855,112 @@ TEST_CASE("write the straight tracks for the lateral-offset CTests", "[.offset_t
     write("integrated/offset_center.csv", 0.0);
     write("integrated/offset_left.csv", 500.0 * ft2m);
     write("integrated/offset_right.csv", -500.0 * ft2m);
+}
+
+namespace {
+
+// A WGS84 track with velocity columns, in feet: a descending, decelerating left
+// turn at 5 Hz, its velocities put through `alter` (ft/s) before they are written.
+std::string track_with_velocity(const std::function<void(std::array<double, 3>&)>& alter, double rate = 5.0,
+        const std::string& header = "time,lat,lon,alt,vE,vN,vUp")
+{
+    const LocalFrame frame(Geodetic {39.8, -74.4, 0.0});
+    std::ostringstream out;
+    out << header << "\n" << std::setprecision(12);
+    double east = 0.0, north = 0.0;
+    const double dt = 0.001;
+    const auto velocity = [](double t) {
+        const double speed = 50.0 - 0.5 * t, course = 0.3 + 0.03 * t;
+        return std::array<double, 3> {speed * std::cos(course), speed * std::sin(course), -3.0 - std::sin(0.2 * t)};
+    };
+    double up = 300.0;
+    const int every = static_cast<int>(std::lround(1.0 / (rate * dt)));
+    for (int i = 0; i <= 40000; i++)
+    {
+        const double t = i * dt;
+        const auto v = velocity(t);
+        if (i % every == 0)
+        {
+            const Geodetic g = frame.to_geodetic(Vec3(east, north, 0.0));
+            std::array<double, 3> written {v[0] / ft2m, v[1] / ft2m, v[2] / ft2m};
+            alter(written);
+            out << t << "," << std::setprecision(14) << g.latitude << "," << g.longitude << "," << up / ft2m << ","
+                << written[0] << "," << written[1] << "," << written[2] << "\n";
+        }
+        const auto w = velocity(t + 0.5 * dt);
+        east += w[0] * dt;
+        north += w[1] * dt;
+        up += w[2] * dt;
+    }
+    return out.str();
+}
+
+// What loading `text` says on stderr.
+std::string load_warnings(const std::string& text, const GeodeticInput& input = {})
+{
+    std::ostringstream said;
+    std::streambuf* const before = std::cerr.rdbuf(said.rdbuf());
+    std::string problem;
+    try
+    {
+        const Trajectory track("columns.csv", configure_vehicle("databases/S-76D.json"), input, feet, &text);
+    }
+    catch (const std::exception& e)
+    {
+        problem = e.what();
+    }
+    std::cerr.rdbuf(before);
+    return said.str() + problem;
+}
+
+} // namespace
+
+TEST_CASE("velocity columns that do not match the positions are refused", "[trajectory][geodetic][validation]")
+{
+    // Nothing checked them: values in m/s under ft/s, a vUp positive down or in
+    // ft/min ran with exit 0, 1 to 14 dB off.
+    const auto problem = [](const std::string& text) {
+        const TempCsv file(text);
+        return load_problem(file.path, feet);
+    };
+    using V = std::array<double, 3>;
+    CHECK(problem(track_with_velocity([](V&) {})).empty());
+    const auto scaled = [](double factor) { return [factor](V& v) { for (double& c : v) c *= factor; }; };
+    CHECK(problem(track_with_velocity(scaled(0.3048))).find("as values in m/s would") != std::string::npos);
+    CHECK(problem(track_with_velocity(scaled(0.3048 / 0.514444))).find("as values in kt would") != std::string::npos);
+    CHECK(problem(track_with_velocity([](V& v) { std::swap(v[0], v[1]); })).find("do not match its positions")
+            != std::string::npos);
+    CHECK(problem(track_with_velocity([](V& v) { v[2] = -v[2]; })).find("runs opposite to its altitude")
+            != std::string::npos);
+    CHECK(problem(track_with_velocity([](V& v) { v[2] *= 60.0; })).find("as values in ft/min would")
+            != std::string::npos);
+
+    // Sound columns as coarse as a log gives them say nothing but, where it matters,
+    // that their steps are.
+    const auto rounded = [](double step) {
+        return [step](V& v) { for (double& c : v) c = std::round(c / step) * step; };
+    };
+    CHECK(load_warnings(track_with_velocity([](V&) {}, 50.0)).find("[warn]") == std::string::npos);
+    CHECK(load_warnings(track_with_velocity(rounded(1.6878), 1.0)).find("[warn]") == std::string::npos);
+    CHECK(load_warnings(track_with_velocity(rounded(1.6878), 50.0)).find("moves in steps of 1.6878 ft/s at 50 Hz")
+            != std::string::npos);
+
+    // A hover's columns are drift like its positions, as large as they are.
+    std::ostringstream hover;
+    hover << "time,lat,lon,alt,vE,vN,vUp\n" << std::setprecision(12);
+    for (int i = 0; i < 300; i++)
+        hover << 0.2 * i << "," << 39.8 + 9e-6 * std::sin(1.3 * i) << ",-74.4,100,0,0,0\n";
+    CHECK(problem(hover.str()).empty());
+}
+
+TEST_CASE("a velocity column that is not read is named", "[trajectory][geodetic][validation]")
+{
+    const auto same = [](std::array<double, 3>&) {};
+    for (const char* header : {"time,lat,lon,alt,vE_kt,vN_kt,vUp_fpm", "time,lat,lon,alt,vE,vN,vd"})
+    {
+        INFO(header);
+        CHECK(load_warnings(track_with_velocity(same, 5.0, header)).find("will not be read") != std::string::npos);
+    }
+    CHECK(load_warnings(track_with_velocity(same, 5.0, "time,lat,lon,alt,pitch,roll,groundspeed")).find("will not be read")
+            == std::string::npos);
 }

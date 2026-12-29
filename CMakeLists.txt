@@ -694,6 +694,9 @@ set_tests_properties(multi_trajectory_history_run PROPERTIES FIXTURES_REQUIRED m
 set_tests_properties(multi_trajectory_history_names PROPERTIES FIXTURES_REQUIRED multi_history_run)
 add_test(NAME duplicate_output_names_rejected COMMAND niceops -t tracks/S-76D/197421AC.csv -t tracks/S-76D/197405AC.csv --gridstep 1640 -o integrated/same.csv -o integrated/same.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(duplicate_output_names_rejected PROPERTIES PASS_REGULAR_EXPRESSION "Two trajectories would write the same output file")
+# Velocity columns in knots under --units ft, which only the positions beside them can tell.
+add_test(NAME track_velocity_in_knots COMMAND niceops -t tests/data/track_velocity_in_knots.csv --origin 39.8104276 -74.4263086 --gridstep 1640 -L warn -o integrated/track_velocity_refused.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(track_velocity_in_knots PROPERTIES PASS_REGULAR_EXPRESSION "its vE and vN columns do not match its positions: they differ by [0-9.]+ ft/s rms, where the positions move at [0-9.]+ ft/s, as values in kt would")
 # -D on a geodetic track with no utcsec column and no --start_utc used to date the
 # flight at UTC midnight and add the night penalty (+10 dB) without a word.  It is
 # refused now, and a start time makes the same run work.

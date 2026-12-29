@@ -383,7 +383,7 @@ column.
 | `time` | Seconds from the start. `utcsec` (seconds since UTC midnight) serves instead and sets the clock for the day-night metrics. |
 | `lat`, `lon` | Degrees. |
 | `alt` | Altitude in `--units`, on the datum of `--ground_elevation`; z is the altitude less `--ground_elevation`. |
-| `vE`, `vN`, `vUp` | Optional velocity, `--units` per second, used when all three are present. |
+| `vE`, `vN`, `vUp` | Optional velocity toward east, north and up, `--units` per second, used when all three are present. |
 | `heading` | Optional compass heading of the nose, degrees from true north (`hdg` serves too); a unit other than degrees, a header naming a magnetic heading, and a second heading column are refused, wherever the header says it (`heading (rad)` and `heading_rad` alike). It sets the hover nose and `--nose heading` ([The sphere's nose](#the-spheres-nose)). Resampled linearly, through north the short way. |
 
 Names are matched case-insensitively, ignoring punctuation and a parenthesized unit (`Latitude`,
@@ -395,6 +395,13 @@ Names are matched case-insensitively, ignoring punctuation and a parenthesized u
   east/north). One frame serves the whole run.
 - **Velocity and load factor** come from the first and second derivatives of a smoothing spline
   through the positions. Velocity columns, when given, are interpolated exactly instead.
+- **Velocity columns are held to the positions.** Values in another unit (knots, m/s under
+  `--units ft`, a `vUp` in ft/min), east and north exchanged, or a `vUp` that is positive down are
+  refused, with the unit they appear to be in; a smaller disagreement warns (over 20% of the speed
+  and 3 m/s). Below 3 m/s nothing can be told, so check a hover's columns yourself. Columns under
+  other names (`vE_kt`, `vd`) are not read, and the run says so.
+- **Leave rounded velocity columns out.** Their steps are differentiated into the load factor: a
+  50 Hz log rounded to 1 kt can move levels by 1 dB. The run warns of steps worth more than 0.2 g.
 - **`--path_smoothing`** is how far, rms per axis, the fit may sit from the positions (default
   10 ft); the fit uses that allowance. Zero is wrong for both kinds of input: on measured
   positions the load factor tracks coordinate rounding, and through sparse waypoints it
