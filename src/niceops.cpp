@@ -709,15 +709,21 @@ ObserverSet gridded_observers(const std::vector<double>& bounds, double step)
 
 namespace {
 
-// What a run driven in process (RunHooks::drive) keeps from one trajectory to the next: the
-// ground tables and the packed spectra, which depend on the setup but not on the track, and
-// were rebuilt for every candidate a route search scored (a third of its time in the tables).
+// What a run keeps from one trajectory to the next on the same database, driven in process
+// (RunHooks::drive) or over several -t or --operations rows: the ground tables and the packed
+// spectra, which depend on the setup but not on the track, and were rebuilt for every trajectory.
 // Each is the value the trajectory would build itself: a table is reused only for the same
 // ground, admittance, sound speed and bands, and where it reaches as far (GroundTable::reach,
 // whose nodes are the same at any reach), and the peak search's direction bounds for the same band
-// gains (DirectionBoundsCache), so a driven run's levels are a plain run's to the bit.
+// gains (DirectionBoundsCache), so a trajectory's levels are those it has on its own, to the bit.
 struct RunCache
 {
+    // What a run of several trajectories holds from one to the next, at most (trim): a run over
+    // many airs or conditions would otherwise keep every one's.  All databases' together, half a GB.
+    static constexpr std::size_t kept_tables = 8;
+    static constexpr std::size_t kept_packed_bytes = std::size_t {256} << 20;
+    static constexpr std::size_t kept_bytes_in_all = std::size_t {512} << 20;
+
     struct Table
     {
         GroundModel model;
@@ -731,6 +737,31 @@ struct RunCache
     std::vector<Table> tables;
     std::map<std::array<std::size_t, condition_dims + 3>, std::unique_ptr<const Database::PackedSpectra>> packed;
     DirectionBoundsCache bounds; // under `lock`
+
+    std::size_t packed_bytes() const
+    {
+        std::size_t bytes = 0;
+        for (const auto& [key, spectra] : packed)
+            bytes += spectra->values.size() * sizeof(double);
+        return bytes;
+    }
+    // Between trajectories only: the one running holds pointers into `packed`.
+    void trim()
+    {
+        const std::lock_guard<std::mutex> guard(lock);
+        if (tables.size() > kept_tables)
+            tables.erase(tables.begin(), tables.end() - static_cast<std::ptrdiff_t>(kept_tables));
+        if (packed_bytes() > kept_packed_bytes)
+            packed.clear();
+    }
+    std::size_t bytes()
+    {
+        const std::lock_guard<std::mutex> guard(lock);
+        std::size_t total = packed_bytes();
+        for (const auto& t : tables)
+            total += t.table->memory_bytes();
+        return total;
+    }
 
     static bool same(const GroundModel& a, const GroundModel& b)
     {
@@ -779,7 +810,7 @@ struct RunCache
 // Everything about a run that does not vary between trajectories.
 struct RunOptions
 {
-    // Set by a run driven in process: what its trajectories share (RunCache).  Null in a plain run.
+    // What trajectories on one database share (RunCache).  Null where there is only one.
     std::shared_ptr<RunCache> cache;
     bool announce = true; // the "Physics:" line on stdout (an in-process evaluation asks for it)
     bool qsam = true;
@@ -2705,7 +2736,6 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
                 point_models.push_back(model);
                 if (!options.exact_ground && !options.buildings)
                 {
-                    const auto table_start = std::chrono::steady_clock::now();
                     const double r_max = reach();
                     point_tables.push_back(options.cache
                                     ? options.cache->table(model, class_impedance[ground_class], sound_speed, bands,
@@ -2732,6 +2762,7 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
                         last_band);
                 if (!options.exact_ground && !options.buildings)
                 {
+                    const auto table_start = std::chrono::steady_clock::now();
                     const double r_max = reach();
                     plate->tabulate(r_max, 161, 40);
                     log("  plate reflection coefficients tabulated to ", r_max, " m in ",
@@ -3449,7 +3480,7 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
     std::vector<const Database::PackedSpectra*> packed_of_state(spectral ? nt : 0, nullptr);
     if (spectral && options.cache)
     {
-        // Driven in process: each blend packed once for the whole search (RunCache).
+        // Each blend packed once for every trajectory on this database (RunCache).
         for (std::size_t it = 0; it < nt; it++)
             packed_of_state[it] = it > 0 && source_states[it].blend.indices == source_states[it - 1].blend.indices
                     ? packed_of_state[it - 1]
@@ -7684,6 +7715,11 @@ static int run_program(int argc, char* argv[], const niceops::RunHooks* hooks)
     // The operations the run totals stand for: each finished trajectory's
     // weight, summed.
     double operations_run = 0.0;
+    // What the trajectories of a database that several name share, by its key.
+    std::map<std::string, std::shared_ptr<RunCache>> run_caches;
+    std::map<std::string, std::size_t> database_uses;
+    for (const auto& key : database_keys)
+        database_uses[key]++;
 
     for (std::size_t path_index = 0; path_index < path_count; path_index++)
     {
@@ -7705,6 +7741,21 @@ static int run_program(int argc, char* argv[], const niceops::RunHooks* hooks)
                             cached->second.root_attributes());
             }
             auto [job, path_options] = make_job(path_index);
+            if (database_uses.at(key) > 1)
+            {
+                std::size_t held = 0;
+                for (const auto& [name, cache] : run_caches)
+                {
+                    cache->trim();
+                    held += cache->bytes();
+                }
+                if (held > RunCache::kept_bytes_in_all)
+                    run_caches.clear();
+                auto& cache = run_caches[key];
+                if (!cache)
+                    cache = std::make_shared<RunCache>();
+                path_options.cache = cache;
+            }
             if (operations)
             {
                 job.weight = operations->weights[path_index];
@@ -7728,6 +7779,8 @@ static int run_program(int argc, char* argv[], const niceops::RunHooks* hooks)
         }
         // Done with it once no later trajectory names it; the front one stays.
         const std::string& key = database_keys[path_index];
+        if (last_use.at(key) == path_index)
+            run_caches.erase(key);
         if (last_use.at(key) == path_index && key != front_key)
             databases.erase(key);
     }

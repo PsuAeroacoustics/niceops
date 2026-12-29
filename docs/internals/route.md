@@ -14,7 +14,8 @@ ranking are in [THEORY §12.2](../THEORY.md#122-margins-for-a-route-search).
   finalist's procedure, re-flown by `niceops_procedure` and scored by a plain `niceops` run at the
   points, gives the tool's track and levels byte for byte. Keep any "faster" scoring out of the
   search, or keep it as a screen whose winners are rescored this way.
-- **What a driven run keeps between candidates changes no bit** (`RunCache`, `src/niceops.cpp`):
+- **What a driven run keeps between candidates changes no bit** (`RunCache`, `src/niceops.cpp`,
+  which a run over several trajectories uses too, trimmed between them; here it is never trimmed):
   the ground tables (reused for the same ground, admittance, sound speed and bands where they reach as
   far: `GroundTable::reach`, whose nodes are the same at any reach), each blend's packed spectra, and
   the peak search's direction bounds for the same band gains (`DirectionBoundsCache`). Tracks go to

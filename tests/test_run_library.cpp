@@ -192,3 +192,36 @@ TEST_CASE("a run driven in process keeps what its trajectories share, to the bit
         REQUIRE(fresh[0] != fresh[1]);
     }
 }
+
+TEST_CASE("trajectories of one run on one database are each its own run's, to the byte", "[run_library]")
+{
+    // A run over several -t keeps the ground tables, packed spectra and bounds of a database that
+    // more than one names (RunCache).  Three airs, so a table must not serve another's sound
+    // speed, and the short-reach trajectory first, so a table must grow; the third is the first's
+    // air again.
+    const std::vector<std::string> base = {"-d", "databases/B407_fixed_load_factor.nod", "-v", "databases/B407.json",
+            "-b", "arrays/coyle_approach.csv", "-L", "warn"};
+    const std::vector<std::string> tracks = {"tracks/S-76D/197421AC.csv", "tracks/S-76D/197401AC.csv",
+            "tracks/S-76D/197405AC.csv", "tracks/S-76D/197421AC.csv"};
+    const std::vector<std::string> temperature = {"288", "303", "288", "273"};
+    auto together = base;
+    for (std::size_t k = 0; k < tracks.size(); k++)
+        for (const std::string& a : {std::string("-t"), tracks[k], std::string("-o"),
+                     "integrated/run_library_together_" + std::to_string(k) + ".csv"})
+            together.push_back(a);
+    together.insert(together.end(), {"--humidity", "20", "--temperature"});
+    together.insert(together.end(), temperature.begin(), temperature.end());
+    REQUIRE(run_with(together, nullptr) == 0);
+    for (std::size_t k = 0; k < tracks.size(); k++)
+    {
+        auto one = base;
+        const std::string out = "integrated/run_library_alone_" + std::to_string(k) + ".csv";
+        for (const std::string& a : {std::string("-t"), tracks[k], std::string("-o"), out, std::string("--humidity"),
+                     std::string("20"), std::string("--temperature"), temperature[k]})
+            one.push_back(a);
+        REQUIRE(run_with(one, nullptr) == 0);
+        const auto alone = slurp(out);
+        REQUIRE(alone.size() > 100);
+        CHECK(slurp("integrated/run_library_together_" + std::to_string(k) + ".csv") == alone);
+    }
+}
