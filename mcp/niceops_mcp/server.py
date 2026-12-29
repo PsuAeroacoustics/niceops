@@ -440,7 +440,8 @@ async def plan_route(name: Annotated[str, Field(description="a short name for th
                                                "niceops": ["--wind", "9kt,215", "--refraction", "stratified"]}]}}
 
     Returns the finalists (score, change from the baseline, time, the limits that bind them, coordinates
-    at their range ends, the published (rounded) version re-checked, and for the best what easing each
+    at their range ends, the peak engine power, warnings to pass on (states outside the source database,
+    more than takeoff power), the published (rounded) version re-checked, and for the best what easing each
     binding limit would gain), the baseline, the Pareto front of noise against added time where asked,
     and the search's statistics. A search runs for minutes: estimate from search.evaluations (each about
     a second at -j8, less with cluster_points); the server stops it at its timeout."""

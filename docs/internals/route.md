@@ -40,6 +40,10 @@ ranking are in [THEORY §12.2](../THEORY.md#122-margins-for-a-route-search).
 - **A vehicle file that cannot give the overspeed margin is refused** (`missing_overspeed_keys`), not run
   without it: the margin drops out of `flown_margins` when it is NaN, and the search is then drawn to the
   routes it would have refused (0.6 dB quieter on one problem, at 122 % rotor speed).
+- **Power over the takeoff rating is reported and warned of, not limited** (`route_peak_power`;
+  overspeed stays the only power limit). It is a climb the optimizer chose, not one it needed: with a start at
+  800 ft, routes for the Be206L3 and RO-44 reached 1.24 to 1.33 of takeoff power, and with a trial margin the
+  same search found routes within the rating that were no louder.
 - **Speed changes are flown on guided fix legs** (`direct_to`/`track_to` with `to_speed`). A speed
   segment between legs flies straight on the old course: on the first brief 1 runs it cost the
   distance the next leg needed to descend, and "misses a fix's altitude" and "misses the final
@@ -149,7 +153,10 @@ ranking are in [THEORY §12.2](../THEORY.md#122-margins-for-a-route-search).
   only evaluate): the MCP server counts its rows for progress, and a killed run leaves whole rows
   (`route_history`).
 - **niceops's stdout** (its per-trajectory physics line) and its log are quieted after the
-  baseline's evaluation, which is made at the run's own log level so its warnings are seen once.
+  baseline's evaluation, which is made at the run's own log level so its warnings are seen once. The
+  warnings about source conditions are each route's own, and an optimizer is drawn past the database's
+  edge, where the source stops getting louder: every evaluation returns its counts
+  (`TrajectoryLevels::coverage`), and the finalists' and published routes' are warned of at the end.
 
 ## Optimizers
 
@@ -385,4 +392,6 @@ saving (1.5-1.9x) is worth having only on large point sets, and unclustered scor
   rescored, byte for byte; and the published approach angles within their range.
 - `route_front`: no searched point of the front quieter than the best route, where a relaxation is.
 - `route_names_what_holds_a_range`: altitudes the start holds under `monotone` are not called the planner's.
+- `route_warns_outside_the_aircraft`: states past the database's top speed (counted as a plain run
+  counts them) and power past the rating; `route_needs_the_overspeed_keys`: the refusal.
 - `route_history`: a killed run's history.

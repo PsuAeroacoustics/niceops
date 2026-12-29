@@ -371,6 +371,18 @@ double route_time_bound(const RouteProblem& problem, const RouteDesign& design);
 std::vector<RouteMargin> flown_margins(const RouteProblem& problem, const std::vector<ProcedureState>& states,
         std::size_t final_segment, const RotorcraftPerformance& vehicle, double baseline_time);
 
+// The most engine power the flown states need in the winds of the flight checks: reported, not a limit
+// (the overspeed margin is the only power limit).
+struct RoutePower
+{
+    double of_hover = 0.0;                                       // fraction of hover power
+    double of_takeoff = std::numeric_limits<double>::quiet_NaN(); // NaN where the vehicle file gives no takeoff power
+    double t = 0.0;                                              // s
+    std::string wind;                                            // CheckWind::label
+};
+RoutePower route_peak_power(const RouteProblem& problem, const std::vector<ProcedureState>& states,
+        const RotorcraftPerformance& vehicle);
+
 // Weighted points: name, lat, lon, weight (people, or 1 for a place).
 struct RoutePoint
 {

@@ -2076,7 +2076,13 @@ instruments; climbs and steep finals are allowed.
   fix's altitude and speed is searched only between the final approach fix's and the fix before's,
   so every route searched obeys it.
 
-There is no torque floor: the rotor overspeed limit is the power limit, and it is always held.
+There is no torque floor: the rotor overspeed limit is the power limit, and it is always held; a vehicle
+file without the keys it needs is refused ([Vehicle file](#vehicle-file)). Power at the other end is
+reported, not limited: each route's highest engine power in the winds checked, against
+`Vehicle.takeoff power`, with a warning where it is more than the aircraft has. That is usually a steep
+climb to a fix at speed, which `max_path_angle`, a lower `speed` range or a lower `alt` range prevents.
+Without a rating in the vehicle file (the AW139's and S-76D's have none) the report gives the power as a
+fraction of hover power only.
 
 **A two-angle final** (`ranges.lower_approach_angle`): the final is flown at the approach angle to
 where braking starts, then at a shallower angle (no steeper than the approach angle) while slowing to
@@ -2191,8 +2197,10 @@ before it is flown.
 **Output**, in the `-o` folder:
 - `report.json`: the baseline's and each finalist's scores under every metric, time, distance,
   design (fixes, speeds, path angle, arc) and margins, tightest first; the limits that bind it
-  (`binding`), its coordinates at a range's end (`at_range_ends`), its score by weather day, the speed
-  changes it asks for, its published version and how it was found; for the best route the
+  (`binding`), its coordinates at an end of the range you gave (`at_range_ends`) and those at an end
+  something else sets, with what (`held_by_route`), its score by weather day, the speed
+  changes it asks for, its highest engine power (`power`), how its states sit in the source database
+  (`source_coverage`), what it is warned of (`warnings`), its published version and how it was found; for the best route the
   relaxations and what each gains; the search's statistics and the cluster check; the allowed-fix
   sequences searched; the Pareto front; and the candidates' counts with the constraint each rejected
   one missed most.
@@ -2208,6 +2216,13 @@ before it is flown.
   and a run that is stopped leaves the candidates it had evaluated.
 
 **Limits.**
+- The search is free to go where the source database has no data: past its top speed, the source stays
+  that of the top speed while the exposure shortens, so faster routes look quieter than they are, and
+  descents steeper than the steepest measured are blended toward level flight. Each route returned is warned
+  of, with the count of such states, and the report has them (`source_coverage`: the states clamped at
+  the database's range, held at `--max_load_factor`, and mostly from spheres it extended or
+  synthesized, where it records which those are). Keep the `speed` and `approach_angle` ranges inside the
+  database's.
 - The search finds good routes, not the best one. Rerun with other seeds, more restarts or more
   generations to see how much the answer moves.
 - The overspeed constraint inherits the power estimate's low reading in descents, so it refuses

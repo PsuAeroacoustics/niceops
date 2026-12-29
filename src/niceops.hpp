@@ -17,6 +17,21 @@
 
 namespace niceops {
 
+// How a trajectory's states sat in the source database, over all of them: what the run's own warnings
+// about clamped and unmeasured source conditions are given from.
+struct SourceCoverage
+{
+    std::size_t states = 0;
+    // States outside the database's range on any axis (their source is the range's edge), and by axis.
+    std::size_t clamped = 0, advance_ratio_clamped = 0, flight_path_angle_clamped = 0, thrust_coefficient_clamped = 0;
+    std::size_t load_factor_held = 0; // at --max_load_factor
+    // States that take less than half their source from measured spheres, and the mean share of it from
+    // spheres the database extended to other flight path angles or synthesized as a hover (0 where the
+    // database records no origins).
+    std::size_t mostly_unmeasured = 0;
+    double unmeasured_share = 0.0;
+};
+
 // One trajectory's levels at the run's observers, in their order: the SEL, dBA as the
 // run computes it, and the LAmax when the command line asks for one (--lamax_file),
 // else empty.
@@ -24,6 +39,7 @@ struct TrajectoryLevels
 {
     std::vector<double> sel;
     std::vector<double> lamax;
+    SourceCoverage coverage;
 };
 
 // Scores trajectory files as the run's one -t would be scored: the same database,

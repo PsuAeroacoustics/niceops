@@ -2732,6 +2732,12 @@ add_test(NAME route_needs_the_overspeed_keys COMMAND niceops_route tests/data/ro
   -v tests/data/B407_no_inertia.json --no-spectral WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 set_tests_properties(route_needs_the_overspeed_keys PROPERTIES
   PASS_REGULAR_EXPRESSION "B407_no_inertia.json does not give Main Rotor.inertia, which that check needs")
+# A route outside the source database, or past the takeoff power, is warned of.
+add_test(NAME route_warns_outside_the_aircraft COMMAND ${CMAKE_COMMAND}
+  -DROUTE=$<TARGET_FILE:niceops_route> -DNICEOPS=$<TARGET_FILE:niceops>
+  -DOUT=${CMAKE_CURRENT_BINARY_DIR}/route_outside
+  -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_route_outside.cmake
+  WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 # A range end the route itself sets is not reported, or relaxed, as the planner's.
 add_test(NAME route_names_what_holds_a_range COMMAND ${CMAKE_COMMAND}
   -DROUTE=$<TARGET_FILE:niceops_route> -DOUT=${CMAKE_CURRENT_BINARY_DIR}/route_held

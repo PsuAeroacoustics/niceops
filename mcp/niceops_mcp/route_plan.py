@@ -94,7 +94,8 @@ def _summarize(report: dict, run_dir: Path) -> dict:
     finalists = []
     for f in report.get("finalists", []):
         item = {k: f[k] for k in ("rank", "score", "change_from_baseline", "time_s", "distance_nm", "speed_changes",
-                                  "found_by", "binding", "at_range_ends", "by_day", "fix_sequence")
+                                  "found_by", "binding", "at_range_ends", "held_by_route", "power", "source_coverage",
+                                  "warnings", "by_day", "fix_sequence")
                 if k in f}
         item["design"] = f.get("design")
         item["track"] = rel(f.get("track"))

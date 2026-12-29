@@ -1558,6 +1558,24 @@ std::vector<RouteMargin> niceops::flown_margins(const RouteProblem& p, const std
     return out;
 }
 
+RoutePower niceops::route_peak_power(const RouteProblem& p, const std::vector<ProcedureState>& states,
+        const RotorcraftPerformance& v)
+{
+    RoutePower most;
+    double highest = -std::numeric_limits<double>::infinity();
+    for (const auto& wind : check_winds(states, p.check_winds, p.check_tailwind))
+    {
+        const auto checked = check_flight(states, v, wind);
+        for (const auto& s : checked.samples)
+            if (s.engine_power > highest)
+            {
+                highest = s.engine_power;
+                most = {highest / checked.hover_power, highest / checked.takeoff_power, s.t, wind.label};
+            }
+    }
+    return most;
+}
+
 // ---------------------------------------------------------------------------------------------
 // Points and scores
 

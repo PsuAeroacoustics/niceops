@@ -924,5 +924,8 @@ cells are within 0.5 dB, and the peak levels differ by 0.07 dB.
 
 ## Review fixes, December 2026
 
+- **`niceops_route` refuses a vehicle file** without the keys of the overspeed check, which it had left out without
+  a word, and warns of routes outside the source database or past the takeoff power. A route listed at a range's end
+  only because the route itself set that end is now under `held_by_route`, and is not relaxed.
 - **`niceops_procedure` refuses a path angle of 90° or more** on `climb`, `descent` and `speed`, as on
   `turn`. It had flown them backward.

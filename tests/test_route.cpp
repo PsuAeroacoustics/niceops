@@ -119,6 +119,45 @@ TEST_CASE("a route flies to a hover over the landing site, down its path angle",
     CHECK(feasible(margins));
 }
 
+TEST_CASE("a route's peak power is reported against the takeoff power, not limited", "[route]")
+{
+    // From 800 ft up to 2,500 ft and more at 100 kt: a climb the 206L3's engine does not have.
+    auto p = read_route_problem(problem_file);
+    p.start_altitude = 800.0 * ft2m;
+    p.altitude = {2500.0 * ft2m, 3000.0 * ft2m};
+    p.speed = {50.0, 55.0};
+    const auto v = read_performance("databases/Be206L3.json");
+    const auto d = decode_route(p, std::vector<double>(route_dimension(p), 0.5));
+    std::size_t final_segment = 0;
+    const auto states = fly_design(p, d, final_segment);
+    const auto most = route_peak_power(p, states, v);
+    // The checks' own number, in the wind it names.
+    double highest = 0.0, hover = 0.0;
+    std::string where;
+    for (const auto& wind : check_winds(states, p.check_winds, p.check_tailwind))
+    {
+        const auto checked = check_flight(states, v, wind);
+        hover = checked.hover_power;
+        for (const auto& s : checked.samples)
+            if (s.engine_power > highest)
+            {
+                highest = s.engine_power;
+                where = wind.label;
+            }
+    }
+    CHECK(most.of_takeoff == Catch::Approx(highest / v.takeoff_power));
+    CHECK(most.of_hover == Catch::Approx(highest / hover));
+    CHECK(most.wind == where);
+    CHECK(most.of_takeoff > 1.0);
+    // Reported only: no margin holds it.
+    for (const auto& m : flown_margins(p, states, final_segment, v, std::numeric_limits<double>::quiet_NaN()))
+        CHECK(m.name.find("power") == std::string::npos);
+    // A vehicle file with no rating: not a number, rather than a pass.
+    auto unrated = v;
+    unrated.takeoff_power = std::numeric_limits<double>::quiet_NaN();
+    CHECK(std::isnan(route_peak_power(p, states, unrated).of_takeoff));
+}
+
 TEST_CASE("the overspeed check names the vehicle keys it lacks", "[route][flight_checks]")
 {
     auto v = b407();

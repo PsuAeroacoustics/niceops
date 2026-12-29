@@ -40,6 +40,7 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <iomanip>
 #include <iostream>
 #include <limits>
 #include <map>
@@ -78,6 +79,7 @@ struct Levels
     std::vector<double> combined; // energy average over the days, by weight
     RouteScore score;             // of the combined levels; objective the worst day's where robust is worst
     std::vector<RouteScore> by_day_score;
+    SourceCoverage coverage; // of the day furthest outside the source database
 };
 
 // One evaluated candidate.
@@ -242,6 +244,60 @@ nlohmann::json score_json(const RouteMetric& metric, const RouteScore& s)
     if (!std::isnan(metric.threshold))
         j["weight_above_threshold"] = s.above;
     return j;
+}
+
+nlohmann::json coverage_json(const SourceCoverage& c)
+{
+    return {{"states", c.states}, {"clamped", c.clamped}, {"advance_ratio_clamped", c.advance_ratio_clamped},
+            {"flight_path_angle_clamped", c.flight_path_angle_clamped},
+            {"thrust_coefficient_clamped", c.thrust_coefficient_clamped}, {"load_factor_held", c.load_factor_held},
+            {"mostly_unmeasured", c.mostly_unmeasured}, {"unmeasured_share", c.unmeasured_share}};
+}
+
+nlohmann::json power_json(const RoutePower& p)
+{
+    nlohmann::json j = {{"of_hover", p.of_hover}, {"of_takeoff", nullptr}, {"wind", p.wind}, {"t_s", p.t}};
+    if (std::isfinite(p.of_takeoff))
+        j["of_takeoff"] = p.of_takeoff;
+    return j;
+}
+
+// What the user must know of a route the search may still return: source conditions outside the
+// database (niceops's own warnings, which the search silences), and more power than the aircraft has.
+std::vector<std::string> route_warnings(const std::string& route, const SourceCoverage& c, const RoutePower& power)
+{
+    std::vector<std::string> out;
+    std::ostringstream text;
+    if (c.clamped > 0)
+    {
+        text << route << ": " << c.clamped << " of " << c.states << " states are outside the source database's range (advance ratio "
+             << c.advance_ratio_clamped << ", flight-path angle " << c.flight_path_angle_clamped << ", thrust coefficient "
+             << c.thrust_coefficient_clamped << ") and take the noise of the range's edge, not that of their own conditions.";
+        out.push_back(text.str());
+        text.str("");
+    }
+    if (c.load_factor_held > 0)
+    {
+        text << route << ": " << c.load_factor_held << " of " << c.states << " states are over --max_load_factor and held at it.";
+        out.push_back(text.str());
+        text.str("");
+    }
+    if (c.mostly_unmeasured > 0)
+    {
+        text << route << ": " << c.mostly_unmeasured << " of " << c.states << " states take less than half their source from "
+             << "measured spheres; the rest is extended to other flight path angles or synthesized as a hover, so their "
+             << "levels are extrapolated.";
+        out.push_back(text.str());
+        text.str("");
+    }
+    if (power.of_takeoff > 1.0)
+    {
+        text << std::fixed << std::setprecision(2) << route << " needs up to " << power.of_takeoff << " of the vehicle's takeoff power ("
+             << power.wind << ", t = " << std::setprecision(0) << power.t << " s), by an estimate that reads low, so the "
+             << "aircraft cannot hold its speeds there. limits.max_path_angle or lower ranges bound a climb.";
+        out.push_back(text.str());
+    }
+    return out;
 }
 
 void write_points(const std::string& path, const std::vector<RoutePoint>& points, const std::vector<double>& levels,
@@ -622,6 +678,9 @@ int main(int argc, char* argv[])
                     auto levels = use.evaluator->evaluate_text(use.track, procedure_track_text(states, unit), announce);
                     l.by_day.push_back(lamax ? levels.lamax : levels.sel);
                     l.by_day_score.push_back(score_route(problem.metric, l.by_day.back(), pts));
+                    const auto outside = [](const SourceCoverage& c) { return c.clamped + c.load_factor_held + c.mostly_unmeasured; };
+                    if (d == 0 || outside(levels.coverage) > outside(l.coverage))
+                        l.coverage = levels.coverage;
                     for (std::size_t i = 0; i < pts.size(); i++)
                         energy[i] += days[d].weight * std::pow(10.0, l.by_day.back()[i] / 10.0);
                     total += days[d].weight;
@@ -679,13 +738,18 @@ int main(int argc, char* argv[])
             {
                 baseline_levels = score_states(baseline_states, true, 0, true);
                 const auto baseline_margins = flown_margins(problem, baseline_states, 0, vehicle, baseline_time);
+                const auto baseline_power = route_peak_power(problem, baseline_states, vehicle);
+                // Its source coverage niceops has just warned of.
+                for (const auto& text : route_warnings("The baseline", SourceCoverage(), baseline_power))
+                    warn(text);
                 nlohmann::json by_day = nlohmann::json::array();
                 for (std::size_t d = 0; d < days.size(); d++)
                     by_day.push_back({{"day", days[d].name}, {"score", score_json(problem.metric, baseline_levels.by_day_score[d])}});
                 report["baseline"] = {{"procedure", problem.baseline}, {"time_s", baseline_time},
                         {"distance_nm", path_length(baseline_states) / 1852.0},
                         {"score", score_json(problem.metric, baseline_levels.score)}, {"by_day", by_day},
-                        {"margins", margins_json(baseline_margins)}};
+                        {"margins", margins_json(baseline_margins)}, {"power", power_json(baseline_power)},
+                        {"source_coverage", coverage_json(baseline_levels.coverage)}};
                 fs::copy_file(problem.baseline, out / "baseline.json", fs::copy_options::overwrite_existing);
                 write_procedure_track((out / "baseline.csv").string(), baseline_states, unit);
                 write_points((out / "baseline_points.csv").string(), points, baseline_levels.combined, level_name);
@@ -1586,6 +1650,7 @@ int main(int argc, char* argv[])
 
             // ---- The finalists, and each rounded to publishable values.
             const auto coords = route_coordinates(problem);
+            std::vector<std::string> warnings; // given once the log is loud again
             nlohmann::json list = nlohmann::json::array();
             std::size_t rank = 0;
             for (auto& c : finalists)
@@ -1644,6 +1709,7 @@ int main(int argc, char* argv[])
                 // value a step either way at a time (at most three from the nearest), takes the best move
                 // until none helps: the infeasible ranked by how far they miss, then the feasible by noise.
                 nlohmann::json published;
+                std::vector<std::string> published_warnings;
                 {
                     const std::size_t knobs = route_published_values(c.design);
                     const auto better = [](const Candidate& a, const Candidate& b) {
@@ -1705,6 +1771,11 @@ int main(int argc, char* argv[])
                         published["score"] = score_json(problem.metric, r.best_levels().score);
                         published["change_from_route_db"] = r.best_levels().score.energy_mean - l.score.energy_mean;
                         published["time_s"] = r.duration();
+                        const auto power = route_peak_power(problem, r.states, vehicle);
+                        published["power"] = power_json(power);
+                        published["source_coverage"] = coverage_json(r.best_levels().coverage);
+                        published_warnings = route_warnings("Route " + std::to_string(rank) + " as published",
+                                r.best_levels().coverage, power);
                     }
                     else
                         published["rejected_by"] = r.failure.empty() ? r.rejected : r.failure;
@@ -1714,12 +1785,18 @@ int main(int argc, char* argv[])
                         f << r.procedure.dump(2) << '\n';
                     }
                 }
+                const auto power = route_peak_power(problem, c.states, vehicle);
+                auto own_warnings = route_warnings("Route " + std::to_string(rank), l.coverage, power);
+                own_warnings.insert(own_warnings.end(), published_warnings.begin(), published_warnings.end());
+                warnings.insert(warnings.end(), own_warnings.begin(), own_warnings.end());
                 nlohmann::json entry = {{"rank", rank}, {"procedure", stem + ".json"}, {"track", stem + ".csv"},
                         {"time_s", c.duration()}, {"distance_nm", path_length(c.states) / 1852.0},
                         {"score", score_json(problem.metric, l.score)}, {"objective", l.score.objective},
                         {"by_day", by_day}, {"design", design_json(problem, c.design)},
                         {"speed_changes", speed_changes(problem, c.design)}, {"at_range_ends", at_bounds},
                         {"held_by_route", held},
+                        {"power", power_json(power)}, {"source_coverage", coverage_json(l.coverage)},
+                        {"warnings", own_warnings},
                         {"binding", binding}, {"published", published}, {"margins", margins_json(c.margins)},
                         {"found_by", c.phase}};
                 if (!c.fix_sequence.empty())
@@ -1792,6 +1869,10 @@ int main(int argc, char* argv[])
                 day_list.push_back({{"name", d.name}, {"weight", d.weight}, {"niceops", d.args}});
             report["weather"] = {{"days", day_list}, {"robust", problem.worst_day ? "worst" : "mean"}};
             Logger::instance().set_level(saved);
+            if (!std::isfinite(vehicle.takeoff_power) && !finalists.empty())
+                info("Vehicle file ", vehicle_file, " gives no Vehicle.takeoff power: the routes' power is not checked against it.");
+            for (const auto& text : warnings)
+                warn(text);
             if (finalists.empty())
             {
                 warn("No feasible route found among ", evaluated, " candidates (", screened, " screened out, ", unflyable,
