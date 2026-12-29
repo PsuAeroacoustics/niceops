@@ -375,15 +375,9 @@ std::vector<Relaxation> relaxations(const RouteProblem& p, const std::vector<dou
     for (std::size_t i = 0; i < x.size(); i++)
     {
         const auto& c = coords[i];
-        // Fixes on allowed fixes have no offset to relax.
-        if (c.range.empty() || (c.range == "corridor" && !p.allowed.empty()))
+        if (!route_at_range_end(p, x, i))
             continue;
-        const RouteRange r = route_coordinate_range(p, x, i);
-        if (!(r.high - r.low > 1e-9))
-            continue;
-        const bool low = x[i] < 0.005, high = x[i] > 0.995;
-        if (!low && !high)
-            continue;
+        const bool high = x[i] > 0.5;
         // Widening the planner's range cannot move an end that something else holds.
         if (!route_range_holder(p, x, i, high).empty())
             continue;
@@ -1763,15 +1757,13 @@ int main(int argc, char* argv[])
                 }
                 // Coordinates at an end of their range: the planner's own, or one the route sets.
                 nlohmann::json at_bounds = nlohmann::json::array(), held = nlohmann::json::array();
+                RouteProblem own = problem;
+                own.fix_sequence = c.fix_sequence;
                 for (std::size_t i = 0; i < c.x.size(); i++)
                 {
-                    if (coords[i].range.empty() || (coords[i].range == "corridor" && !problem.allowed.empty()))
+                    if (!route_at_range_end(own, c.x, i))
                         continue;
-                    RouteProblem own = problem;
-                    own.fix_sequence = c.fix_sequence;
                     const RouteRange r = route_coordinate_range(own, c.x, i);
-                    if (!(r.high - r.low > 1e-9) || (c.x[i] > 0.005 && c.x[i] < 0.995))
-                        continue;
                     const bool top = c.x[i] > 0.5;
                     nlohmann::json end = {{"coordinate", coords[i].name}, {"end", top ? "top" : "bottom"},
                             {"value", r.at(c.x[i]) / coords[i].to_unit}, {"unit", coords[i].unit}};
