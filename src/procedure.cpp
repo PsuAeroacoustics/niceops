@@ -648,28 +648,6 @@ std::vector<ProcedureState> niceops::read_procedure_track(const std::string& pat
     {
         input_error("Track ", path, ": ", problem.what());
     }
-    // Text above the first row of data is a header or its units, unless a column read holds a number there:
-    // then it is a broken first row, which would leave the start out of the checks.
-    std::ifstream in(path);
-    std::string line;
-    bool header = true;
-    std::vector<double> numbers;
-    for (std::size_t number = 1; std::getline(in, line); number++)
-    {
-        detail::strip_carriage_return(line);
-        if (detail::blank(line))
-            continue;
-        if (std::exchange(header, false))
-            continue;
-        if (detail::parse_numeric_row(line, numbers))
-            break;
-        std::istringstream fields(line);
-        std::string field;
-        for (std::size_t k = 0; std::getline(fields, field, ','); k++)
-            if (k < csv.header.size() && csv.column_matches(k, {"time", "lat", "lon", "alt_ft", "alt_m", "vE", "vN", "vUp"})
-                    && detail::parse_numeric_row(field, numbers))
-                input_error("Track ", path, ": line ", number, " is not a row of numbers.");
-    }
     if (report.dropped > 0)
         input_error("Track ", path, ": line ", report.first_dropped_line, " is not a row of numbers",
                 report.dropped > 1 ? " (and " + std::to_string(report.dropped - 1) + " more are not)" : std::string(),

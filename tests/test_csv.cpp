@@ -10,6 +10,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/catch_approx.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <cstdio>
 #include <cstdlib>
@@ -17,6 +18,8 @@
 #include <string>
 #include <unistd.h>
 
+#include "atmosphere_profile.hpp"
+#include "building_input.hpp"
 #include "util/csv.hpp"
 
 using namespace niceops;
@@ -184,4 +187,43 @@ TEST_CASE("a text line after the data began is reported, a header is not", "[csv
     REQUIRE(read_labeled_csv(typo.path, &labeled).rows.size() == 2);
     REQUIRE(labeled.dropped == 2);
     REQUIRE(labeled.first_dropped_line == 3);
+}
+
+TEST_CASE("a broken row above the first good one is reported, not taken for a header", "[csv]")
+{
+    // A cell left blank until a sensor starts, or a mistyped first row: read as
+    // header text, the file started late without a word (an SEL up to 33 dB low).
+    for (const char* top : {"0,,39.8,-74.4\n1,,39.8,-74.4\n", "0,n/a,39.8,-74.4\n1,2o,39.8,-74.4\n"})
+    {
+        const TempCsv late(std::string("time,heading,lat,lon\n") + top + "2,210,39.8,-74.4\n");
+        CsvReport report;
+        REQUIRE(read_labeled_csv(late.path, &report).rows.size() == 1);
+        CHECK(report.dropped == 2);
+        CHECK(report.first_dropped_line == 2);
+        CsvReport observers;
+        read_numeric_csv(late.path, /*skip_first_record=*/true, &observers);
+        CHECK(observers.dropped == 2);
+        CHECK(observers.first_dropped_line == 2);
+    }
+    // Text alone above the data is still a header, however many lines of it.
+    const TempCsv header("time,lat\ns,deg\n(UTC),\n1,39.8\n");
+    CsvReport clean;
+    REQUIRE(read_labeled_csv(header.path, &clean).rows.size() == 1);
+    CHECK(clean.dropped == 0);
+}
+
+TEST_CASE("the readers name a broken first row", "[csv]")
+{
+    using Catch::Matchers::ContainsSubstring;
+    // A building losing its first vertex became a triangle.
+    const TempCsv vertex("building,x,y,height,absorption\n1,-4o,90,15,0.1\n1,40,90,15,0.1\n1,40,110,15,0.1\n"
+                         "1,-40,110,15,0.1\n");
+    CHECK_THROWS_WITH(read_numeric_rows(vertex.path, "buildings"), ContainsSubstring("line 2 is not a row of numbers"));
+    // Text in every row used to say only that the file held no buildings.
+    const TempCsv ids("building,x,y,height,absorption\nA1,-40,90,15,0.1\nA1,40,90,15,0.1\nA1,40,110,15,0.1\n");
+    CHECK_THROWS_WITH(read_numeric_rows(ids.path, "buildings"), ContainsSubstring("line 2 is not a row of numbers"));
+    // A profile losing its lowest level ran on the next one held to the ground.
+    const TempCsv level("z,T_C,RH\n0,30,2o\n50,18,60\n100,17,60\n");
+    CHECK_THROWS_WITH(read_atmosphere_profile(level.path, meters, 0.0),
+            ContainsSubstring("line 2 is not a row of numbers"));
 }

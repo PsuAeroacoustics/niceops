@@ -296,7 +296,8 @@ first database) stops it with `Stopping: <why>` and exit status 2.
 time, altitude and velocity must be finite, its column names recognized, and any unit its header
 declares must agree with what is read: lengths in `--units`, speeds in `--units` per second,
 times in seconds (`Alt (ft)` under `--units m`, `Climb Rate (fpm)` and `Time (ms)` are
-refused). A text line after the first row of data is an error (above it, a header). A track whose states
+refused). A line above the first row of data is a header if it holds text alone; any
+other line that is not a row of numbers is an error, a cell left blank included, and names its line. A track whose states
 go below the ground plane, with no `--terrain`, is warned about (beyond the larger of 1 m and a
 WGS84 track's `--path_smoothing`, and after `--trim`): its altitude datum and `--ground_elevation`
 disagree, or an AC track's z is not height above the ground. A `--trim` that leaves fewer than
@@ -2444,7 +2445,7 @@ niceops_urban_table --buildings district.csv --receivers observers.csv \
 
 | Column of `--buildings` | Meaning |
 | --- | --- |
-| `building` | An id. A building's rows come together, its vertices in order around it, either way. |
+| `building` | A number that names the building. A building's rows come together, its vertices in order around it, either way. |
 | `x`, `y` | The vertex, in the run's local frame. |
 | `top` | The roof above the ground, the same on each of the building's rows. |
 | `absorption` | Optional: its walls' energy absorption coefficient, every band, the same on each of its rows. Default `--absorption`. |

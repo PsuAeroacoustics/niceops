@@ -71,13 +71,27 @@ inline bool parse_numeric_row(const std::string& line, std::vector<double>& row)
     return !row.empty();
 }
 
+// Whether any field of a line is a number.  Above the first row of data that is
+// what tells a broken row (one cell blank or mistyped) from a header or a units
+// line, which hold none.
+inline bool holds_a_number(const std::string& line)
+{
+    std::stringstream ss(line);
+    std::string field;
+    std::vector<double> value;
+    while (std::getline(ss, field, ','))
+        if (parse_numeric_row(field, value))
+            return true;
+    return false;
+}
+
 } // namespace detail
 
-// What a read set aside.  A text line before the first number is a header (or a
-// units line under one) and is expected; a text line AFTER the data has begun is
-// a row that did not parse -- a typo, a short row cut off mid-field -- and used
-// to vanish without a word, shifting every row after it up and leaving the run
-// to evaluate whatever was left.
+// What a read set aside.  A line of nothing but text above the first row of data
+// is a header (or a units line under one) and is expected.  Any other line that
+// did not parse is a broken row -- a typo, a cell left blank, a row cut off
+// mid-field -- wherever it stands: dropped without a word it shifted every row
+// after it up, or started the file late, and left the run to evaluate the rest.
 struct CsvReport
 {
     std::size_t dropped = 0;
@@ -116,7 +130,7 @@ inline std::vector<std::vector<double>> read_numeric_csv(const std::string& path
         {
             rows.push_back(row);
         }
-        else if (report && !rows.empty())
+        else if (report && (!rows.empty() || detail::holds_a_number(line)))
         {
             if (report->dropped++ == 0)
                 report->first_dropped_line = line_number;
@@ -231,7 +245,7 @@ inline LabeledCsv read_labeled_csv(std::istream& in, CsvReport* report = nullptr
         {
             csv.rows.push_back(row);
         }
-        else if (report && !csv.rows.empty())
+        else if (report && (!csv.rows.empty() || detail::holds_a_number(line)))
         {
             if (report->dropped++ == 0)
                 report->first_dropped_line = line_number;

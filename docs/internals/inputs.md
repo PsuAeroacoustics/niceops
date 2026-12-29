@@ -67,9 +67,11 @@ with exit status 0. Know these before adding a reader, and follow the same rules
   declared in a geodetic header (`Alt (ft)`, `Climb Rate (fpm)`, `Time (ms)`) is checked against
   `--units` (`check_declared_units`). `-D` on a geodetic track with no clock needs
   `--start_utc`, rather than defaulting to UTC midnight and so to the night penalty.
-- **CSV layout.** A text line *after* the first row of data is an error (`CsvReport`; text above
-  it is a header). `niceops_procedure --track` holds to the same, and more strictly: a line above the
-  data with a number in a column it reads is a broken first row, not a header, and a row must be as
+- **CSV layout.** Every line that is not a row of numbers is an error (`CsvReport`), except a line of
+  text alone above the first row of data, which is a header or its units. A line above the data that
+  holds a number is a broken first row: taken for a header, it starts a track late or takes a
+  building's first vertex (`a broken row above the first good one is reported`). `niceops_procedure
+  --track` holds to the same, and more strictly: a row must be as
   wide as the first and no wider than the header (an unquoted `1,000` shifts the columns after it; an
   empty last cell is dropped, so rows may all be narrower). A labeled file's lines of white space are blank. Observer files keep one width, and
   an observer file that yields no observers is an error. A sixth observer column is the microphone's ground class, which must be a whole
