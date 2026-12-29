@@ -102,7 +102,7 @@ is a physical quantity, given here in meters with its value in feet.
 | `--operations` | A CSV of operations, one row per track flown, with its count and optionally its database, vehicle, clock, lateral offset and air ([An operations file](#an-operations-file)). Replaces `-t`. |
 | `-d`, `--database` | netCDF noise database. Once, or once per trajectory. Default `databases/S-76D_load_factors.nod`. |
 | `-v`, `--vehicle` | JSON vehicle file ([Vehicle file](#vehicle-file)). Once, or once per trajectory. Without it, the database's own vehicle where it records all of it (rotor radius and tip speed, weight and air density, as panam writes them), with the temperature and pressure it was built in but not its humidity (the spectral path then needs `--humidity`); else `databases/S-76D.json`. A recorded vehicle that is not plausible is refused. A multirotor database records no main rotor, so it needs `-v`. |
-| `-o`, `--output` | SEL output file, once per trajectory. Default `integrated/197421_LAE.csv`. With several tracks and one name (or none), each is named after its track. |
+| `-o`, `--output` | SEL output file, once per trajectory. Default `integrated/<track>_LAE.csv`, after the track's file name (`integrated/197421_LAE.csv` for the demo case, run without `-t`). With several tracks and one name, each is named after its track, in the folder of that name. |
 | `-b`, `--observer` | Scattered observer file ([Observers](#observers)); replaces the default grid. |
 | `--grid` | Observer grid bounds: `xmin xmax ymin ymax`; the grid starts at each minimum and stops short of each maximum. Default −1500 … 1475 m in 25 m steps (120 values per axis); −4921.26 … 4839.24 ft. |
 | `--gridstep` | Observer grid spacing. Default 25 m (82.021 ft). |
@@ -340,9 +340,9 @@ The main ones:
 | An option that shapes another without it: `--min_load_factor` without `two_sided`; `--shadow_phase` or `--cramped_ground` without `--shadow_model resolved`; `--lamax_weighting` without `--lamax_file`, `--nax_file` or `--ta_file`; `--roughness_length`, `--surface_layer_depth`, `--stability`, `--profile_levels` or `--write_atmosphere` without `--wind`; `--terrain_offset`, `--terrain_step` or `--observers_on_terrain` without `--terrain`; `--screening_min_height` without `--terrain_screening` | Each shapes an option that is not given. |
 | A `--lamax_weighting` on a track sampled coarser than half its time constant | The "maximum" would be the largest sample. |
 | `--speed_reference air` without a wind | Calm air is not assumed. |
-| Two trajectories writing one file; a list of `-d`, `-v`, `-o` that is neither one nor one per track | Outputs would overwrite one another. |
+| Two trajectories, or two options, writing one file; a list of `-d`, `-v`, `-o` that is neither one nor one per track | Outputs would overwrite one another. |
 | `-t` with `--operations`; a per-trajectory option given more than once with it; a row with no database or vehicle and no `-d` or `-v` | The file names the operations; the demo aircraft never fills a row. The file's own refusals are in [An operations file](#an-operations-file). |
-| `--mask_suspect_cells` with `--self_test`; `--screen_database` or `--provenance_file` with more than one database; `--screen_database` or `--manifest` naming an input | The self test checks the file as written; one list would overwrite the other, and a sphere index names a sphere of one database; the input would be overwritten. |
+| `--mask_suspect_cells` with `--self_test`; `--screen_database` or `--provenance_file` with more than one database; any output, the log file included, naming an input | The self test checks the file as written; one list would overwrite the other, and a sphere index names a sphere of one database; the input would be overwritten. |
 | `-p`, `-f`, `-F` in a build without plotting | Rather than silently doing nothing. |
 
 ## Inputs
@@ -1609,7 +1609,8 @@ others:
   on (`--version` prints the version alone);
 - the command line, and the options given on it or in a `--config` file (the rest are the
   build's defaults);
-- every input (the operations file, trajectories, databases, vehicle, observer, atmosphere, terrain and table files)
+- every input (the option and operations files, trajectories, databases, vehicle, observer, atmosphere, terrain,
+  table, building, roof, relief and rotor history files)
   and every output, figures included, each with its size and SHA-256, which `shasum -a 256`
   reproduces; the log file is named only, since runs append to it;
 - each database's root attributes and scalar variables, which record how it was built;

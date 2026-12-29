@@ -695,6 +695,23 @@ set_tests_properties(multi_trajectory_history_names PROPERTIES FIXTURES_REQUIRED
 add_test(NAME duplicate_output_names_rejected COMMAND niceops -t tracks/S-76D/197421AC.csv -t tracks/S-76D/197405AC.csv --gridstep 1640 -o integrated/same.csv -o integrated/same.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(duplicate_output_names_rejected PROPERTIES PASS_REGULAR_EXPRESSION "Two trajectories would write the same output file")
 set(B407_COARSE -d databases/B407_fixed_load_factor.nod -v databases/B407.json --humidity 20 --gridstep 1640)
+# No output may replace a file the run reads, or another output; every option that names a file is listed.
+add_test(NAME file_options_are_guarded COMMAND ${CMAKE_COMMAND} -DNICEOPS=$<TARGET_FILE:niceops>
+  -DOUT=integrated/file_options -P tests/check_file_options.cmake WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+add_test(NAME skipped_track_leaves_totals COMMAND ${CMAKE_COMMAND} -DNICEOPS=$<TARGET_FILE:niceops>
+  -DOUT=integrated/skipped_totals -P tests/check_skipped_totals.cmake WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+# A file the disk has no room for stops the run (a file size limit stands for the full disk).
+add_test(NAME no_room_for_levels COMMAND sh -c "trap '' XFSZ; ulimit -f 8; exec \"$1\" --no-spectral --no-ground_effect --gridstep 330 -L error -l /dev/null -o integrated/no_room.csv" sh $<TARGET_FILE:niceops> WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+add_test(NAME no_room_for_state COMMAND sh -c "trap '' XFSZ; ulimit -f 8; exec \"$1\" --no-spectral --no-ground_effect --gridstep 2000 -L error -l /dev/null -S state/no_room.csv -o integrated/no_room_state.csv" sh $<TARGET_FILE:niceops> WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(no_room_for_levels PROPERTIES PASS_REGULAR_EXPRESSION "Could not finish writing integrated/no_room.csv")
+set_tests_properties(no_room_for_state PROPERTIES PASS_REGULAR_EXPRESSION "Could not finish writing state/no_room.csv")
+# Without -o a track's levels are named after it, not after the demo.
+add_test(NAME default_name_run COMMAND niceops --no-spectral --no-ground_effect -t tracks/S-76D/197405AC.csv --gridstep 2000 -L warn WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+add_test(NAME default_name_is_the_track COMMAND ${CMAKE_COMMAND} -DFILES=integrated/197405AC_LAE.csv -P tests/check_files.cmake WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(default_name_run PROPERTIES FIXTURES_SETUP default_name)
+set_tests_properties(default_name_is_the_track PROPERTIES FIXTURES_REQUIRED default_name)
+add_test(NAME power_files_need_two_names COMMAND niceops -t tracks/S-76D/197421AC.csv -t tracks/S-76D/197421AC.csv --powerfile integrated/power.csv -o integrated/power_a.csv -o integrated/power_b.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(power_files_need_two_names PROPERTIES PASS_REGULAR_EXPRESSION "would write the same history or --powerfile name")
 # An unevenly sampled track: the demo thinned to a fifth of its states past t = 70 s gives the demo's
 # levels, windowed and marched alike; 3 s without a state are warned about.
 add_test(NAME uneven_track_thin COMMAND ${CMAKE_COMMAND} -DIN=tracks/S-76D/197421AC.csv -DOUT=integrated/uneven_track.csv -DFROM=3500 -DEVERY=5 -DGAP_FROM=0 -DGAP_TO=0 -P tests/thin_track.cmake WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})

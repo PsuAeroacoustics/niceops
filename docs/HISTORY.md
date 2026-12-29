@@ -933,3 +933,6 @@ cells are within 0.5 dB, and the peak levels differ by 0.07 dB.
   reaches the cutoff reads the ambient's exposure instead of `-inf`. A day metric of a flight across a
   period's edge keeps the states its penalty brings into the window (DNL was up to 0.13 dB low). Period
   levels (up to 3.7 dB low) and times and numbers above a threshold under the skipped levels are refused.
+- **Totals of a run with a skipped trajectory** no longer hold what the trajectory had added before it failed.
+- **`-t` without `-o`** writes `integrated/<track>_LAE.csv`; it used to write the demo's
+  `integrated/197421_LAE.csv`.

@@ -107,6 +107,16 @@ std::ofstream open_output(const std::string& path, std::ios::openmode mode = std
     return file;
 }
 
+// The last thing a writer does with a file from open_output: a full disk or
+// quota fails the writes without a word, and the file would be cut mid-number
+// with exit status 0.
+void finish_output(std::ofstream& file, const std::string& path)
+{
+    file.close();
+    if (!file)
+        input_error("Could not finish writing ", path, " (is the disk full?).");
+}
+
 void write_levels(const std::vector<double>& x_obs, const std::vector<double>& y_obs,
         const std::vector<double>& levels, const std::string& out_file, bool scattered,
         LengthUnit unit)
@@ -149,6 +159,7 @@ void write_levels(const std::vector<double>& x_obs, const std::vector<double>& y
         // The D original writes one extra newline at the end; keep it.
         file << "\n";
     }
+    finish_output(file, out_file);
 }
 
 // Observer positions back as WGS84, so a footprint can be put on a map.  One
@@ -183,6 +194,7 @@ void write_geodetic_levels(const std::vector<double>& x_obs, const std::vector<d
             for (std::size_t ix = 0; ix < nx; ix++)
                 write_observer(x_obs[ix], y_obs[iy], levels[ix + iy * nx]);
     }
+    finish_output(file, out_file);
 }
 
 // The name a database is cached and compared under: its canonical path, so
@@ -205,6 +217,48 @@ std::string latlon_companion(const std::string& level_file)
     return (path.parent_path()
             / (path.stem().string() + "_latlon" + (extension.empty() ? ".csv" : extension)))
             .string();
+}
+
+// A trajectory's --powerfile: the name as given for one, and named after each
+// beside it for several.
+std::string power_file_of(const std::string& power_file, std::size_t count, const std::string& name)
+{
+    return count == 1 ? power_file
+                      : (std::filesystem::path(power_file).parent_path() / (name + "_power.csv")).string();
+}
+
+// A file the run reads (named by its role) or writes (by its option).
+struct NamedFile
+{
+    std::string name;
+    std::string path;
+};
+
+// Refuses to write over a file the run reads, or to write two outputs to one
+// file: the writers truncate, so `-o` naming the database replaced it.  Paths
+// are compared canonically, links followed.  What is not a regular file (a
+// null device) takes any number of outputs.
+void refuse_clashing_files(const std::vector<NamedFile>& inputs, const std::vector<NamedFile>& outputs)
+{
+    std::map<std::string, const NamedFile*> read, written;
+    for (const auto& input : inputs)
+        if (!input.path.empty())
+            read.emplace(database_key(input.path), &input);
+    for (const auto& output : outputs)
+    {
+        std::error_code ignored;
+        if (output.path.empty()
+                || (std::filesystem::exists(output.path, ignored)
+                        && !std::filesystem::is_regular_file(output.path, ignored)))
+            continue;
+        const std::string key = database_key(output.path);
+        if (const auto input = read.find(key); input != read.end())
+            input_error(output.name, " would overwrite the ", input->second->name, " it reads, ",
+                    input->second->path, ". Give another file name.");
+        if (const auto [other, first] = written.emplace(key, &output); !first)
+            input_error(output.name, " output ", output.path, " would overwrite another output (",
+                    other->second->path, ", from ", other->second->name, "). Name them apart.");
+    }
 }
 
 // The file beside a level file for one end of --phase_interval: "_phase_lower"
@@ -253,6 +307,7 @@ void write_time_history_file(const std::vector<double>& time_history, double dt,
         text += '\n';
     }
     file << text;
+    finish_output(file, filename);
 }
 
 // One observer's per-band history (--band_history): a row per trajectory
@@ -319,6 +374,7 @@ void write_band_history_file(const std::vector<BandHistoryRow>& rows,
         text += '\n';
     }
     file << text;
+    finish_output(file, filename);
 }
 
 // One observer's EPNL (--epnl_file), from its 0.5 s reception-time frames.
@@ -368,6 +424,7 @@ void write_epnl_file(const std::vector<EpnlRow>& rows, const std::vector<Vec3>& 
              << row.tone_band << "," << (r.bandshare_adjusted ? 1 : 0) << "," << row.pnltm_time << ","
              << row.first_time << "," << row.last_time << "," << (r.clipped ? 1 : 0) << "\n";
     }
+    finish_output(file, filename);
 }
 
 // One line per trajectory: the case, the energy mean and the maximum of its
@@ -404,6 +461,7 @@ void append_metrics_file(const std::string& filename, const std::string& casenam
         enclosed /= unit.to_meters * unit.to_meters;
     }
     file << casename << "," << average << "," << maximum << "," << area << "," << enclosed << "\n";
+    finish_output(file, filename);
 }
 
 // Sound exposure level at one observer without marching every emission time.
@@ -1934,9 +1992,7 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
         }
         else
         {
-            const auto name = job.count == 1
-                    ? options.power_file
-                    : (std::filesystem::path(options.power_file).parent_path() / (job.name + "_power.csv")).string();
+            const auto name = power_file_of(options.power_file, job.count, job.name);
             auto file = open_output(name);
             info("Writing shaft power to ", name);
             file << "t(s),advance_ratio,flight_path_angle(deg),CT,shaft_power\n";
@@ -1946,6 +2002,7 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
                 file << state.t << "," << state.mu << "," << (options.qsam ? state.fpa_e : state.fpa) << ","
                      << state.CT << "," << database.shaft_power(source_states[it].blend) << "\n";
             }
+            finish_output(file, name);
         }
     }
     // The ambient level stays NaN unless -a was given, which is how D's default-NaN
@@ -5656,8 +5713,9 @@ static int run_program(int argc, char* argv[], const niceops::RunHooks* hooks)
     auto* vehicle_option = app.add_option("-v,--vehicle", vehicle_files,
             "JSON vehicle definition file. Once, or once per trajectory.");
     auto* output_option = app.add_option("-o,--output", out_files,
-            "Output file name, once per trajectory. Default integrated/197421_LAE.csv; with several "
-            "trajectories and one name (or the default), each is named after its track.");
+            "Output file name, once per trajectory. Default integrated/<track>_LAE.csv, after the track's file "
+            "name (integrated/197421_LAE.csv for the demo case); with several trajectories and one name, each is "
+            "named after its track, beside it.");
     app.add_flag("-p,--plotting", plotting, "Enable plotting.");
     app.add_option("-f,--figfile", figure_file, "Filename to save figure.");
     app.add_option("-F,--statefigfile", state_figure_file, "Filename to save state figures.");
@@ -6260,6 +6318,47 @@ static int run_program(int argc, char* argv[], const niceops::RunHooks* hooks)
         return app.exit(e);
     }
 
+    // Every file the run reads, by role: what --manifest lists, and what no
+    // output may overwrite.  An operations file fills the lists further down.
+    const auto files_read = [&] {
+        std::vector<NamedFile> files;
+        const auto add = [&](const char* role, const std::string& path) {
+            if (!path.empty())
+                files.push_back({role, path});
+        };
+        if (config_option->count() > 0)
+            add("config", config_option->as<std::string>());
+        add("operations", operations_file);
+        for (const auto& f : path_files)
+            add("trajectory", f);
+        for (const auto& f : database_files)
+            add("database", f);
+        for (const auto& f : vehicle_files)
+            add("vehicle", f);
+        add("observers", observer_file);
+        for (const auto& f : atmosphere_files)
+        {
+            add("atmosphere", f);
+            // niceops_build_atmosphere's sidecar: how the profile was made.
+            if (!f.empty() && std::filesystem::exists(f + ".provenance.json"))
+                add("atmosphere_provenance", f + ".provenance.json");
+        }
+        add("terrain", terrain_file);
+        add("ground_classes", ground_classes_file);
+        add("plate_table", plate_table);
+        add("propagation_table", propagation_table);
+        add("urban_table", urban_table);
+        add("buildings", buildings_file);
+        add("roofs", roofs_file);
+        add("facade_scattering_spectrum", facade_scattering_spectrum);
+        for (const auto& f : facade_reliefs)
+            add("facade_relief", f);
+        add("rotor_history", rotor_history_file);
+        return files;
+    };
+    // The log is appended to from its first line on, so it is checked first.
+    refuse_clashing_files(files_read(), {{"-l", log_file}});
+
     // The log is set up before any input is read, so that a refusal of the
     // operations file, and the paths its rows resolve to, reach -l under -L
     // like the rest of the run.
@@ -6291,6 +6390,12 @@ static int run_program(int argc, char* argv[], const niceops::RunHooks* hooks)
                     "--laeq_file.");
     }
 
+    // One track of the user's own, with no name for its output, is named after the
+    // track, as several are: the demo's name is the demo's.
+    if (!operations && trajectory_option->count() > 0 && output_option->count() == 0 && path_files.size() == 1)
+        out_files = {(std::filesystem::path(out_files.front()).parent_path()
+                / (std::filesystem::path(path_files.front()).stem().string() + "_LAE.csv")).string()};
+
     if (!manifest_file.empty())
     {
         // Handed to main() only once it passes its checks: a refused one
@@ -6302,13 +6407,14 @@ static int run_program(int argc, char* argv[], const niceops::RunHooks* hooks)
         request.manifest.set_log_file(log_file);
         if (same_file(manifest_file, log_file))
             input_error("--manifest would overwrite the log file ", log_file, ". Give another file name.");
-        if (config_option->count() > 0)
-            request.manifest.add_input("config", config_option->as<std::string>());
-        request.manifest.add_input("operations", operations_file);
-        for (const auto& f : path_files)
-            request.manifest.add_input("trajectory", f);
-        for (const auto& f : database_files)
-            request.manifest.add_database(f);
+        // The vehicles apart: one may be the database's own.
+        for (const auto& file : files_read())
+        {
+            if (file.name == "database")
+                request.manifest.add_database(file.path);
+            else if (file.name != "vehicle")
+                request.manifest.add_input(file.name, file.path);
+        }
         // The vehicle each path takes: a file, or, with none given, its
         // database's root where that records one (choose_vehicle).  Each
         // database is asked once, however many rows share it.
@@ -6325,18 +6431,6 @@ static int run_program(int argc, char* argv[], const niceops::RunHooks* hooks)
             else
                 request.manifest.add_input("vehicle", vehicle);
         }
-        request.manifest.add_input("observers", observer_file);
-        for (const auto& f : atmosphere_files)
-        {
-            request.manifest.add_input("atmosphere", f);
-            // niceops_build_atmosphere's sidecar: how the profile was made.
-            if (std::filesystem::exists(f + ".provenance.json"))
-                request.manifest.add_input("atmosphere_provenance", f + ".provenance.json");
-        }
-        request.manifest.add_input("terrain", terrain_file);
-        request.manifest.add_input("ground_classes", ground_classes_file);
-        request.manifest.add_input("plate_table", plate_table);
-        request.manifest.add_input("propagation_table", propagation_table);
         request.manifest.refuse_overwriting_an_input(manifest_file);
         request.manifest.start_hashing();
         manifest_request().emplace(std::move(request));
@@ -6503,45 +6597,64 @@ static int run_program(int argc, char* argv[], const niceops::RunHooks* hooks)
             require_distinct(epnl_files, "--epnl_file");
         if (!band_frames_files.empty())
             require_distinct(band_frames_files, "--band_frames file");
-        if (!time_history_prefix.empty() || !band_history_prefix.empty())
-            require_distinct(run_names, "history file name (their tracks share a file name)");
+        if (!time_history_prefix.empty() || !band_history_prefix.empty() || !power_file.empty())
+            require_distinct(run_names, "history or --powerfile name (their tracks share a file name)");
     }
 
-    // The interval's implicit output names must not alias another output,
-    // including another trajectory's level or interval file.
-    if (phase_interval > 0.0)
+    // Every file the run writes but the per-observer histories, whose names
+    // hold the observer's index.
     {
-        std::vector<std::string> outputs;
-        for (const auto* names : {&out_files, &csel_files, &state_files, &epnl_files,
-                     &band_frames_files, &atmosphere_out_files})
-            outputs.insert(outputs.end(), names->begin(), names->end());
-        for (const auto* name : {&dnl_file, &lden_file, &cnel_file, &lday_file, &levening_file,
-                     &lnight_file, &laeq_file, &lamax_file, &nax_file, &ta_file, &coverage_file,
-                     &provenance_file, &provenance_spheres_file, &metric_file, &contour_file,
-                     &raster_file, &figure_file, &state_figure_file, &manifest_file})
-            if (!name->empty())
-                outputs.push_back(*name);
-        outputs.push_back(log_file);
-        if (latlon)
+        std::vector<NamedFile> outputs {{"-l", log_file}, {"--manifest", manifest_file}};
+        const auto add = [&](const char* option, const std::string& path) {
+            if (!path.empty())
+                outputs.push_back({option, path});
+        };
+        const auto add_levels = [&](const char* option, const std::string& path) {
+            add(option, path);
+            if (latlon && !path.empty())
+                add("--latlon", latlon_companion(path));
+        };
+        for (const auto& f : out_files)
+            add_levels("-o", f);
+        for (const auto& f : csel_files)
+            add_levels("--csel_file", f);
+        for (const auto& [option, file] : {std::pair {"-D", &dnl_file}, {"--lden_file", &lden_file},
+                     {"--cnel_file", &cnel_file}, {"--lday_file", &lday_file}, {"--levening_file", &levening_file},
+                     {"--lnight_file", &lnight_file}, {"--laeq_file", &laeq_file}, {"--lamax_file", &lamax_file},
+                     {"--nax_file", &nax_file}, {"--ta_file", &ta_file}, {"--coverage_file", &coverage_file}})
+            add_levels(option, *file);
+        for (const auto& [option, files] : {std::pair {"-S", &state_files}, {"--epnl_file", &epnl_files},
+                     {"--band_frames", &band_frames_files}, {"--write_atmosphere", &atmosphere_out_files}})
+            for (const auto& f : *files)
+                add(option, f);
+        for (const auto& [option, file] : {std::pair {"--provenance_file", &provenance_file},
+                     {"--provenance_spheres", &provenance_spheres_file}, {"-m", &metric_file},
+                     {"--contour_file", &contour_file}, {"--raster_file", &raster_file}, {"-f", &figure_file},
+                     {"-F", &state_figure_file}, {"--screen_database", &database_load.screen_file},
+                     {"--export_sphere", &sphere_file}, {"--export_aam", &aam_file}})
+            add(option, *file);
+        if (!power_file.empty())
+            for (const auto& name : run_names)
+                add("--powerfile", power_file_of(power_file, path_count, name));
+        if (phase_interval > 0.0)
+            for (const auto& f : out_files)
+                for (const char* end : {"lower", "upper"})
+                    add("--phase_interval", phase_companion(f, end));
+        try
         {
-            for (const auto* names : {&out_files, &csel_files})
-                for (const auto& name : *names)
-                    outputs.push_back(latlon_companion(name));
-            for (const auto* name : {&dnl_file, &lden_file, &cnel_file, &lday_file, &levening_file,
-                         &lnight_file, &laeq_file, &lamax_file, &nax_file, &ta_file, &coverage_file})
-                if (!name->empty())
-                    outputs.push_back(latlon_companion(*name));
+            refuse_clashing_files(files_read(), outputs);
         }
-        for (const auto& output : out_files)
-            for (const char* end : {"lower", "upper"})
-            {
-                const std::string companion = phase_companion(output, end);
-                for (const auto& other : outputs)
-                    if (same_file(companion, other))
-                        input_error("--phase_interval output ", companion, " would overwrite another output (",
-                                other, "). Name them apart.");
-                outputs.push_back(companion);
-            }
+        catch (const std::exception&)
+        {
+            // Nor may the refused run's manifest, written on the way out,
+            // replace what stands at a name two outputs share.
+            if (auto& request = manifest_request(); request
+                    && std::any_of(outputs.begin(), outputs.end(), [&](const NamedFile& output) {
+                           return output.name != "--manifest" && same_file(output.path, manifest_file);
+                       }))
+                request.reset();
+            throw;
+        }
     }
 
     if (grid_bounds.empty())
@@ -6689,17 +6802,6 @@ static int run_program(int argc, char* argv[], const niceops::RunHooks* hooks)
     for (std::size_t i = 0; i < path_count; i++)
         last_use[database_keys[i]] = i;
     const std::string& front_database = database_files.front();
-    // The screen writes its list while the database loads, with a truncating
-    // open: `-d X --screen_database X` would replace the database with it.
-    // Checked against every database, since any of them could be the one read
-    // when it is written.
-    if (!database_load.screen_file.empty())
-    {
-        for (const auto& f : database_files)
-            if (same_file(database_load.screen_file, f))
-                input_error("--screen_database would overwrite the database it reads, ", f,
-                        ". Give another file name.");
-    }
     if (self_test && mask_suspect_option->count() > 0)
         input_error("--self_test checks the database as the file holds it; it does not combine "
                 "with --mask_suspect_cells.");
@@ -6727,20 +6829,6 @@ static int run_program(int argc, char* argv[], const niceops::RunHooks* hooks)
                     " carries pure-tone sources: the exported sphere would leave the rotor tones out. Refused.");
         if (!sphere_file.empty() || !aam_file.empty())
         {
-            // The writers create with NC_CLOBBER.  `-d X --export_sphere X` replaced a
-            // database built over hours in panam with a one-sphere file, and exited 0.
-            for (const auto* output : {&sphere_file, &aam_file})
-            {
-                std::error_code ignored;
-                if (output->empty() || !std::filesystem::exists(*output, ignored))
-                    continue;
-                for (const auto& source : database_files)
-                {
-                    if (std::filesystem::equivalent(*output, source, ignored))
-                        input_error("--export_sphere/--export_aam would overwrite the database it reads, ", source,
-                                    ". Give another file name.");
-                }
-            }
             // A standalone job: interpolate the database down to one operating
             // condition and write that sphere out.  No trajectory is involved.
             // --blend and --load_factor_correction apply here as in a run: an
@@ -7759,6 +7847,11 @@ static int run_program(int argc, char* argv[], const niceops::RunHooks* hooks)
 
     for (std::size_t path_index = 0; path_index < path_count; path_index++)
     {
+        // A trajectory adds to the totals observer by observer, writing files as
+        // it goes, so one that fails part way (a file that cannot be written)
+        // has left energy in them at some observers.  They go back to what they
+        // were, and stay the totals of the operations the log counts.
+        const RunTotals before = totals;
         try
         {
             const std::string& key = database_keys[path_index];
@@ -7795,6 +7888,7 @@ static int run_program(int argc, char* argv[], const niceops::RunHooks* hooks)
         catch (const std::exception& problem)
         {
             failed_paths++;
+            totals = before;
             report_again(problem, "Skipping " + (operations ? operations->labels[path_index]
                                                             : path_files[path_index]) + ": ");
         }

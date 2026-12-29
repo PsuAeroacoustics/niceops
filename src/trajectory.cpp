@@ -1189,6 +1189,9 @@ void Trajectory::write_state(const std::string& state_file) const
             << state.LF << "," << state.CT << "," << state.mu << "," << state.fpa_e << "," << state.fpa
             << "\n";
     }
+    file.close();
+    if (!file)
+        input_error("Could not finish writing ", state_file, " (is the disk full?).");
 }
 
 void Trajectory::adapt(double dt, double smoothing, double tolerance)
