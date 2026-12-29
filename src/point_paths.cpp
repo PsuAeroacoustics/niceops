@@ -751,11 +751,55 @@ struct SourceEnds
     bool operator==(const SourceEnds& o) const { return kind == o.kind && which == o.which && k == o.k; }
 };
 
+// A field's items by index, in blocks that never move: growth copies nothing,
+// and holds at most one block it does not fill, where a vector's doubling held
+// up to three times what it kept, on every thread.  A run of items is
+// contiguous.
+template <typename T>
+class Pool
+{
+public:
+    // Empties it, keeping its memory for the next field.
+    void clear()
+    {
+        used_ = 0;
+        for (std::vector<T>& b : blocks_)
+            b.clear();
+    }
+    // The index the next `n` items pushed will start at, together in a block:
+    // one of their own where they are more than a block holds.
+    std::uint32_t start(std::size_t n)
+    {
+        if (!blocks_.empty() && !blocks_[used_].empty() && blocks_[used_].size() + n > block)
+            used_++;
+        if (used_ == blocks_.size())
+            blocks_.emplace_back();
+        blocks_[used_].reserve(std::max(n, block));
+        const std::size_t index = used_ * block + blocks_[used_].size();
+        assert(index < std::numeric_limits<std::uint32_t>::max());
+        return static_cast<std::uint32_t>(index);
+    }
+    void push(T item)
+    {
+        blocks_[used_].push_back(std::move(item));
+    }
+    // The item at an index, for the items after it in its run too.
+    T* at(std::uint32_t i)
+    {
+        return blocks_[i / block].data() + i % block;
+    }
+
+private:
+    static constexpr std::size_t block = 1 << 14;
+    std::vector<std::vector<T>> blocks_;
+    std::size_t used_ = 0;
+};
+
 // The edge pairs a field has met, by their two edges: worked out once per
 // field however many images meet them.  Open addressing, and a generation per
 // slot so that the next field starts empty without clearing; its memory
 // follows the pairs met, not the square of the edges near.  A reference it
-// returns lasts until the next met() or index().
+// returns lasts the field.
 class PairTable
 {
 public:
@@ -778,6 +822,7 @@ public:
     void start()
     {
         pairs_.clear();
+        count_ = 0;
         if (++generation_ == 0)
         {
             std::fill(stamp_.begin(), stamp_.end(), 0u);
@@ -787,13 +832,14 @@ public:
 
     Met& met(const std::vector<Edge>& edges, std::size_t e1, std::size_t e2)
     {
-        return pairs_[index(edges, e1, e2)];
+        return *pairs_.at(index(edges, e1, e2));
     }
 
-    // Where met() keeps a pair, for at(): an index outlasts the next met() or index().
+private:
+    // Where a pair is kept, formed the first time.
     std::uint32_t index(const std::vector<Edge>& edges, std::size_t e1, std::size_t e2)
     {
-        if (2 * (pairs_.size() + 1) > key_.size())
+        if (2 * (count_ + 1) > key_.size())
             grow();
         const std::uint64_t key = (static_cast<std::uint64_t>(e1) << 32) | static_cast<std::uint64_t>(e2);
         std::size_t i = slot(key);
@@ -805,14 +851,12 @@ public:
         }
         stamp_[i] = generation_;
         key_[i] = key;
-        value_[i] = static_cast<std::uint32_t>(pairs_.size());
-        pairs_.push_back({edge_pair(edges[e1], edges[e2])});
+        value_[i] = pairs_.start(1);
+        pairs_.push({edge_pair(edges[e1], edges[e2])});
+        count_++;
         return value_[i];
     }
 
-    const Met& at(std::uint32_t index) const { return pairs_[index]; }
-
-private:
     std::size_t slot(std::uint64_t key) const
     {
         return static_cast<std::size_t>((key * 0x9E3779B97F4A7C15ull) >> shift_);
@@ -846,7 +890,8 @@ private:
 
     std::vector<std::uint64_t> key_;
     std::vector<std::uint32_t> stamp_, value_;
-    std::vector<Met> pairs_;
+    Pool<Met> pairs_;
+    std::size_t count_ = 0;
     std::uint32_t generation_ = 0;
     unsigned shift_ = 54;
 };
@@ -2550,8 +2595,9 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
         std::uint32_t full = PairTable::Met::no_list;
         Side on1;
     };
-    thread_local std::vector<Via> vias;
-    thread_local std::vector<Between> betweens;
+    thread_local Pool<Via> vias;
+    thread_local Pool<Between> betweens;
+    thread_local std::vector<Via> found;
     thread_local std::vector<std::uint32_t> nearby;
     vias.clear();
     betweens.clear();
@@ -2562,9 +2608,8 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
     // without listing the cells' entries, deduplicating and sorting them.
     const auto between_of = [&](PairTable::Met& met, std::size_t e1, std::size_t e2) -> Via* {
         if (met.between != PairTable::Met::no_list)
-            return vias.data() + met.between;
-        assert(vias.size() < PairTable::Met::no_list);
-        met.between = static_cast<std::uint32_t>(vias.size());
+            return vias.at(met.between);
+        found.clear();
         const Edge& g1 = edges[e1];
         const Edge& g2 = edges[e2];
         const Vec3 ends[4] = {g1.start, g1.start + g1.length * g1.direction, g2.start,
@@ -2608,7 +2653,7 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
             Via via;
             via.facade = f;
             via.on1 = side_of(g1, mirrored_line(facade, g2));
-            vias.push_back(via);
+            found.push_back(via);
         };
         PlanGrid::Cells cells;
         const Buildings::FacadesInBox in_box
@@ -2634,24 +2679,25 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
         Via floor;
         floor.floor = true;
         floor.on1 = side_of(g1, floor_mirrored_line(g2));
-        vias.push_back(floor);
-        met.between_count = static_cast<std::uint32_t>(vias.size() - met.between);
-        return vias.data() + met.between;
+        found.push_back(floor);
+        met.between = vias.start(found.size());
+        for (const Via& v : found)
+            vias.push(v);
+        met.between_count = static_cast<std::uint32_t>(found.size());
+        return vias.at(met.between);
     };
-    // A way's Between, formed the first time.  A reference lasts until the
-    // next call.
+    // A way's Between, formed the first time.
     const auto formed = [&](Via& via, std::size_t e1, std::size_t e2) -> const Between& {
         if (via.full == PairTable::Met::no_list)
         {
-            assert(betweens.size() < PairTable::Met::no_list);
-            via.full = static_cast<std::uint32_t>(betweens.size());
+            via.full = betweens.start(1);
             Edge mirror = via.floor ? floor_mirrored_edge(edges[e2])
                                     : mirrored_edge(buildings.facades()[via.facade], edges[e2]);
             EdgePair pair = edge_pair(edges[e1], mirror, via.on1);
             const bool air = !inside_solid(edges[e1], mirror) && !inside_solid(mirror, edges[e1]);
-            betweens.push_back({via.floor ? Buildings::no_facade : via.facade, std::move(mirror), pair, via.floor, air});
+            betweens.push({via.floor ? Buildings::no_facade : via.facade, std::move(mirror), pair, via.floor, air});
         }
-        return betweens[via.full];
+        return *betweens.at(via.full);
     };
     std::vector<Vec3> to_source, to_microphone, across;
     // One end's side of a twice-diffracted ray as its edge sees it: an image
@@ -3008,7 +3054,6 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
                     continue;
                 any_way = true;
             }
-            // twice() does not form a Between, so `via` lasts it.
             const Between* via = way_via != nullptr ? &formed(*way_via, e1, e2) : nullptr;
             const EdgePair& pair = via != nullptr ? via->pair : direct;
             // A way on which either edge lies wholly inside the other's solid
@@ -3290,11 +3335,9 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
                     {
                         const Edge& g2 = edges[e2];
                         // g2's points about g1's and g3's lines, and theirs
-                        // about g2's (by index: the table's references last
-                        // until its next index()).
-                        const std::uint32_t i12 = pairs.index(edges, e1, e2), i32 = pairs.index(edges, e3, e2);
-                        const EdgePair& p12 = pairs.at(i12).pair;
-                        const EdgePair& p32 = pairs.at(i32).pair;
+                        // about g2's.
+                        const EdgePair& p12 = pairs.met(edges, e1, e2).pair;
+                        const EdgePair& p32 = pairs.met(edges, e3, e2).pair;
                         bool reach_source[2] = {true, true}, reach_microphone[2] = {true, true};
                         if (options.prune)
                         {

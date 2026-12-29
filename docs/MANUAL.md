@@ -1521,8 +1521,10 @@ whose recorded coherence selects the measured model the run stops at that track.
 Two options trade dB for time, and neither is the default. `--path_radius` below its 150 m leaves
 out the buildings farther from each end, which pays where they spread out and costs nothing where
 everything is near. `--no_profile_pe` takes the cascades' rays over a row of roofs instead of the
-row's march, most of the time wherever such rows are crossed, terraces given house by house
-included. What each costs is measured in [FIDELITY](FIDELITY.md#the-point-source-model-in-a-run).
+row's march, most of the time wherever such rows are crossed, terraces given house by house included.
+In a dense district the default radius also takes memory, a gigabyte or more on each thread with
+hundreds of houses in reach: use fewer threads (`-j`) or a smaller radius where that does not fit.
+What each costs is measured in [FIDELITY](FIDELITY.md#the-point-source-model-in-a-run).
 
 ## Metrics and output files
 
