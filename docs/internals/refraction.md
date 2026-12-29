@@ -46,6 +46,10 @@ closed-form circular-arc eigenrays.
   lowered by it, and one below it is put on it. So a survey datum does not change a level
   (`open_ground_at_observer_z`, `open_ground_at_observer_z_refracted`). Absorption alone keeps
   heights above z = 0, the air's.
+- **The fit samples the profile every meter.** A log law's lowest meter is therefore a straight
+  line in it. Finer nodes were measured and left out: they move low sources only
+  ([FIDELITY](../FIDELITY.md#shadow-transition-calibration)), and the boundary law's constants
+  were fitted with these.
 - **The same bounds cover refraction.** The peak search and `--db_cutoff` take a refracted
   state's geometry as its launch direction scaled by its ray tube's range, so the existing
   `DirectionBounds` tables bound it unchanged. Absorption and the shadow's loss are losses, and

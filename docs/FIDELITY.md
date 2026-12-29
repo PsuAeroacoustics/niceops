@@ -201,6 +201,12 @@ than 1 dB out:
 | fixed 512 | 0.47% | 0.07% |
 | 32 + 8 per hop, capped at 512 (used) | 2.9% | 0.01% |
 
+On a footprint: the demo track in `example_inversion.csv`, 143 nodes, against 8,192 samples. 1.2 m
+microphones are 0.33 dB rms off, 2.1 dB at most, 5 nodes over 1 dB; flush ones 0.41 dB rms, 3.5 dB
+at most, 3 nodes. The errors are 27–47 dB under the footprint's maximum. In `example_windy.csv` they
+are under 0.001 dB. Refining sampled extrema gave 0.19–0.28 dB at 1.2 m and nothing for flush
+microphones, so the sampling stands.
+
 Scaling the sample count with the hops costs 4–8% of a stratified run.
 
 **Geometry checks.** On a linear profile `stratified` reproduces the linear model's closed
@@ -344,6 +350,10 @@ behind its design and constants:
   No case of the day-284 and day-286 matrices has a level that thin, so none moves. Keeping the
   boundary under every faster level instead costs the day-286 matrix 0.2, 0.4 and 0.6 dB by band
   group.
+- **The linear fit's 1 m nodes.** Against 0.1 m nodes on `example_windy.csv`, the demo footprint
+  moves by at most 0.02 dB rms and 0.11 dB, `linear` and `stratified`, flush and 1.2 m. A hover
+  at 10–100 ft over 88 microphones moves by 0.05–0.25 dB rms (`linear`) and 0.03–0.12 dB
+  (`stratified`), most, 1.3 dB, 800 ft upwind of a 33 ft hover.
 - **Plates.** The plate over bare ground, K, varies by under 0.1 dB from 0.5° to 10° of
   elevation near grazing. It is about 0 dB up to 1 kHz, +0.9 dB at 2 kHz, +2.6 at 4 kHz and +7
   at 8 kHz, and varies with azimuth by ±1 to ±2.5 dB.
