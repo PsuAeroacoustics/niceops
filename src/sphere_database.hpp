@@ -658,7 +658,8 @@ public:
     // Every sphere's origin, those a group does not record guessed from the
     // conditions, for a warning and nothing else: the copies a builder carries
     // to steeper and shallower path angles share an end of the range exactly, as
-    // flown spheres never do, and its hover stands at an advance ratio of 0.
+    // flown spheres never do, and its hover stands at an advance ratio of 0.  Of a
+    // database on a grid, whose inner angles are shared too, nothing is guessed.
     std::vector<ConditionOrigin> likely_origins() const;
     // The file's root attributes and scalar variables, as text, for --manifest.
     const std::map<std::string, std::string>& root_attributes() const

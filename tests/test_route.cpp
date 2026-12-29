@@ -987,6 +987,31 @@ TEST_CASE("on a held fix sequence, the frozen coordinates are exactly those that
         CHECK_FALSE(d);
 }
 
+TEST_CASE("a coordinate the held fix sequence does not fly is at no range's end", "[route]")
+{
+    // A held sequence freezes what it does not use wherever the search had it, often at 0 or 1: listed
+    // as a range end, or relaxed, it asked for a range the route does not read.
+    auto p = read_route_problem(problem_file);
+    const LocalFrame start(p.start);
+    const Vec3 pad = start.to_local(p.landing);
+    p.allowed = {{"A", start.to_geodetic(Vec3(pad.x - 6000.0, pad.y + 1200.0, 0.0))},
+            {"B", start.to_geodetic(Vec3(pad.x - 4000.0, pad.y + 300.0, 0.0))}};
+    p.fixes = 2;
+    p.intercept_at_allowed = true;
+    const std::size_t intercept_distance = 4 * p.fixes, approach_speed = intercept_distance + 3;
+    const std::size_t second_altitude = 4 + 2, first_speed = 3;
+    const std::vector<double> x(route_dimension(p), 1.0);
+    CHECK(route_at_range_end(p, x, second_altitude));
+    CHECK(route_at_range_end(p, x, intercept_distance));
+    CHECK_FALSE(route_at_range_end(p, x, 1)); // an allowed fix's offset
+    p.fix_sequence = {0, 1};
+    CHECK(route_at_range_end(p, x, first_speed));
+    CHECK(route_at_range_end(p, x, approach_speed));
+    CHECK_FALSE(route_at_range_end(p, x, intercept_distance)); // the intercept is at fix B
+    CHECK_FALSE(route_at_range_end(p, x, second_altitude));    // which takes the intercept's altitude
+    CHECK_FALSE(route_at_range_end(p, std::vector<double>(x.size(), 0.5), approach_speed));
+}
+
 TEST_CASE("an allowed intercept caps the final lengths searched, and a fix no final allows is no sequence", "[route]")
 {
     auto p = read_route_problem(problem_file);

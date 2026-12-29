@@ -1956,6 +1956,16 @@ RouteRange RouteProblem::* niceops::route_planner_range(const std::string& range
     return found == ranges.end() ? nullptr : found->second;
 }
 
+bool niceops::route_at_range_end(const RouteProblem& p, const std::vector<double>& x, std::size_t i)
+{
+    const std::string range = route_coordinates(p)[i].range;
+    // A fix on an allowed fix has no offset of its own.
+    if (range.empty() || (range == "corridor" && !p.allowed.empty()) || route_dead_coordinates(p)[i])
+        return false;
+    const RouteRange r = route_coordinate_range(p, x, i);
+    return r.high - r.low > 1e-9 && (x[i] < 0.005 || x[i] > 0.995);
+}
+
 std::string niceops::route_range_holder(const RouteProblem& p, const std::vector<double>& x, std::size_t i, bool top)
 {
     const std::string range = route_coordinates(p)[i].range;

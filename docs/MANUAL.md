@@ -299,9 +299,10 @@ declares must agree with what is read: lengths in `--units`, speeds in `--units`
 times in seconds (`Alt (ft)` under `--units m`, `Climb Rate (fpm)` and `Time (ms)` are
 refused). A line above the first row of data is a header if it holds text alone; any
 other line that is not a row of numbers is an error, a cell left blank included, and names its line. A track whose states
-go below the ground plane, with no `--terrain`, is warned about (beyond the larger of 1 m and a
-WGS84 track's `--path_smoothing`, and after `--trim`): its altitude datum and `--ground_elevation`
-disagree, or an AC track's z is not height above the ground. A `--trim` that leaves fewer than
+go below the ground of the lowest observer (z = 0 for a grid), with no `--terrain`, is warned about
+(beyond the larger of 1 m and a WGS84 track's `--path_smoothing`, and after `--trim`): its altitude
+datum and `--ground_elevation` disagree, or an AC track's z is not on the observers' datum. So is an
+AC track whose `vx` and `vy` do not match its `x` and `y` (over 20% of the speed and 3 kt). A `--trim` that leaves fewer than
 two states is refused, naming where the track's crop ends. An observer file must keep one
 width, yield at least one observer, and name no other length unit than `--units` in its header.
 No output may name a file the run reads, or another output's file, and an output the disk has no
@@ -344,7 +345,7 @@ The main ones:
 | `-D`, `--lden_file`, `--cnel_file` or a period level on a track with no clock, unless an operations file gives period counts | Day or night would be made up. |
 | `--laeq_file` without `--laeq_window`, or an empty window; `--nax_file` or `--ta_file` without its threshold | There is no default period or threshold. |
 | An option that shapes another without it: `--min_load_factor` without `two_sided`; `--shadow_phase` or `--cramped_ground` without `--shadow_model resolved`; `--lamax_weighting` without `--lamax_file`, `--nax_file` or `--ta_file`; `--roughness_length`, `--surface_layer_depth`, `--stability`, `--profile_levels` or `--write_atmosphere` without `--wind`; `--terrain_offset`, `--terrain_step` or `--observers_on_terrain` without `--terrain`; `--screening_min_height` without `--terrain_screening` | Each shapes an option that is not given. |
-| A `--lamax_weighting` on a track sampled coarser than half its time constant | The "maximum" would be the largest sample. |
+| A `--lamax_weighting` on a track sampled coarser than half its time constant on average (over a tenth of its time, a warning) | The "maximum" would be the largest sample. |
 | `--speed_reference air` without a wind | Calm air is not assumed. |
 | Two trajectories, or two options, writing one file; a list of `-d`, `-v`, `-o` that is neither one nor one per track | Outputs would overwrite one another. |
 | `-t` with `--operations`; a per-trajectory option given more than once with it; a row with no database or vehicle and no `-d` or `-v` | The file names the operations; the demo aircraft never fills a row. The file's own refusals are in [An operations file](#an-operations-file). |
@@ -1043,7 +1044,8 @@ from per-trajectory tables, within 0.0005 dB rms in SEL ([FIDELITY](FIDELITY.md#
 ### Terrain
 
 Without `--terrain` the ground under each path is level, at its observer's own z: 0 for a grid,
-the z column for an observer file. The refraction profile's heights are taken above it too; the
+the z column for an observer file, and an aircraft lower than that counts as standing on it: a
+flight that lands below observers on a hill needs `--terrain`. The refraction profile's heights are taken above it too; the
 air's absorption is taken at heights above z = 0. `--terrain FILE` gives the ground a shape:
 grid observers stand on the terrain (with the microphone at `--receiver_height` or on its plate
 above it), and each source–receiver pair's ground term is taken over its **mean ground plane**,

@@ -1255,6 +1255,23 @@ TEST_CASE("condition_origin: without it, the spheres a builder makes are guessed
     std::filesystem::remove(path);
 }
 
+TEST_CASE("condition_origin: a database computed on a grid of angles has none guessed", "[sphere_database]")
+{
+    // Its ends and its hover are as good as its middle; every run near them warned.
+    std::vector<std::array<double, 4>> conditions;
+    for (const double angle : {-12.0, -6.0, 0.0, 6.0})
+        for (const double mu : {0.0, 0.1, 0.2, 0.3})
+            conditions.push_back({mu, angle, test_ct_reference, 100.0});
+    const auto path = write_fixed_load_factor_test_database("niceops_condition_origin_grid.nod", conditions, true);
+    {
+        const Database db(path);
+        CHECK_FALSE(db.records_origins());
+        for (const auto origin : db.likely_origins())
+            CHECK(origin == ConditionOrigin::measured);
+    }
+    std::filesystem::remove(path);
+}
+
 TEST_CASE("condition_origin: a value panam does not write is refused", "[sphere_database]")
 {
     const auto path = write_fixed_load_factor_test_database(

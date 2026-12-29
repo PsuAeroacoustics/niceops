@@ -402,10 +402,13 @@ private:
     Anchor& slot(std::size_t anchor) { return anchors_[(anchor + stride_ - 1) / stride_]; }
     Anchor& formed(std::size_t anchor);
     RefractedRay solve(std::size_t it, LayeredSolution* memo);
+    // Whether the state's height, and so its moments, are the profile's as they are.
+    bool standing(std::size_t it) const { return ground_ == 0.0 && sources_[it].z >= 0.0; }
     Vec3 source(std::size_t it) const
     {
         const Vec3& s = sources_[it];
-        return ground_ == 0.0 ? s : Vec3(s.x, s.y, std::max(s.z - ground_, 0.0));
+        // One under the ground is taken as on it.
+        return standing(it) ? s : Vec3(s.x, s.y, std::max(s.z - ground_, 0.0));
     }
 
     const LayeredSoundSpeed& air_;

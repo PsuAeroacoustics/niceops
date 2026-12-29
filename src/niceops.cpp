@@ -263,6 +263,16 @@ void refuse_clashing_files(const std::vector<NamedFile>& inputs, const std::vect
     }
 }
 
+// One observer's history file (-i, --band_history).  The observer index restarts
+// at 0 for every trajectory, so with several in one run a bare prefix has each
+// overwrite the files of the one before it, silently: each file is named for its
+// track as well (run() checks that the names differ).  A run of one keeps the
+// plain names.
+std::string history_file(const std::string& prefix, std::size_t job_count, const std::string& job_name, std::size_t index)
+{
+    return prefix + (job_count == 1 ? std::string() : "_" + job_name) + "_i" + std::to_string(index) + ".csv";
+}
+
 // The file beside a level file for one end of --phase_interval: "_phase_lower"
 // or "_phase_upper" before its extension.
 std::string phase_companion(const std::string& level_file, const char* end)
@@ -641,31 +651,23 @@ void check_observer_units(const std::string& observer_file, std::size_t width, L
     const LabeledCsv csv = read_labeled_csv(text);
     if (csv.header.size() != width)
         return;
-    static const std::map<std::string, std::string> lengths {{"ft", "ft"}, {"feet", "ft"}, {"foot", "ft"},
-            {"m", "m"}, {"meter", "m"}, {"meters", "m"}, {"metre", "m"}, {"metres", "m"}, {"km", "km"},
-            {"mi", "mi"}, {"nmi", "nmi"}, {"yd", "yd"}};
     // x, y, z after the id, then the microphone's height.
     const std::size_t first = width == 3 ? 0 : 1;
     const std::size_t last = std::min<std::size_t>(width, 5);
     for (std::size_t c = first; c < last; c++)
     {
-        std::string token = csv.unit_token(c);
-        if (token.empty())
+        std::string label = csv.unit_label(c);
+        if (label.empty())
         {
-            std::string name = csv.header[c];
-            while (!name.empty() && !std::isalnum(static_cast<unsigned char>(name.back())))
-                name.pop_back();
+            const std::string& name = csv.header[c];
             const auto underscore = name.rfind('_');
             if (underscore == std::string::npos)
                 continue;
-            token = name.substr(underscore + 1);
-            std::transform(token.begin(), token.end(), token.begin(),
-                    [](unsigned char letter) { return static_cast<char>(std::tolower(letter)); });
+            label = name.substr(underscore + 1);
         }
-        const auto declared = lengths.find(token);
-        if (declared != lengths.end() && declared->second != unit.name)
+        if (const auto declared = conflicting_length(label, unit))
             input_error("Observer file ", observer_file, ": its header gives column ", c + 1, ", '", csv.header[c],
-                    "', in ", declared->second, ", and this run reads lengths in ", unit.name, " (--units). Nothing "
+                    "', in ", *declared, ", and this run reads lengths in ", unit.name, " (--units). Nothing "
                     "is converted: give the file in ", unit.name, ", or change --units.");
     }
 }
@@ -1596,22 +1598,26 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
         trajectory.watts_trim(options.trim_start, options.unit);
     }
 
-    // Over flat ground the observers stand at z = 0, so a state below it is
-    // underground: almost always an altitude datum that disagrees with the
-    // run's ground.  It ran with exit status 0 and no word.  Checked on the
-    // states the run integrates (after --trim), with a tolerance of the
-    // smoothing a WGS84 track's fit is allowed (a track landing at the ground
-    // dips that far), and at least a meter.  Over --terrain the datum may stand
-    // above the ground, and z < 0 can be flown.
+    // Over flat ground each observer's paths have the ground at its own z, so a
+    // state below the lowest of them is underground for all: almost always an
+    // altitude datum that disagrees with the run's ground.  It ran with exit
+    // status 0 and no word.  Checked on the states the run integrates (after
+    // --trim), with a tolerance of the smoothing a WGS84 track's fit is allowed (a
+    // track landing at the ground dips that far), and at least a meter.  Over
+    // --terrain the datum may stand above the ground, and z < 0 can be flown.
+    // Among --buildings the streets are at z = 0, though every microphone be on a roof.
     if (!options.terrain)
     {
         const bool geodetic = trajectory.frame().has_value();
         const double tolerance = std::max(1.0, geodetic ? options.geodetic.path_smoothing : 0.0);
+        double ground = options.buildings || observers.empty() ? 0.0 : std::numeric_limits<double>::infinity();
+        for (const auto& observer : observers)
+            ground = std::min(ground, observer.z);
         std::size_t below = 0;
         const State* lowest = nullptr;
         for (const auto& state : trajectory.states)
         {
-            if (state.z < -tolerance)
+            if (state.z < ground - tolerance)
                 below++;
             if (lowest == nullptr || state.z < lowest->z)
                 lowest = &state;
@@ -1619,9 +1625,11 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
         if (below > 0)
             warn(below, " of ", trajectory.states.size(), " states of ", job.trajectory, " are below the "
                     "ground, the lowest at z = ", lowest->z / options.unit.to_meters, " ", options.unit.name,
-                    " (t = ", lowest->t, " s). ",
+                    " (t = ", lowest->t, " s) and the lowest observer's ground at ",
+                    ground / options.unit.to_meters, " ", options.unit.name, ". ",
                     geodetic ? "Check the track's altitude datum against --ground_elevation."
-                             : "Check the track's z, which is read as height above the observers' ground.");
+                             : "Check the track's z, which is read as height above the observers' ground.",
+                    ground > 0.0 ? " A track that lands lower than its observers stand needs --terrain." : "");
     }
 
     // Resample onto the -s grid, smoothing the path first.  Disabled, matching
@@ -1659,9 +1667,9 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
     // default would overstate every level by 10*log10(0.5/0.02) = 14 dB.
     // Unevenly spaced states each stand for their own interval (SampleSteps).
     SampleSteps steps = options.dt;
+    std::vector<double> sample_times;
     if (nt >= 2)
     {
-        std::vector<double> sample_times;
         sample_times.reserve(nt);
         for (const auto& state : trajectory.states)
             sample_times.push_back(state.t);
@@ -1712,6 +1720,20 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
                 "is refitted onto a finer -s; the 27-column AC format is used as sampled, so it needs a finer "
                 "file. Or choose another --lamax_weighting: slow needs 0.5 s, leq0.5 0.25 s, and instantaneous "
                 "takes any step.");
+    }
+    // The mean hides a track only part of which is that finely sampled.
+    if (want_weighted_level && !steps.even())
+    {
+        double coarse = 0.0;
+        for (std::size_t i = 1; i < nt; i++)
+            if (const double own = sample_times[i] - sample_times[i - 1];
+                    own > coarsest_weighting_step(options.lamax_weighting) * (1.0 + 1e-9))
+                coarse += own;
+        if (const double all = sample_times.back() - sample_times.front(); coarse > 0.1 * all)
+            warn("--lamax_weighting ", to_string(options.lamax_weighting), ": ", job.trajectory, " is sampled more "
+                    "coarsely than every ", coarsest_weighting_step(options.lamax_weighting), " s, half the time "
+                    "constant, for ", coarse, " s of its ", all, " s. The levels of that part are nearly its samples' "
+                    "own, not a sound level meter's.");
     }
 
     // What this trajectory's energy counts for in each day metric: its
@@ -2211,14 +2233,6 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
         if (!directory.empty())
             std::filesystem::create_directories(directory);
     }
-    // The observer index restarts at 0 for every trajectory, so with several in
-    // one run a bare prefix has each trajectory overwrite the files of the one
-    // before it -- silently, with exit status 0, and only the last flight's
-    // histories survive.  A run of one keeps the plain names; with more, each
-    // file is named for its track as well (run() has checked the stems differ).
-    const std::string history_infix = job.count == 1
-            ? std::string()
-            : "_" + job.name;
 
     // Each observer's receiver, and where its level is evaluated: at the
     // microphone, the observer's point raised by the microphone's height above
@@ -4178,7 +4192,8 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
                                 const EffectiveSoundSpeed::Moments& at_receiver, const Vec3& ground) {
             if (layered_rays)
                 return layered_rays->ray(it);
-            if (ground.z == 0.0)
+            // A state under the ground is taken as on it.
+            if (ground.z == 0.0 && source_states[it].position.z >= 0.0)
                 return direct_ray(*effective_sound_speed, source_states[it].position, state_moments[it],
                         observer, at_receiver);
             Vec3 source = source_states[it].position - ground;
@@ -5132,8 +5147,7 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
             if (options.write_time_history)
             {
                 // Write out time history files
-                auto time_history_filename = options.time_history_prefix + history_infix + "_i"
-                        + std::to_string(index) + ".csv";
+                auto time_history_filename = history_file(options.time_history_prefix, job.count, job.name, index);
                 write_time_history_file(levels, integration_step, observer(0), observer(1),
                         time_history_filename, options.unit);
             }
@@ -5202,8 +5216,7 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
                 }
                 write_band_history_file(band_rows, levels, band_levels, database.band_centers(),
                         first_band, last_band, observer, options.unit,
-                        options.band_history_prefix + history_infix + "_i" + std::to_string(index)
-                                + ".csv");
+                        history_file(options.band_history_prefix, job.count, job.name, index));
             }
         }
         culled_samples += culled_here;
@@ -6865,10 +6878,27 @@ static int run_program(int argc, char* argv[], const niceops::RunHooks* hooks)
             require_distinct(run_names, "history or --powerfile name (their tracks share a file name)");
     }
 
-    // Every file the run writes but the per-observer histories, whose names
-    // hold the observer's index.
+    // Every file the run writes.  The per-observer histories join them once the
+    // observers are read, which say how many there are.
+    std::vector<NamedFile> outputs {{"-l", log_file}, {"--manifest", manifest_file}};
+    const auto refuse_clashing_outputs = [&] {
+        try
+        {
+            refuse_clashing_files(files_read(), outputs);
+        }
+        catch (const std::exception&)
+        {
+            // Nor may the refused run's manifest, written on the way out,
+            // replace what stands at a name two outputs share.
+            if (auto& request = manifest_request(); request
+                    && std::any_of(outputs.begin(), outputs.end(), [&](const NamedFile& output) {
+                           return output.name != "--manifest" && same_file(output.path, manifest_file);
+                       }))
+                request.reset();
+            throw;
+        }
+    };
     {
-        std::vector<NamedFile> outputs {{"-l", log_file}, {"--manifest", manifest_file}};
         const auto add = [&](const char* option, const std::string& path) {
             if (!path.empty())
                 outputs.push_back({option, path});
@@ -6904,21 +6934,7 @@ static int run_program(int argc, char* argv[], const niceops::RunHooks* hooks)
             for (const auto& f : out_files)
                 for (const char* end : {"lower", "upper"})
                     add("--phase_interval", phase_companion(f, end));
-        try
-        {
-            refuse_clashing_files(files_read(), outputs);
-        }
-        catch (const std::exception&)
-        {
-            // Nor may the refused run's manifest, written on the way out,
-            // replace what stands at a name two outputs share.
-            if (auto& request = manifest_request(); request
-                    && std::any_of(outputs.begin(), outputs.end(), [&](const NamedFile& output) {
-                           return output.name != "--manifest" && same_file(output.path, manifest_file);
-                       }))
-                request.reset();
-            throw;
-        }
+        refuse_clashing_outputs();
     }
 
     if (grid_bounds.empty())
@@ -7209,6 +7225,25 @@ static int run_program(int argc, char* argv[], const niceops::RunHooks* hooks)
     auto& observers = observer_set.observers;
     auto& x_obs = observer_set.x;
     auto& y_obs = observer_set.y;
+    if (!time_history_prefix.empty() || !band_history_prefix.empty())
+    {
+        // A grid has thousands of observers and each comparison asks the disk, so
+        // only a history whose name one of the run's other files has is compared,
+        // and the first of each option's, for a prefix the two share.
+        std::set<std::string> names;
+        for (const auto& files : {files_read(), outputs})
+            for (const auto& file : files)
+                names.insert(std::filesystem::path(file.path).filename().string());
+        for (const auto& [option, prefix] : {std::pair {"-i", &time_history_prefix}, {"--band_history", &band_history_prefix}})
+            for (std::size_t track = 0; track < run_names.size() && !prefix->empty(); track++)
+                for (std::size_t i = 0; i < observers.size(); i++)
+                {
+                    const std::string path = history_file(*prefix, run_names.size(), run_names[track], i);
+                    if (i == 0 || names.count(std::filesystem::path(path).filename().string()) > 0)
+                        outputs.push_back({option, path});
+                }
+        refuse_clashing_outputs();
+    }
     // --ground_classes and the observer file's sixth column name each other:
     // one without the other is refused, as is a class the file does not define.
     std::optional<GroundClassFile> ground_class_file;

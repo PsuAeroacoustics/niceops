@@ -414,6 +414,10 @@ std::vector<RouteCoordinate> route_coordinates(const RouteProblem& problem);
 RouteRange route_coordinate_range(const RouteProblem& problem, const std::vector<double>& x, std::size_t i);
 // The problem's own range that a RouteCoordinate::range names, or null ("corridor", "").
 RouteRange RouteProblem::* route_planner_range(const std::string& range);
+// Whether coordinate i sits at an end of its range at x (within half a percent) and the route flies it: a
+// range without width has no ends to be at, and of a fix sequence the coordinates it does not use
+// (route_dead_coordinates) say nothing about the route.
+bool route_at_range_end(const RouteProblem& problem, const std::vector<double>& x, std::size_t i);
 // What holds the top or bottom end of coordinate i's range at x short of the problem's own ("the final
 // approach fix's altitude", ...); empty where that end is the problem's own, so that only widening the
 // problem's range would let the coordinate go on.

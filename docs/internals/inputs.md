@@ -88,6 +88,12 @@ with exit status 0. Know these before adding a reader, and follow the same rules
   refused, and rightly: the R66 runs 231832, 231833 and 231842 carry velocities 48 degrees off their
   own positions. Rounded columns (`warn_of_rounded_velocity`) are told by isolated steps worth more
   than 0.2 g: a smooth column at most 0.005 g, 0.1 kt at 50 Hz 0.26 g.
+- **An AC track's velocities** are held to its positions the same way but only warned of
+  (`warn_of_velocity_off_the_track`): the file is the run's own form, taken as it is. The floor is 3 kt,
+  below which the nose keeps its heading and little depends on the columns. Of 2,398 flown runs (2017,
+  2019 and the shipped ones) sound columns were at most 1.31 m/s rms off, against a limit of 1.54; ten
+  slow R66 runs of 2017 (231829 to 231833 and 231840 to 231844) carry velocities 46 to 48 degrees off
+  their positions, and the six that fly faster than the floor warn.
 - **CSV layout.** Every line that is not a row of numbers is an error (`CsvReport`), except a line of
   text alone above the first row of data, which is a header or its units. A line above the data that
   holds a number is a broken first row: taken for a header, it starts a track late or takes a
