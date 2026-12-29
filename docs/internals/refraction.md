@@ -197,6 +197,14 @@ pair.
   in the log law's lowest meters and took the whole ground term on top, far over the PE at
   63 Hz. The effect on the measured frames is in
   [FIDELITY](../FIDELITY.md#refraction-against-flight-data).
+- **A fast level the wave cannot resolve leaves the boundary** (`fastest_at_ground`). Noise in a
+  sounding's lowest meters puts its fastest air a level above the ground, and testing for the
+  ground alone then dropped the boundary, for a 20–30 dB cliff. The boundary now stands where the
+  last ray gathers under a radian of vertical phase between the two at 1 kHz: `resolved_pass`'s
+  radian, but not its frequency. At the run's highest band nearly every such level is resolved,
+  and the boundary, one for all bands, is worth having in the bands that carry the A-weighted
+  level. Following the profile's tangent down from the fast level instead scored no better
+  ([FIDELITY](../FIDELITY.md#shadow-transition-calibration)).
 - **A shadow with no ground-grazing boundary keeps its ground term at an angle.** With the source
   in the fastest air, the limiting ray meets the ground at its own invariant's angle, so the
   shadow's `arrival` and equivalent geometry take that angle, as the last lit ray's do. At 0 the

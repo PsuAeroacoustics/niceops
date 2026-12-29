@@ -629,6 +629,36 @@ double resolved_pass(const Path& path, double z_s, double z_r, double c_rs, doub
     return result;
 }
 
+// Whether the fastest air below the source is at the ground, as far as the wave
+// can tell: at the ground itself, or at a level so close over it that the last
+// ray gathers under one radian of vertical phase between the two at 1 kHz, the
+// middle of an A-weighted spectrum.  A sounding whose lowest meter is a tenth of
+// a meter per second out puts it there, and the shadow over it is still the
+// ground-grazing one.  Taken at its word, such a level left the shadow with no
+// boundary, so no transition: 14 dB rms from the parabolic equation where the
+// boundary gives 7.  A level further up, or much faster, turns rays of its own.
+bool fastest_at_ground(const Path& path, double z_s)
+{
+    const Layers& L = path.L;
+    const double c_ground = L.at(0.0), fastest = path.fastest(0.0, z_s);
+    if (!(fastest > c_ground))
+        return true;
+    if (L.at(z_s) >= fastest)
+        return false;
+    constexpr double frequency = 1000.0;
+    const double p = 1.0 / fastest;
+    double z = 0.0, c = c_ground, phase = 0.0;
+    for (std::size_t k = 0; k < L.levels && L.z[k] < z_s && c < fastest && phase < 1.0; k++)
+    {
+        if (!(L.z[k] > z))
+            continue;
+        phase += 2.0 * pi * frequency * p * vertical_phase(p, z, c, L.z[k], L.c[k]);
+        z = L.z[k];
+        c = L.c[k];
+    }
+    return phase < 1.0;
+}
+
 Families families(const Path& path, double z_s, double z_r, bool reflected)
 {
     constexpr double inset = 1e-12;
@@ -919,7 +949,7 @@ DirectEigenray layered_direct_eigenray(const Layers& layers, double z_s, double 
     // 6.5 dB over its range, plus the whole ground term -- 12 dB over free
     // field at 63 Hz where the parabolic equation gives 4.
     const bool aloft = path.fastest_above(z_s) > path.fastest(z_r, z_s);
-    if (fams.count > 0 && !(path.fastest(0.0, z_s) > layers.at(0.0)))
+    if (fams.count > 0 && fastest_at_ground(path, z_s))
     {
         const Family& limit = fams.list[fams.limiting];
         out.boundary = trace_p<false>(path, z_s, z_r, fams.limiting_p, limit.arm, false).dx;
@@ -2438,7 +2468,7 @@ double layered_shadow_boundary(const Layers& layers, double z_s, double z_r)
     const Path path {layers, z_s, z_r};
     const auto fams = families(path, z_s, z_r, false);
     // As layered_direct_eigenray: the fastest air below the source is at the ground.
-    if (!(fams.count > 0) || path.fastest(0.0, z_s) > layers.at(0.0))
+    if (!(fams.count > 0) || !fastest_at_ground(path, z_s))
         return inf;
     const Family& limit = fams.list[fams.limiting];
     const double boundary = trace_p<false>(path, z_s, z_r, fams.limiting_p, limit.arm, false).dx;

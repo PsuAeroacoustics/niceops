@@ -330,6 +330,20 @@ behind its design and constants:
   The last row is how a source in the fastest air of its path (330 and 660 ft here, past about
   7,000 ft) used to be taken: a ground term in its grazing null, 32–42 dB under the PE in the
   mean over those points.
+- **Noise in a sounding's lowest meters.** A level 0.3–3 m up, 0.05–1 m/s faster than the ground,
+  over an upwind shear; sources at 10 and 40 m, 63 Hz – 4 kHz, to 1.5 km. rms against the PE
+  where it is within 25 dB of straight rays, by the vertical phase the limiting ray gathers under
+  that level at 1 kHz:
+
+  | | flush, under 1 rad | flush, over | 1.2 m, under | 1.2 m, over |
+  | --- | --- | --- | --- | --- |
+  | no ground-grazing boundary | 8.0 | 10.8 | 13.9 | 11.6 |
+  | boundary kept (the rule under 1 rad) | 6.5 | 7.1 | 6.7 | 8.7 |
+  | profile's tangent carried down from the level | 6.8 | 8.2 | 7.7 | 8.9 |
+
+  No case of the day-284 and day-286 matrices has a level that thin, so none moves. Keeping the
+  boundary under every faster level instead costs the day-286 matrix 0.2, 0.4 and 0.6 dB by band
+  group.
 - **Plates.** The plate over bare ground, K, varies by under 0.1 dB from 0.5° to 10° of
   elevation near grazing. It is about 0 dB up to 1 kHz, +0.9 dB at 2 kHz, +2.6 at 4 kHz and +7
   at 8 kHz, and varies with azimuth by ±1 to ±2.5 dB.

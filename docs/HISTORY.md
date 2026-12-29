@@ -937,6 +937,9 @@ cells are within 0.5 dB, and the peak levels differ by 0.07 dB.
   ([FIDELITY](FIDELITY.md#shadow-transition-calibration)). Day 286's PE matrix went from
   4.8 / 7.5 / 9.2 to 4.2 / 5.1 / 4.8 dB rms (50–160, 200–630 and 800–2,000 Hz). The
   `stratified_duct_*` goldens rose by at most 0.013 dB.
+- **`--refraction stratified`: fast air too close over the ground for the wave to resolve no
+  longer takes the shadow's boundary away.** A noisy lowest meter put the shadow 20–40 dB down in
+  one step. No golden or validation profile has one.
 - **A plate's offset from bare ground, in refraction shadows and through `--propagation_table`,
   is taken in still air.** The run's turbulence and roughness stood in the bare term alone: plates
   upwind lost up to 2.6 dB with `--turbulence 4e-4`, and plates through a table were up to 1.3 dB
