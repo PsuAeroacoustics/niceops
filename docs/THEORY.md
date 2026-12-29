@@ -254,7 +254,9 @@ $C_{T,\mathrm{ref}}$. By default the law applies only above 1 g, as PANAM applie
 `--load_factor_correction two_sided` applies it below 1 g too, down to `--min_load_factor`
 (default 0.5), below which the correction is held. Both $C_T$ are formed with the vehicle file's
 density whatever `--condition_density` says, since the law is of thrust and not of air: near zero load factor, or below it where
-$C_T$ is negative, the logarithm would fail.
+$C_T$ is negative, the logarithm would fail. The law is that of steady loading noise, whose pressure
+is proportional to thrust, taken for every band; the measurements test it only modestly above 1 g,
+and to small load factors ([FIDELITY](FIDELITY.md#source-options-blend-and-load-factor-law)).
 
 ### 2.4 Reading the sphere
 
@@ -472,7 +474,8 @@ loss or table correction (§8, §9.3). The bands are then weighted and summed in
 ### 4.3 Atmospheric absorption
 
 The absorption coefficient is that of ISO 9613-1 [17], evaluated at each band's center
-frequency. With $T_0 = 293.15$ K, $T_{01} = 273.16$ K, $p_r = 101.325$ kPa, ambient temperature
+frequency rather than integrated over the band, as PANAM takes it when it builds the spheres
+([FIDELITY](FIDELITY.md#band-center-absorption) has what that costs). With $T_0 = 293.15$ K, $T_{01} = 273.16$ K, $p_r = 101.325$ kPa, ambient temperature
 $T$, pressure $p_a$ and relative humidity $h_r$ in percent:
 
 $$

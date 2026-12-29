@@ -635,8 +635,9 @@ pushovers read the 1 g sphere unscaled. `--load_factor_correction two_sided` app
 too, held below `--min_load_factor` (default 0.5 g), where the logarithm would take the level tens
 of dB down; the run warns with the number of states held. On a database whose load factors are
 spheres there is no law, and `two_sided` is refused. The evidence for the law below 1 g is modest
-and mixed ([FIDELITY](FIDELITY.md#source-options-blend-and-load-factor-law)), so the default
-stays one-sided.
+and mixed, so the default stays one-sided. Above 1 g it has been tested only on moderate turns of
+one aircraft: read the added level of a steep turn as an estimate
+([FIDELITY](FIDELITY.md#source-options-blend-and-load-factor-law)).
 
 ### Pure-tone sources (format 2)
 
@@ -784,6 +785,9 @@ The air is taken as dry.
   what a hot or high day does to the operating condition: a lighter air raises C<sub>T</sub>.
 - **It changes nothing on a `fixed_load_factor` database**, and the run says so: there is no
   C<sub>T</sub> axis, and the load-factor law follows the thrust, which the air does not change.
+- **It does not scale the source.** A sphere's levels are used as measured, whatever the air's
+  density: expect a bias when a database is used at a site much higher, or on a day much hotter, than
+  its own ([FIDELITY](FIDELITY.md#scaling-the-source-with-the-airs-density)).
 - The log gives the densities the states took.
 
 ### The sphere's nose
@@ -1916,6 +1920,11 @@ operations LAmax is the largest of theirs. A weighting is refused on a track who
 interval exceeds the table's last column, where the "maximum" would be the largest sample under
 another name. The 2017 AC tracks (0.02 s) pass; WGS84 waypoints need `-s 0.0625` or finer under
 `fast`; a coarse AC track needs a finer file.
+
+A predicted level has no short fluctuations, and a measured one has, so `fast` reads lower than a
+meter would ([FIDELITY](FIDELITY.md#lamax-ta-and-epnl-against-the-2017-measurements)); the same holds
+of NAx and time above near their thresholds. To compare with measurements, take `slow` on both sides
+where the metric allows it. No allowance is added for the difference.
 
 **NAx (`--nax_file`)** counts the operations whose own weighted maximum reaches `--nax_threshold`.
 **Time above (`--ta_file`)** is the seconds of reception time the weighted level exceeds

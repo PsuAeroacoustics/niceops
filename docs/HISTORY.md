@@ -910,7 +910,7 @@ The RO-44 and RO-66 rows are after the frame-bearing rebuild below.
   no valid samples, one had a window longer than its recording, and the track check refused
   291260, which passes 1.2 ft from a board.
 - **RO-66 reads worse, because the September file was right for the wrong reason.** Its
-  near-silent cells had hidden the low-elevation over-prediction every aircraft shows. The
+  near-silent cells had hidden its over-prediction at low elevation. The
   rebuild raised RO-66's predictions by 0.2 dB under the track and 1.3 dB at 1,200–2,000 ft off
   it, where the aircraft is heard abeam, while the cells both files measured moved by +0.05 dB
   at the median.

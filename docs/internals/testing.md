@@ -254,7 +254,7 @@ Notes on each:
   (the one the launch off a roof reaches) and one in a shadow. `capped` is a strength no air has: it
   puts the shadow's scattered energy at its cap, open ground's level. `synthetic_tones.csv` has the
   tones' near field and the ground per tone, in a turn; `synthetic_multirotor.csv` the multirotor
-  axes and the loading-noise scaling.
+  axes.
 - **`tests/data/tones_expected_*.csv`** are not goldens: `tests/data/tones_expected.py` (NumPy and
   SciPy) sums the same rotors' closed forms itself, from the emission geometry up, and the
   `tones_sum_*` tests hold the A-weighted history to it within 0.005 dB, in level flight, in a
