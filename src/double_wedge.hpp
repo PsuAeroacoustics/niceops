@@ -117,7 +117,8 @@ struct ApertureGeometry
     // the edges, and the first wedge's angles toward the second edge.  Applied
     // where sin_g > 1e-6.  On a shared face the scale is 1/2: the second
     // wedge's grazing coefficient doubles the wave there, which the first's
-    // on its own face has doubled already.
+    // on its own face has doubled already.  For an end's mirror they are the
+    // end's own, the scale negative as the mirror's wave is.
     double sin_g = 0.0, cos_g = 0.0;
     WedgeAngles keller;
     double keller_scale = 0.5;

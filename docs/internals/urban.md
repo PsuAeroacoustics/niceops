@@ -563,6 +563,11 @@ exactly. What to keep:
     It costs nothing measurable: 3,000 of DigiCity's field microphones on the GPU took 4.27 -> 4.40 s
     with the source at the hover spot and 1.95 -> 1.97 s with it 12 m up, though there a quarter of
     them move, through walls between corners.
+  - **The end point's Keller coefficient is the end's own, negated** (`keller_angles`), not the
+    mirror's. The two agree near the plane; the mirror's has a pole at the other face's reflection
+    boundary, which an ordinary source meets at a corner that turns by less than 45°: 14 dB of
+    level at 40° off a wall that turns by 20° (`around an obtuse corner the shared face keeps the
+    end's own coefficient`).
   - **No fade back to the cascade far from the plane.** From 20° up the mirror and the cascade agree
     to 0.03 dB rms against the BEM, and where an end passes over its own edge (the rule's other
     boundary, the cascade beyond it) the level steps by what it did with the cascade on both sides,

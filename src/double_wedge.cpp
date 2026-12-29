@@ -121,12 +121,17 @@ double reverse_weight(const SharedFace& face, double sx, double sz, double rx, d
 // pair's field with an end above is minus its field with that end mirrored
 // below the line -- the aperture's own case -- and the ray over the near
 // edge, which the ray set adds as the end rises through the line, carries the
-// rest.  Each end's mirror gives an estimate; each is weighted by the other
-// end's angle above the line, so that the end nearer the line, whose
-// transition it is, governs.  As an end falls to the line its own mirror takes
-// all the weight, and meets the aperture below it: either side, the field is
-// half the once ray's over the near edge.  Tilted faces keep the cascade:
-// there the mirror was 12 dB from a boundary-element solution.
+// rest.  Only the transition is odd: away from the line what the near edge
+// sheds along the face is its Keller coefficient at the end's own angle, and
+// the mirror's has a pole of its own where the mirror meets the reflection
+// boundary of the edge's other face (45 degrees below a roof, and near any
+// end of an obtuse corner), so the end point takes the end's own.  Each end's
+// mirror gives an estimate; each is weighted by the other end's angle above
+// the line, so that the end nearer the line, whose transition it is, governs.
+// As an end falls to the line its own mirror takes all the weight, and meets
+// the aperture below it: either side, the field is half the once ray's over
+// the near edge.  Tilted faces keep the cascade: there the mirror was 12 dB
+// from a boundary-element solution.
 struct MirroredWeights
 {
     bool applies = false;
@@ -145,6 +150,14 @@ MirroredWeights mirrored_weights(const SharedFace& face, double sx, double sz, d
     m.forward = std::max(std::atan2(rz, rx - face.width), 1e-12);
     m.reverse = std::max(std::atan2(sz, -sx), 1e-12);
     return m;
+}
+
+// The first wedge's angles for its Keller coefficient toward the second edge,
+// which sets the aperture's end point: from the source at (sx, sz), or for a
+// mirror from the end it is the mirror of.
+WedgeAngles keller_angles(const SharedFace& face, double sx, double sz, bool mirrored)
+{
+    return wedge_angles(face.n1, face.drop1, from_face(angle1(sx, mirrored ? -sz : sz), face.drop1));
 }
 
 // The moments' power series below a radian of phase: m_j, the integral of
@@ -494,6 +507,9 @@ private:
 // district; the midpoint rule at a 24th of a wavelength, which it replaced,
 // was within 0.027 dB (0.014-0.018 dB rms), for 6 to 24 times the evaluations.
 //
+// For an end's mirror (mirrored_weights) the source is the mirror, its wave
+// negated, and the end point's correction the end's own.
+//
 // What does not depend on the wavenumber is worked out on construction; at()
 // takes its nodes' geometry from `nodes(t, count)`, which either works it out
 // (aperture()) or finds it in a NodeTable (aperture_spectrum()), the same
@@ -501,14 +517,14 @@ private:
 class Aperture
 {
 public:
-    Aperture(const SharedFace& face, double sx, double sz, double rx, double rz)
+    Aperture(const SharedFace& face, double sx, double sz, double rx, double rz, bool mirrored)
         : face_(face), f_(aperture_frame(face, sx, sz, rx, rz)), sweep_(face.n2, f_.theta)
     {
         sin_g_ = -sz / f_.s1;
         cos_g_ = -sx / f_.s1;
         if (sin_g_ > 1e-6)
-            keller_ = wedge_angles(face.n1, face.drop1, from_face(angle1(sx, sz), face.drop1));
-        keller_scale_ = keller_scale(face);
+            keller_ = keller_angles(face, sx, sz, mirrored);
+        keller_scale_ = mirrored ? -keller_scale(face) : keller_scale(face);
     }
 
     NodeAt node(double t, const int* count) const
@@ -646,20 +662,20 @@ void off_the_line(double& sx, double& sz)
     }
 }
 
-complex aperture(const SharedFace& face, double sx, double sz, double rx, double rz, double k)
+complex aperture(const SharedFace& face, double sx, double sz, double rx, double rz, double k, bool mirrored)
 {
     off_the_line(sx, sz);
-    const Aperture a(face, sx, sz, rx, rz);
+    const Aperture a(face, sx, sz, rx, rz, mirrored);
     return a.at(k, [&](double t, const int* count) { return a.node(t, count); });
 }
 
 // aperture() at each of the wavenumbers, into out, its nodes' geometry shared
 // through `table`.
 void aperture_spectrum(const SharedFace& face, double sx, double sz, double rx, double rz,
-        const std::vector<double>& wavenumbers, NodeTable& table, complex* out)
+        const std::vector<double>& wavenumbers, bool mirrored, NodeTable& table, complex* out)
 {
     off_the_line(sx, sz);
-    const Aperture a(face, sx, sz, rx, rz);
+    const Aperture a(face, sx, sz, rx, rz, mirrored);
     table.clear();
     auto nodes = [&](double t, const int* count) -> const NodeAt& {
         return table.find(t, count, [&] { return a.node(t, count); });
@@ -671,7 +687,7 @@ void aperture_spectrum(const SharedFace& face, double sx, double sz, double rx, 
 // aperture()'s integrand and grading, worked out once for the wavenumbers
 // given (none of them zero).
 ApertureGeometry aperture_geometry(const SharedFace& face, double sx, double sz, double rx, double rz,
-        const std::vector<double>& wavenumbers)
+        const std::vector<double>& wavenumbers, bool mirrored)
 {
     off_the_line(sx, sz);
     ApertureGeometry g;
@@ -769,8 +785,8 @@ ApertureGeometry aperture_geometry(const SharedFace& face, double sx, double sz,
     g.segments.push_back(g.nodes.size());
     g.sin_g = -sz / s1;
     g.cos_g = -sx / s1;
-    g.keller = wedge_angles(face.n1, face.drop1, from_face(angle1(sx, sz), face.drop1));
-    g.keller_scale = keller_scale(face);
+    g.keller = keller_angles(face, sx, sz, mirrored);
+    g.keller_scale = mirrored ? -keller_scale(face) : keller_scale(face);
     return g;
 }
 
@@ -827,15 +843,15 @@ std::complex<double> shared_face_field(const SharedFace& face, double sx, double
         const MirroredWeights m = mirrored_weights(face, sx, sz, rx, rz);
         if (!m.applies)
             return {std::numeric_limits<double>::quiet_NaN(), 0.0};
-        return -(m.forward * aperture(face, sx, -sz, rx, rz, k)
-                       + m.reverse * aperture(reversed(face), face.width - rx, -rz, face.width - sx, sz, k))
+        return -(m.forward * aperture(face, sx, -sz, rx, rz, k, true)
+                       + m.reverse * aperture(reversed(face), face.width - rx, -rz, face.width - sx, sz, k, true))
                 / (m.forward + m.reverse);
     }
     complex sum(0.0, 0.0);
     if (forward > 0.0)
-        sum += forward * aperture(face, sx, sz, rx, rz, k);
+        sum += forward * aperture(face, sx, sz, rx, rz, k, false);
     if (reverse > 0.0)
-        sum += reverse * aperture(reversed(face), face.width - rx, rz, face.width - sx, sz, k);
+        sum += reverse * aperture(reversed(face), face.width - rx, rz, face.width - sx, sz, k, false);
     return sum / (forward + reverse);
 }
 
@@ -848,6 +864,7 @@ std::vector<std::complex<double>> shared_face_spectrum(const SharedFace& face, d
     std::vector<complex> out(wavenumbers.size(), {std::numeric_limits<double>::quiet_NaN(), 0.0});
     // Both ends above the line: each end's mirror, its field negated.
     double sign = 1.0, forward_z = sz, reverse_z = rz;
+    bool mirrored = false;
     if (forward + reverse <= 0.0)
     {
         const MirroredWeights m = mirrored_weights(face, sx, sz, rx, rz);
@@ -856,6 +873,7 @@ std::vector<std::complex<double>> shared_face_spectrum(const SharedFace& face, d
         forward = m.forward;
         reverse = m.reverse;
         sign = -1.0;
+        mirrored = true;
         forward_z = -sz;
         reverse_z = -rz;
     }
@@ -867,10 +885,10 @@ std::vector<std::complex<double>> shared_face_spectrum(const SharedFace& face, d
     forward_field.resize(wavenumbers.size());
     reverse_field.resize(wavenumbers.size());
     if (forward > 0.0)
-        aperture_spectrum(face, sx, forward_z, rx, rz, wavenumbers, table, forward_field.data());
+        aperture_spectrum(face, sx, forward_z, rx, rz, wavenumbers, mirrored, table, forward_field.data());
     if (reverse > 0.0)
-        aperture_spectrum(reversed(face), face.width - rx, reverse_z, face.width - sx, sz, wavenumbers, table,
-                reverse_field.data());
+        aperture_spectrum(reversed(face), face.width - rx, reverse_z, face.width - sx, sz, wavenumbers, mirrored,
+                table, reverse_field.data());
     for (std::size_t j = 0; j < wavenumbers.size(); j++)
     {
         complex sum(0.0, 0.0);
@@ -898,9 +916,9 @@ SharedFaceGeometry shared_face_geometry(const SharedFace& face, double sx, doubl
     g.forward_weight = forward_weight(face, sx, sz, rx, rz);
     g.reverse_weight = reverse_weight(face, sx, sz, rx, rz);
     if (g.forward_weight > 0.0)
-        g.forward = aperture_geometry(face, sx, sz, rx, rz, wavenumbers);
+        g.forward = aperture_geometry(face, sx, sz, rx, rz, wavenumbers, false);
     if (g.reverse_weight > 0.0)
-        g.reverse = aperture_geometry(reversed(face), face.width - rx, rz, face.width - sx, sz, wavenumbers);
+        g.reverse = aperture_geometry(reversed(face), face.width - rx, rz, face.width - sx, sz, wavenumbers, false);
     if (g.forward_weight + g.reverse_weight > 0.0)
         return g;
     // Both ends above the line: each end's mirror, the minus sign in its
@@ -917,8 +935,9 @@ SharedFaceGeometry shared_face_geometry(const SharedFace& face, double sx, doubl
     };
     g.forward_weight = m.forward;
     g.reverse_weight = m.reverse;
-    g.forward = negated(aperture_geometry(face, sx, -sz, rx, rz, wavenumbers));
-    g.reverse = negated(aperture_geometry(reversed(face), face.width - rx, -rz, face.width - sx, sz, wavenumbers));
+    g.forward = negated(aperture_geometry(face, sx, -sz, rx, rz, wavenumbers, true));
+    g.reverse = negated(
+            aperture_geometry(reversed(face), face.width - rx, -rz, face.width - sx, sz, wavenumbers, true));
     return g;
 }
 

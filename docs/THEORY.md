@@ -1571,12 +1571,16 @@ $u_{S'}$ the aperture with the source's mirror as its source and $u_{R'}$ the sa
 receiver's end, each weighted by the other end's angle above the plane, so that the end nearer it,
 whose transition it is, governs. As an end falls to the plane its own mirror takes all the weight
 and meets its aperture from below: either side, the pair's field there is half the near edge's ray.
-A wall between two corners is the same problem turned on its side, the ends in front of the wall
-beyond its corners, and takes the same rule. The mirror needs the face along the line between the
-edges. Across a step (below), the near edge's
-transition at the far one is not odd in that sense, and the mirrored field does not hold there
-([FIDELITY](FIDELITY.md#a-point-source-among-buildings)): the cascade stands, and the field steps
-at the line unless `--tilted_step_split` splits the jump (below).
+Only the transition is odd in $\gamma$. Away from the plane what the near edge sheds along the face is
+its coefficient at the end's own angle, so the aperture's end correction (the ratio of the edge's
+coefficient to the aperture's own end wave) takes that coefficient, negated, not the mirror's, which
+has a pole of its own where the mirror meets the reflection boundary of the edge's other face: 45°
+above a roof, and an angle $2\beta$ off a wall that turns by $\beta$ at its corner. A wall between
+two corners is the same problem turned on its side, the ends in front of the wall beyond its
+corners, and takes the same rule. The mirror needs the face along the line between the edges. Across
+a step (below), the near edge's transition at the far one is not odd in that sense, and the mirrored
+field does not hold there ([FIDELITY](FIDELITY.md#a-point-source-among-buildings)): the cascade
+stands, and the field steps at the line unless `--tilted_step_split` splits the jump (below).
 
 **Across a step.** Two parallel edges that share no face -- a ridge above a step down to a lower
 roof's edge, a taller block's far edge above a lower neighbor's -- take the same integral where the

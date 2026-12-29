@@ -2171,6 +2171,83 @@ TEST_CASE("an end at the line between the edges keeps the shared face's limit", 
     }
 }
 
+namespace {
+
+struct CornerCase
+{
+    double x, y;
+    std::vector<double> levels;
+};
+
+} // namespace
+
+// In front of a wall that turns by 20 degrees, so of two walls met at a
+// 160-degree corner: around the block's far corner the pair takes the shared
+// face's mirror (double_wedge.cpp, mirrored_weights), whose end correction is
+// the end's own Keller coefficient.  The mirror's own angle meets the other
+// face's boundary where the source stands 40 degrees off the wall's line and
+// the coefficient has a pole there: the level 300 m off rose 14 dB.  Against
+// the full-wave reference (niceops_fdtd_field, dB re the source at 1 m) at 38
+// and 42 degrees it was 2.5 and 1.8 dB rms off, and is 0.2.
+TEST_CASE("around an obtuse corner the shared face keeps the end's own coefficient", "[point_paths]")
+{
+    const double b = 20.0 * pi / 180.0;
+    Footprint f;
+    f.x = {-12.0 * std::cos(b), 0.0, 12.0, 12.0, -12.0 * std::cos(b)};
+    f.y = {12.0 * std::sin(b), 0.0, 0.0, 12.0, 12.0};
+    f.top = 8.0;
+    const Buildings city({f});
+    const std::vector<double> bands {63.0, 125.0, 250.0};
+    const std::vector<double> reflection(city.facades().size() * bands.size(), 1.0);
+    const auto levels = [&](const Vec3& s, const Vec3& m) {
+        const PointSourceField field(city, s, m);
+        std::vector<double> out(bands.size());
+        field.band_levels(reflection, 1.0, bands, 343.2, out.data());
+        return out;
+    };
+    const std::vector<std::pair<double, std::vector<CornerCase>>> sets {{38.0,
+            {{14, -2, {-20.40, -35.97, -22.57}},
+            {20, -2, {-23.79, -29.49, -26.26}},
+            {14, -5, {-27.31, -22.62, -26.91}},
+            {20, -5, {-30.89, -20.69, -24.45}},
+            {14, -10, {-23.92, -24.81, -26.93}},
+            {20, -10, {-20.21, -21.23, -25.76}}}},
+        {42.0,
+            {{14, -2, {-20.81, -31.92, -23.50}},
+            {20, -2, {-24.42, -27.41, -26.30}},
+            {14, -5, {-23.46, -26.49, -23.74}},
+            {20, -5, {-31.41, -22.36, -27.96}},
+            {14, -10, {-26.82, -22.41, -25.16}},
+            {20, -10, {-20.44, -24.00, -25.72}}}}};
+    for (const auto& [degrees, cases] : sets)
+    {
+        const double a = degrees * pi / 180.0;
+        double square = 0.0;
+        for (const CornerCase& c : cases)
+        {
+            const auto got = levels(Vec3(-18.0 * std::cos(a), -18.0 * std::sin(a), 4.0), Vec3(c.x, c.y, 1.5));
+            for (std::size_t i = 0; i < bands.size(); i++)
+                square += std::pow(got[i] - c.levels[i], 2);
+        }
+        const double rms = std::sqrt(square / (3.0 * cases.size()));
+        INFO(degrees << " degrees: " << rms << " dB rms");
+        CHECK(rms < 0.4);
+    }
+    // Through the pole, from far away.
+    std::vector<double> before;
+    for (double degrees : {39.0, 39.5, 39.9, 40.1, 40.5, 41.0})
+    {
+        const double a = degrees * pi / 180.0;
+        const auto got = levels(Vec3(-300.0 * std::cos(a), -300.0 * std::sin(a), 60.0), Vec3(20.0, -5.0, 1.5));
+        for (std::size_t i = 0; i < bands.size() && !before.empty(); i++)
+        {
+            INFO(degrees << " degrees, " << bands[i] << " Hz");
+            CHECK(std::abs(got[i] - before[i]) < 0.7);
+        }
+        before = got;
+    }
+}
+
 // The diffracted paths ruled out before they are solved or checked are only
 // those that could not have been rays: among DigiCity's containers, a block
 // of a district, and a grid of blocks of mixed heights over several of

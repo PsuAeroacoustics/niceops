@@ -944,3 +944,9 @@ cells are within 0.5 dB, and the peak levels differ by 0.07 dB.
   passage 5.7 where it is 3.7 (at six reflections; at the default two, 6.0 where it is 6.5, two
   errors no longer canceling), and a table's band was up to 14.6 dB off the microphone 10 µm from
   the wall. Ends off every surface, and on an isolated wall or roof, are unchanged. No golden moved.
+- **Corners that turn by less than 45°.** With both ends in front of a wall and near 2β off the line of
+  one that turns by β at its corner, or 45° above a roof's plane, the shared face's mirrored field ran
+  into a pole of the mirror's own coefficient and the level rose without limit. In `niceops --buildings`
+  a suburb whose outlines were 5 cm out of line gained 4.0 and 5.3 dB of SEL at two of 24 observers. The
+  coefficient is now the end's own; right-angled blocks move by about 0.01 dB rms. No golden moved
+  beyond its tolerance.

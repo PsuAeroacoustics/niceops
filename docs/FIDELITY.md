@@ -1262,6 +1262,12 @@ block alone, and two touching (a step up or down, no street), are left to the ca
 rms for the block, 0.62 and 1.99 for the steps, which the profile field does not better (0.65 and
 2.03 in two dimensions).
 
+**At an obtuse corner.** A block 8 m high whose wall turns by 20° at a corner, 12 m each way, the
+source 18 m from the corner and 4 m up, 12 microphones in front of the other wall 1.5 m up, against
+the full-wave reference (`niceops_fdtd_field`) at 63, 125 and 250 Hz: 0.16 dB rms with the source
+38° off the first wall's line and 0.14 at 42°. With the shared face's end point taking the mirror's
+coefficient, which has a pole at 40°, it was 2.45 and 1.84, 7.4 at worst.
+
 **Terraced houses.** A row given as touching houses of one height is the row of long blocks: three
 rows 9 m high and 10 m deep, 12 m streets, sources 60 and 120 m out at 12 and 25 m, microphones 16 m
 behind the last at 1.5 and 8 m, 63-500 Hz, 32 band levels against boundary elements averaged over
