@@ -3475,6 +3475,47 @@ void Database::spectrum_along(const SourceState& state, const Vec3& direction, d
             last_band, packed);
 }
 
+namespace {
+
+// sum_j (sum_c weights[c] coefficients[c][j]) harmonics[j], j < count: a tone's rotating modes at
+// one direction, its conditions blended.  Each complex number is a (real, imaginary) lane pair, and
+// four sums run side by side, so that no addition waits on the one before it: term after term,
+// this was half of a run with tones.
+template <std::size_t conditions>
+std::complex<double> mode_sum(const std::complex<double>* const* coefficients, const double* weights,
+        const std::complex<double>* harmonics, std::size_t count)
+{
+    // The blended coefficients times the harmonics' real parts, and times their imaginary parts.
+    Lanes by_real[4] = {both(0.0), both(0.0), both(0.0), both(0.0)};
+    Lanes by_imag[4] = {both(0.0), both(0.0), both(0.0), both(0.0)};
+    const auto add = [&](std::size_t j, std::size_t sum) {
+        // A std::complex<double> is its two doubles in this order ([complex.numbers]).
+        const auto coefficient = [&](std::size_t c) {
+            return both(weights[c]) * load_lanes(reinterpret_cast<const double*>(coefficients[c] + j));
+        };
+        Lanes blended = coefficient(0);
+        for (std::size_t c = 1; c < conditions; c++)
+            blended += coefficient(c);
+        by_real[sum] += blended * both(harmonics[j].real());
+        by_imag[sum] += blended * both(harmonics[j].imag());
+    };
+    std::size_t j = 0;
+    for (; j + 4 <= count; j += 4)
+    {
+        add(j, 0);
+        add(j + 1, 1);
+        add(j + 2, 2);
+        add(j + 3, 3);
+    }
+    for (; j < count; j++)
+        add(j, 0);
+    const Lanes real = (by_real[0] + by_real[1]) + (by_real[2] + by_real[3]);
+    const Lanes imag = (by_imag[0] + by_imag[1]) + (by_imag[2] + by_imag[3]);
+    return {real[0] - imag[1], real[1] + imag[0]};
+}
+
+} // namespace
+
 void Database::tone_directivity(std::size_t source, const SourceState& state, const Vec3& direction,
         ToneLookup* out) const
 {
@@ -3585,17 +3626,21 @@ void Database::tone_directivity(std::size_t source, const SourceState& state, co
                 have_harmonics = true;
             }
             const auto m = static_cast<std::size_t>((s.mode_degree[k] + 1) * (s.mode_degree[k] + 1));
-            std::complex<double> a(0.0, 0.0);
+            const std::complex<double>* coefficients[4];
+            double weights[4];
+            std::size_t present = 0;
             for (std::size_t c = 0; c < 4; c++)
             {
                 if (w[c] == 0.0)
                     continue;
-                const auto* coef = &s.modes[(blend.indices[c] * tones + k) * s.mode_stride];
-                std::complex<double> v(0.0, 0.0);
-                for (std::size_t j = 0; j < m; j++)
-                    v += coef[j] * harmonics[j];
-                a += w[c] * v;
+                coefficients[present] = &s.modes[(blend.indices[c] * tones + k) * s.mode_stride];
+                weights[present++] = w[c];
             }
+            assert(present > 0);
+            const std::complex<double> a = present == 4 ? mode_sum<4>(coefficients, weights, harmonics.data(), m)
+                    : present == 3 ? mode_sum<3>(coefficients, weights, harmonics.data(), m)
+                    : present == 2 ? mode_sum<2>(coefficients, weights, harmonics.data(), m)
+                                   : mode_sum<1>(coefficients, weights, harmonics.data(), m);
             const double magnitude = std::abs(a);
             if (magnitude > 0.0)
             {

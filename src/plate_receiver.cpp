@@ -8,6 +8,7 @@
 #include <netcdf.h>
 
 #include "util/constants.hpp"
+#include "util/lanes.hpp"
 #include "util/logger.hpp"
 #include "util/netcdf.hpp"
 
@@ -417,25 +418,36 @@ void PlateReceiver::evaluate(double source_height, double ground_distance, doubl
             q_high = q_at(2 * band + 2, edges_[band + 1], edge_admittance_[band + 1]);
         }
         double energy = 0.0;
-        for (std::size_t sub = 0; sub < n_sub_; sub++)
+        const double* p = interpolated.data() + band * n_sub_ * 4;
+        if constexpr (exact)
         {
-            const std::size_t s = band * n_sub_ + sub;
-            const double* p = interpolated.data() + s * 4;
-            std::array<double, 2> q;
-            if (exact)
+            for (std::size_t sub = 0; sub < n_sub_; sub++, p += 4)
             {
-                q = spherical_reflection_coefficient(cos_grazing, kappa_per_hz * frequencies_[s],
-                        admittance_[s], boundary_loss);
+                const std::size_t s = band * n_sub_ + sub;
+                const std::array<double, 2> q = spherical_reflection_coefficient(cos_grazing,
+                        kappa_per_hz * frequencies_[s], admittance_[s], boundary_loss);
+                const double re = p[0] + q[0] * p[2] - q[1] * p[3];
+                const double im = p[1] + q[0] * p[3] + q[1] * p[2];
+                energy += re * re + im * im;
             }
-            else
+        }
+        else
+        {
+            // Q's quadratic and P_d + Q P_r, each as (real, imaginary) lanes, their
+            // squares summed apart: this loop is most of a plate run.
+            const Lanes low = load_lanes(q_low.data());
+            const Lanes center = load_lanes(q_center.data());
+            const Lanes high = load_lanes(q_high.data());
+            const double* l = lagrange_.data();
+            Lanes squares = both(0.0);
+            for (std::size_t sub = 0; sub < n_sub_; sub++, p += 4, l += 3)
             {
-                const double* l = lagrange_.data() + 3 * sub;
-                q = {l[0] * q_low[0] + l[1] * q_center[0] + l[2] * q_high[0],
-                        l[0] * q_low[1] + l[1] * q_center[1] + l[2] * q_high[1]};
+                const Lanes q = both(l[0]) * low + both(l[1]) * center + both(l[2]) * high;
+                const Lanes field = load_lanes(p) + both(q[0]) * load_lanes(p + 2)
+                        + both(q[1]) * Lanes {-p[3], p[2]};
+                squares += field * field;
             }
-            const double re = p[0] + q[0] * p[2] - q[1] * p[3];
-            const double im = p[1] + q[0] * p[3] + q[1] * p[2];
-            energy += re * re + im * im;
+            energy = squares[0] + squares[1];
         }
         const double mean = energy / static_cast<double>(n_sub_);
         correction[band] = as_ratio ? mean : ten_over_ln10 * std::log(mean);
