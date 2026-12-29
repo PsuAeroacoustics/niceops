@@ -345,7 +345,7 @@ The main ones:
 | `-D`, `--lden_file`, `--cnel_file` or a period level on a track with no clock, unless an operations file gives period counts | Day or night would be made up. |
 | `--laeq_file` without `--laeq_window`, or an empty window; `--nax_file` or `--ta_file` without its threshold | There is no default period or threshold. |
 | An option that shapes another without it: `--min_load_factor` without `two_sided`; `--shadow_phase` or `--cramped_ground` without `--shadow_model resolved`; `--lamax_weighting` without `--lamax_file`, `--nax_file` or `--ta_file`; `--roughness_length`, `--surface_layer_depth`, `--stability`, `--profile_levels` or `--write_atmosphere` without `--wind`; `--terrain_offset`, `--terrain_step` or `--observers_on_terrain` without `--terrain`; `--screening_min_height` without `--terrain_screening` | Each shapes an option that is not given. |
-| A `--lamax_weighting` on a track sampled coarser than half its time constant | The "maximum" would be the largest sample. |
+| A `--lamax_weighting` on a track sampled coarser than half its time constant on average (over a tenth of its time, a warning) | The "maximum" would be the largest sample. |
 | `--speed_reference air` without a wind | Calm air is not assumed. |
 | Two trajectories, or two options, writing one file; a list of `-d`, `-v`, `-o` that is neither one nor one per track | Outputs would overwrite one another. |
 | `-t` with `--operations`; a per-trajectory option given more than once with it; a row with no database or vehicle and no `-d` or `-v` | The file names the operations; the demo aircraft never fills a row. The file's own refusals are in [An operations file](#an-operations-file). |

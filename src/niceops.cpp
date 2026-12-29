@@ -1667,9 +1667,9 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
     // default would overstate every level by 10*log10(0.5/0.02) = 14 dB.
     // Unevenly spaced states each stand for their own interval (SampleSteps).
     SampleSteps steps = options.dt;
+    std::vector<double> sample_times;
     if (nt >= 2)
     {
-        std::vector<double> sample_times;
         sample_times.reserve(nt);
         for (const auto& state : trajectory.states)
             sample_times.push_back(state.t);
@@ -1720,6 +1720,20 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
                 "is refitted onto a finer -s; the 27-column AC format is used as sampled, so it needs a finer "
                 "file. Or choose another --lamax_weighting: slow needs 0.5 s, leq0.5 0.25 s, and instantaneous "
                 "takes any step.");
+    }
+    // The mean hides a track only part of which is that finely sampled.
+    if (want_weighted_level && !steps.even())
+    {
+        double coarse = 0.0;
+        for (std::size_t i = 1; i < nt; i++)
+            if (const double own = sample_times[i] - sample_times[i - 1];
+                    own > coarsest_weighting_step(options.lamax_weighting) * (1.0 + 1e-9))
+                coarse += own;
+        if (const double all = sample_times.back() - sample_times.front(); coarse > 0.1 * all)
+            warn("--lamax_weighting ", to_string(options.lamax_weighting), ": ", job.trajectory, " is sampled more "
+                    "coarsely than every ", coarsest_weighting_step(options.lamax_weighting), " s, half the time "
+                    "constant, for ", coarse, " s of its ", all, " s. The levels of that part are nearly its samples' "
+                    "own, not a sound level meter's.");
     }
 
     // What this trajectory's energy counts for in each day metric: its
