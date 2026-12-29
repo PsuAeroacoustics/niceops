@@ -112,6 +112,9 @@ is in [THEORY §8.1](../THEORY.md); the calibration against the PE is in
   blend leaves the creeping-wave loss out: it is valid only deep in the shadow. The
   alternatives (the ray model into the shadow too, or the ray model with only V's fall past the
   boundary) were both worse deep in it.
+- **K's bare ground is smooth and still, whatever the run's.** V and the plate's level carry no
+  turbulence, so a turbulent bare term left its own loss in K, at 1 km
+  (`plate_shadow_takes_no_turbulence`).
 - `Database::spectral_level_along`'s `ground_weight` is how the ground term is faded out: a
   power of the power ratio, per band.
 - **Through layers, each band gets its own boundary**, r_b = r_s + w (r_l - r_s),

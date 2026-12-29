@@ -2569,8 +2569,8 @@ lies within two diffraction lengths of the source ($r_b < 2F$), keeps the ray mo
 boundary and blends over $0 \le \xi \le 1$ instead: the table has no lit zone to hand over from.
 Bands with $s < 5$ keep the ray model and the creeping-wave loss. A flush plate microphone takes
 the field for a receiver at the plate's top, plus a tabulated offset $K$(band, azimuth): the
-plate's level over bare ground near grazing (computed at 2° elevation, where it barely depends
-on elevation), every 10° of azimuth and interpolated linearly to the pair's own. Without a
+plate's level over smooth bare ground in still air near grazing (computed at 2° elevation, where
+it barely depends on elevation), every 10° of azimuth and interpolated linearly to the pair's own. Without a
 ground model there is no transition, and the creeping-wave loss above applies.
 
 **Each band's boundary.** Through layers (§8.2) a pair has two boundaries, the layered rays'
@@ -2873,11 +2873,15 @@ $$
 K(f, \phi, \varepsilon) = L_\mathrm{plate}(f, \phi, \varepsilon) - L_\mathrm{bare}(f, \varepsilon; h_0),
 $$
 
-the plate's level (§6.2) less bare ground's at $h_0$ (§5), for a source on a 1 km sphere at
+the plate's level (§6.2) less bare ground's at $h_0$ (§5) in still air with the roughness the
+table records, for a source on a 1 km sphere at
 azimuth $\phi$ in the plate's frame and elevation $\varepsilon$, interpolated bilinearly in
 $\phi$ and $\varepsilon$. Unlike the shadow transition's $K$(band, azimuth) of
 §8.1, taken at 2°, it depends on elevation, because over a raised $h_0$ the bare term is a comb
-in elevation that $K$ has to follow; over $h_0 = 0$ it is the plate's offset from flush.
+in elevation that $K$ has to follow; over $h_0 = 0$ it is the plate's offset from flush. A table
+that records turbulence holds its loss, which grows with range and which a plate's level does not
+have: the pair adds $L_\mathrm{bare}$ in still air less $L_\mathrm{bare}$ with the table's
+turbulence, at its own geometry.
 
 Over terrain (§6.3) the table is read in each pair's rotated frame:
 $\Delta L(\beta, h_s', h_r', |d'|, f)$ for a point receiver, and

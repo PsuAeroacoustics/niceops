@@ -760,9 +760,14 @@ void ShadowTransition::build(Tables& t) const
     if (plate_ == nullptr)
         return;
     // K: the plate over bare ground at its top, 2 degrees up, a kilometer out.
+    // The ground is smooth and the air still, as in V and as the plate's level
+    // is: a run's turbulence in the bare term alone would leave its loss in K.
     t.plate_offset.assign(frequencies_.size(), std::vector<double>(plate_azimuths, 0.0));
     GroundModel bare = *ground_;
     bare.receiver_height = receiver_height_;
+    bare.turbulence = 0.0;
+    bare.gamma_t = 0.0;
+    bare.roughness = 0.0;
     const double elevation = 2.0 * pi / 180.0;
     const double h = 1000.0 * std::sin(elevation), d = 1000.0 * std::cos(elevation);
     std::vector<double> bare_db(frequencies_.size(), 0.0), plate_db(frequencies_.size(), 0.0);

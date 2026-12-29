@@ -931,6 +931,10 @@ cells are within 0.5 dB, and the peak levels differ by 0.07 dB.
   1.2 m microphones, all lifted by 30 m, had moved by up to 1.7 dB at 1.5 km and flush plates by up
   to 2.3 dB, and now do not. The 2017 arrays, surveyed within a few feet of z = 0, moved their
   scores by at most 0.013 dB rms with the nose on the heading.
+- **A plate's offset from bare ground, in refraction shadows and through `--propagation_table`,
+  is taken in still air.** The run's turbulence and roughness stood in the bare term alone: plates
+  upwind lost up to 2.6 dB with `--turbulence 4e-4`, and plates through a table were up to 1.3 dB
+  off with a table built to match, 3 dB where only one of the two had it. Still runs do not move.
 - **`--stability` takes TA Luft's exponents**: 0.37 (II), 0.28 (III/1), 0.22 (III/2) and 0.20 (IV);
   it had 0.35, 0.22, 0.20 and 0.15. Upwind of a 150 m source, 900 m out, levels were up to 4.5 dB
   too high for III/1, 3.9 for IV, 1.2 for II and 1.0 for III/2; downwind of a 30 m source they were

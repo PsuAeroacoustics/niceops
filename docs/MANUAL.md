@@ -1220,7 +1220,8 @@ one value means every direction), `source_height` and `receiver_height` (above t
 - **Receivers.** A point microphone whose height is outside the table's is refused. A flush plate
   microphone reads the lowest receiver height plus the plate's level over bare ground there, at
   the pair's azimuth and elevation. For plates, give the table a receiver row at 0: over a raised
-  row the bare-ground term is a comb in elevation, which the plate's offset has to follow.
+  row the bare-ground term is a comb in elevation, which the plate's offset has to follow. The
+  offset takes out the turbulence the table records, which a plate's level does not have.
 - **Bearings are compass bearings**, so a rotated frame needs `--frame_bearing`.
 - **Turbulence and roughness come from the table.** A covered pair carries what the table was
   built with, and the run's `--turbulence`, `--gamma_t` and `--roughness` reach only the pairs

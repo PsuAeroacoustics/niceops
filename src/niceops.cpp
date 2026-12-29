@@ -2312,6 +2312,9 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
     // elevations k * table_plate_step from 0 to 90 degrees.
     constexpr int table_plate_azimuths = 36;
     std::vector<double> table_plate_offset;
+    // A turbulent table's flush row over bare ground, and the same ground in
+    // still air: set only for plate microphones reading such a table.
+    std::optional<GroundModel> table_bare_still, table_bare_turbulent;
     double table_plate_step = 0.0;
     std::size_t table_plate_elevations = 0;
     // --urban_table: where the run's bands sit in it; each observer's receiver
@@ -2837,9 +2840,20 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
             // is interpolated linearly in elevation.  A raised row is still
             // only an approximation of the plate, growing with the row's height
             // and not from the grid, so it is warned about.
+            //
+            // The bare term is the ground the table's row holds, so it takes the
+            // roughness and turbulence the table records and not the run's.  A
+            // turbulent row's loss grows with the range, which no offset formed
+            // at 1 km follows: K is formed in still air, and each pair adds what
+            // turbulence took from the bare ground at its own range
+            // (table_bare_turbulent, below).
             if (plate)
             {
                 GroundModel bare = options.ground;
+                const TableCoherence held = table_coherence(table.provenance());
+                bare.roughness = held.roughness;
+                bare.turbulence = 0.0;
+                bare.gamma_t = 0.0;
                 const double lowest = table.axes().receiver_heights.front();
                 if (lowest > 0.0)
                     warn("Plate microphones read --propagation_table ", options.propagation_table_path,
@@ -2848,6 +2862,15 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
                             "approximates the plate less well the higher the row. Give the table a "
                             "receiver height of 0 for plate microphones.");
                 bare.receiver_height = lowest;
+                if (held.model != "none")
+                {
+                    table_bare_still = bare;
+                    table_bare_turbulent = bare;
+                    table_bare_turbulent->turbulence_model
+                            = held.model == "chessell" ? TurbulenceModel::chessell : TurbulenceModel::harmonoise;
+                    (held.model == "chessell" ? table_bare_turbulent->turbulence : table_bare_turbulent->gamma_t)
+                            = held.value;
+                }
                 const double shortest_wavelength = sound_speed / bands[last_band - 1];
                 const double fringe = lowest > 0.0 ? shortest_wavelength / (2.0 * lowest) : 1.0;
                 table_plate_step = std::clamp(fringe / 8.0, 0.05 * pi / 180.0, 0.5 * pi / 180.0);
@@ -3321,6 +3344,9 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
                         for (std::size_t node = 0; node < table_plate_elevations * table_plate_azimuths; node++)
                             largest = std::max(largest, table_plate_offset[node * table_gains.size() + band]);
                         table_gains[band] *= std::pow(10.0, 0.1 * std::max(largest, 0.0));
+                        // Turbulence takes at most the coherent sum's half.
+                        if (table_bare_turbulent)
+                            table_gains[band] *= 2.0;
                     }
                 }
                 for (std::size_t band = 0; band < path_gains.size(); band++)
@@ -3918,6 +3944,7 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
         // Refraction: the moments at each observer's receiver, and the shadow
         // zone's per-band loss.
         std::vector<double> shadow(effective_sound_speed ? database.band_centers().size() : 0, 0.0);
+        std::vector<double> table_still_db, table_turbulent_db;
         std::vector<double> table_loss(options.propagation_table ? database.band_centers().size() : 0, 0.0);
         std::size_t tabled_here = 0, fallback_here = 0;
         // --urban_table's scratch: the direct path's loss, an image's bands,
@@ -4071,12 +4098,27 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
                     w[1] = (1.0 - e_weight) * a_weight;
                     w[2] = e_weight * (1.0 - a_weight);
                     w[3] = e_weight * a_weight;
+                    if (table_bare_turbulent)
+                    {
+                        const auto bare_level = [&](const GroundModel& bare, std::vector<double>& out) {
+                            out.resize(table_loss.size());
+                            excess_ground_attenuation(bare, ground_impedance_bands, std::max(read.source_height, 0.0),
+                                    read.range, sound_speed, database.band_centers(), out.data(), first_band, last_band,
+                                    false);
+                        };
+                        bare_level(*table_bare_still, table_still_db);
+                        bare_level(*table_bare_turbulent, table_turbulent_db);
+                    }
                 }
                 for (std::size_t band = first_band; band < last_band; band++)
                 {
                     double gain = table_loss[band];
                     if (k[0] != nullptr)
+                    {
                         gain += w[0] * k[0][band] + w[1] * k[1][band] + w[2] * k[2][band] + w[3] * k[3][band];
+                        if (table_bare_turbulent)
+                            gain += table_still_db[band] - table_turbulent_db[band];
+                    }
                     table_loss[band] = -gain;
                     if (added_loss != nullptr)
                         table_loss[band] += added_loss[band];
@@ -7342,9 +7384,9 @@ static int run_program(int argc, char* argv[], const niceops::RunHooks* hooks)
         options.propagation_table = std::make_shared<const PropagationTable>(PropagationTable::load(propagation_table));
         options.propagation_table_path = propagation_table;
         // A table pair takes its turbulence and roughness from the table; the
-        // run's reach only the pairs the table does not cover (and the plate
-        // offset's bare ground).  Either way round, a difference would treat
-        // the two kinds of pair differently without a word.
+        // run's reach only the pairs the table does not cover.  Either way
+        // round, a difference would treat the two kinds of pair differently
+        // without a word.
         const TableCoherence table_has = table_coherence(options.propagation_table->provenance());
         const std::string mismatch = coherence_mismatch(ground_coherence(options.ground), table_has);
         if (!mismatch.empty())

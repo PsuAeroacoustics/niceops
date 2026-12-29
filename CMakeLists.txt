@@ -1996,6 +1996,27 @@ set_tests_properties(open_ground_raised open_ground_lowered open_ground_raised_w
 add_test(NAME open_ground_at_observer_z COMMAND golden_compare integrated/open_ground_raised.csv integrated/open_ground_lowered.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 add_test(NAME open_ground_at_observer_z_refracted COMMAND golden_compare integrated/open_ground_raised_wind.csv integrated/open_ground_lowered_wind.csv 0.005 WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(open_ground_at_observer_z open_ground_at_observer_z_refracted PROPERTIES FIXTURES_REQUIRED open_ground_runs)
+# A plate's level has no turbulence in it, so in the refracted shadow --turbulence leaves flush
+# microphones alone: the plate's offset is taken from bare ground in still air (up to 2.6 dB low when
+# the bare ground alone took the run's).
+add_test(NAME plate_shadow_still COMMAND ${OPEN_SHORT} -t tests/data/urban_track_short.csv -b tests/data/upwind_flush.csv --wind 6mps,0 --refraction linear --frame_bearing 90 -o integrated/plate_shadow_still.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+add_test(NAME plate_shadow_turbulent COMMAND ${OPEN_SHORT} -t tests/data/urban_track_short.csv -b tests/data/upwind_flush.csv --wind 6mps,0 --refraction linear --frame_bearing 90 --turbulence 4e-4 -o integrated/plate_shadow_turbulent.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(plate_shadow_still plate_shadow_turbulent PROPERTIES FIXTURES_SETUP plate_shadow_runs)
+add_test(NAME plate_shadow_takes_no_turbulence COMMAND ${CMAKE_COMMAND} -E compare_files integrated/plate_shadow_turbulent.csv integrated/plate_shadow_still.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(plate_shadow_takes_no_turbulence PROPERTIES FIXTURES_REQUIRED plate_shadow_runs)
+# Plates read a turbulent table's flush row as the plate model: the offset undoes the turbulence the
+# table holds, at each pair's own range (1.3 dB off when it took the run's, at 1 km).  Then the peak
+# search against a march, since the offset enters its bound.
+set(TURBULENT_FLUSH ${OPEN_SHORT} -t tests/data/urban_track_short.csv -b tests/data/mixed_flush.csv --turbulence 4e-4)
+add_test(NAME turbulent_flush_table COMMAND niceops_propagation_table --method ground_model --units ft --database databases/B407_fixed_load_factor.nod --source_heights 40 80 120 160 200 240 280 --receiver_heights 0 --max_range 4000 --step 15 --impedance_model variable_porosity --flow_resistance 200 --turbulence 4e-4 -o tables/turbulent_flush_test.nc WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(turbulent_flush_table PROPERTIES FIXTURES_SETUP turbulent_flush_file)
+add_test(NAME turbulent_flush_run COMMAND ${TURBULENT_FLUSH} --propagation_table tables/turbulent_flush_test.nc -o integrated/turbulent_flush.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+add_test(NAME turbulent_flush_marched COMMAND ${TURBULENT_FLUSH} --propagation_table tables/turbulent_flush_test.nc -D integrated/turbulent_flush_dnl.csv -o integrated/turbulent_flush_marched.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+add_test(NAME turbulent_flush_reference COMMAND ${TURBULENT_FLUSH} --exact_ground -o integrated/turbulent_flush_reference.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(turbulent_flush_run turbulent_flush_marched turbulent_flush_reference PROPERTIES FIXTURES_REQUIRED turbulent_flush_file FIXTURES_SETUP turbulent_flush_runs)
+add_test(NAME turbulent_flush_is_the_plate_model COMMAND golden_compare integrated/turbulent_flush.csv integrated/turbulent_flush_reference.csv 0.05 WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+add_test(NAME turbulent_flush_windowed_is_exact COMMAND golden_compare integrated/turbulent_flush.csv integrated/turbulent_flush_marched.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(turbulent_flush_is_the_plate_model turbulent_flush_windowed_is_exact PROPERTIES FIXTURES_REQUIRED turbulent_flush_runs)
 # One run over an array of flush plate microphones and microphones on poles at
 # two heights (id,x,y,z,height) has to equal a run over each kind alone: the
 # plates with --plate_table, each pole height as the run's --receiver_height.
