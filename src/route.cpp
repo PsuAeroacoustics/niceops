@@ -1917,6 +1917,41 @@ RouteRange niceops::route_coordinate_range(const RouteProblem& p, const std::vec
     }
 }
 
+RouteRange RouteProblem::* niceops::route_planner_range(const std::string& range)
+{
+    static const std::map<std::string, RouteRange RouteProblem::*> ranges = {{"altitude", &RouteProblem::altitude},
+            {"speed", &RouteProblem::speed}, {"approach_speed", &RouteProblem::approach_speed},
+            {"approach_angle", &RouteProblem::approach_angle}, {"final_length", &RouteProblem::final_length},
+            {"intercept_length", &RouteProblem::intercept_length}, {"deceleration", &RouteProblem::deceleration},
+            {"final_radius", &RouteProblem::final_radius}, {"lower_approach_angle", &RouteProblem::lower_approach_angle}};
+    const auto found = ranges.find(range);
+    return found == ranges.end() ? nullptr : found->second;
+}
+
+std::string niceops::route_range_holder(const RouteProblem& p, const std::vector<double>& x, std::size_t i, bool top)
+{
+    const std::string range = route_coordinates(p)[i].range;
+    const auto member = route_planner_range(range);
+    if (member == nullptr)
+        return "";
+    const RouteRange own = p.*member, held = route_coordinate_range(p, x, i);
+    const double short_of = top ? own.high - held.high : held.low - own.low;
+    if (std::fabs(short_of) <= 1e-9 * (own.high - own.low))
+        return "";
+    // Every way route_coordinate_range departs from the problem's range.
+    if (range == "altitude")
+        return top ? "limits.monotone: the altitude flown before it" : "the final approach fix's altitude";
+    if (range == "speed")
+        return top ? "limits.monotone: the speed flown before it" : "limits.monotone: the approach speed";
+    if (range == "final_length")
+        return "the intercept fix, which must lie behind the final approach fix";
+    if (range == "deceleration")
+        return "the deceleration that stops within the final approach";
+    if (range == "lower_approach_angle")
+        return "the approach angle";
+    return "the route's own geometry";
+}
+
 std::vector<double> niceops::route_reencode(const RouteProblem& from, const RouteProblem& to, const std::vector<double>& x)
 {
     assert(route_dimension(from) == route_dimension(to) && x.size() == route_dimension(from));

@@ -328,6 +328,9 @@ std::vector<Relaxation> relaxations(const RouteProblem& p, const std::vector<dou
         const bool low = x[i] < 0.005, high = x[i] > 0.995;
         if (!low && !high)
             continue;
+        // Widening the planner's range cannot move an end that something else holds.
+        if (!route_range_holder(p, x, i, high).empty())
+            continue;
         const std::string tag = c.range + (c.range == "corridor" ? "" : high ? " high" : " low");
         if (std::find(done.begin(), done.end(), tag) != done.end())
             continue;
@@ -339,18 +342,10 @@ std::vector<Relaxation> relaxations(const RouteProblem& p, const std::vector<dou
             out.push_back({format("corridor %.2f -> %.2f nm either side", p.corridor / 1852.0, q.corridor / 1852.0), q});
             continue;
         }
-        RouteRange* target = c.range == "altitude"   ? &q.altitude
-                : c.range == "speed"                 ? &q.speed
-                : c.range == "approach_speed"        ? &q.approach_speed
-                : c.range == "approach_angle"        ? &q.approach_angle
-                : c.range == "final_length"          ? &q.final_length
-                : c.range == "intercept_length"      ? &q.intercept_length
-                : c.range == "deceleration"          ? &q.deceleration
-                : c.range == "final_radius"          ? &q.final_radius
-                : c.range == "lower_approach_angle"  ? &q.lower_approach_angle
-                                                     : nullptr;
-        if (target == nullptr)
+        const auto range = route_planner_range(c.range);
+        if (range == nullptr)
             continue;
+        RouteRange* target = &(q.*range);
         const double step = 0.1 * (target->high - target->low);
         if (high)
         {
@@ -1612,7 +1607,8 @@ int main(int argc, char* argv[])
                     fs::copy_file(lamax ? u.lamax_out : u.level, out / (stem + (lamax ? "_LAmax.csv" : "_LAE.csv")),
                             fs::copy_options::overwrite_existing);
                 }
-                nlohmann::json at_bounds = nlohmann::json::array();
+                // Coordinates at an end of their range: the planner's own, or one the route sets.
+                nlohmann::json at_bounds = nlohmann::json::array(), held = nlohmann::json::array();
                 for (std::size_t i = 0; i < c.x.size(); i++)
                 {
                     if (coords[i].range.empty() || (coords[i].range == "corridor" && !problem.allowed.empty()))
@@ -1622,8 +1618,13 @@ int main(int argc, char* argv[])
                     const RouteRange r = route_coordinate_range(own, c.x, i);
                     if (!(r.high - r.low > 1e-9) || (c.x[i] > 0.005 && c.x[i] < 0.995))
                         continue;
-                    at_bounds.push_back({{"coordinate", coords[i].name}, {"end", c.x[i] < 0.5 ? "bottom" : "top"},
-                            {"value", r.at(c.x[i]) / coords[i].to_unit}, {"unit", coords[i].unit}});
+                    const bool top = c.x[i] > 0.5;
+                    nlohmann::json end = {{"coordinate", coords[i].name}, {"end", top ? "top" : "bottom"},
+                            {"value", r.at(c.x[i]) / coords[i].to_unit}, {"unit", coords[i].unit}};
+                    const std::string holder = route_range_holder(own, c.x, i, top);
+                    if (!holder.empty())
+                        end["held_by"] = holder;
+                    (holder.empty() ? at_bounds : held).push_back(end);
                 }
                 nlohmann::json binding = nlohmann::json::array();
                 for (const auto& m : c.margins)
@@ -1718,6 +1719,7 @@ int main(int argc, char* argv[])
                         {"score", score_json(problem.metric, l.score)}, {"objective", l.score.objective},
                         {"by_day", by_day}, {"design", design_json(problem, c.design)},
                         {"speed_changes", speed_changes(problem, c.design)}, {"at_range_ends", at_bounds},
+                        {"held_by_route", held},
                         {"binding", binding}, {"published", published}, {"margins", margins_json(c.margins)},
                         {"found_by", c.phase}};
                 if (!c.fix_sequence.empty())

@@ -400,6 +400,12 @@ struct RouteCoordinate
 std::vector<RouteCoordinate> route_coordinates(const RouteProblem& problem);
 // Coordinate i's range at x (the intercept altitude's low end is the final approach fix's altitude).
 RouteRange route_coordinate_range(const RouteProblem& problem, const std::vector<double>& x, std::size_t i);
+// The problem's own range that a RouteCoordinate::range names, or null ("corridor", "").
+RouteRange RouteProblem::* route_planner_range(const std::string& range);
+// What holds the top or bottom end of coordinate i's range at x short of the problem's own ("the final
+// approach fix's altitude", ...); empty where that end is the problem's own, so that only widening the
+// problem's range would let the coordinate go on.
+std::string route_range_holder(const RouteProblem& problem, const std::vector<double>& x, std::size_t i, bool top);
 // x re-expressed for another problem whose ranges differ, every coordinate keeping its value (within the
 // new ranges).
 std::vector<double> route_reencode(const RouteProblem& from, const RouteProblem& to, const std::vector<double>& x);

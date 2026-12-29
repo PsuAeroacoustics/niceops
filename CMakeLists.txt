@@ -2732,6 +2732,11 @@ add_test(NAME route_needs_the_overspeed_keys COMMAND niceops_route tests/data/ro
   -v tests/data/B407_no_inertia.json --no-spectral WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 set_tests_properties(route_needs_the_overspeed_keys PROPERTIES
   PASS_REGULAR_EXPRESSION "B407_no_inertia.json does not give Main Rotor.inertia, which that check needs")
+# A range end the route itself sets is not reported, or relaxed, as the planner's.
+add_test(NAME route_names_what_holds_a_range COMMAND ${CMAKE_COMMAND}
+  -DROUTE=$<TARGET_FILE:niceops_route> -DOUT=${CMAKE_CURRENT_BINARY_DIR}/route_held
+  -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_route_held.cmake
+  WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 # history.csv grows as the search goes, and a killed run leaves whole rows.
 add_test(NAME route_history COMMAND ${CMAKE_COMMAND}
   -DROUTE=$<TARGET_FILE:niceops_route> -DOUT=${CMAKE_CURRENT_BINARY_DIR}/route_history

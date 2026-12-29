@@ -105,6 +105,10 @@ ranking are in [THEORY §12.2](../THEORY.md#122-margins-for-a-route-search).
   sequence stage's x without its sequence gives another route.
 - **One weather day is the plain run, bit for bit**: the combined levels of a single day are its
   levels (no energy round trip).
+- **A range end is the planner's only where nothing in the decoding holds it short** (`route_range_holder`).
+  Every way `route_coordinate_range` narrows a range needs its line there, or the report calls the final
+  approach fix's altitude the end of the planner's range, and the relaxations spend their budget widening
+  a range that cannot move it.
 - **Finalists differ**, by `route_distance` (the mean of the tracks' horizontal and vertical
   separation at 50 equal fractions of their path lengths), so the report offers alternatives, not
   copies of one.
@@ -380,4 +384,5 @@ saving (1.5-1.9x) is worth having only on large point sets, and unclustered scor
 - `route_end_to_end` (`tests/check_route.cmake`): a short search, then the finalist re-flown and
   rescored, byte for byte; and the published approach angles within their range.
 - `route_front`: no searched point of the front quieter than the best route, where a relaxation is.
+- `route_names_what_holds_a_range`: altitudes the start holds under `monotone` are not called the planner's.
 - `route_history`: a killed run's history.

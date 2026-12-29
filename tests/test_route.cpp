@@ -129,6 +129,36 @@ TEST_CASE("the overspeed check names the vehicle keys it lacks", "[route][flight
     CHECK(missing_overspeed_keys(v) == std::vector<std::string> {"Vehicle.drag", "Main Rotor.inertia"});
 }
 
+TEST_CASE("the end of a coordinate's range is the planner's or the route's own", "[route]")
+{
+    auto p = read_route_problem(problem_file);
+    const std::size_t k = 4 * p.fixes, intercept_altitude = k + 1, deceleration = k + 6;
+    std::vector<double> x(route_dimension(p), 0.5);
+    // A low final approach fix leaves the altitudes their own floor; a high one is the floor.
+    p.altitude.low = 700.0;
+    x[k + 4] = x[k + 5] = 0.0;
+    REQUIRE(decode_route(p, x).final_fix.altitude < p.altitude.low);
+    CHECK(route_range_holder(p, x, intercept_altitude, false).empty());
+    p.altitude.low = 100.0;
+    REQUIRE(decode_route(p, x).final_fix.altitude > p.altitude.low);
+    CHECK(route_range_holder(p, x, intercept_altitude, false) == "the final approach fix's altitude");
+    CHECK(route_range_holder(p, x, intercept_altitude, true).empty());
+    // A free fix's floor is the planner's, but for monotone, which also caps what follows.
+    CHECK(route_range_holder(p, x, 2, false).empty());
+    p.monotone = true;
+    CHECK(route_range_holder(p, x, 2, false) == "the final approach fix's altitude");
+    CHECK(route_range_holder(p, x, intercept_altitude, true) == "limits.monotone: the altitude flown before it");
+    CHECK(route_range_holder(p, x, k + 2, true) == "limits.monotone: the speed flown before it");
+    // The gentlest deceleration that stops within the final.
+    x[k + 3] = 1.0;
+    p.deceleration = {0.1, 2.0};
+    CHECK(route_range_holder(p, x, deceleration, false) == "the deceleration that stops within the final approach");
+    CHECK(route_range_holder(p, x, deceleration, true).empty());
+    // Every named range is one the relaxations can widen.
+    for (const auto& c : route_coordinates(p))
+        CHECK((route_planner_range(c.range) != nullptr) == (!c.range.empty() && c.range != "corridor"));
+}
+
 TEST_CASE("the route's margins carry the flight checks' refusals", "[route]")
 {
     auto p = read_route_problem(problem_file);
