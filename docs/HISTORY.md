@@ -383,7 +383,7 @@ reference figures were drawn at 65–100. That affects figures only; the goldens
 ## Departures from D
 
 Port fidelity is the rule: a D behavior is changed only when a measured case shows it is wrong,
-not when a reading suggests it looks wrong. Five changes have met that bar.
+not when a reading suggests it looks wrong. Six changes have met that bar.
 `golden/state_197421.csv` is trajectory state. The fourth departure changes the path angles
 written there, but only below 3 kt of air speed, which the demo track never reaches (14 m/s and
 faster), so the golden is still D-derived; `golden/197421_LAE.csv` now comes from the C++ build. D can no longer produce it, and
@@ -445,6 +445,16 @@ B407 cut to 20–160° gave +inf SEL at 19 of 441 observers of the demo track, o
 and a windowed search that disagreed with the marched one at 28, with exit status 0. The end node is held now:
 no infinities, the two searches agree, and the cut database is within 1.5 dB of the whole one. Every
 shipped database runs from 0° to 180° and is unchanged to the bit.
+
+### `--trim` on a track flown toward −x
+
+D's `watts_trim` looks for the start of the crop as the last state before x first exceeds the given
+one, which on a track flown toward −x is its first state: nothing was cropped at the start, without a
+word, and the levels were those of the whole track (3.3 and 16 dB SEL too high in two mirrored
+approaches). The start is now where the track crosses x in its own direction, a start the track begins
+past warns, and a constant speed no longer lets round-off pick the slowest state: speeds within 0.01%
+tie, and the lowest point then ends the crop. Every shipped track, all flown toward +x, is cropped as
+before.
 
 ## Changes that affect results
 
@@ -963,3 +973,31 @@ cells are within 0.5 dB, and the peak levels differ by 0.07 dB.
   reference load; it was raised off it by the load-factor correction and read back as a level near −998 dB.
 - **`-t` without `-o`** writes `integrated/<track>_LAE.csv`; it used to write the demo's
   `integrated/197421_LAE.csv`.
+- **A broken row above the first good row is refused.** A line above the data that held a number but
+  did not parse (a cell left blank, a typo) was taken for header text and dropped without a word, so a
+  track started late, an observer or a building's first vertex vanished, and an `--atmosphere` file lost
+  its ground level. A track with its first 20 of 61 rows blank in the heading column read 62.99 dB SEL
+  at one observer in place of 81.70. Files that read whole are unchanged.
+- **A declared unit is read wherever it stands in a header.** `Altitude (metres)` under `--units ft`,
+  `(MSL ft)` under `--units m`, `(km)` and `(kft)` passed the unit check and were read in `--units`
+  (up to 26 dB off); they are refused, as are a static hold's `x`, `y` and `z` in another unit.
+- **A WGS84 track's velocity columns are held to its positions.** Nothing checked them, and a file in
+  m/s or kt under `--units ft`, or with `vUp` positive down or in ft/min, ran with exit status 0 (on the
+  demo track 2.5 to 3.7 dB rms off). Such files are refused, smaller disagreements and coarsely rounded
+  columns warn, and columns named like a velocity that are not read are named. Files that agree with
+  their positions are unchanged.
+- **Wind no longer turns a hovering aircraft's nose.** Under an air speed reference
+  (`--speed_reference air` or a database that records it) the nose left the heading by the airspeed,
+  which in a hover is the wind: from 8 kt of wind up a static hold's `heading` had no effect. A B407
+  hold at 40 m heading 180 with the wind from north moves by up to 3.4 dB at 200 m in 4 kt of wind and
+  1.1 dB in 8 kt. Calm air, a ground reference and states above 8 kt over the ground are unchanged.
+- **The ends of a WGS84 track sampled every 0.43 to 0.5 s are freed** from the smoothing spline's zero
+  end curvature, as finer tracks' are and as was documented. A quick stop at 0.12 g given as positions
+  every 0.45 s was up to 1.2 dB off the same path at 10 Hz near its end; it is now within 0.05 dB, and
+  within 0.16 dB at 0.5 s (1.0 before).
+- **`--trim` crops a track flown toward −x** ([Departures from D](#--trim-on-a-track-flown-toward-x)), and
+  its messages are in `--units`.
+- **A ground layer that is not passive only in bands the run leaves out runs.** The database's 10 and
+  12.5 Hz bands, below the default `--band_limits`, refused layers that are sound from 20 Hz up.
+- **`niceops_propagation_table` refuses a source or receiver above its profile's top**, as `niceops`
+  does. It held the last level's temperature and wind there without a word.

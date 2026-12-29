@@ -17,6 +17,7 @@
 #include "util/csv.hpp"
 #include "util/logger.hpp"
 #include "util/paths.hpp"
+#include "util/unit_label.hpp"
 
 using namespace niceops; // NOLINT(google-build-using-namespace) -- ported code reads like the D original
 
@@ -92,49 +93,48 @@ struct GeodeticColumns
 // aircraft 3.28 times too high, and a climb rate in feet per minute was read as
 // feet per second, 60 times too large, with exit status 0.  Only tokens that are
 // recognized and conflict are refused; an unfamiliar one ("deg", "msl") passes.
+// The unit may stand anywhere in the label: "(MSL ft)" passed while only its first
+// word was read.
 void check_declared_units(const std::string& filename, const LabeledCsv& csv,
         const GeodeticColumns& columns, LengthUnit unit)
 {
-    const bool metric = unit.to_meters == 1.0;
     const auto in = [](const std::string& token, std::initializer_list<const char*> list) {
         for (const char* candidate : list)
             if (token == candidate)
                 return true;
         return false;
     };
-    const auto check = [&](std::size_t index, const char* what, bool conflicts,
+    const auto check = [&](std::size_t index, const char* what, const std::string& declared,
                                const std::string& expected) {
-        if (index == LabeledCsv::npos || !conflicts)
+        if (declared.empty())
             return;
         input_error("Column \"", csv.header[index], "\" of ", filename, " declares its ", what,
-                " in ", csv.unit_token(index), ", but this run reads it in ", expected,
+                " in ", declared, ", but this run reads it in ", expected,
                 ". Nothing is converted: give the column in ", expected,
                 ", or change --units for the lengths.");
     };
-    const auto length_conflicts = [&](const std::string& t) {
-        return metric ? in(t, {"ft", "feet", "foot"}) : in(t, {"m", "meter", "meters", "meter", "meters"});
+    const auto time_conflict = [&](std::size_t index) -> std::string {
+        for (const auto& word : label_words(csv.unit_label(index)))
+            if (in(word, {"ms", "msec", "millisecond", "milliseconds", "us", "min", "mins", "minute", "minutes", "h",
+                        "hr", "hrs", "hour", "hours"}))
+                return word;
+        return "";
     };
-    const auto time_conflicts = [&](const std::string& t) {
-        return in(t, {"ms", "msec", "millisecond", "milliseconds", "us", "min", "mins", "minute",
-                "minutes", "h", "hr", "hrs", "hour", "hours"});
+    const auto speed_conflict = [&](std::size_t index) -> std::string {
+        const std::string label = csv.unit_label(index);
+        const auto speed = speed_unit_mps(label);
+        return speed && *speed != unit.to_meters ? label : "";
     };
-    const auto speed_conflicts = [&](const std::string& t) {
-        return in(t, {"fpm", "ft/min", "m/min", "kt", "kts", "knot", "knots", "mph", "km/h", "kph",
-                       "kmh", "kmph"})
-                || (metric ? in(t, {"ft/s", "fps", "feet/s", "ft/sec"})
-                           : in(t, {"m/s", "mps", "meters/s", "m/sec"}));
-    };
-    const std::string seconds = "seconds";
-    const std::string speed_unit = metric ? "m/s" : "ft/s";
+    const std::string speed_unit = std::string(unit.name) + "/s";
     if (columns.altitude != LabeledCsv::npos)
-        check(columns.altitude, "altitude", length_conflicts(csv.unit_token(columns.altitude)), unit.name);
-    if (columns.time != LabeledCsv::npos)
-        check(columns.time, "time", time_conflicts(csv.unit_token(columns.time)), seconds);
-    if (columns.utc != LabeledCsv::npos)
-        check(columns.utc, "time", time_conflicts(csv.unit_token(columns.utc)), seconds);
+        check(columns.altitude, "altitude",
+                conflicting_length(csv.unit_label(columns.altitude), unit).value_or(""), unit.name);
+    for (std::size_t index : {columns.time, columns.utc})
+        if (index != LabeledCsv::npos)
+            check(index, "time", time_conflict(index), "seconds");
     for (std::size_t index : {columns.east_speed, columns.north_speed, columns.up_speed})
         if (index != LabeledCsv::npos)
-            check(index, "velocity", speed_conflicts(csv.unit_token(index)), speed_unit);
+            check(index, "velocity", speed_conflict(index), speed_unit);
     // The heading is held to more than a deny-list: a magnetic heading is
     // degrees too, and read as true it turns the nose by the declination (about
     // 12 degrees at the 2017 site, worth up to 2 dB) with nothing said.  So any
@@ -331,6 +331,28 @@ std::vector<std::array<double, 2>> lateral_normals(const std::vector<double>& t,
 // the --path_smoothing default, which that option does not otherwise reach.
 constexpr double ac_fold_smoothing = 10.0 * ft2m;
 
+// A fitted path's direction is least sure at its ends, and a subtrack is displaced
+// along it: where the track begins or ends in a turn that moved levels near the end
+// by up to 0.9 dB, and 1.2 dB unsmoothed.
+void warn_of_a_turning_end(const std::vector<double>& t, const std::vector<std::array<double, 2>>& normals,
+        const std::string& filename)
+{
+    constexpr double window = 5.0; // s
+    const double turning = std::cos(5.0 * pi / 180.0);
+    const auto turns = [&](std::size_t end, std::size_t within) {
+        return normals[end][0] * normals[within][0] + normals[end][1] * normals[within][1] < turning;
+    };
+    const auto from_front = static_cast<std::size_t>(std::upper_bound(t.begin(), t.end(), t.front() + window) - t.begin());
+    const auto from_back = static_cast<std::size_t>(std::lower_bound(t.begin(), t.end(), t.back() - window) - t.begin());
+    const bool front = turns(0, from_front - 1), back = turns(t.size() - 1, from_back);
+    if (front || back)
+    {
+        warn("Trajectory ", filename, front && back ? ": begins and ends" : front ? ": begins" : ": ends",
+                " in a turn, where the direction its lateral offset is taken from is the least certain: levels "
+                "near there can be 1 dB off. Let the track run a few seconds past the turn, or give velocity columns.");
+    }
+}
+
 // Displace a geodetic track's raw samples d meters along the left normal of a
 // preliminary fit at the same smoothing, oriented by the file's own velocity
 // columns when it has them (vx, vy non-empty), so the path fitted afterward is
@@ -359,10 +381,222 @@ void offset_raw_samples(const std::vector<double>& time, std::vector<double>& x,
                 : 0.0;
     }
     const auto normals = lateral_normals(time, ux, uy, kappa, d, unit, filename);
+    if (vx.empty() && d != 0.0)
+        warn_of_a_turning_end(time, normals, filename);
     for (std::size_t i = 0; i < n; i++)
     {
         x[i] += d * normals[i][0];
         y[i] += d * normals[i][1];
+    }
+}
+
+// "a" or "a, b" ...: headers quoted for a message.
+std::string quoted(const std::vector<std::string>& names)
+{
+    std::string out;
+    for (const auto& name : names)
+        out += (out.empty() ? "\"" : ", \"") + name + "\"";
+    return out;
+}
+
+// Say so when a file has columns that look like a velocity but the three that are
+// read (vE, vN and vUp) are not all there.  The velocity from the positions is
+// sound, but it is not the one the file gives.
+void warn_of_unread_velocity(const std::string& filename, const LabeledCsv& csv, LengthUnit unit)
+{
+    static const std::vector<const char*> velocity_names = {"ve", "vn", "vu", "vd", "v east", "v north", "v up",
+            "v down", "east velocity", "north velocity", "up velocity", "down velocity", "climb rate", "climb"};
+    // With a unit spelled into the name ("vE_kt"), which no alias carries.
+    static const std::vector<const char*> units = {"", "kt", "kts", "knots", "fps", "fts", "ftps", "fpm", "mps", "ms"};
+    std::vector<std::string> unread;
+    for (std::size_t i = 0; i < csv.header.size(); i++)
+    {
+        const std::string field = LabeledCsv::normalize(csv.header[i]);
+        const bool velocity = std::any_of(velocity_names.begin(), velocity_names.end(), [&](const char* name) {
+            return std::any_of(units.begin(), units.end(),
+                    [&](const char* u) { return field == LabeledCsv::normalize(std::string(name) + u); });
+        });
+        if (velocity)
+            unread.push_back(csv.header[i]);
+    }
+    if (!unread.empty())
+        warn("Trajectory ", filename, ": ", quoted(unread), unread.size() == 1 ? " looks" : " look", " like velocity but "
+                "will not be read; the velocity comes from the positions. To give it, name all three columns vE, vN and "
+                "vUp, in ", unit.name, "/s.");
+}
+
+// The unit a column's values appear to be in, given the factor that turns them
+// into m/s: ", as values in kt would", or nothing when no unit fits to 3 percent.
+std::string apparent_speed_unit(double to_mps, LengthUnit read_in)
+{
+    static const struct
+    {
+        double mps;
+        const char* name;
+    } units[] = {{1.0, "m/s"}, {ft2m, "ft/s"}, {knot, "kt"}, {1000.0 / 3600.0, "km/h"},
+            {5280.0 * ft2m / 3600.0, "mph"}, {ft2m / 60.0, "ft/min"}, {1.0 / 60.0, "m/min"}};
+    for (const auto& u : units)
+        if (u.mps != read_in.to_meters && std::fabs(to_mps / u.mps - 1.0) < 0.03)
+            return std::string(", as values in ") + u.name + " would";
+    return "";
+}
+
+// Hold a file's velocity columns to its positions.  Nothing else can tell values
+// in the wrong unit, swapped axes or a vUp that is positive down, each worth 1 to
+// 14 dB in the footprint, from good ones.
+//
+// The columns' mean over five seconds (over one interval, if longer) is compared
+// with the displacement in them, which is exact in a turn too and leaves little of
+// what the positions are rounded to.  On 378 flight tracks the horizontal rms
+// difference was at most 1 percent of the speed for sound columns, 10 with the
+// positions noisy by 1 m, 20 with points 10 s apart, and at least 24 for a wrong
+// unit, swapped axes or a 14 degree rotation; hence 20 percent.  A hover's wander is
+// as large as its speed, hence no less than 3 m/s.  What could still be poor data
+// (sparse points in a turn, a jump in the positions) is warned about; what cannot
+// be is refused.
+void check_velocity_columns(const std::string& filename, const std::vector<double>& t,
+        const std::array<const std::vector<double>*, 3>& position,
+        const std::array<const std::vector<double>*, 3>& velocity, LengthUnit unit)
+{
+    constexpr double window = 5.0;          // s
+    constexpr double floor = 3.0;           // m/s
+    constexpr double suspect = 0.2;         // of the speed, rms
+    constexpr double wrong = 0.3;           // of the speed, at the median moving window
+    constexpr double moving = 5.0;          // m/s
+    constexpr double vertical_wrong = 10.0; // m/s
+    constexpr double sparse = 2.0;          // s between points: a turn hides in more
+    const std::size_t rows = t.size();
+    double longest = 0.0;
+    for (std::size_t k = 1; k < rows; k++)
+        longest = std::max(longest, t[k] - t[k - 1]);
+    std::array<std::vector<double>, 3> integral;
+    for (std::size_t c = 0; c < 3; c++)
+    {
+        const auto& v = *velocity[c];
+        integral[c].assign(rows, 0.0);
+        for (std::size_t k = 1; k < rows; k++)
+            integral[c][k] = integral[c][k - 1] + 0.5 * (t[k] - t[k - 1]) * (v[k - 1] + v[k]);
+    }
+    double miss = 0.0, miss_up = 0.0, moved2 = 0.0, given2 = 0.0, dot = 0.0, up_moved = 0.0, up_given = 0.0, up_dot = 0.0;
+    std::vector<double> relative;
+    std::size_t n = 0;
+    for (std::size_t i = 0, j = 1; i + 1 < rows; i++)
+    {
+        // Less round-off in the times.
+        j = std::max(j, i + 1);
+        while (j < rows && t[j] - t[i] < window - 1e-9)
+            j++;
+        if (j >= rows)
+        {
+            if (n > 0)
+                break;
+            j = rows - 1; // a track shorter than the window
+        }
+        const double dt = t[j] - t[i];
+        double given[3], moved[3];
+        for (std::size_t c = 0; c < 3; c++)
+        {
+            given[c] = (integral[c][j] - integral[c][i]) / dt;
+            moved[c] = ((*position[c])[j] - (*position[c])[i]) / dt;
+        }
+        const double off = std::hypot(given[0] - moved[0], given[1] - moved[1]);
+        const double speed = std::hypot(moved[0], moved[1]);
+        miss += off * off;
+        moved2 += speed * speed;
+        given2 += given[0] * given[0] + given[1] * given[1];
+        dot += given[0] * moved[0] + given[1] * moved[1];
+        miss_up += (given[2] - moved[2]) * (given[2] - moved[2]);
+        up_moved += moved[2] * moved[2];
+        up_given += given[2] * given[2];
+        up_dot += given[2] * moved[2];
+        if (speed > moving)
+            relative.push_back(off / speed);
+        n++;
+    }
+    const auto rms = [n](double sum) { return std::sqrt(sum / static_cast<double>(n)); };
+    const auto report = [&](bool certain, const std::string& problem) {
+        const std::string text = "Trajectory " + filename + ": " + problem + " Give the columns in "
+                + unit.name + "/s, vUp positive up, or leave them out and the velocity comes from the positions.";
+        if (certain && longest <= sparse)
+            input_error(text);
+        warn(text);
+    };
+    const auto shown = [&](double mps) {
+        std::ostringstream out;
+        out << std::setprecision(3) << mps / unit.to_meters << " " << unit.name << "/s";
+        return out.str();
+    };
+
+    if (rms(miss) > std::max(suspect * rms(moved2), floor))
+    {
+        double median = 0.0;
+        if (!relative.empty())
+        {
+            const auto middle = relative.begin() + static_cast<std::ptrdiff_t>(relative.size() / 2);
+            std::nth_element(relative.begin(), middle, relative.end());
+            median = *middle;
+        }
+        report(median > wrong, "its vE and vN columns do not match its positions: they differ by "
+                + shown(rms(miss)) + " rms, where the positions move at " + shown(rms(moved2))
+                + (given2 > 0.0 ? apparent_speed_unit(dot / given2 * unit.to_meters, unit) : std::string()) + ".");
+    }
+    // The test the AC reader decides vz's sign by.  Here the header says up, so a
+    // reversed column is refused rather than turned over.
+    constexpr double some = 0.3, plenty = 0.5; // m/s rms: a hover bobs at less
+    if (rms(up_given) > some && rms(up_moved) > some && up_dot < -0.5 * std::sqrt(up_given * up_moved))
+    {
+        report(rms(up_given) > plenty && rms(up_moved) > plenty,
+                "its vUp column runs opposite to its altitude, as a velocity that is positive down would.");
+    }
+    else if (rms(miss_up) > floor)
+    {
+        report(rms(miss_up) > vertical_wrong && up_given > 100.0 * up_moved,
+                "its vUp column does not match its altitude: they differ by " + shown(rms(miss_up))
+                        + " rms, where the altitude changes at " + shown(rms(up_moved))
+                        + (up_given > 0.0 ? apparent_speed_unit(up_dot / up_given * unit.to_meters, unit) : std::string())
+                        + ".");
+    }
+}
+
+// Warn where a velocity column is rounded so coarsely for its sample rate that
+// its steps are accelerations of their own: the velocities are interpolated
+// exactly and differentiated for the load factor, so a 50 Hz log rounded to 1 kt
+// steps by 2.6 g and moves the footprint 0.4 to 1 dB.  A step is a change with
+// none on either side of it, which a smooth column does not have.
+void warn_of_rounded_velocity(const std::string& filename, const LabeledCsv& csv, const GeodeticColumns& columns,
+        const std::vector<double>& t, LengthUnit unit)
+{
+    constexpr double tolerable = 0.2; // g
+    constexpr std::size_t enough = 10;
+    for (const std::size_t column : {columns.east_speed, columns.north_speed, columns.up_speed})
+    {
+        std::vector<double> change(t.size() - 1);
+        for (std::size_t i = 0; i < change.size(); i++)
+            change[i] = csv.rows[i + 1][column] - csv.rows[i][column];
+        double smallest = std::numeric_limits<double>::infinity(), rate = 0.0;
+        std::size_t steps = 0;
+        for (std::size_t i = 0; i < change.size(); i++)
+        {
+            if (change[i] == 0.0)
+                continue;
+            const double dt = t[i + 1] - t[i];
+            if (std::fabs(change[i]) / dt < smallest)
+            {
+                smallest = std::fabs(change[i]) / dt;
+                rate = 1.0 / dt;
+            }
+            if ((i == 0 || change[i - 1] == 0.0) && (i + 1 == change.size() || change[i + 1] == 0.0))
+                steps++;
+        }
+        const double acceleration = smallest * unit.to_meters * mps2g;
+        if (steps >= enough && acceleration > tolerable)
+        {
+            warn("Trajectory ", filename, ": column \"", csv.header[column], "\" moves in steps of ", smallest / rate, " ",
+                    unit.name, "/s at ", rate, " Hz, each an acceleration of ", acceleration, " g, and the load factor is its "
+                    "derivative. Leave the velocity columns out, and the velocity comes from the positions, or give them "
+                    "unrounded.");
+            return;
+        }
     }
 }
 
@@ -496,6 +730,17 @@ void read_geodetic_states(const std::string& filename, const LabeledCsv& csv,
             input_error("Time does not increase between data rows ", row, " and ", row + 1,
                     " of ", filename, ": ", time[row - 1], " then ", time[row], ".");
         }
+    }
+
+    if (velocity_given)
+    {
+        check_velocity_columns(filename, time, {&x, &y, &z}, {&vx, &vy, &vz}, unit);
+        if (input.lateral_offset == 0.0)
+            warn_of_rounded_velocity(filename, csv, columns, time, unit);
+    }
+    else
+    {
+        warn_of_unread_velocity(filename, csv, unit);
     }
 
     // A lateral subtrack is displaced here, on the raw samples, so that the fit
@@ -882,6 +1127,11 @@ void read_static_states(const std::string& filename, const LabeledCsv& csv,
         input_error(filename, " is a static operation, and needs columns named duration, x, y, z "
                 "and heading (x, y and z in --units; heading is compass degrees).");
     }
+    for (const std::size_t column : {x_column, y_column, z_column})
+        if (const auto declared = conflicting_length(csv.unit_label(column), unit))
+            input_error("Column \"", csv.header[column], "\" of ", filename, " is in ", *declared, ", but this run "
+                    "reads lengths in ", unit.name, ". Nothing is converted: give the column in ", unit.name,
+                    ", or change --units.");
     constexpr double dt = 0.02;
     const std::size_t needed = std::max({duration_column, x_column, y_column, z_column,
             heading_column}) + 1;
@@ -1309,38 +1559,50 @@ double Trajectory::relative_to_air(const std::function<std::array<double, 2>(dou
     return strongest;
 }
 
-void Trajectory::watts_trim(double xstart_meters)
+void Trajectory::watts_trim(double xstart_meters, LengthUnit unit)
 {
     auto mu = column("mu");
     auto z = column("z");
-    auto imin_z = std::min_element(z.begin(), z.end()) - z.begin();
-    auto imin_v = std::min_element(mu.begin(), mu.end()) - mu.begin();
-    auto ixmax = imin_z < imin_v ? imin_z : imin_v;
+    const std::size_t imin_z = std::min_element(z.begin(), z.end()) - z.begin();
+    const std::size_t imin_v = std::min_element(mu.begin(), mu.end()) - mu.begin();
+    // The crop ends at the lowest or the slowest state, whichever comes first, as
+    // D has it.  At a constant speed the slowest is a tie that round-off settles,
+    // usually near the start; the lowest point then decides.
+    constexpr double same_speed = 1e-4;
+    const bool tied = mu[imin_z] <= mu[imin_v] * (1.0 + same_speed);
+    const std::size_t last = tied ? imin_z : std::min(imin_z, imin_v);
     auto x = column("x");
+    // D looked for the first state past the start in +x only, which on a track
+    // flown toward -x is its first state: nothing was cropped, without a word.
+    const double sense = x[last] < x.front() ? -1.0 : 1.0;
     std::size_t ixmin = 0;
     for (std::size_t i = 0; i < x.size(); i++)
     {
-        if (x[i] > xstart_meters)
+        if (sense * x[i] > sense * xstart_meters)
             break;
         ixmin = i;
     }
+    const auto shown = [&](double meters_value) { return meters_value / unit.to_meters; };
     // The trim runs from the last state at or before `xstart` to the track's
     // lowest or slowest point.  A start past that point built a vector from a
     // reversed iterator range, which threw "vector" with no hint of the cause on
     // libc++, and a start on it left a one-state trajectory that has no sample
     // interval to integrate over.
-    const auto last = static_cast<std::size_t>(ixmax);
     if (ixmin >= last)
     {
-        input_error("--trim ", xstart_meters, " m leaves ",
+        input_error("--trim ", shown(xstart_meters), " ", unit.name, " leaves ",
                 ixmin > last ? std::string("nothing") : std::string("one state"),
                 " of the trajectory: it is cropped from the last state at or before the trim "
-                "start to the track's lowest or slowest point, which is at x = ", x[ixmax],
-                " m (the track runs from x = ", x.front(), " m to ", x.back(),
-                " m). Start the trim earlier along the track.");
+                "start to the track's lowest or slowest point, which is at x = ", shown(x[last]),
+                " ", unit.name, " (the track runs from x = ", shown(x.front()), " to ", shown(x.back()), " ", unit.name,
+                "). Start the trim earlier along the track.");
     }
-    info("Trimming trajectory from x = ", x[ixmin], " to ", x[ixmax]);
-    std::vector<State> sub(states.begin() + ixmin, states.begin() + ixmax + 1);
+    if (sense * x.front() > sense * xstart_meters)
+        warn("--trim ", shown(xstart_meters), " ", unit.name, " crops nothing from the start of the track, which begins "
+                "past it, at x = ", shown(x.front()), " ", unit.name, ".");
+    info("Trimming trajectory from x = ", x[ixmin], " to ", x[last]);
+    std::vector<State> sub(states.begin() + static_cast<std::ptrdiff_t>(ixmin),
+            states.begin() + static_cast<std::ptrdiff_t>(last) + 1);
     states.swap(sub);
 }
 
@@ -1422,6 +1684,15 @@ std::optional<double> heading_offset(const std::vector<State>& states, double fr
     return std::nullopt;
 }
 
+double nose_speed(const State& state, NoseSource source)
+{
+    const double ground = std::hypot(state.vx, state.vy);
+    if (source == NoseSource::ground_velocity)
+        return ground;
+    const auto v = air_velocity(state);
+    return std::min(ground, std::hypot(v[0], v[1]));
+}
+
 std::array<double, 3> nose_direction(const State& state, std::optional<double> offset,
         NoseSource source)
 {
@@ -1430,24 +1701,23 @@ std::array<double, 3> nose_direction(const State& state, std::optional<double> o
     if (!offset || std::isnan(state.heading))
         return v;
     const double speed = std::hypot(v[0], v[1]);
+    const double w = nose_velocity_weight(nose_speed(state, source));
     const double heading_angle = *offset - state.heading * pi / 180.0;
     if (source == NoseSource::heading)
     {
         // The heading's direction with the velocity's climb: parallel to v
         // itself when the heading is along the track.  The weight takes the
         // climb out at hover, where vz over a drift speed means nothing.
-        const double w = nose_velocity_weight(speed);
         return {std::cos(heading_angle), std::sin(heading_angle), w > 0.0 ? w * v[2] / speed : 0.0};
     }
-    if (speed >= velocity_nose_speed)
+    if (w >= 1.0)
         return v;
-    if (speed <= heading_nose_speed)
+    if (w <= 0.0)
         return {std::cos(heading_angle), std::sin(heading_angle), 0.0};
     // The horizontal angle turns from the heading to the velocity along the
     // short way round, by a smoothstep weight on the speed, so the nose moves
     // continuously through the band.  The vertical part of the velocity is
     // carried by the same weight, scaled to the horizontal unit length.
-    const double w = nose_velocity_weight(speed);
     const double turn = std::remainder(std::atan2(v[1], v[0]) - heading_angle, 2.0 * pi);
     const double angle = heading_angle + w * turn;
     return {std::cos(angle), std::sin(angle), w * v[2] / speed};

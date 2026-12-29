@@ -22,6 +22,7 @@
 #include "propagation_table.hpp"
 #include "util/constants.hpp"
 #include "util/csv.hpp"
+#include "util/unit_label.hpp"
 
 namespace niceops {
 
@@ -43,7 +44,7 @@ inline std::size_t length_column(const LabeledCsv& csv, const std::string& file,
         declared = "ft";
     if (declared.empty() && csv.column_matches(c, {m.c_str()}))
         declared = "m";
-    if (length && !declared.empty() && declared != units)
+    if (length && !declared.empty() && !names_unit(declared, units == "m" ? meters : feet))
         throw std::runtime_error(file + ": column '" + csv.header[c] + "' is in " + declared + ", and --units is "
                 + units);
     return c;

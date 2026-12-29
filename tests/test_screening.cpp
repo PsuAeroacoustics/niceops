@@ -805,3 +805,54 @@ TEST_CASE("the equivalent edge is the lowest point both ends see", "[screening][
     }
     CHECK(blocked > 100);
 }
+
+TEST_CASE("a crag beyond an end of the path still has a knife edge", "[screening][kirchhoff]")
+{
+    // Ground steeper than the sight line is from vertical puts its highest
+    // protrusion, measured along that line, past the source or behind the
+    // microphone, which aborted a build with asserts.
+    std::vector<ScreenPoint> points, edges;
+    std::vector<std::size_t> hull;
+    Screen screen;
+    const auto string = [](double s, double top, double range, double mic, double source) {
+        return std::hypot(s, top - mic) + std::hypot(range - s, top - source) - std::hypot(range, source - mic);
+    };
+    // A 90 m spike 36 m out, in front of a source 45 m up at 40 m.
+    std::vector<double> heights(11, 0.0);
+    heights[9] = 90.0;
+    REQUIRE(rubber_band(heights, 9, 4.0, 40.0, 1.5, 45.0, points, hull, edges, screen));
+    KnifeEdge edge = knife_edge(screen, points);
+    CHECK(edge.d1 < 0.0);
+    CHECK(edge.delta == Catch::Approx(string(36.0, 90.0, 40.0, 1.5, 45.0)).epsilon(1e-12));
+    // The same from the other end: a cliff at the microphone, the source below it.
+    std::fill(heights.begin(), heights.end(), 0.0);
+    heights[1] = 90.0;
+    REQUIRE(rubber_band(heights, 9, 4.0, 40.0, 45.0, 1.5, points, hull, edges, screen));
+    edge = knife_edge(screen, points);
+    CHECK(edge.d2 < 0.0);
+    CHECK(edge.delta == Catch::Approx(string(4.0, 90.0, 40.0, 45.0, 1.5)).epsilon(1e-12));
+
+    // Any jagged ground gives a finite, positive path difference.
+    std::mt19937 random(11);
+    std::uniform_real_distribution<double> unit(0.0, 1.0);
+    int beyond = 0, screened = 0;
+    for (int trial = 0; trial < 20000; trial++)
+    {
+        const std::size_t n = 3 + static_cast<std::size_t>(20.0 * unit(random));
+        const double step = 1.0 + 9.0 * unit(random);
+        heights.assign(n + 1, 0.0);
+        for (double& h : heights)
+            h = 120.0 * std::pow(unit(random), 3.0);
+        const double range = step * (static_cast<double>(n) - unit(random));
+        const std::size_t inside = static_cast<std::size_t>(std::ceil(range / step)) - 1;
+        if (!rubber_band(heights, inside, step, range, heights[0] + 1.5, heights[inside] + 60.0 * unit(random), points, hull,
+                    edges, screen))
+            continue;
+        screened++;
+        const KnifeEdge k = knife_edge(screen, points);
+        beyond += k.d1 < 0.0 || k.d2 < 0.0;
+        REQUIRE((std::isfinite(k.delta) && k.delta > 0.0 && k.height > 0.0));
+    }
+    CHECK(screened > 1000);
+    CHECK(beyond > 50);
+}

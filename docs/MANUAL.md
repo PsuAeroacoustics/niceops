@@ -117,7 +117,7 @@ is a physical quantity, given here in meters with its value in feet.
 | `--ground_elevation` | Elevation of the local z = 0 on the trajectory's vertical datum. Subtracted from a WGS84 track's altitude. Default 0. |
 | `--path_smoothing` | How far, rms per axis, the path fitted through a WGS84 track may sit from its positions. Default 3.048 m (10 ft). Zero interpolates exactly. |
 | `-s`, `--step` | Resampling step, s (default 0.5), for a WGS84 track whose sampling is uneven or coarser than this. A finer track is never coarsened, and an AC track is used as sampled. Not the SEL integration step. |
-| `--trim` | Crop each trajectory from this x to its lowest or slowest point. Off by default; it changes which part of the flight is integrated. |
+| `--trim` | Crop each trajectory from where it crosses this x, in the direction it is flown, to its lowest or slowest point. Off by default; it changes which part of the flight is integrated. |
 | `--start_utc` | Seconds since UTC midnight at *t* = 0 of a WGS84 track or static operation, for the day-night periods. Required with `-D`, `--lden_file`, `--cnel_file` or a period level when the track has no `utcsec` column (a static operation never has one), unless an operations file dates the row (`local_time`) or gives period counts; ignored when the track has one. Once, or once per trajectory. |
 | `--units` | `ft` (default) or `m`: the length unit of the command line and of every file ([Units](#units)). |
 | `-l`, `--logfile` | Log file. Default `log/niceops.log`. |
@@ -181,7 +181,7 @@ is a physical quantity, given here in meters with its value in feet.
 | `--flow_resistance` | Ground flow resistivity, kPa·s/m². Default 225 (grass). 30 snow, 650 soil, 3000 dirt, 10000 concrete, 50000 asphalt. |
 | `--impedance_model` | `delany_bazley` (default), `miki`, `variable_porosity` or `delany_bazley_layer`. |
 | `--porosity_rate` | `variable_porosity`: the porosity's rate of change with depth, 1/m whatever `--units` says. Default 0. |
-| `--layer_depth` | `delany_bazley_layer`: depth of the hard-backed layer. Default 0.05 m (0.164 ft). |
+| `--layer_depth` | `delany_bazley_layer`: depth of the hard-backed layer. Default 0.05 m (0.164 ft). A thin, soft layer is not physical in the lowest bands and is refused where the run uses them; `--band_limits` can leave them out. |
 | `--roughness` | RMS roughness height of the ground; the coherent reflection falls by exp(−2(kσ cos θ)²). Default 0. |
 | `--turbulence_model` | `chessell` (default, with `--turbulence`) or `harmonoise` (with `--gamma_t`): how turbulence decorrelates the direct and reflected paths. |
 | `--turbulence` | Chessell's turbulence parameter, rad·s/√m, typically 0 to 16e-4. Default 0. |
@@ -296,7 +296,8 @@ first database) stops it with `Stopping: <why>` and exit status 2.
 time, altitude and velocity must be finite, its column names recognized, and any unit its header
 declares must agree with what is read: lengths in `--units`, speeds in `--units` per second,
 times in seconds (`Alt (ft)` under `--units m`, `Climb Rate (fpm)` and `Time (ms)` are
-refused). A text line after the first row of data is an error (above it, a header). A track whose states
+refused). A line above the first row of data is a header if it holds text alone; any
+other line that is not a row of numbers is an error, a cell left blank included, and names its line. A track whose states
 go below the ground plane, with no `--terrain`, is warned about (beyond the larger of 1 m and a
 WGS84 track's `--path_smoothing`, and after `--trim`): its altitude datum and `--ground_elevation`
 disagree, or an AC track's z is not height above the ground. A `--trim` that leaves fewer than
@@ -389,7 +390,7 @@ column.
 | `time` | Seconds from the start. `utcsec` (seconds since UTC midnight) serves instead and sets the clock for the day-night metrics. |
 | `lat`, `lon` | Degrees. |
 | `alt` | Altitude in `--units`, on the datum of `--ground_elevation`; z is the altitude less `--ground_elevation`. |
-| `vE`, `vN`, `vUp` | Optional velocity, `--units` per second, used when all three are present. |
+| `vE`, `vN`, `vUp` | Optional velocity toward east, north and up, `--units` per second, used when all three are present. |
 | `heading` | Optional compass heading of the nose, degrees from true north (`hdg` serves too); a unit other than degrees, a header naming a magnetic heading, and a second heading column are refused, wherever the header says it (`heading (rad)` and `heading_rad` alike). It sets the hover nose and `--nose heading` ([The sphere's nose](#the-spheres-nose)). Resampled linearly, through north the short way. |
 
 Names are matched case-insensitively, ignoring punctuation and a parenthesized unit (`Latitude`,
@@ -401,8 +402,16 @@ Names are matched case-insensitively, ignoring punctuation and a parenthesized u
   east/north). One frame serves the whole run.
 - **Velocity and load factor** come from the first and second derivatives of a smoothing spline
   through the positions. Velocity columns, when given, are interpolated exactly instead.
+- **Velocity columns are held to the positions.** Values in another unit (knots, m/s under
+  `--units ft`, a `vUp` in ft/min), east and north exchanged, or a `vUp` that is positive down are
+  refused, with the unit they appear to be in; a smaller disagreement warns (over 20% of the speed
+  and 3 m/s). Below 3 m/s nothing can be told, so check a hover's columns yourself. Columns under
+  other names (`vE_kt`, `vd`) are not read, and the run says so.
+- **Leave rounded velocity columns out.** Their steps are differentiated into the load factor: a
+  50 Hz log rounded to 1 kt can move levels by 1 dB. The run warns of steps worth more than 0.2 g.
 - **`--path_smoothing`** is how far, rms per axis, the fit may sit from the positions (default
-  10 ft); the fit uses that allowance. Zero is wrong for both kinds of input: on measured
+  10 ft); the fit uses that allowance. Each axis is fitted by itself, so in a turn the levels depend
+  a little (up to 0.2 dB) on `--frame_bearing`: compare runs in one frame. Zero is wrong for both kinds of input: on measured
   positions the load factor tracks coordinate rounding, and through sparse waypoints it
   manufactures maneuvering. The default works on dense positions, sparse waypoints and velocity
   columns alike ([FIDELITY](FIDELITY.md#trajectory-smoothing)); lower it only if you know your
@@ -779,8 +788,9 @@ The sphere's azimuth is measured from its nose, so where the nose points decides
 the sphere each observer reads. `--nose` chooses it:
 
 - **`velocity`**: the velocity `--speed_reference` selects, projected into the tip-path plane.
-  At hover the velocity is drift, so below 3 kt the nose is the heading, turning into the
-  velocity by 8 kt.
+  At hover the velocity is drift, so below 3 kt over the ground the nose is the heading, turning
+  into the velocity by 8 kt. Wind does not count: a hold keeps its heading whatever the wind,
+  under `--speed_reference air` too.
 - **`ground_velocity`**: the ground velocity whatever `--speed_reference` says, with the same
   hover turn, so μ can be taken through the air while the nose stays on the ground track.
 - **`heading`**: the compass heading at every speed. In a crosswind a helicopter flies crabbed
@@ -868,7 +878,9 @@ z_ft,T_K,RH,p_kPa
 
 - **Pressure.** Without a column, it is integrated hydrostatically up from the surface pressure
   (the vehicle file's or `--pressure`'s). A single row is a uniform atmosphere.
-- **The profile has to reach the aircraft.** A trajectory above the top level is refused. Below
+- **The profile has to reach the aircraft.** A trajectory above the top level is refused, and so is a
+  `niceops_propagation_table` build with a source or receiver above it; `niceops_pe_compare`,
+  `niceops_pe_field` and `niceops_ray_geometry` hold the last level above it and warn. Below
   the lowest level that level is held to the ground, with a warning, so give the profile a level
   at the ground ([`niceops_build_atmosphere`](#niceops_build_atmosphere) always writes one).
 - **No calm level above the ground under wind.** `--refraction stratified` takes one as a thin
@@ -1056,6 +1068,15 @@ its alt − z is one number, `--ground_elevation` must match it to 1 m. A state 
 the terrain is refused as a datum mismatch; up to 10 m warns. Scattered observers keep their
 file's z, with a warning where it differs from the terrain by more than 1 m;
 `--observers_on_terrain` stands them on the terrain instead.
+
+**Relief away from the microphone moves a pole microphone's level, up to 3 dB.** Sound from an aircraft
+overhead or well up reflects within a few meters of the microphone, but the mean plane is fitted to
+the whole path. A valley under the track, a berm near the microphone or rolling ground tilts the
+plane there: the level is mostly too high, by up to 3 dB, sometimes 1 dB too low
+([FIDELITY](FIDELITY.md#the-mean-ground-plane-and-relief-away-from-the-microphone)). Where the ground
+within about 100 m of the microphones is flat and the aircraft well above it, a run without
+`--terrain` is the better prediction. Flush plates move by 0.6 dB at most, and near-grazing paths,
+which cross the whole relief, are what the method is for.
 
 **Screening.** By default terrain does not screen or diffract: a ridge between source and
 receiver puts the source below the mean plane, and its height is set to zero, so the level there
@@ -1802,6 +1823,9 @@ turn the subtrack flies a tighter turn on the inside and a wider one on the outs
   subtrack's own: on the inside of a turn it flies slower and with less bank. Velocity columns
   in the file are the centerline's, so with an offset they only set the direction, and the
   velocity comes from the displaced path (the log says so).
+- A WGS84 track of positions alone that begins or ends in a turn is least sure of its direction
+  there, and an offset subtrack's levels near that end can be up to 1 dB off; the run warns. Let the
+  track run a few seconds past the turn, or give velocity columns.
 - An AC track is moved sideways state by state, keeping the speeds and accelerations it
   recorded, which is right on a straight leg and approximate in a turn.
 - Where the track is slower than 3 kt (a hover's drift) the direction is held from the nearest
@@ -2472,7 +2496,7 @@ niceops_urban_table --buildings district.csv --receivers observers.csv \
 
 | Column of `--buildings` | Meaning |
 | --- | --- |
-| `building` | An id. A building's rows come together, its vertices in order around it, either way. |
+| `building` | A number that names the building. A building's rows come together, its vertices in order around it, either way. |
 | `x`, `y` | The vertex, in the run's local frame. |
 | `top` | The roof above the ground, the same on each of the building's rows. |
 | `absorption` | Optional: its walls' energy absorption coefficient, every band, the same on each of its rows. Default `--absorption`. |

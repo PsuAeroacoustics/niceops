@@ -72,6 +72,7 @@
 #include "util/sel.hpp"
 #include "util/sha256.hpp"
 #include "util/time_weighting.hpp"
+#include "util/unit_label.hpp"
 #include "niceops.hpp"
 
 using namespace niceops; // NOLINT(google-build-using-namespace) -- ported code reads like the D original
@@ -1584,7 +1585,7 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
     // changes which part of the flight is integrated, and so the levels.
     if (!std::isnan(options.trim_start))
     {
-        trajectory.watts_trim(options.trim_start);
+        trajectory.watts_trim(options.trim_start, options.unit);
     }
 
     // Over flat ground the observers stand at z = 0, so a state below it is
@@ -1950,7 +1951,7 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
                 crabs.push_back(crab);
             }
         }
-        else if (std::hypot(velocity[0], velocity[1]) < velocity_nose_speed)
+        else if (nose_speed(state, nose_source) < velocity_nose_speed)
         {
             slow++;
             if (nose != velocity)
@@ -2810,17 +2811,9 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
                 z_low = std::min(z_low, microphone.z);
                 z_high = std::max(z_high, microphone.z);
             }
-            // One level is a uniform atmosphere and reaches every height.  Past
-            // the top of several, the profile holds its last level, which is a
-            // guess about air nobody measured -- refuse rather than guess.
-            if (profile->height.size() > 1 && z_high > profile->top())
-            {
-                input_error("--atmosphere ", profile->source, " reaches ",
-                        profile->top() / options.unit.to_meters, " ", options.unit.name,
-                        " above the observers, but paths from ", job.trajectory, " reach ",
-                        z_high / options.unit.to_meters, " ", options.unit.name,
-                        ". Extend the profile above the highest state and observer.");
-            }
+            if (const auto problem = profile_falls_short(*profile, z_high, options.unit, "paths from " + job.trajectory + " reach");
+                    !problem.empty())
+                input_error(problem);
             if (profile->height.size() > 1 && z_low < profile->bottom())
             {
                 log("  the profile's lowest level, ", profile->bottom() / options.unit.to_meters,
@@ -2867,7 +2860,7 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
             {
                 try
                 {
-                    class_impedance[c] = ground_impedance(class_models[c], bands, sound_speed);
+                    class_impedance[c] = ground_impedance(class_models[c], bands, sound_speed, first_band, last_band);
                 }
                 catch (const InputError& problem)
                 {
@@ -6880,12 +6873,9 @@ static int run_program(int argc, char* argv[], const niceops::RunHooks* hooks)
     // which nothing converts.
     if (operations)
     {
-        const std::set<std::string> spellings = unit.to_meters == 1.0
-                ? std::set<std::string> {"m", "meter", "meters", "metre", "metres"}
-                : std::set<std::string> {"ft", "feet", "foot"};
         for (const auto& [token, column] : {std::pair {operations->file.offset_unit, "offset"},
                      std::pair {operations->file.wind_height_unit, "wind_height"}})
-            if (!token.empty() && spellings.count(token) == 0)
+            if (!token.empty() && !names_unit(token, unit))
                 input_error(operations_file, ": the ", column, " column declares ", token, ", and this run reads "
                         "lengths in ", unit.name, " (--units). Nothing is converted: give the column in ", unit.name,
                         ", or change --units.");

@@ -270,16 +270,18 @@ reference. Near hover the
 velocity is drift, so when the track carries a heading and the run knows its frame, the nose
 turns toward the heading at low speed. With $b$ the frame's bearing (`--frame_bearing`, or 90°
 for a geodetic frame settled without one), compass heading $h$ points at the local angle
-$\psi_h = b - h$, since compass bearings turn clockwise. With the horizontal speed
-$\lvert u_h\rvert$ and the smoothstep weight
+$\psi_h = b - h$, since compass bearings turn clockwise. With $\lvert u_h\rvert$ the horizontal
+speed of that velocity, $V_g$ the horizontal ground speed and the smoothstep weight
 
 $$
-w = s^2(3 - 2s), \qquad s = \frac{\lvert u_h\rvert - 3\ \mathrm{kt}}{5\ \mathrm{kt}}\ \text{clamped to}\ [0, 1],
+w = s^2(3 - 2s), \qquad s = \frac{\min(V_g, \lvert u_h\rvert) - 3\ \mathrm{kt}}{5\ \mathrm{kt}}\ \text{clamped to}\ [0, 1],
 $$
 
 the horizontal angle of $\mathbf{v}$ turns from $\psi_h$ toward the velocity's own by the
-fraction $w$, the short way round, and its vertical part is $w\,u_z/\lvert u_h\rvert$. Below 3 kt
-the nose is the heading alone, and from 8 kt up it is the velocity. Under `--nose heading` the
+fraction $w$, the short way round, and its vertical part is $w\,u_z/\lvert u_h\rvert$. The ground
+speed says whether the aircraft is hovering, since against the air a hover's velocity is the wind;
+the slower of the two matters only when drifting with the wind, which leaves $\mathbf{v}$ without a
+direction. Below 3 kt the nose is the heading alone, and from 8 kt up it is the velocity. Under `--nose heading` the
 horizontal direction is $\psi_h$ at every speed, with the same climb $w\,u_z/\lvert u_h\rvert$, so
 a heading along the track gives the velocity's nose; in a crosswind it is turned by the crab
 angle. When the run has no frame, the low-speed turn uses instead the circular mean of heading
@@ -365,7 +367,8 @@ $$
 \sum_i \left(y_i - f(t_i)\right)^2 + \lambda \int f''(t)^2\, dt
 $$
 
-per axis. $\lambda$ is chosen so that $\sum_i (y_i - f(t_i))^2 = N\sigma^2$, with $\sigma$ =
+per axis, each with its own $\lambda$, so that a turn's fit depends slightly on where the axes point.
+$\lambda$ is chosen so that $\sum_i (y_i - f(t_i))^2 = N\sigma^2$, with $\sigma$ =
 `--path_smoothing` (default 10 ft rms per axis, in `--units`) and $N$ the number of points;
 $\sigma = 0$ interpolates. The velocity is the spline's first derivative, and the load factor
 of §2.1 comes from its second. A dense track (mean spacing 0.5 s or less, $\sigma > 0$) is
@@ -765,7 +768,7 @@ times `--flow_resistance`, which is given in kPa·s/m² for every model. $\alpha
 change of porosity with depth (`--porosity_rate`), $\gamma = 1.4$ and $\rho_0 = 1.2$ kg/m³. For
 the layer, $Z_c = 1 + 9.08X^{-0.754} + 11.9iX^{-0.732}$ and
 $k_c = k\,(1 + 10.8X^{-0.70} + 10.3iX^{-0.595})$. The models use $\beta = 1/Z$, and a ground with
-$\mathrm{Re}\,\beta \le 0$ is refused as non-passive.
+$\mathrm{Re}\,\beta \le 0$ in a band the run sums is refused as non-passive.
 
 **The convention for $\alpha_e$.** The variable-porosity term $c\,\alpha_e/(8\pi\gamma f)$ is what a
 first-order (WKB) solution gives for porosity $\Omega_0 e^{-\alpha z}$ with isothermal
@@ -963,8 +966,12 @@ The per-pair line is not fitted pair by pair. It is interpolated linearly in bea
 length from per-observer fits along 1440 bearing rays (0.25°), each sampled one raster step
 apart, which is exact on a uniformly sloping plane. For an elevated source the specular
 reflection point lies near the receiver, at $d'h_r'/(h_s' + h_r')$, so a line fitted over the
-whole path also weighs terrain the reflection never sees; that is the standard practice, and on
-smooth ground the two agree. Spreading, absorption and the sphere
+whole path also weighs terrain the reflection never sees. That is the standard practice, and it has a
+cost for an elevated source and a microphone on a pole: relief far from the microphone tilts the line
+or lifts it over the microphone's foot, which shrinks $h_r'$, often to zero, and turns the
+interference dip into pressure doubling. The two agree on a plane, not on undulating ground: a 5 m
+undulation moves the level by up to 2 dB and a valley under the source by up to 3 dB
+([FIDELITY](FIDELITY.md#the-mean-ground-plane-and-relief-away-from-the-microphone)). Spreading, absorption and the sphere
 direction still use the true straight line. On level terrain at $z = 0$ every quantity reduces
 to the flat-ground geometry. A propagation table (§9.3) is read in the same rotated frame.
 With `--terrain_screening` a path the terrain blocks is screened instead (§6.4).

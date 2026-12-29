@@ -15,6 +15,7 @@
 
 #include "util/csv.hpp"
 #include "util/logger.hpp"
+#include "util/unit_label.hpp"
 
 using namespace niceops; // NOLINT(google-build-using-namespace) -- ported code reads like the D original
 
@@ -228,12 +229,9 @@ GroundClassFile niceops::read_ground_classes(const std::string& path)
 std::vector<GroundClass> niceops::ground_classes_from(const GroundClassFile& file, const GroundModel& ground,
         LengthUnit unit)
 {
-    const std::set<std::string> spellings = unit.to_meters == 1.0
-            ? std::set<std::string> {"m", "meter", "meters", "metre", "metres"}
-            : std::set<std::string> {"ft", "feet", "foot"};
     for (const auto& [token, column] : {std::pair {file.layer_depth_unit, "layer_depth"},
                  std::pair {file.roughness_unit, "roughness"}})
-        if (!token.empty() && spellings.count(token) == 0)
+        if (!token.empty() && !names_unit(token, unit))
             input_error(file.path, ": the ", column, " column declares ", token, ", and this run reads lengths in ",
                     unit.name, " (--units). Nothing is converted: give the column in ", unit.name,
                     ", or change --units.");

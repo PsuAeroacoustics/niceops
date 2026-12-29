@@ -375,6 +375,10 @@ TEST_CASE("a thin low-resistivity Delany-Bazley layer is refused as non-passive"
     ground.layer_depth = 0.03;
     REQUIRE_THROWS(ground_impedance(ground, {10.0, 1000.0}, 343.0));
     REQUIRE_NOTHROW(ground_impedance(ground, {200.0, 1000.0}, 343.0));
+    // Only among the bands the caller reads; the one left out is rigid.
+    const auto admittance = ground_impedance(ground, {10.0, 1000.0}, 343.0, 1, 2);
+    CHECK(admittance[0] == 0.0);
+    CHECK(admittance[1] == ground_impedance(ground, {1000.0}, 343.0)[0]);
 }
 
 TEST_CASE("grazing past the boundary-loss cutoff keeps the loss, not a total cancellation",

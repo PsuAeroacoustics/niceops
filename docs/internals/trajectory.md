@@ -45,6 +45,11 @@ spline twice for the load factor is ([FIDELITY](../FIDELITY.md#trajectory-smooth
   (default 10 ft). `fit_path` scales it by the sample count, because `within_tolerance` bounds
   the *summed* squared residual, so it means the same thing at any sample rate. The solver
   spends the whole budget rather than merely staying inside it.
+- **Each axis has its own λ, so turning the frame changes a curved path's fit**, by up to 0.18 dB in a
+  decelerating turn. One λ for x and y on their shared distance removes it to 1e-7, and was tried: it
+  moves the default result of every position-only track (the `metrics_file_area` run's mean SEL by 0.004 dB
+  and its maximum by 0.025 dB) and comes no closer to the demo's inertial footprint (99th percentile
+  0.27 dB for 0.29, median 0.049 for 0.046), so it was left out.
 - **Zero is wrong for both kinds of input**, which is why it is not the default. Interpolating
   exactly amplifies the coordinates' 1e-8 degree rounding by 1/step² (2500x on the 0.02 s demo
   track), so measured positions turn into rounding noise. Sparse waypoints are a statement of
@@ -72,6 +77,8 @@ does not ([FIDELITY](../FIDELITY.md#trajectory-smoothing)).
 - For positions at 0.5 s spacing or finer with a nonzero `--path_smoothing`, the fit is made
   over the track extended by 10 s each way along a local quadratic through the last 3 s, so the
   natural condition lands on the extension. Only the part over the data is kept.
+- An end needs five samples in its 3 s. At eight, spacings from 0.43 to 0.5 s were left natural
+  (`a 2 Hz track's ends are freed`).
 - Sparse waypoints and `--path_smoothing 0` are unchanged, bit for bit, on purpose: a quadratic
   through a few waypoints is a guess, and the exact interpolant has no bias to remove.
 - The AC path does no smoothing, so the goldens did not move. The effect on the dense demo
@@ -273,6 +280,9 @@ than leave `State`'s default. The CTests `static_hold_dnl_needs_a_clock` and
   turns from the heading to the velocity on a smoothstep weight, the horizontal angle the short
   way round, so there is no step. A hard switch at 5 kt stepped the level by 2.2–4.4 dB for a
   nose rotated 30–90 degrees.
+- **The weight is taken at the ground speed** (`nose_speed`), or the air velocity's where that is
+  slower. At the air velocity's alone, a hold in 8 kt of wind pointed into the wind whatever its
+  heading (`wind does not turn a hover's nose off its heading`).
 - The AC format's column 9 (`State::heading`, compass; a WGS84 track's `heading` column, NaN without
   one) is turned into the local frame by `--frame_bearing` (or east under a settled geodetic frame)
   whenever the run knows one. Only otherwise is it turned by an offset inferred from the track's
