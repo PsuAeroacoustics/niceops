@@ -2432,10 +2432,10 @@ Guide 1.23 [60] (class A, which has no lower bound, takes −2.0 K/100 m):
 | Class (TA Luft) | Pasquill | Character | $m$ | $dT/dz$ below $\delta$ |
 | --- | --- | --- | --- | --- |
 | I | F | very stable | 0.42 | +2.75 K/100 m |
-| II | E | stable | 0.35 | +0.5 K/100 m |
-| III/1 | D | neutral to stable | 0.22 | −1.0 K/100 m |
-| III/2 | C | neutral to unstable | 0.20 | −1.6 K/100 m |
-| IV | B | unstable | 0.15 | −1.8 K/100 m |
+| II | E | stable | 0.37 | +0.5 K/100 m |
+| III/1 | D | neutral to stable | 0.28 | −1.0 K/100 m |
+| III/2 | C | neutral to unstable | 0.22 | −1.6 K/100 m |
+| IV | B | unstable | 0.20 | −1.8 K/100 m |
 | V | A | very unstable | 0.09 | −2.0 K/100 m |
 
 How the scheme scores is in [FIDELITY](FIDELITY.md#wind-profile-and-stability).

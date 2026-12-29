@@ -921,3 +921,11 @@ three settings are reachable from the C++ build; the contour levels are the defa
 was feet then (−6000 ft). Matched that way, the two runs land on the same 124 × 124 grid at the
 default 25 m step and agree cell for cell: the largest difference anywhere is **1.05 dB**, 99% of
 cells are within 0.5 dB, and the peak levels differ by 0.07 dB.
+
+## Review fixes, December 2026
+
+- **`--stability` takes TA Luft's exponents**: 0.37 (II), 0.28 (III/1), 0.22 (III/2) and 0.20 (IV);
+  it had 0.35, 0.22, 0.20 and 0.15. Upwind of a 150 m source, 900 m out, levels were up to 4.5 dB
+  too high for III/1, 3.9 for IV, 1.2 for II and 1.0 for III/2; downwind of a 30 m source they were
+  up to 6.9 dB off. Day 284's score with class II went from 2.22 to 2.41 dB rms and with class IV
+  from 1.57 to 1.72, the changes above included (neutral: 1.62 to 1.65).

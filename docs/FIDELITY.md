@@ -2811,8 +2811,13 @@ direction turned by the 13.6° declination, taken as 2 m high. Station winds wer
 | `--wind`, station speed read as knots | **1.62 dB** | **1.25 dB** |
 | `--wind`, station speed read as mph | **1.60 dB** | **1.25 dB** |
 | `--wind`, knots, z₀ = 0.09 m | 1.71 dB | |
-| `--wind --stability II` | 2.22 dB | |
-| `--wind --stability IV` | 1.57 dB | |
+| `--wind --stability II` | 2.41 dB (neutral, same build: 1.65) | |
+| `--wind --stability IV` | 1.72 dB (neutral, same build: 1.65) | |
+
+The rows without a class were scored before the ground went to each observer's z and the shadows'
+2026 review fixes ([HISTORY](HISTORY.md#review-fixes-december-2026)). Those move the scores by a few
+hundredths: day 284 with the nose on the heading, measured profile 1.54 → 1.56 dB and straight rays
+2.19 both; day 286, 1.34 → 1.35 and 1.26 both.
 
 - On the windy day the surface wind alone recovers all of what the measured profile gains over
   straight rays, and a little more: −0.07 dB against the measured profile, [−0.19, +0.05]. The
@@ -2824,8 +2829,9 @@ direction turned by the 13.6° declination, taken as 2 m high. Station winds wer
   lengths, is linear in the built profile. Filling it with the log law (levels at 1.5, 2, 3, 5
   and 7 z₀) moves day 284 by 0.014 dB rms and 0.15 dB at most; dropping every level below 1 m
   moves it by 0.046 dB rms, 0.30 dB at most.
-- **Stability classes are unvalidated.** Class II comes nearly back to straight rays: its
-  inversion and shear deepen the upwind shadow, −3.3 dB median at 5–10°. A separate trial of
+- **Stability classes are unvalidated.** Class II is no better than straight rays: its
+  inversion and shear deepen the upwind shadow, −4.2 dB median at 5–10°. Class IV is 2.0 dB low
+  there, against 0.8 for the neutral log law, for its larger exponent's shear. A separate trial of
   class II's exponent with a +3 K/100 m inversion, driven by the LIDAR's 46 ft wind, scored
   1.90 dB where the log law through that wind scored 1.72. One day, scored after the fact,
   cannot choose a class.
