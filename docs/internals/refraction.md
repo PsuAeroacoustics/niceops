@@ -116,6 +116,11 @@ is in [THEORY §8.1](../THEORY.md); the calibration against the PE is in
   plain linear gradient, where the series is the exact field. That rule remains only where the
   series is NaN, close to the source, without the creeping-wave loss in its blend: it is valid
   only deep in the shadow.
+- **The series is a field re free field at the slant range**, and what `apply` hands back is
+  taken off the ray's own spreading: the ray's gain over the slant range comes off it
+  (`field - 20 lg(slant / tube range)`, as the scattered level in `finish_level`). With the sign
+  turned a focused tube counts twice, which a uniform gradient hardly shows. The tests focus the
+  ray's tube by 6 dB and ask for the same level.
 - **K's bare ground is smooth and still, whatever the run's.** V and the plate's level carry no
   turbulence, so a turbulent bare term left its own loss in K, at 1 km
   (`plate_shadow_takes_no_turbulence`).

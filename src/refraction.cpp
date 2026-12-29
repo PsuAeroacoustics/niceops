@@ -1051,7 +1051,7 @@ bool ShadowTransition::apply(const RefractedRay& ray, const ShadowAttenuation& a
                 if (std::isnan(ray_spreading_db))
                     ray_spreading_db = 20.0 * std::log10(
                             std::hypot(ray.horizontal, ray.source_z - ray.receiver_z) / ray.path.range);
-                const double v = finish_level(tab, band, field + ray_spreading_db, place, floor, plate_azimuth, pair);
+                const double v = finish_level(tab, band, field - ray_spreading_db, place, floor, plate_azimuth, pair);
                 ground_weight[band] = 0.0;
                 loss[band] = -std::min(v, tab.max_power_db[band]);
                 continue;
@@ -1271,7 +1271,7 @@ bool ShadowTransition::apply_resolved(const RefractedRay& ray, const ResolvedBan
             // floor below the table's boundary level and at best to the
             // table's largest, which the peak search's bound allows for.
             const double v
-                    = finish_level(tab, band, field + pair.spreading_db, s_place(s), floor, plate_azimuth, pair);
+                    = finish_level(tab, band, field - pair.spreading_db, s_place(s), floor, plate_azimuth, pair);
             ground_weight[band] = 0.0;
             loss[band] = -std::min(v, tab.max_power_db[band]);
             continue;

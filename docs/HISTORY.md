@@ -1020,6 +1020,11 @@ cells are within 0.5 dB, and the peak levels differ by 0.07 dB.
   gradient. Low sources upwind move by a few dB below 500 Hz. On the demo track in
   `example_windy.csv` the footprint moves by at most 0.10 dB, and by up to 0.56 dB in one cell with
   the bands stopped at 200 Hz.
+- **The cramped bands' series is taken relative to the ray's own spreading**, which was subtracted
+  where it should have been added, in `--shadow_model resolved` as in the rule above: a tube 3 dB
+  tighter than spherical put the band 6 dB off. R44 approaches under `resolved` went from 1.38 to
+  1.36 dB rms (1.69 to 1.57 at 5–10°); day 284's and 286's moved by at most 0.03 dB. On a uniform
+  gradient the two spreadings are nearly the same, and nothing moves.
 - **`--refraction stratified`: fast air too close over the ground for the wave to resolve no
   longer takes the shadow's boundary away.** A noisy lowest meter put the shadow 20–40 dB down in
   one step. No golden or validation profile has one.
