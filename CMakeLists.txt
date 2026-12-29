@@ -2326,6 +2326,14 @@ add_test(NAME atmosphere_warns_calm_floor COMMAND niceops -d databases/B407_fixe
 set_tests_properties(atmosphere_warns_calm_floor PROPERTIES PASS_REGULAR_EXPRESSION "example_windy_calm_floor.csv is calm at 0.1 ft, above the ground")
 add_test(NAME atmosphere_still_does_not_warn COMMAND niceops -d databases/B407_fixed_load_factor.nod -v databases/B407.json -t tracks/S-76D/197421AC.csv --atmosphere atmospheres/example_inversion.csv --gridstep 1640 -L warn -o integrated/atmosphere_still.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(atmosphere_still_does_not_warn PROPERTIES FAIL_REGULAR_EXPRESSION "is calm at;no level at or below the ground")
+# A profile that ends below the source: refused where levels come of it, by the run and by a table's
+# build, and named by the tools that only look at the propagation.
+add_test(NAME atmosphere_below_the_aircraft COMMAND niceops -d databases/B407_fixed_load_factor.nod -v databases/B407.json -t tracks/S-76D/197421AC.csv --atmosphere tests/data/atmosphere_to_300ft.csv --gridstep 1640 -L warn -o integrated/atmosphere_refused.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+add_test(NAME propagation_table_above_its_profile COMMAND niceops_propagation_table --atmosphere tests/data/atmosphere_to_300ft.csv --bands 100 --source_heights 900 100 --receiver_heights 4 --max_range 1000 --step 100 -o integrated/never.nc WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+add_test(NAME pe_compare_above_its_profile COMMAND niceops_pe_compare --atmosphere tests/data/atmosphere_to_300ft.csv --toward 270 --source_height 900 --receiver_height 4 --bands 63 --max_range 1000 WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+add_test(NAME pe_field_above_its_profile COMMAND niceops_pe_field --atmosphere tests/data/atmosphere_to_300ft.csv --toward 270 --source_height 900 --bands 63 --max_range 1000 WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+add_test(NAME ray_geometry_above_its_profile COMMAND niceops_ray_geometry --atmosphere tests/data/atmosphere_to_300ft.csv --paths tests/data/ray_paths_high.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(atmosphere_below_the_aircraft propagation_table_above_its_profile pe_compare_above_its_profile pe_field_above_its_profile ray_geometry_above_its_profile PROPERTIES PASS_REGULAR_EXPRESSION "--atmosphere tests/data/atmosphere_to_300ft.csv reaches 300 ft above the observers' ground, but [^\n]*(1[0-9][0-9][0-9][.0-9]*|900) ft\\. Extend the profile")
 add_test(NAME build_atmosphere_manifest_records_provenance COMMAND ${CMAKE_COMMAND} -E cat integrated/build_atmosphere_manifest.json WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(build_atmosphere_manifest_records_provenance PROPERTIES FIXTURES_REQUIRED build_atmosphere_stratified_runs PASS_REGULAR_EXPRESSION "\"atmosphere_provenance\"")
 # fit_z0 gives back the roughness length of runs that follow the log law exactly (written by

@@ -858,7 +858,9 @@ z_ft,T_K,RH,p_kPa
 
 - **Pressure.** Without a column, it is integrated hydrostatically up from the surface pressure
   (the vehicle file's or `--pressure`'s). A single row is a uniform atmosphere.
-- **The profile has to reach the aircraft.** A trajectory above the top level is refused. Below
+- **The profile has to reach the aircraft.** A trajectory above the top level is refused, and so is a
+  `niceops_propagation_table` build with a source or receiver above it; `niceops_pe_compare`,
+  `niceops_pe_field` and `niceops_ray_geometry` hold the last level above it and warn. Below
   the lowest level that level is held to the ground, with a warning, so give the profile a level
   at the ground ([`niceops_build_atmosphere`](#niceops_build_atmosphere) always writes one).
 - **No calm level above the ground under wind.** `--refraction stratified` takes one as a thin

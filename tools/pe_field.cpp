@@ -76,6 +76,8 @@ try
     }
 
     auto profile = read_atmosphere_profile(atmosphere_file, unit, 0.0);
+    if (const auto problem = profile_falls_short(profile, z_s, unit, "--source_height is"); !problem.empty())
+        warn(problem);
     if (!profile.has_pressure())
         profile = profile.with_hydrostatic_pressure(reference_pressure);
     const double sound_speed = profile.at(0.0).sound_speed();

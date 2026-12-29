@@ -291,6 +291,16 @@ std::size_t ProfileColumns::needed() const
     return width;
 }
 
+std::string profile_falls_short(const AtmosphereProfile& profile, double highest, LengthUnit unit,
+        const std::string& what)
+{
+    if (profile.height.size() < 2 || highest <= profile.top())
+        return {};
+    return detail::format_message("--atmosphere ", profile.source, " reaches ", profile.top() / unit.to_meters, " ",
+            unit.name, " above the observers' ground, but ", what, " ", highest / unit.to_meters, " ", unit.name,
+            ". Extend the profile above the highest source and receiver.");
+}
+
 AtmosphereProfile read_atmosphere_profile(const std::string& path, LengthUnit unit,
         double ground_elevation)
 {

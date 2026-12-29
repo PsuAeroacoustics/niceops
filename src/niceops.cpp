@@ -2572,17 +2572,9 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
                 z_low = std::min(z_low, microphone.z);
                 z_high = std::max(z_high, microphone.z);
             }
-            // One level is a uniform atmosphere and reaches every height.  Past
-            // the top of several, the profile holds its last level, which is a
-            // guess about air nobody measured -- refuse rather than guess.
-            if (profile->height.size() > 1 && z_high > profile->top())
-            {
-                input_error("--atmosphere ", profile->source, " reaches ",
-                        profile->top() / options.unit.to_meters, " ", options.unit.name,
-                        " above the observers, but paths from ", job.trajectory, " reach ",
-                        z_high / options.unit.to_meters, " ", options.unit.name,
-                        ". Extend the profile above the highest state and observer.");
-            }
+            if (const auto problem = profile_falls_short(*profile, z_high, options.unit, "paths from " + job.trajectory + " reach");
+                    !problem.empty())
+                input_error(problem);
             if (profile->height.size() > 1 && z_low < profile->bottom())
             {
                 log("  the profile's lowest level, ", profile->bottom() / options.unit.to_meters,

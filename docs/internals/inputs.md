@@ -125,6 +125,10 @@ with exit status 0. Know these before adding a reader, and follow the same rules
 - **The operations file** (`read_operations`, `src/operations.cpp`) has its own reader, because
   `read_labeled_csv` drops every row that is not wholly numeric and a row here holds paths and
   clock times. It is described below.
+- **A profile must reach the highest source and receiver** (`profile_falls_short`, one check for the run
+  and the tools). Above its last level the air is a guess, so whatever makes levels refuses:
+  `niceops` and `niceops_propagation_table`. The PE and ray tools show propagation and warn. A profile
+  of one level is uniform and reaches every height.
 - **`--atmosphere` warns, and does not refuse,** when a profile of several levels has none at or
   below the ground (its lowest is held down), and when a level above the ground is calm in a
   profile that has wind elsewhere: the thin layer of

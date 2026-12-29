@@ -268,6 +268,10 @@ int main(int argc, char** argv)
         if (!atmosphere_file.empty())
         {
             profile = read_atmosphere_profile(atmosphere_file, unit, 0.0);
+            if (const auto problem = profile_falls_short(*profile, std::max(source_heights.back(), receiver_heights.back()),
+                        unit, "--source_heights or --receiver_heights has");
+                    !problem.empty())
+                throw std::runtime_error(problem);
             if (!profile->has_pressure())
                 profile = profile->with_hydrostatic_pressure(reference_pressure);
             sound_speed = profile->at(0.0).sound_speed();

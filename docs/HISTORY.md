@@ -960,3 +960,5 @@ cells are within 0.5 dB, and the peak levels differ by 0.07 dB.
   its messages are in `--units`.
 - **A ground layer that is not passive only in bands the run leaves out runs.** The database's 10 and
   12.5 Hz bands, below the default `--band_limits`, refused layers that are sound from 20 Hz up.
+- **`niceops_propagation_table` refuses a source or receiver above its profile's top**, as `niceops`
+  does. It held the last level's temperature and wind there without a word.
