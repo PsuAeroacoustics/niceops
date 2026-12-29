@@ -95,7 +95,7 @@ propagators with `pade_propagator` and uses `exact_solutions`; it is described i
   two-ray field (rigid) and to Weyl–van der Pol through NICEOPS's own
   `spherical_reflection_coefficient` (grass), which checks the ground condition's sign too.
 - **The kernel pairs terms into two-lane vectors by hand** (`Lanes`, `src/util/lanes.hpp`, which
-  `urban.cpp`'s band-averaged pair sum shares; `sphere_database.cpp` has its own `Pair` of the
+  `urban.cpp`'s band-averaged pair sum and the spectral path share; `sphere_database.cpp` has its own `Pair` of the
   same kind), with the term count a template parameter. From scalar source the compiler ran one
   term at a time: 11.7 ns a row against 5.9 (second order, eight terms). Each
   solve stores one complex number per row (e_r = a / pivot; the off-diagonals are all a, so the
@@ -231,7 +231,9 @@ split-step reproduce to their printed digits under `--scheme cn`.
 - **Turbulence is phase screens** (`PeSetup::gamma_t`, `outer_scale`, `screen_spacing`,
   `seed`; `pe_compare --gamma_t`). von Kármán in the effective index with C^2 = gamma_t / 4
   (HARMONOISE's gamma_t, the form Ostashev's and HARMONOISE's coherences both reduce to),
-  uniform in height, one screen per outer scale of range, drawn by FFT (`ScreenSource`). The
+  uniform in height, one screen per outer scale of range, drawn by FFT (`ScreenSource`; a
+  real sequence, so a complex transform of half its length, `RealTransform`: a third of a turbulent
+  march's instructions went when it replaced a full one). The
   screen's vertical spectrum is the 3-D spectrum integrated across the plane, so the vertical
   coherence is 3-D's. `solve_pe_band` makes each frequency its own realization. Still air is
   untouched: gamma_t 0 skips it all. `PeSetup::turbulence_z`/`turbulence_gamma` give a strength
@@ -456,6 +458,13 @@ march count's ratio.
   the exact field over rigid ground and grass alike (`tests/test_pe.cpp`). Sources from four
   spacings up are placed as they always were. Tables built before this differ slightly; see
   [HISTORY](../HISTORY.md#changes-that-affect-results).
+- **Bearings with the same profile share its marches** (`build_pe_table`), as two either side of a
+  wind of one direction do. The profiles must be equal to the bit: a march turns the last bit of a
+  sound speed into up to 2.4e-7 dB, so taking those equal to 1e-13 would move tables. The bearings'
+  sines and cosines round apart in a few profiles, and more marches are spared the closer the wind
+  lies to a bearing or midway between two: with the wind from 270°, 5 of 8, 10 of 16 and 23 of 36
+  bearings are marched (37%, 37% and 36% fewer instructions, every value identical). A wind that
+  veers with height spares none, and turbulence none, since every march has its own screens.
 - **A turbulent table is reciprocal only in its ensemble mean**, not realization by
   realization, so the two marches agree to sampling noise. Every march has its own seeds.
 

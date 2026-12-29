@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <cmath>
 #include <complex>
+#include <random>
 #include <vector>
 
 #include "pe.hpp"
@@ -56,6 +57,41 @@ TEST_CASE("pe_phase_screen_variance", "[pe_turbulence]")
     // the variance at this outer scale.
     CHECK(variance == Catch::Approx(0.96 * screen_variance(k, gamma_t, outer_scale, dx)).epsilon(0.08));
     CHECK(std::fabs(mean) < 0.05 * std::sqrt(variance));
+}
+
+TEST_CASE("a phase screen is its cosines summed", "[pe_turbulence]")
+{
+    // phi(z_j) = sum_n a_n cos(2 pi n j / N + phase_n), the phases drawn in order of n: the
+    // transform against the sum itself, for columns either side of a power of two.
+    const double k = 9.0, gamma_t = 2e-5, outer_scale = 7.0, dx = 4.0, dz = 0.3;
+    for (const std::size_t count : {std::size_t {1}, std::size_t {2}, std::size_t {3}, std::size_t {128}, std::size_t {150}})
+    {
+        std::size_t size = 1;
+        while (size < 2 * count)
+            size *= 2;
+        std::vector<double> amplitude, phase;
+        std::mt19937_64 random(11);
+        std::uniform_real_distribution<double> angle(0.0, 2.0 * pi);
+        const double step = 2.0 * pi / (static_cast<double>(size) * dz);
+        for (std::size_t n = 1; n < size / 2; n++)
+        {
+            const double kappa = static_cast<double>(n) * step;
+            const double spectrum = 2.0 * pi * k * k * dx * 0.033 * 0.25 * gamma_t * std::sqrt(pi) * std::tgamma(4.0 / 3.0)
+                    / std::tgamma(11.0 / 6.0) * std::pow(kappa * kappa + 1.0 / (outer_scale * outer_scale), -4.0 / 3.0);
+            amplitude.push_back(2.0 * std::sqrt(spectrum * step));
+            phase.push_back(angle(random));
+        }
+        const auto screen = phase_screen(k, gamma_t, outer_scale, dx, dz, count, 11);
+        REQUIRE(screen.size() == count);
+        for (std::size_t j = 0; j < count; j++)
+        {
+            double sum = 0.0;
+            for (std::size_t n = 1; n < size / 2; n++)
+                sum += amplitude[n - 1]
+                        * std::cos(2.0 * pi * static_cast<double>(n * j) / static_cast<double>(size) + phase[n - 1]);
+            REQUIRE(std::fabs(screen[j] - sum) < 1e-13);
+        }
+    }
 }
 
 TEST_CASE("pe_turbulent_mean_field_decays", "[extended][pe_turbulence]")
