@@ -495,6 +495,42 @@ TEST_CASE("the edge source is the same with the district turned", "[edge_source]
     }
 }
 
+// A microphone in the plane of a wall, past its corner, hears the edge source's
+// field either side of that plane.  There the wave along the wall has its
+// boundary at the far corner, a peak of the integrand the quadrature stepped
+// over: 20 dB low in the plane, 0.7 dB a micrometer off it.
+TEST_CASE("the edge source is continuous through a side wall's plane", "[edge_source]")
+{
+    Footprint block;
+    block.x = {0.0, 30.0, 30.0, 0.0};
+    block.y = {0.0, 0.0, 10.0, 10.0};
+    block.top = 8.0;
+    const Buildings city({block});
+    PointPathOptions options;
+    options.edge_source = true;
+    const std::vector<double> bands {63.0, 125.0, 250.0};
+    const std::vector<double> reflection(city.facades().size() * bands.size(), 1.0);
+    const auto levels = [&](double x) {
+        const PointSourceField field(city, Vec3(4.0, -20.0, 2.0), Vec3(x, 14.0, 1.5), options);
+        std::vector<double> out(bands.size());
+        field.band_levels(reflection, 1.0, bands, 340.0, out.data());
+        return out;
+    };
+    // The full-wave reference, niceops_fdtd_field at 63, 125 and 250 Hz.
+    const std::vector<double> reference {-32.4, -34.5, -36.2};
+    const std::vector<double> behind = levels(1e-2);
+    for (double x : {0.0, 1e-6, 1e-4, -1e-6, -1e-4})
+    {
+        const std::vector<double> at = levels(x);
+        for (std::size_t i = 0; i < bands.size(); i++)
+        {
+            INFO(bands[i] << " Hz, " << x << " m off the wall's plane: " << at[i]);
+            CHECK(std::abs(at[i] - behind[i]) < (x < 0.0 ? 0.4 : 0.05));
+            CHECK(std::abs(at[i] - reference[i]) < 0.5);
+        }
+    }
+}
+
 // A partner's part along an edge that runs to a vertex the two edges share
 // reaches the end exactly: the search skips the shared vertex and bisected to
 // a hair short of it, so a wave over the whole edge was taken as a partner and

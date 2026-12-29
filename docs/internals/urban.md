@@ -1648,6 +1648,13 @@ frequency domain, for the point-source model's diffracted rays. What to keep:
   included (at 1.5 the error was 4.6e-4, from the 1/sqrt the integrand has at the apex); moments by
   the recurrence from a radian of phase and a Horner series below (36 terms summed per call took
   432 us a ray for 72 wavenumbers; 82 us now, against 880 us for 72 descent calls).
+- **A second-order end in a face's plane is taken 1e-4 rad off it** (`off_face_planes`). In the
+  plane of a block's side wall a boundary of the far corner's wave lies on the microphone: a peak of the
+  integrand narrower than its nodes, which the quadrature stepped over, 20 dB low in the plane. The
+  field is flat in that angle, to 0.05 dB from 1e-5 to 1e-3 rad. An end exactly in the plane goes to the
+  side the rays put it on, above for one on a surface and below for one in the open; across the
+  plane the field keeps the rays' own step, up to 0.35 dB (`the edge source is continuous through a
+  side wall's plane`).
 - **Second order is integrated over its level curves** (`LevelCurves`, `twice_diffracted_spectrum`):
   G(Lambda) does not depend on k, so one set of curves serves every sub-band. Rejected before it:
   a nested integral per wavenumber in a smooth window, whose taper needs 40 to 80 radians to be

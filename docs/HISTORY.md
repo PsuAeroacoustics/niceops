@@ -930,3 +930,8 @@ cells are within 0.5 dB, and the peak levels differ by 0.07 dB.
   three rows of 8 m houses 9.4 dB rms too loud against boundary elements, 17 dB at worst, and 0.4-1.4 dB
   of SEL in a run at observers behind rows off to the side of the track (none under it). It is now the
   row of long blocks. Runs over such terraces take longer, as they do over long blocks. No golden moved.
+- **`--edge_source` with a microphone in the plane of a block's side wall.** The second-order
+  integral stepped over a peak there, and behind a 30 x 10 m block the field in line with its side
+  was 20 dB low at 63 Hz and 26 dB at 125 Hz. It is now within 0.5 dB of the full-wave reference, and
+  of its neighbors. Points more than about 10 µrad off every wall's plane keep their levels. No
+  golden moved.

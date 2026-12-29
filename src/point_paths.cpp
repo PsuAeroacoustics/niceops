@@ -3840,6 +3840,40 @@ bool end_ratios(const Edge& g1, const Edge& g2, const Vec3& source, const Vec3& 
 
 } // namespace
 
+namespace {
+
+// An end of a twice-diffracted ray in the plane of one of its edge's faces,
+// turned off that plane by a ten-thousandth of a radian for the edge-source
+// integral.  Past the face, a wave along it from the other edge has its
+// boundary there: the directivity's peak, as narrow as the angle off the
+// plane, holds half that wave, and narrower than about 1e-5 rad the
+// quadrature steps over it (20 dB low in the plane itself, against the
+// full-wave reference).  Which side: the end's own, and in the plane the side
+// the ray set takes it on (end_air) -- out over the face for one on a
+// surface, whose rays along it are traced, and below it for one in the open.
+Vec3 off_face_planes(const Edge& e, const Vec3& p, bool on_surface)
+{
+    const Vec3 v = e.project(p).normal;
+    const double hair = 1e-4 * v.norm();
+    for (int face = 0; face < 2; face++)
+    {
+        const Vec3& out = face == 0 ? e.air : e.air1;
+        const double off = v.dot(out);
+        if (std::abs(off) >= hair)
+            continue;
+        if (beyond_face(e, face, p - off * out))
+        {
+            const bool above = off > (on_surface ? -Buildings::contact : 0.0);
+            return p + ((above ? hair : -hair) - off) * out;
+        }
+        if (on_surface && std::abs(off) <= Buildings::contact)
+            return p + (hair - off) * out;
+    }
+    return p;
+}
+
+} // namespace
+
 std::vector<std::complex<double>> edge_source_factors(const Buildings& buildings, const PointRay& ray,
         const std::vector<double>& wavenumbers)
 {
@@ -3890,7 +3924,9 @@ std::vector<std::complex<double>> edge_source_factors(const Buildings& buildings
     EdgeSourceTerm t_unfolded = t;
     if (mirrored)
         t_unfolded.microphone = mirror_in(*between, t.microphone);
-    const EdgeSourceTerm& u = t_unfolded;
+    EdgeSourceTerm& u = t_unfolded;
+    u.source = off_face_planes(g1, u.source, ray.source_surface != PointRay::no_surface);
+    u.microphone = off_face_planes(g2, u.microphone, ray.microphone_surface != PointRay::no_surface);
     // The weights: the transition parameters' least, per unit wavenumber, and
     // the least path excess of each edge's ends (the other edge's point
     // free) and of a partner's boundary point.

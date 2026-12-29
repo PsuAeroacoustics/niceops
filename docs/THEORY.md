@@ -1794,7 +1794,9 @@ the distance with that curvature: for parallel edges the unfolded path's, exact 
 Likewise the second's. With both edges' ends near, at a corner of their parameters, no product of
 the two holds, and the ray takes the integral, as it does near a partner's boundary point, which the
 ratios know nothing of. The twice-diffracted integral itself is held to $10^{-3}$ in its curves'
-quadrature and $10^{-4}$ in their interpolation. How closely the ratios and these tolerances
+quadrature and $10^{-4}$ in their interpolation. An end within $10^{-4}$ rad of a face's plane is
+taken at that angle from it: closer, the plane's boundary is a peak of the integrand narrower than any
+quadrature resolves, and the field does not change with it. How closely the ratios and these tolerances
 reproduce the integral is in [FIDELITY](FIDELITY.md#a-point-source-among-buildings).
 
 **What the rays leave out.** Four edges or more except over roof edges (`--max_chain`, above); more
