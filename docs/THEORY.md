@@ -1444,7 +1444,8 @@ are reciprocal too.
 **A reflection between the two edges** (`--max_between_reflections`, 1 by default). Mirrored in a
 facade or the floor, the second edge -- its faces with it, so that its own angles are its own -- and
 the microphone's image make the path a double diffraction of its own, which the same search solves.
-A facade must face both edges and lie within the pair's own extent of them (at least 1 m); its
+A facade must face both edges and pass within three times the pair's extent -- the greatest plan
+distance between the ends of the two edges, each taken whole, at least 1 m -- of one of those ends; its
 reflection point must lie on it, and both edges' points in front of it. The floor is always tried,
 its bounce in the air: where a twice-diffracted ray's point runs down a corner to the wall's foot,
 the ray that bounces on the floor between the edges takes over. Its wedge terms are the

@@ -962,3 +962,7 @@ cells are within 0.5 dB, and the peak levels differ by 0.07 dB.
   two halves, made pairs of the pieces of one edge and brought back triple diffractions at its
   corners, and a point field moved by up to 2.5 dB in a band. Pieces in line are now one edge. No
   golden moved.
+- **What is tried between two edges** in `--buildings` and `niceops_point_field`, the walls a ray may
+  reflect in there and a triple diffraction's middle edge, no longer depends on the axes or on buildings
+  elsewhere in the district. Levels in dense districts move by about 0.03 dB rms, and by up to 2.9 dB at
+  single microphones. No golden moved.

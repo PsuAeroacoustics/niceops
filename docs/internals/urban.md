@@ -758,10 +758,20 @@ exactly. What to keep:
   1). The second edge and the microphone's image are mirrored in it (`mirrored_edge`: every vector of the
   edge with it, so that `Edge::angle`, which reads `face0` and `air`, gives the mirror its own
   angles), and the pair is solved as any other. What to keep:
-  - **The candidates are per pair, once a field** (`between_of`): facades near the pair (within its
-    own extent, at least 1 m) that both edges face, whose heights meet the band between the edges',
+  - **The candidates are per pair, once a field** (`between_of`): facades near the pair (`PairReach`)
+    that both edges face, whose heights meet the band between the edges',
     and -- every end in front -- whose plan the hull of the four end-to-mirror segments crosses.
     Those are necessary conditions, so pruning off finds the same rays.
+  - **The reach is a plan distance, tested on the facade itself** (`PairReach`, for the triple's middle
+    edges too): within three times the pair's greatest plan extent of one of its ends. The grids' cells
+    only list what is asked. When the cells were the test, a district turned, or one with a building
+    added kilometers off (which sets the cells' size), had other rays, up to 2.9 dB at one
+    microphone. Three is measured: over three 81-block districts turned at random, against no limit, one
+    extent leaves 0.13 dB rms, two 0.017, three 0.004 (0.027 worst) and the cells' box left 0.032. The
+    wider reach costs nothing overall because each facade is tested in its own frame
+    (`Buildings::frame`), where the mirror keeps the distance along it: with that the 256-house grid
+    below took 5.0 s of CPU for 5.4, and 1024 houses 23 for 22; through `mirror_in` they took 7.8 and
+    50.
   - **The reflection at a wall's foot must count.** Between a low roof's two edges the ray grazes
     the roof and meets the tall neighbor's wall exactly at its bottom; that is the image of a right
     angle, exact, and `folded_path_open` takes it.

@@ -2275,6 +2275,91 @@ TEST_CASE("a block a little out of square is the square one", "[point_paths]")
     CHECK(worst < 0.03);
 }
 
+// What is tried between two edges -- the facades a ray may reflect in, the
+// middle edge of a triple diffraction -- is judged by plan distance alone, so
+// the field is the same with the district turned or mirrored, with a building
+// far away added (the plan grids take their cells from the whole district),
+// and with a wall made of pieces: a vertex in line, a house in two halves.
+// Without reflections beside the edges: which walls the image search tries is
+// sampled on each piece of a wall, so its rays may turn on the pieces.
+TEST_CASE("the ray set does not turn on the axes, the grid or a wall's pieces", "[point_paths]")
+{
+    const std::vector<double> bands {125.0, 500.0, 2000.0};
+    struct Block
+    {
+        double x, y, w, d, top;
+    };
+    const std::vector<Block> blocks {
+            {0, 0, 14, 9, 7}, {20, 3, 9, 16, 9}, {-4, 16, 15, 8, 6}, {17, 26, 14, 10, 8}, {38, 8, 8, 12, 10}};
+    // How: 0 as it stands, 1 and 2 turned, 3 mirrored and turned, 4 with a
+    // vertex in line on every side, 5 each block in two halves, 6 with a
+    // large building 9 km off.
+    const auto levels = [&](int how, const Vec3& s, const Vec3& m) {
+        const double angle = how == 1 ? 42.0 * pi / 180.0 : how == 2 || how == 3 ? 1.9 : 0.0;
+        const double c = std::cos(angle), sn = std::sin(angle), flip = how == 3 ? -1.0 : 1.0;
+        const auto turn = [&](double x, double y) {
+            return std::pair(c * x - sn * flip * y, sn * x + c * flip * y);
+        };
+        const auto place = [&](const std::vector<std::pair<double, double>>& corners, double top) {
+            Footprint f;
+            f.top = top;
+            for (const auto& [x, y] : corners)
+            {
+                const auto p = turn(x, y);
+                f.x.push_back(p.first);
+                f.y.push_back(p.second);
+            }
+            return f;
+        };
+        std::vector<Footprint> city;
+        for (const Block& b : blocks)
+        {
+            const double x0 = b.x, x1 = b.x + b.w, xm = b.x + 0.375 * b.w;
+            const double y0 = b.y, y1 = b.y + b.d, ym = b.y + 0.625 * b.d;
+            if (how == 5)
+            {
+                city.push_back(place({{x0, y0}, {xm, y0}, {xm, y1}, {x0, y1}}, b.top));
+                city.push_back(place({{xm, y0}, {x1, y0}, {x1, y1}, {xm, y1}}, b.top));
+            }
+            else if (how == 4)
+                city.push_back(place(
+                        {{x0, y0}, {xm, y0}, {x1, y0}, {x1, ym}, {x1, y1}, {xm, y1}, {x0, y1}, {x0, ym}}, b.top));
+            else
+                city.push_back(place({{x0, y0}, {x1, y0}, {x1, y1}, {x0, y1}}, b.top));
+        }
+        if (how == 6)
+            city.push_back(place({{9000, 9000}, {9600, 9000}, {9600, 9600}, {9000, 9600}}, 8.0));
+        const Buildings buildings(city);
+        const auto ps = turn(s.x, s.y), pm = turn(m.x, m.y);
+        const std::vector<double> reflection(buildings.facades().size() * bands.size(), 0.9);
+        std::vector<double> out(bands.size());
+        PointPathOptions options;
+        options.max_edge_reflections = options.max_twice_reflections = 0;
+        PointSourceField(buildings, Vec3(ps.first, ps.second, s.z), Vec3(pm.first, pm.second, m.z), options)
+                .band_levels(reflection, 1.0, bands, 343.2, out.data());
+        return out;
+    };
+    std::vector<double> worst(7, 0.0);
+    for (const auto& [s, m] : {std::pair(Vec3(-30.0, -20.0, 4.0), Vec3(16.0, 21.0, 1.5)),
+                 std::pair(Vec3(-25.0, 40.0, 12.0), Vec3(33.0, 5.0, 1.5)),
+                 std::pair(Vec3(60.0, 45.0, 3.0), Vec3(-6.0, 12.0, 1.5)),
+                 std::pair(Vec3(10.0, -45.0, 20.0), Vec3(14.5, 30.0, 1.5)),
+                 std::pair(Vec3(70.0, -10.0, 6.0), Vec3(3.0, 12.0, 3.0))})
+    {
+        const auto as_is = levels(0, s, m);
+        for (int how = 1; how <= 6; how++)
+        {
+            const auto other = levels(how, s, m);
+            for (std::size_t i = 0; i < bands.size(); i++)
+                worst[how] = std::max(worst[how], std::abs(other[i] - as_is[i]));
+        }
+    }
+    INFO("turned " << worst[1] << " and " << worst[2] << ", mirrored " << worst[3] << ", vertices in line " << worst[4]
+                   << ", halves " << worst[5] << ", a building far off " << worst[6] << " dB");
+    for (double w : worst)
+        CHECK(w < 0.01);
+}
+
 // The diffracted paths ruled out before they are solved or checked are only
 // those that could not have been rays: among DigiCity's containers, a block
 // of a district, and a grid of blocks of mixed heights over several of

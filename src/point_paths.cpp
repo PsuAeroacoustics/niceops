@@ -576,6 +576,51 @@ bool meet(const Buildings& buildings, std::size_t a, std::size_t b)
     return false;
 }
 
+// How far from a pair of edges a third surface is tried between them, a facade
+// for a reflection or an edge for a triple diffraction: within `diameters`
+// times the pair's extent, the greatest plan distance between their ends (of
+// their whole runs) and at least 1 m, of one of those ends.  It turns with the
+// scene and does not see the rest of the district; the grids' boxes, which do,
+// only list what it is asked of.
+class PairReach
+{
+public:
+    PairReach(const Buildings& buildings, std::size_t e1, std::size_t e2)
+    {
+        const std::array<Vec3, 2> a = buildings.run_ends(e1), b = buildings.run_ends(e2);
+        ends_ = {a[0], a[1], b[0], b[1]};
+        double widest = 1.0;
+        for (std::size_t i = 0; i < 4; i++)
+            for (std::size_t j = 0; j < i; j++)
+                widest = std::max(widest, std::hypot(ends_[i].x - ends_[j].x, ends_[i].y - ends_[j].y));
+        reach_ = diameters * widest;
+        const auto [x0, x1] = std::minmax({ends_[0].x, ends_[1].x, ends_[2].x, ends_[3].x});
+        const auto [y0, y1] = std::minmax({ends_[0].y, ends_[1].y, ends_[2].y, ends_[3].y});
+        box = {x0 - reach_, x1 + reach_, y0 - reach_, y1 + reach_};
+    }
+    // Whether the plan segment from (ax, ay) to (bx, by) comes within reach.
+    bool near(double ax, double ay, double bx, double by) const
+    {
+        const double dx = bx - ax, dy = by - ay, d2 = dx * dx + dy * dy;
+        for (const Vec3& e : ends_)
+        {
+            const double px = e.x - ax, py = e.y - ay;
+            const double t = d2 > 0.0 ? std::clamp((px * dx + py * dy) / d2, 0.0, 1.0) : 0.0;
+            const double qx = px - t * dx, qy = py - t * dy;
+            if (qx * qx + qy * qy <= reach_ * reach_)
+                return true;
+        }
+        return false;
+    }
+    // x min, x max, y min, y max: holds everything near.
+    std::array<double, 4> box;
+
+private:
+    static constexpr double diameters = 3.0;
+    std::array<Vec3, 4> ends_;
+    double reach_ = 0.0;
+};
+
 // Whether any point of edge e lies in edge f's air or on its faces: the solid
 // between f's faces is convex (1 < n < 2), so e lies inside it whole only
 // where both its ends do.
@@ -2524,21 +2569,13 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
         const Edge& g2 = edges[e2];
         const Vec3 ends[4] = {g1.start, g1.start + g1.length * g1.direction, g2.start,
                 g2.start + g2.length * g2.direction};
-        double x0 = ends[0].x, x1 = x0, y0 = ends[0].y, y1 = y0, z0 = ends[0].z, z1 = z0;
-        for (const Vec3& e : ends)
-        {
-            x0 = std::min(x0, e.x);
-            x1 = std::max(x1, e.x);
-            y0 = std::min(y0, e.y);
-            y1 = std::max(y1, e.y);
-            z0 = std::min(z0, e.z);
-            z1 = std::max(z1, e.z);
-        }
-        const double grow = std::max({x1 - x0, y1 - y0, 1.0});
+        const auto z = std::minmax({ends[0].z, ends[1].z, ends[2].z, ends[3].z});
+        const PairReach reach(buildings, e1, e2);
         // The facade's other tests, its ends' fronts once known.
         const auto consider = [&](std::uint32_t f, bool fronts) {
             const Facade& facade = buildings.facades()[f];
-            if (facade.top < z0 - Buildings::contact || facade.bottom > z1 + Buildings::contact)
+            if (facade.top < z.first - Buildings::contact || facade.bottom > z.second + Buildings::contact
+                    || !reach.near(facade.x0, facade.y0, facade.x1, facade.y1))
                 return;
             double side[4];
             bool front1 = false, front2 = false, all = true;
@@ -2575,7 +2612,7 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
         };
         PlanGrid::Cells cells;
         const Buildings::FacadesInBox in_box
-                = buildings.facades_in_box(x0 - grow, x1 + grow, y0 - grow, y1 + grow, cells);
+                = buildings.facades_in_box(reach.box[0], reach.box[1], reach.box[2], reach.box[3], cells);
         const std::size_t box_cells = std::size_t(cells.ib - cells.ia + 1) * (cells.jb - cells.ja + 1);
         if (in_box == Buildings::FacadesInBox::cells && 8 * box_cells < buildings.facade_grid_size())
         {
@@ -3212,25 +3249,20 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
         std::vector<std::uint32_t>& blocks = cache.blocks;
         const Edge& g1 = edges[e1];
         const Edge& g3 = edges[e3];
-        const Vec3 ends[4] = {g1.start, g1.start + g1.length * g1.direction, g3.start,
-                g3.start + g3.length * g3.direction};
-        double x0 = ends[0].x, x1 = x0, y0 = ends[0].y, y1 = y0;
-        for (const Vec3& e : ends)
-        {
-            x0 = std::min(x0, e.x);
-            x1 = std::max(x1, e.x);
-            y0 = std::min(y0, e.y);
-            y1 = std::max(y1, e.y);
-        }
-        const double grow = std::max({x1 - x0, y1 - y0, 1.0});
-        buildings.near_box(x0 - grow, x1 + grow, y0 - grow, y1 + grow, blocks);
+        const PairReach reach(buildings, e1, e3);
+        const auto in_reach = [&](std::size_t e) {
+            const std::array<Vec3, 2> ends = buildings.run_ends(e);
+            return reach.near(ends[0].x, ends[0].y, ends[1].x, ends[1].y);
+        };
+        buildings.near_box(reach.box[0], reach.box[1], reach.box[2], reach.box[3], blocks);
         std::sort(blocks.begin(), blocks.end());
         for (const std::uint32_t building : blocks)
             for (std::size_t e2 = buildings.edge_begin(building); e2 < buildings.edge_begin(building + 1); e2++)
             {
                 const Edge& g2 = edges[e2];
-                if (!one_edge(e2, e1) && !one_edge(e2, e3) && !(roofs_only && g2.vertical) && !meet(buildings, e1, e2) && !meet(buildings, e2, e3)
-                        && sees_air(g2, g1) && sees_air(g2, g3) && sees_air(g1, g2) && sees_air(g3, g2))
+                if (!one_edge(e2, e1) && !one_edge(e2, e3) && !(roofs_only && g2.vertical)
+                        && !meet(buildings, e1, e2) && !meet(buildings, e2, e3) && in_reach(e2) && sees_air(g2, g1)
+                        && sees_air(g2, g3) && sees_air(g1, g2) && sees_air(g3, g2))
                     list.push_back(e2);
             }
         return list;
