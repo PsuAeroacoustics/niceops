@@ -921,3 +921,11 @@ three settings are reachable from the C++ build; the contour levels are the defa
 was feet then (−6000 ft). Matched that way, the two runs land on the same 124 × 124 grid at the
 default 25 m step and agree cell for cell: the largest difference anywhere is **1.05 dB**, 99% of
 cells are within 0.5 dB, and the peak levels differ by 0.07 dB.
+
+## Review fixes, December 2026
+
+- **Unevenly sampled tracks.** Each state's exposure was weighted by the track's mean step; it is
+  now weighted by the state's own interval. A track half at 0.02 s and half at 0.1 s was −5.0 to +2.2 dB
+  off the evenly sampled one, and is now within 0.1 dB. An evenly sampled track, every shipped one among
+  them, is unchanged to the bit; the 2017 tracks, whose dropouts reach 0.14 s, should move by
+  0.1 dB or less (estimated from their steps, not rerun).

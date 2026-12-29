@@ -3016,13 +3016,14 @@ $$
 
 ### 10.2 Sound exposure level
 
-The level history is sampled at emission times $t_i$, a constant step $T$ apart (the
-trajectory's own interval), but exposure accumulates in reception time $t_i + r_i/c$. Each
-sample therefore lasts $T(1 + \dot r_i/c)$, compressed while the aircraft approaches and
-stretched while it recedes:
+The level history is sampled at emission times $t_i$, but exposure accumulates in reception time
+$t_i + r_i/c$. A sample stands for half the span between its neighbors,
+$T_i = (t_{i+1} - t_{i-1})/2$ (at either end, for its one interval), which is the constant step $T$
+of an evenly sampled track. It therefore lasts $T_i(1 + \dot r_i/c)$, compressed while the aircraft
+approaches and stretched while it recedes:
 
 $$
-\mathrm{SEL} = 10\lg\left( \frac{T}{t_\mathrm{ref}} \sum_{i=i_1}^{i_2} \left(1 + \frac{\dot r_i}{c}\right) 10^{L_i/10} \right),
+\mathrm{SEL} = 10\lg\left( \frac{1}{t_\mathrm{ref}} \sum_{i=i_1}^{i_2} T_i \left(1 + \frac{\dot r_i}{c}\right) 10^{L_i/10} \right),
 \qquad t_\mathrm{ref} = 1\ \mathrm{s},
 $$
 

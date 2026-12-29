@@ -430,6 +430,7 @@ void append_metrics_file(const std::string& filename, const std::string& casenam
 // what makes the same DirectionBounds bound it.  `level_of(it, geometry)`
 // evaluates the state from it, and `bounds` must bound what it returns.
 // `range_at(it)` is the range whose rate of change gives reception time.
+// `loudest` is set to the state of the peak.
 //
 // The bound test needs exactly what an evaluation needs, which is why the
 // geometry is formed once and handed on rather than recomputed -- doing it
@@ -441,10 +442,10 @@ struct StateGeometry
 
 template <typename GeometryOf, typename LevelOf, typename RangeAt>
 double windowed_exposure(std::size_t nt, const DirectionBounds& bounds,
-        double sphere_radius_squared, double step, double sound_speed, std::vector<double>& levels,
+        double sphere_radius_squared, const SampleSteps& steps, double sound_speed, std::vector<double>& levels,
         std::vector<unsigned>& visited, std::vector<double>& skipped_numerator,
         std::vector<double>& skipped_squared_range, unsigned generation, std::size_t& evaluated,
-        GeometryOf&& geometry_of, LevelOf&& level_of, RangeAt&& range_at)
+        std::size_t& loudest, GeometryOf&& geometry_of, LevelOf&& level_of, RangeAt&& range_at)
 {
     // A coarse sweep seeds the peak search; the stride is not sensitive -- 16
     // and 1024 land within a couple of percent of each other.
@@ -466,8 +467,16 @@ double windowed_exposure(std::size_t nt, const DirectionBounds& bounds,
     // first state onwards.  The level history has one dominant peak, so any
     // coarse sample near it is enough.
     double best = -std::numeric_limits<double>::infinity();
+    loudest = 0;
     for (std::size_t it = 0; it < nt; it += seed_stride)
-        best = std::max(best, evaluate(it));
+    {
+        const double level = evaluate(it);
+        if (level > best)
+        {
+            best = level;
+            loudest = it;
+        }
+    }
     double best_energy = std::pow(10.0, 0.1 * best);
 
     // One pass: form the geometry, test the bound against the best level so far,
@@ -502,6 +511,7 @@ double windowed_exposure(std::size_t nt, const DirectionBounds& bounds,
         if (level > best)
         {
             best = level;
+            loudest = it;
             best_energy = std::pow(10.0, 0.1 * best);
         }
     }
@@ -528,8 +538,8 @@ double windowed_exposure(std::size_t nt, const DirectionBounds& bounds,
         return skipped_numerator[it] < threshold_energy * skipped_squared_range[it];
     };
     const auto index = ten_db_down_interval(nt, threshold, evaluate, certainly_below);
-    return sel_over_window(index[0], index[1], step, evaluate, [&](std::size_t it) {
-        return reception_factor(it, nt, step, sound_speed, range_at);
+    return sel_over_window(index[0], index[1], steps.mean(), evaluate, [&](std::size_t it) {
+        return reception_factor(it, nt, steps, sound_speed, range_at);
     });
 }
 
@@ -537,15 +547,15 @@ double windowed_exposure(std::size_t nt, const DirectionBounds& bounds,
 template <typename LevelOf>
 double windowed_sound_exposure_level(const Database& database,
         const std::vector<Database::SourceState>& states, const DirectionBounds& bounds,
-        const Vec3& observer, double step, double sound_speed, std::vector<double>& levels,
+        const Vec3& observer, const SampleSteps& steps, double sound_speed, std::vector<double>& levels,
         std::vector<unsigned>& visited, std::vector<double>& skipped_numerator,
         std::vector<double>& skipped_squared_range, unsigned generation, std::size_t& evaluated,
-        LevelOf&& level_of)
+        std::size_t& loudest, LevelOf&& level_of)
 {
     return windowed_exposure(
-            states.size(), bounds, database.sphere_radius() * database.sphere_radius(), step,
+            states.size(), bounds, database.sphere_radius() * database.sphere_radius(), steps,
             sound_speed, levels, visited, skipped_numerator, skipped_squared_range, generation,
-            evaluated,
+            evaluated, loudest,
             [&](std::size_t it) {
                 const Vec3 delta = observer - states[it].position;
                 return StateGeometry {delta.squaredNorm(), states[it].frame.nose.dot(delta),
@@ -1440,7 +1450,8 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
     // two coincide only when adapt() resamples onto the -s grid, and adapt() is
     // disabled below; every shipped track is sampled at 0.02 s, so the 0.5 s
     // default would overstate every level by 10*log10(0.5/0.02) = 14 dB.
-    double integration_step = options.dt;
+    // Unevenly spaced states each stand for their own interval (SampleSteps).
+    SampleSteps steps = options.dt;
     if (nt >= 2)
     {
         std::vector<double> sample_times;
@@ -1448,15 +1459,28 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
         for (const auto& state : trajectory.states)
             sample_times.push_back(state.t);
         double relative_spread = 0.0;
-        integration_step = uniform_sample_interval(sample_times, &relative_spread);
-        info("Integrating with the trajectory's sample interval of ", integration_step, " s.");
-        if (relative_spread > 1e-6)
+        uniform_sample_interval(sample_times, &relative_spread);
+        steps = SampleSteps::from_times(sample_times);
+        info("Integrating with the trajectory's sample interval of ", steps.mean(), " s.");
+        if (!steps.even())
         {
             log("Trajectory sampling is not uniform (worst interval deviates by ",
-                    100.0 * relative_spread, "% from the mean); the sound exposure level "
-                    "integral assumes the mean step.");
+                    100.0 * relative_spread, "% from the mean); each state is weighted by its own interval.");
+            // The states either side of a gap stand for all of it, which a level
+            // that peaks inside it does not bear out.  A dropout of a fraction of
+            // a second, as measured tracks have, moves nothing.
+            std::size_t longest = 1;
+            for (std::size_t i = 2; i < nt; i++)
+                if (sample_times[i] - sample_times[i - 1] > sample_times[longest] - sample_times[longest - 1])
+                    longest = i;
+            const double gap = sample_times[longest] - sample_times[longest - 1];
+            if (gap > 1.0 && gap > 2.0 * steps.mean())
+                warn(job.trajectory, " has no states for ", gap, " s from t = ", sample_times[longest - 1],
+                        " s, where its mean interval is ", steps.mean(), " s: the states either side stand for "
+                        "the gap, so levels that peak inside it are missed.");
         }
     }
+    const double integration_step = steps.mean();
 
     // An exponential time weighting over fewer than two samples per time
     // constant reports the sampling, not the signal: on a 0.5 s history the
@@ -1465,8 +1489,8 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
     // since the number would look like a meter reading.
     //
     // The check is on the integration step, the mean interval, because that is
-    // the step every sample is weighted by (T times its reception factor), in
-    // the time weighting as in the SEL.  Not on the longest interval: the 2017
+    // the step an even track's samples are weighted by (T times its reception
+    // factor), in the time weighting as in the SEL.  Not on the longest interval: the 2017
     // AC tracks are 0.02 s with the odd dropout of up to 0.14 s, which the
     // longest interval would refuse while the history the detector sees is
     // uniform.  A part in 1e9 of slack lets a track at exactly tau/2 pass.
@@ -3441,6 +3465,8 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
     // straight line the table is read along and the ray's launch direction --
     // which the bounds were not built for, so every state is evaluated.
     // Tones march every state: the bounds are on the band spectrum alone.
+    // Each observer's loudest state (warn_of_empty_directions).
+    std::vector<std::size_t> loudest_state(observer_count, 0);
     const bool expand_from_peak = direction_bounds.usable() && !culling && !needs_full_history
             && !(options.propagation_table && options.refraction) && !options.buildings && !tone_run;
 
@@ -4501,8 +4527,9 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
                 if (effective_sound_speed)
                 {
                     integrated_levels[index] = windowed_exposure(nt, direction_bounds,
-                            sphere_radius_squared, integration_step, sound_speed, levels, visited,
+                            sphere_radius_squared, steps, sound_speed, levels, visited,
                             skipped_numerator, skipped_squared_range, generation, evaluated_here,
+                            loudest_state[index],
                             [&](std::size_t it) {
                                 RefractedGeometry g;
                                 g.ray = form_ray(it, observer, at_receiver);
@@ -4527,8 +4554,8 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
                 else if (urban_here != nullptr)
                 {
                     integrated_levels[index] = windowed_exposure(nt, direction_bounds, sphere_radius_squared,
-                            integration_step, sound_speed, levels, visited, skipped_numerator,
-                            skipped_squared_range, generation, evaluated_here,
+                            steps, sound_speed, levels, visited, skipped_numerator,
+                            skipped_squared_range, generation, evaluated_here, loudest_state[index],
                             [&](std::size_t it) { return urban_bound_geometry(it); },
                             [&](std::size_t it, StateGeometry&&) { return urban_level(it, nullptr); },
                             [&](std::size_t it) { return (observer - source_states[it].position).norm(); });
@@ -4537,9 +4564,9 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
                 {
                     // expand_from_peak holds only when the spectral bound was built.
                     integrated_levels[index] = windowed_sound_exposure_level(database,
-                            source_states, direction_bounds, observer, integration_step,
+                            source_states, direction_bounds, observer, steps,
                             sound_speed, levels, visited, skipped_numerator,
-                            skipped_squared_range, generation, evaluated_here,
+                            skipped_squared_range, generation, evaluated_here, loudest_state[index],
                             [&](std::size_t it, const StateGeometry&) {
                                 return straight_level(it, nullptr);
                             });
@@ -4603,6 +4630,8 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
                     levels[it] = level;
                 }
             }
+            loudest_state[index] = static_cast<std::size_t>(
+                    std::max_element(levels.begin(), levels.end()) - levels.begin());
             // With the SEL, for the reports that share it out (--coverage_file,
             // --provenance_file), what it integrated per state: its 10 dB-down
             // window (the whole history under --full_history), each sample's
@@ -4612,14 +4641,14 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
             // count rather than its exposure.
             if (options.want_coverage || options.want_provenance)
             {
-                integrated_levels[index] = sound_exposure_level_by_sample(levels, integration_step, ranges,
+                integrated_levels[index] = sound_exposure_level_by_sample(levels, steps, ranges,
                         sound_speed, options.full_history, sel_weight);
             }
             else
             {
                 integrated_levels[index] = options.full_history
-                        ? full_sound_exposure_level(levels, integration_step, ranges, sound_speed)
-                        : sound_exposure_level(levels, integration_step, ranges, sound_speed);
+                        ? full_sound_exposure_level(levels, steps, ranges, sound_speed)
+                        : sound_exposure_level(levels, steps, ranges, sound_speed);
             }
             if (!point_lower.empty())
             {
@@ -4635,8 +4664,8 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
                         history[it] = add_ambient ? level_with_ambient(level, ambient_energy) : level;
                     }
                     (*out)[index] = options.full_history
-                            ? full_sound_exposure_level(history, integration_step, ranges, sound_speed)
-                            : sound_exposure_level(history, integration_step, ranges, sound_speed);
+                            ? full_sound_exposure_level(history, steps, ranges, sound_speed)
+                            : sound_exposure_level(history, steps, ranges, sound_speed);
                 }
             }
             if (options.want_csel)
@@ -4653,15 +4682,15 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
                             : weighted_level(band_levels.data() + it * history_bands, c_gains);
                 }
                 csel_levels[index] = options.full_history
-                        ? full_sound_exposure_level(c_levels, integration_step, ranges, sound_speed)
-                        : sound_exposure_level(c_levels, integration_step, ranges, sound_speed);
+                        ? full_sound_exposure_level(c_levels, steps, ranges, sound_speed)
+                        : sound_exposure_level(c_levels, steps, ranges, sound_speed);
             }
             if (want_weighted_level)
             {
                 // The history is complete here (needs_full_history), so the
                 // weighting runs over the whole operation, in reception time:
                 // each sample lasts what it lasts in the SEL integral.
-                reception_durations(nt, integration_step, ranges, sound_speed, durations);
+                reception_durations(nt, steps, ranges, sound_speed, durations);
                 // One pass gives both; a threshold of +infinity costs nothing.
                 const auto weighted = weighted_maximum_and_time_above(levels, durations, options.lamax_weighting,
                         options.want_ta ? options.ta_threshold : std::numeric_limits<double>::infinity());
@@ -4769,7 +4798,7 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
                 // multiplies the energy; folded into the exponent it would
                 // round differently.
                 totals.day_energy[m][index] += day_weight[m] * std::pow(10.0,
-                        0.1 * penalized_exposure_level(levels, integration_step, day_penalty[m], penalized,
+                        0.1 * penalized_exposure_level(levels, steps, day_penalty[m], penalized,
                                       ranges, sound_speed, options.full_history));
             }
             if (options.write_time_history)
@@ -4791,7 +4820,7 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
                         [&](std::size_t it) { return trajectory.states[it].t + ranges[it] / sound_speed; },
                         [&](std::size_t it) {
                             return integration_step
-                                    * reception_factor(it, nt, integration_step, sound_speed,
+                                    * reception_factor(it, nt, steps, sound_speed,
                                             [&](std::size_t k) { return ranges[k]; });
                         },
                         [&](std::size_t it) { return band_levels.data() + it * history_bands + first_band; });

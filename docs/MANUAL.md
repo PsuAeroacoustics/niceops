@@ -370,7 +370,9 @@ format, and anything else is read by the names in its header.
 
 **AC state files** are the NASA/FAA flight-test format of the shipped tracks. Column 0 is UTC
 seconds and column 1 elapsed time; lengths are in `--units`. Each state carries its own
-velocity and acceleration, and the track is used as sampled. The shipped tracks' x/y run along a
+velocity and acceleration, and the track is used as sampled: unevenly spaced states each count for
+their own interval, and a long stretch without any is warned about, since a level that peaked
+inside it would be missed. The shipped tracks' x/y run along a
 compass bearing of **210°**, so they need `--frame_bearing 210` wherever a compass direction
 enters (wind, headings, terrain, tables). Their ground plane is 54.2651 ft below their altitude
 column.
@@ -1632,7 +1634,7 @@ no-ground_effect = true
 
 The level history is sampled at the trajectory's emission times, but a microphone accumulates
 exposure in reception time: each sample lasts T(1 + ṙ/c), compressed while the source closes and
-stretched while it recedes, with T the trajectory's own sample interval (not `-s`)
+stretched while it recedes, with T the trajectory's own interval there (not `-s`)
 ([THEORY §10.2](THEORY.md#102-sound-exposure-level)). The sum runs over the 10 dB-down window,
 from the first to the last sample within 10 dB of the peak, dips between them included: the
 duration the aircraft noise metrics use (14 CFR 36 A36.4.5). `--full_history` sums the whole

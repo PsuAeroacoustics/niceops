@@ -694,6 +694,19 @@ set_tests_properties(multi_trajectory_history_run PROPERTIES FIXTURES_REQUIRED m
 set_tests_properties(multi_trajectory_history_names PROPERTIES FIXTURES_REQUIRED multi_history_run)
 add_test(NAME duplicate_output_names_rejected COMMAND niceops -t tracks/S-76D/197421AC.csv -t tracks/S-76D/197405AC.csv --gridstep 1640 -o integrated/same.csv -o integrated/same.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(duplicate_output_names_rejected PROPERTIES PASS_REGULAR_EXPRESSION "Two trajectories would write the same output file")
+# An unevenly sampled track: the demo thinned to a fifth of its states past t = 70 s gives the demo's
+# levels, windowed and marched alike; 3 s without a state are warned about.
+add_test(NAME uneven_track_thin COMMAND ${CMAKE_COMMAND} -DIN=tracks/S-76D/197421AC.csv -DOUT=integrated/uneven_track.csv -DFROM=3500 -DEVERY=5 -DGAP_FROM=0 -DGAP_TO=0 -P tests/thin_track.cmake WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+add_test(NAME uneven_track_gap COMMAND ${CMAKE_COMMAND} -DIN=tracks/S-76D/197421AC.csv -DOUT=integrated/gap_track.csv -DFROM=9000 -DEVERY=1 -DGAP_FROM=3000 -DGAP_TO=3149 -P tests/thin_track.cmake WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(uneven_track_thin uneven_track_gap PROPERTIES FIXTURES_SETUP uneven_tracks)
+add_test(NAME uneven_track_windowed COMMAND niceops -t integrated/uneven_track.csv --no-spectral --no-ground_effect ${DEMO_COARSE} -L warn -o integrated/uneven_windowed.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+add_test(NAME uneven_track_marched COMMAND niceops -t integrated/uneven_track.csv --no-spectral --no-ground_effect ${DEMO_COARSE} -L warn -D integrated/uneven_dnl.csv -o integrated/uneven_marched.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+add_test(NAME uneven_track_gap_is_reported COMMAND niceops -t integrated/gap_track.csv --no-spectral --no-ground_effect ${DEMO_COARSE} -L warn -o integrated/uneven_gap.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(uneven_track_windowed uneven_track_marched PROPERTIES FIXTURES_REQUIRED uneven_tracks FIXTURES_SETUP uneven_runs)
+set_tests_properties(uneven_track_gap_is_reported PROPERTIES FIXTURES_REQUIRED uneven_tracks PASS_REGULAR_EXPRESSION "has no states for 3\\.0[0-9]* s from t = ")
+add_test(NAME uneven_track_is_the_even_one COMMAND golden_compare integrated/uneven_windowed.csv integrated/demo_coarse.csv 0.1 WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+add_test(NAME uneven_track_windowed_is_exact COMMAND golden_compare integrated/uneven_windowed.csv integrated/uneven_marched.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(uneven_track_is_the_even_one uneven_track_windowed_is_exact PROPERTIES FIXTURES_REQUIRED "uneven_runs;demo_coarse_run")
 # -D on a geodetic track with no utcsec column and no --start_utc used to date the
 # flight at UTC midnight and add the night penalty (+10 dB) without a word.  It is
 # refused now, and a start time makes the same run work.
