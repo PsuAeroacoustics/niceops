@@ -71,6 +71,27 @@ inline bool parse_numeric_row(const std::string& line, std::vector<double>& row)
     return !row.empty();
 }
 
+// A header line's names.  A comma inside parentheses belongs to the name, as in
+// "Altitude (MSL, ft)": split there, the unit was lost and every column after it
+// moved one place.
+inline std::vector<std::string> split_header(const std::string& line)
+{
+    std::vector<std::string> names(1);
+    for (std::size_t i = 0; i < line.size(); i++)
+    {
+        const std::size_t open = names.back().find_last_of("([");
+        const bool inside = open != std::string::npos && names.back().find_first_of(")]", open) == std::string::npos
+                && line.find_first_of(")]", i) < line.find_first_of("([", i);
+        if (line[i] == ',' && !inside)
+            names.emplace_back();
+        else
+            names.back().push_back(line[i]);
+    }
+    if (names.back().empty()) // as std::getline leaves a line's trailing comma
+        names.pop_back();
+    return names;
+}
+
 // Whether any field of a line is a number.  Above the first row of data that is
 // what tells a broken row (one cell blank or mistyped) from a header or a units
 // line, which hold none.
@@ -180,21 +201,23 @@ struct LabeledCsv
     // left every declared unit unchecked.
     std::string unit_token(std::size_t index) const
     {
+        std::string token = unit_label(index);
+        token.erase(0, token.find_first_not_of(" \t"));
+        token.erase(std::min(token.size(), token.find_first_of(" \t")));
+        std::transform(token.begin(), token.end(), token.begin(),
+                [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        return token;
+    }
+
+    // Everything a header says inside its parentheses or brackets ("MSL ft"),
+    // or empty.  The unit can be any word of it (unit_label.hpp reads it).
+    std::string unit_label(std::size_t index) const
+    {
         const std::string& field = header[index];
         const auto open = field.find_first_of("([");
         if (open == std::string::npos)
             return "";
-        std::size_t begin = field.find_first_not_of(" \t", open + 1);
-        if (begin == std::string::npos)
-            return "";
-        std::size_t end = begin;
-        while (end < field.size() && field[end] != ' ' && field[end] != '\t' && field[end] != ')'
-                && field[end] != ']')
-            end++;
-        std::string token = field.substr(begin, end - begin);
-        std::transform(token.begin(), token.end(), token.begin(),
-                [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-        return token;
+        return field.substr(open + 1, std::min(field.find_first_of(")]", open), field.size()) - open - 1);
     }
 
     // Lower-case, drop any parenthesized or bracketed unit, and keep only
@@ -235,10 +258,7 @@ inline LabeledCsv read_labeled_csv(std::istream& in, CsvReport* report = nullptr
         if (first)
         {
             first = false;
-            std::stringstream ss(line);
-            std::string field;
-            while (std::getline(ss, field, ','))
-                csv.header.push_back(field);
+            csv.header = detail::split_header(line);
             continue;
         }
         if (detail::parse_numeric_row(line, row))

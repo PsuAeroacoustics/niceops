@@ -11,6 +11,7 @@
 
 #include "util/logger.hpp"
 #include "util/netcdf.hpp"
+#include "util/unit_label.hpp"
 
 using namespace niceops; // NOLINT(google-build-using-namespace) -- matches the rest of src/
 
@@ -129,8 +130,7 @@ Terrain::Terrain(const std::string& path)
     // The heights must be meters: a grid in feet read as meters puts the ground
     // three times too high or low with nothing downstream able to tell.
     const std::string units = text_attribute(ncid, varid, "units");
-    if (!units.empty() && units != "m" && units != "meter" && units != "meters" && units != "metre"
-            && units != "metres")
+    if (!units.empty() && !names_unit(units, meters))
     {
         input_error("Terrain file ", path, ": elevation is in '", units, "'; NICEOPS reads "
                 "terrain heights in meters. Convert the grid to meters.");

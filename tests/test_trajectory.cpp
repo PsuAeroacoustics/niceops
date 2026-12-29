@@ -1140,6 +1140,41 @@ TEST_CASE("A column header that declares a conflicting unit is refused", "[traje
     const TempCsv fps("time,lat,lon,alt,vE (ft/s),vN (ft/s),vUp (ft/s)\n" + rows);
     REQUIRE_FALSE(declares(load_problem(fps.path)));
     REQUIRE(declares(load_problem(fps.path, meters)));
+
+    // Every spelling of a unit, wherever it stands in the parentheses.  "metres"
+    // was on no list, and only the first word was read, so "(MSL ft)" passed.
+    for (const char* altitude : {"Altitude (metres)", "Altitude (Metre)", "Altitude (MSL, m)", "Altitude (km)",
+                 "Altitude [kft]", "Altitude (yd)"})
+    {
+        INFO(altitude);
+        const TempCsv track(demo_track_as_geodetic(std::string("time,lat,lon,") + altitude, 50));
+        CHECK(declares(load_problem(track.path, feet)));
+    }
+    for (const char* altitude : {"Altitude (MSL ft)", "Altitude (MSL, ft)", "Altitude (km)", "Altitude (in feet)"})
+    {
+        INFO(altitude);
+        const TempCsv track(demo_track_as_geodetic(std::string("time,lat,lon,") + altitude, 50));
+        CHECK(declares(load_problem(track.path, meters)));
+    }
+    for (const char* altitude : {"Altitude (ft AGL)", "Altitude (MSL, feet)", "Altitude (WGS84)"})
+    {
+        INFO(altitude);
+        const TempCsv track(demo_track_as_geodetic(std::string("time,lat,lon,") + altitude, 50));
+        CHECK_FALSE(declares(load_problem(track.path, feet)));
+    }
+    for (const char* speed : {"metres/s", "m s-1", "meters per second", "kn", "feet per minute"})
+    {
+        INFO(speed);
+        const std::string unit = std::string(" (") + speed + ")";
+        const TempCsv track("time,lat,lon,alt,vE" + unit + ",vN" + unit + ",vUp" + unit + "\n" + rows);
+        CHECK(declares(load_problem(track.path, feet)));
+    }
+    const TempCsv per_second("time,lat,lon,alt,vE (ft s-1),vN (feet per second),vUp (ft/sec)\n" + rows);
+    CHECK_FALSE(declares(load_problem(per_second.path, feet)));
+
+    const TempCsv hold("duration,x (m),y (m),z (m),heading\n5,0,0,12,210\n");
+    CHECK(load_problem(hold.path, feet).find("is in m") != std::string::npos);
+    CHECK(load_problem(hold.path, meters).empty());
 }
 
 TEST_CASE("A geodetic track with a value that is not a number is refused", "[trajectory][geodetic][validation]")

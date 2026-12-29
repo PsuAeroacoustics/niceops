@@ -64,8 +64,10 @@ with exit status 0. Know these before adding a reader, and follow the same rules
 
 - **Trajectories.** An AC track's time must increase and every column the states are built from
   must be finite. A geodetic track's time, altitude and velocity must be finite, and a unit
-  declared in a geodetic header (`Alt (ft)`, `Climb Rate (fpm)`, `Time (ms)`) is checked against
-  `--units` (`check_declared_units`). `-D` on a geodetic track with no clock needs
+  declared in a geodetic header (`Alt (ft)`, `Altitude (MSL ft)`, `Climb Rate (fpm)`, `Time (ms)`) is
+  checked against `--units` (`check_declared_units`). What a label means is one list for every reader,
+  `src/util/unit_label.hpp`; a separate list in each let one refuse `metres` and another read it as feet.
+  A word that names no unit (`MSL`) makes no claim and passes. `-D` on a geodetic track with no clock needs
   `--start_utc`, rather than defaulting to UTC midnight and so to the night penalty.
 - **CSV layout.** Every line that is not a row of numbers is an error (`CsvReport`), except a line of
   text alone above the first row of data, which is a header or its units. A line above the data that

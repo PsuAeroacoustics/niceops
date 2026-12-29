@@ -227,3 +227,24 @@ TEST_CASE("the readers name a broken first row", "[csv]")
     CHECK_THROWS_WITH(read_atmosphere_profile(level.path, meters, 0.0),
             ContainsSubstring("line 2 is not a row of numbers"));
 }
+
+TEST_CASE("a length column may spell its unit out", "[csv][units]")
+{
+    // Only "ft" and "m" themselves were taken, so "width (feet)" was refused
+    // under --units ft.
+    const TempCsv spelled("width (feet),height (metres)\n1,2\n");
+    const auto csv = read_labeled_csv(spelled.path);
+    CHECK(length_column(csv, spelled.path, "ft", "width", true, true) == 0);
+    CHECK(length_column(csv, spelled.path, "m", "height", true, true) == 1);
+    CHECK_THROWS(length_column(csv, spelled.path, "m", "width", true, true));
+}
+
+TEST_CASE("a comma inside a header's parentheses belongs to the name", "[csv][units]")
+{
+    const TempCsv file("time,Altitude (MSL, ft),vE [ft/s, east],lat (deg,lon\n0,100,3,39.8,-74.4\n");
+    const auto csv = read_labeled_csv(file.path);
+    REQUIRE(csv.header.size() == 5); // the unclosed one does not swallow the line
+    CHECK(csv.unit_label(1) == "MSL, ft");
+    CHECK(csv.column({"ve"}) == 2);
+    CHECK(csv.column({"lon"}) == 4);
+}

@@ -71,6 +71,7 @@
 #include "util/parallel.hpp"
 #include "util/sel.hpp"
 #include "util/time_weighting.hpp"
+#include "util/unit_label.hpp"
 #include "niceops.hpp"
 
 using namespace niceops; // NOLINT(google-build-using-namespace) -- ported code reads like the D original
@@ -6557,12 +6558,9 @@ static int run_program(int argc, char* argv[], const niceops::RunHooks* hooks)
     // which nothing converts.
     if (operations)
     {
-        const std::set<std::string> spellings = unit.to_meters == 1.0
-                ? std::set<std::string> {"m", "meter", "meters", "metre", "metres"}
-                : std::set<std::string> {"ft", "feet", "foot"};
         for (const auto& [token, column] : {std::pair {operations->file.offset_unit, "offset"},
                      std::pair {operations->file.wind_height_unit, "wind_height"}})
-            if (!token.empty() && spellings.count(token) == 0)
+            if (!token.empty() && !names_unit(token, unit))
                 input_error(operations_file, ": the ", column, " column declares ", token, ", and this run reads "
                         "lengths in ", unit.name, " (--units). Nothing is converted: give the column in ", unit.name,
                         ", or change --units.");

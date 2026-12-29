@@ -929,3 +929,6 @@ cells are within 0.5 dB, and the peak levels differ by 0.07 dB.
   track started late, an observer or a building's first vertex vanished, and an `--atmosphere` file lost
   its ground level. A track with its first 20 of 61 rows blank in the heading column read 62.99 dB SEL
   at one observer in place of 81.70. Files that read whole are unchanged.
+- **A declared unit is read wherever it stands in a header.** `Altitude (metres)` under `--units ft`,
+  `(MSL ft)` under `--units m`, `(km)` and `(kft)` passed the unit check and were read in `--units`
+  (up to 26 dB off); they are refused, as are a static hold's `x`, `y` and `z` in another unit.

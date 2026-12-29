@@ -17,6 +17,7 @@
 #include "util/csv.hpp"
 #include "util/logger.hpp"
 #include "util/paths.hpp"
+#include "util/unit_label.hpp"
 
 using namespace niceops; // NOLINT(google-build-using-namespace) -- ported code reads like the D original
 
@@ -92,49 +93,48 @@ struct GeodeticColumns
 // aircraft 3.28 times too high, and a climb rate in feet per minute was read as
 // feet per second, 60 times too large, with exit status 0.  Only tokens that are
 // recognized and conflict are refused; an unfamiliar one ("deg", "msl") passes.
+// The unit may stand anywhere in the label: "(MSL ft)" passed while only its first
+// word was read.
 void check_declared_units(const std::string& filename, const LabeledCsv& csv,
         const GeodeticColumns& columns, LengthUnit unit)
 {
-    const bool metric = unit.to_meters == 1.0;
     const auto in = [](const std::string& token, std::initializer_list<const char*> list) {
         for (const char* candidate : list)
             if (token == candidate)
                 return true;
         return false;
     };
-    const auto check = [&](std::size_t index, const char* what, bool conflicts,
+    const auto check = [&](std::size_t index, const char* what, const std::string& declared,
                                const std::string& expected) {
-        if (index == LabeledCsv::npos || !conflicts)
+        if (declared.empty())
             return;
         input_error("Column \"", csv.header[index], "\" of ", filename, " declares its ", what,
-                " in ", csv.unit_token(index), ", but this run reads it in ", expected,
+                " in ", declared, ", but this run reads it in ", expected,
                 ". Nothing is converted: give the column in ", expected,
                 ", or change --units for the lengths.");
     };
-    const auto length_conflicts = [&](const std::string& t) {
-        return metric ? in(t, {"ft", "feet", "foot"}) : in(t, {"m", "meter", "meters", "meter", "meters"});
+    const auto time_conflict = [&](std::size_t index) -> std::string {
+        for (const auto& word : label_words(csv.unit_label(index)))
+            if (in(word, {"ms", "msec", "millisecond", "milliseconds", "us", "min", "mins", "minute", "minutes", "h",
+                        "hr", "hrs", "hour", "hours"}))
+                return word;
+        return "";
     };
-    const auto time_conflicts = [&](const std::string& t) {
-        return in(t, {"ms", "msec", "millisecond", "milliseconds", "us", "min", "mins", "minute",
-                "minutes", "h", "hr", "hrs", "hour", "hours"});
+    const auto speed_conflict = [&](std::size_t index) -> std::string {
+        const std::string label = csv.unit_label(index);
+        const auto speed = speed_unit_mps(label);
+        return speed && *speed != unit.to_meters ? label : "";
     };
-    const auto speed_conflicts = [&](const std::string& t) {
-        return in(t, {"fpm", "ft/min", "m/min", "kt", "kts", "knot", "knots", "mph", "km/h", "kph",
-                       "kmh", "kmph"})
-                || (metric ? in(t, {"ft/s", "fps", "feet/s", "ft/sec"})
-                           : in(t, {"m/s", "mps", "meters/s", "m/sec"}));
-    };
-    const std::string seconds = "seconds";
-    const std::string speed_unit = metric ? "m/s" : "ft/s";
+    const std::string speed_unit = std::string(unit.name) + "/s";
     if (columns.altitude != LabeledCsv::npos)
-        check(columns.altitude, "altitude", length_conflicts(csv.unit_token(columns.altitude)), unit.name);
-    if (columns.time != LabeledCsv::npos)
-        check(columns.time, "time", time_conflicts(csv.unit_token(columns.time)), seconds);
-    if (columns.utc != LabeledCsv::npos)
-        check(columns.utc, "time", time_conflicts(csv.unit_token(columns.utc)), seconds);
+        check(columns.altitude, "altitude",
+                conflicting_length(csv.unit_label(columns.altitude), unit).value_or(""), unit.name);
+    for (std::size_t index : {columns.time, columns.utc})
+        if (index != LabeledCsv::npos)
+            check(index, "time", time_conflict(index), "seconds");
     for (std::size_t index : {columns.east_speed, columns.north_speed, columns.up_speed})
         if (index != LabeledCsv::npos)
-            check(index, "velocity", speed_conflicts(csv.unit_token(index)), speed_unit);
+            check(index, "velocity", speed_conflict(index), speed_unit);
     // The heading is held to more than a deny-list: a magnetic heading is
     // degrees too, and read as true it turns the nose by the declination (about
     // 12 degrees at the 2017 site, worth up to 2 dB) with nothing said.  So any
@@ -882,6 +882,11 @@ void read_static_states(const std::string& filename, const LabeledCsv& csv,
         input_error(filename, " is a static operation, and needs columns named duration, x, y, z "
                 "and heading (x, y and z in --units; heading is compass degrees).");
     }
+    for (const std::size_t column : {x_column, y_column, z_column})
+        if (const auto declared = conflicting_length(csv.unit_label(column), unit))
+            input_error("Column \"", csv.header[column], "\" of ", filename, " is in ", *declared, ", but this run "
+                    "reads lengths in ", unit.name, ". Nothing is converted: give the column in ", unit.name,
+                    ", or change --units.");
     constexpr double dt = 0.02;
     const std::size_t needed = std::max({duration_column, x_column, y_column, z_column,
             heading_column}) + 1;
