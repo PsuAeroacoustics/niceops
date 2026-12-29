@@ -651,31 +651,23 @@ void check_observer_units(const std::string& observer_file, std::size_t width, L
     const LabeledCsv csv = read_labeled_csv(text);
     if (csv.header.size() != width)
         return;
-    static const std::map<std::string, std::string> lengths {{"ft", "ft"}, {"feet", "ft"}, {"foot", "ft"},
-            {"m", "m"}, {"meter", "m"}, {"meters", "m"}, {"metre", "m"}, {"metres", "m"}, {"km", "km"},
-            {"mi", "mi"}, {"nmi", "nmi"}, {"yd", "yd"}};
     // x, y, z after the id, then the microphone's height.
     const std::size_t first = width == 3 ? 0 : 1;
     const std::size_t last = std::min<std::size_t>(width, 5);
     for (std::size_t c = first; c < last; c++)
     {
-        std::string token = csv.unit_token(c);
-        if (token.empty())
+        std::string label = csv.unit_label(c);
+        if (label.empty())
         {
-            std::string name = csv.header[c];
-            while (!name.empty() && !std::isalnum(static_cast<unsigned char>(name.back())))
-                name.pop_back();
+            const std::string& name = csv.header[c];
             const auto underscore = name.rfind('_');
             if (underscore == std::string::npos)
                 continue;
-            token = name.substr(underscore + 1);
-            std::transform(token.begin(), token.end(), token.begin(),
-                    [](unsigned char letter) { return static_cast<char>(std::tolower(letter)); });
+            label = name.substr(underscore + 1);
         }
-        const auto declared = lengths.find(token);
-        if (declared != lengths.end() && declared->second != unit.name)
+        if (const auto declared = conflicting_length(label, unit))
             input_error("Observer file ", observer_file, ": its header gives column ", c + 1, ", '", csv.header[c],
-                    "', in ", declared->second, ", and this run reads lengths in ", unit.name, " (--units). Nothing "
+                    "', in ", *declared, ", and this run reads lengths in ", unit.name, " (--units). Nothing "
                     "is converted: give the file in ", unit.name, ", or change --units.");
     }
 }

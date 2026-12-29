@@ -307,3 +307,26 @@ TEST_CASE("a ground table is rebuilt for a trajectory that reaches farther", "[r
     REQUIRE(alone.size() > 40);
     CHECK(slurp("integrated/run_library_near_then_far1.csv") == alone);
 }
+
+TEST_CASE("an observer file's units are read as every other header's are", "[run_library]")
+{
+    // The words of a label are one list for every reader (util/unit_label.hpp); this one had its own,
+    // to which thousands of feet, nautical miles as "nm" and "MSL m" were no units.
+    std::filesystem::create_directories("integrated");
+    const std::string points = "integrated/run_library_units.csv";
+    const auto status = [&](const char* header, const char* units) {
+        std::ofstream(points) << header << "\n1,0,0,0\n2,100,100,0\n";
+        return run_with({"--no-spectral", "--no-ground_effect", "-b", points, "--units", units, "-o",
+                "integrated/run_library_units_LAE.csv", "-L", "fatal"}, nullptr);
+    };
+    for (const char* refused : {"id,x_m,y_m,z_m", "id,x_kft,y_kft,z", "id,x_nm,y_nm,z", "id,x (m),y (m),z (MSL m)"})
+    {
+        INFO(refused);
+        CHECK(status(refused, "ft") == 2);
+    }
+    for (const char* read : {"id,x,y,z", "id,x_ft,y_ft,z_ft", "id,x (feet),y (feet),z (ft AGL)", "id,x_pos,y_pos,z_msl"})
+    {
+        INFO(read);
+        CHECK(status(read, "ft") == 0);
+    }
+}
