@@ -40,6 +40,11 @@ and the spreading loss in `Database::eval`, among others) are what the suite exe
 with the option on. Every assert is
 side-effect free, so a failing assert is the only place the two builds can differ.
 
+## Warnings
+
+`-DNICEOPS_WARNINGS=ON` compiles the library with `-Wall -Wextra`, and CI passes it, so a new
+warning shows in its log. It fails nothing: Clang and GCC disagree about what is worth one.
+
 ## Command Line Tools without Xcode
 
 With Command Line Tools only, pass the compiler and SDK flags the README gives. No other special

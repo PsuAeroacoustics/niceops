@@ -61,6 +61,10 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
   add_compile_options(-ffp-contract=on)
 endif()
 
+# For NICEOPS's own library only, not the fetched dependencies; CI turns it on so that a new warning
+# shows in its log.  Not -Werror: compilers disagree about what is worth one.
+option(NICEOPS_WARNINGS "Compile the library with -Wall -Wextra" OFF)
+
 # netCDF shared library (some systems like Homebrew install static and shared
 # in the same place, so force the shared version)
 find_library(NETCDF_LIBRARY NAMES netcdf
@@ -304,6 +308,9 @@ add_library(niceops_core STATIC
   src/gpu/band_stream.cpp
   ${CMAKE_CURRENT_BINARY_DIR}/generated/gpu_kernel_sources.cpp
 )
+if(NICEOPS_WARNINGS)
+  target_compile_options(niceops_core PRIVATE -Wall -Wextra)
+endif()
 target_include_directories(niceops_core PUBLIC
   ${CMAKE_CURRENT_SOURCE_DIR}/src
   ${NETCDF_INCLUDE_DIR}

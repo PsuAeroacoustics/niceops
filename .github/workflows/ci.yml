@@ -103,7 +103,7 @@ jobs:
       run: >-
         c++ --version | head -1 && c++ -Q --help=target | grep -E -- '-march=|-mfma ' ;
         cmake --version | head -1 ;
-        cmake -S . -B build -DCMAKE_BUILD_TYPE=$BUILD_TYPE -DNICEOPS_ASSERTS=ON
+        cmake -S . -B build -DCMAKE_BUILD_TYPE=$BUILD_TYPE -DNICEOPS_ASSERTS=ON -DNICEOPS_WARNINGS=ON
         -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_C_COMPILER_LAUNCHER=ccache
 
     - name: Choose the tests
