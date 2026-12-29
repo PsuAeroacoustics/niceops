@@ -2742,6 +2742,9 @@ AS350's and RO-44's hovers cannot be checked.
 - **The synthesized hovers are quiet in the middle bands**, by 2–7 dB from 315 to 1600 Hz on the
   Be206L3 and RO-66, and by about 7 dB from 315 to 1250 Hz on the B407. RO-66's error
   is −3.1 dB at 30–40° below the horizon and −4.7 at 60–90°.
+- **Flown through NICEOPS** as trajectories (SEL, station or card air), the same hovers out of ground
+  effect read −3.9 / 5.0 dB with the shipped Be206L3 (104 mic-runs) and −3.4 / 3.9 with the shipped
+  RO-66 (130). The corrected files read −0.2 / 2.2 and 0.0 / 2.0, on the hovers that made them.
 - **The Be206L3's azimuths** come from the flight card's headings, because the recorded heading
   drifts away from them. The recorded heading gives 2.8–2.9 dB held-out rms by heading where the card's
   gives 3.3, but is the worse of the two between repeated cards, so its azimuth pattern is
