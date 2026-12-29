@@ -921,3 +921,8 @@ three settings are reachable from the C++ build; the contour levels are the defa
 was feet then (−6000 ft). Matched that way, the two runs land on the same 124 × 124 grid at the
 default 25 m step and agree cell for cell: the largest difference anywhere is **1.05 dB**, 99% of
 cells are within 0.5 dB, and the peak levels differ by 0.07 dB.
+
+## Review fixes, December 2026
+
+- **`niceops_procedure` refuses a path angle of 90° or more** on `climb`, `descent` and `speed`, as on
+  `turn`. It had flown them backward.

@@ -1930,8 +1930,8 @@ refused:
 | Segment | Keys |
 | --- | --- |
 | `level` | `duration_s` or `distance` |
-| `climb`, `descent` | `angle` (a descent's is taken downward) and `duration_s` or `until_alt` |
-| `speed` | `to_speed`, optional `rate` (default `limits.acceleration`) and `angle` (default level) |
+| `climb`, `descent` | `angle` (under 90° either way; a descent's is taken downward) and `duration_s` or `until_alt` |
+| `speed` | `to_speed`, optional `rate` (default `limits.acceleration`) and `angle` (default level, under 90° either way) |
 | `turn` | `bank` (signed, positive right, under 60°), `turn`, the course change, and optional `angle` (signed, default level) |
 | `hover` | `duration_s`; it must start at rest |
 | `direct_to` | the fix's `lat` and `lon`, optional `alt` there (default level), `bank`, the most it banks (default 20°), and `to_speed` with its `rate`, a change of speed on the way (default: holds its speed; the rate defaults to `limits.acceleration`) |
