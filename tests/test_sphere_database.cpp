@@ -4529,6 +4529,56 @@ TEST_CASE("a phased tone is read between grid nodes from rotating modes, to 0.01
     std::filesystem::remove(path);
 }
 
+TEST_CASE("halfway between two conditions a tone read from its modes is halfway between their amplitudes",
+        "[sphere_database][format2][tones]")
+{
+    // One band-limited field at both conditions, twice as strong at the second and
+    // turned 40 deg: at half the advance ratio the modes' weighted sum is
+    // (1 + 2 e^{i 40 deg}) / 2 times the field, between the grid's nodes as at them.
+    const auto field = [](double phi_deg, double theta_deg) {
+        const auto [f, st, up] = grid_direction(phi_deg, theta_deg);
+        const std::complex<double> i(0.0, 1.0);
+        return 2.0 + (f + i * st) * (f + i * st) + 0.6 * up * (f - i * st) + 0.3 * up;
+    };
+    ToneFixture fixture;
+    fixture.harmonics = {2};
+    fixture.grid_phis.clear();
+    fixture.grid_thetas.clear();
+    for (int d = -90; d <= 90; d += 10)
+        fixture.grid_phis.push_back(d);
+    for (int d = 0; d <= 180; d += 10)
+        fixture.grid_thetas.push_back(d);
+    const auto phis = fixture.grid_phis, thetas = fixture.grid_thetas;
+    const double turned = 40.0;
+    fixture.condition_amplitude = [&](std::size_t condition, std::size_t, std::size_t m, std::size_t n, std::size_t) {
+        return 80.0 + 20.0 * std::log10((condition == 1 ? 2.0 : 1.0) * std::abs(field(phis[m], thetas[n])));
+    };
+    fixture.condition_phase = [&](std::size_t condition, std::size_t, std::size_t m, std::size_t n, std::size_t) {
+        return std::arg(field(phis[m], thetas[n])) * 180.0 / pi + (condition == 1 ? turned : 0.0);
+    };
+    const auto path = write_tone_test_database("niceops_tone_modes_halfway.nod", fixture);
+    const Database database(path);
+    REQUIRE(database.tone_sources()[0].mode_degree == std::vector<int> {4});
+    const auto state = database.source_state(
+            Vec3(0.0, 0.0, 100.0), Vec3(10.0, 0.0, 0.0), Vec3(0.0, 0.0, 1.0), 0.5, 0.0, test_ct_reference);
+    REQUIRE(std::fabs(weight_on(state.blend, 0) - 0.5) < 1e-12);
+    REQUIRE(std::fabs(weight_on(state.blend, 1) - 0.5) < 1e-12);
+    const std::complex<double> factor = 0.5 * (1.0 + std::polar(2.0, turned * pi / 180.0));
+    for (double phi = -83.0; phi <= 83.0; phi += 33.0)
+        for (double theta = 7.0; theta <= 173.0; theta += 26.0)
+        {
+            const auto g = grid_direction(phi, theta);
+            const Vec3 d = (state.frame.nose * g.forward + state.frame.starboard * g.starboard
+                    + state.frame.normal * g.up).normalized();
+            Database::ToneLookup out[1];
+            database.tone_directivity(0, state, d, out);
+            const auto expected = factor * field(phi, theta);
+            CHECK(std::fabs(out[0].level_db - (80.0 + 20.0 * std::log10(std::abs(expected)))) < 0.01);
+            CHECK(std::fabs(std::remainder(out[0].phase - std::arg(expected), 2.0 * pi)) < 1e-3);
+        }
+    std::filesystem::remove(path);
+}
+
 TEST_CASE("a tone's rotating modes do not depend on the tones fitted beside it", "[sphere_database][format2][tones]")
 {
     // The loader factors the fit once for each set of cells that holds a tone, and leaves a fit

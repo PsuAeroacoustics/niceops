@@ -185,6 +185,81 @@ TEST_CASE("a run's diffuse field is niceops_point_field's for an omnidirectional
     }
 }
 
+// The phase interval's ends, for the two rays of open ground whose energies, cross
+// term and so mean and variance are closed forms: the A-weighted energy's mean
+// is the bands' g (I1 + I2), its variance their g^2 2 I1 I2 sinc^2 times the pair's
+// spread, and the ends are the gamma distribution's (1 -+ percent) / 2 quantiles --
+// its cdf there, integrated here, not the inverse the code takes.
+TEST_CASE("two rays' phase interval holds the percent it names", "[urban_point][source_coherence]")
+{
+    const std::vector<double> bands {10.0, 16.0, 25.0};
+    const std::vector<double> gains {1.0, 0.5, 0.2};
+    const double level = 90.0, c0 = 343.2;
+    const Database database(write_omnidirectional_database(bands, level, "niceops_two_rays.nod"));
+    const double radius = database.sphere_radius();
+    const auto district_file = (std::filesystem::temp_directory_path() / "niceops_two_rays.csv").string();
+    {
+        // One block far out of the rays' reach: the floor alone reflects.
+        std::ofstream out(district_file);
+        out << "building,x,y,top\n1,20000,0,5\n1,20010,0,5\n1,20010,10,5\n1,20000,10,5\n";
+    }
+    UrbanDistrict::Input input;
+    input.units = "m";
+    input.to_meters = 1.0;
+    const auto district = UrbanDistrict::read(district_file, input);
+    const Vec3 source(0.0, 0.0, 60.0), microphone(40.0, 0.0, 20.0), image(40.0, 0.0, -20.0);
+    const std::vector<Database::SourceState> states {
+            database.source_state(source, Vec3(30.0, 0.0, 0.0), Vec3(0.0, 0.0, 1.0), 0.15, -4.0, 0.006)};
+    const std::vector<double> no_absorption(bands.size(), 0.0);
+    // The rays leave 18 degrees apart: outside the cone, so they add in energy.
+    const SourceCoherence coherence = cone_coherence(1.0);
+    const Vec3 direct = microphone - source, reflected = image - source;
+    const double degrees = (direct.normalized() - reflected.normalized()).norm() * 180.0 / pi;
+    const double at_one_metre = std::pow(10.0, 0.1 * (level + 20.0 * std::log10(radius)));
+    const double first = at_one_metre / direct.dot(direct), second = at_one_metre / reflected.dot(reflected);
+    double mean = 0.0, variance = 0.0;
+    for (std::size_t b = 0; b < bands.size(); b++)
+    {
+        const double edge = std::pow(2.0, 1.0 / 6.0);
+        const double x = pi * bands[b] * (edge - 1.0 / edge) / c0 * (reflected.norm() - direct.norm());
+        const double cross = 2.0 * std::sqrt(first * second) * std::sin(x) / x;
+        mean += gains[b] * (first + second);
+        variance += gains[b] * gains[b] * 0.5 * cross * cross
+                * coherence.spread(bands[b], degrees, coherence.tonal(b, bands[b]));
+    }
+    const double shape = mean * mean / variance;
+    // The gamma density's integral up to x (Simpson, in x / mean).
+    const auto cdf = [&](double x) {
+        const int n = 20000;
+        const double step = x / mean / n;
+        double sum = 0.0;
+        for (int i = 0; i <= n; i++)
+        {
+            const double u = i * step;
+            const double p = u > 0.0 ? std::exp((shape - 1.0) * std::log(u) - shape * u + shape * std::log(shape)
+                                               - std::lgamma(shape))
+                                     : 0.0;
+            sum += p * (i == 0 || i == n ? 1.0 : i % 2 == 1 ? 4.0 : 2.0);
+        }
+        return sum * step / 3.0;
+    };
+    REQUIRE(shape > 2.0); // no singularity at zero
+    for (const double percent : {90.0, 50.0})
+    {
+        PhaseInterval interval;
+        interval.percent = percent;
+        std::vector<double> levels;
+        district->levels(database, states, {microphone}, no_absorption.data(), gains, 0, bands.size(), c0, 1, coherence,
+                levels, nullptr, nullptr, &interval, 0.0);
+        CHECK(levels[0] == Catch::Approx(10.0 * std::log10(mean)).margin(1e-6));
+        CHECK(cdf(std::pow(10.0, 0.1 * interval.lower[0])) == Catch::Approx(0.5 - percent / 200.0).margin(1e-4));
+        CHECK(cdf(std::pow(10.0, 0.1 * interval.upper[0])) == Catch::Approx(0.5 + percent / 200.0).margin(1e-4));
+        // Wide enough that a wrong percentile or weight would show.
+        CHECK(interval.upper[0] - interval.lower[0] > 1.0);
+    }
+    std::filesystem::remove(district_file);
+}
+
 // Turbulence scattering in a run: behind a long wall the microphone gains the
 // energy turbulence scatters over it, more at high frequency than low, and
 // never past open ground's level (the direct path's free field and the

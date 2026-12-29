@@ -102,6 +102,9 @@ condition-bin bounds, frame alignment and common prediction coverage. It is not 
 | `urban_buildings_plate.csv` | C++ build | `urban_buildings_plate_golden` (1e-6 dB abs.) | `urban_buildings_plate` | copy the run's output |
 | `urban_buildings_diffuse.csv` | C++ build | `urban_buildings_diffuse_golden` (1e-6 dB abs.) | `urban_buildings_diffuse` | copy the run's output |
 | `buildings_scattering.csv` | C++ build | `buildings_scattering_golden` (1e-6 dB abs.) | `buildings_scattering_run` (`--buildings --facade_scattering 0.3 --no-gpu`) | copy `integrated/buildings_scattering.csv` |
+| `synthetic_{hover,hover_measured}{,_phase_lower,_phase_upper}.csv` | C++ build | `synthetic_<name>_golden` (1e-6 dB abs.) | `synthetic_hover_run`, `synthetic_hover_measured_run` | copy `integrated/synthetic_<name>.csv` |
+| `synthetic_hover_{relief,lossless,turbulence,capped}.csv` | C++ build | `synthetic_<name>_golden` (1e-6 dB abs.) | `synthetic_<name>_run` | copy `integrated/synthetic_<name>.csv` |
+| `synthetic_{tones,multirotor}.csv` | C++ build | `synthetic_<name>_golden` (1e-6 dB abs.) | `synthetic_<name>_run` | copy `integrated/synthetic_<name>.csv` |
 
 All files are in `golden/`; each producing run writes `integrated/<name>.csv` unless the table
 says otherwise. To regenerate a C++ golden, run its comparison with the build that carries the
@@ -112,6 +115,11 @@ skill (`.claude/skills/regenerate-goldens/SKILL.md`), which builds the D origina
 worktree and covers the three traps that otherwise make the result unusable: the wrong
 `niceops.d` revision, D's 6-significant-figure default output, and hardcoded `/usr/local`
 paths.
+
+The goldens that move when a shipped database is rebuilt are the `197421_*`, `metrics_*` and
+`terrain_ridge_*` files (`S-76D_load_factors.nod`) and the `stratified_*`, `urban_*`,
+`buildings_scattering`, `terrain_hills_*` and `terrain_steep_*` files (`B407_fixed_load_factor.nod`). The
+`synthetic_*` ones read no shipped database.
 
 Notes on each:
 
@@ -220,6 +228,19 @@ Notes on each:
   `buildings_scattering_out_of_reach_is_specular` holds a district out of every microphone's
   `--diffuse_radius` to the specular run.
 
+- **`synthetic_*.csv`** are runs over databases that `make_synthetic_database` writes in closed form
+  (`tests/make_synthetic_database.cpp`), so they hold values where most option tests compare the
+  program with itself. The hovers are 80 ft over two blocks, one microphone of the five on a roof
+  (the one the launch off a roof reaches) and one in a shadow. `capped` is a strength no air has: it
+  puts the shadow's scattered energy at its cap, open ground's level. `synthetic_tones.csv` has the
+  tones' near field and the ground per tone, in a turn; `synthetic_multirotor.csv` the multirotor
+  axes and the loading-noise scaling.
+- **`tests/data/tones_expected_*.csv`** are not goldens: `tests/data/tones_expected.py` (NumPy and
+  SciPy) sums the same rotors' closed forms itself, from the emission geometry up, and the
+  `tones_sum_*` tests hold the A-weighted history to it within 0.005 dB, in level flight, in a
+  descending turn through a wind and under a logged azimuth. Run it again only when the synthetic
+  database's closed forms change.
+
 ## `self_test`
 
 `self_test` runs `niceops --self_test`, which validates every sphere in the demo database
@@ -311,6 +332,15 @@ CTests are defined in `CMakeLists.txt`.
 | `the GPU's cone and energy sums are the CPU's`; `the GPU's cone sum is not below zero` | `test_gpu.cpp` | a cone set packed as coherent; `band_pair_sum` without its clamp at zero (three rays whose cone sum is 3 - 2 - 2) |
 | `buildings_measured_interval_brackets` | CTest (`tests/check_interval.cmake`) | an interval collapsed onto the level, or its ends swapped |
 | `the phase interval's ends are the gamma distribution's quantiles` | `test_source_coherence.cpp` | the gamma cdf's series taken past a shape of 1e4, where its 1000 terms stop short of the mean |
+| `synthetic_hover_{,measured_}phase_{lower,upper}_golden`; `two rays' phase interval holds the percent it names` | CTest; `test_urban_point.cpp` | the interval's percent taken one-sided; a pair's variance weighted by g and not g^2 |
+| `synthetic_hover_golden`; `a specular ray off a roof leaves toward the source's image in the roof` | CTest; `test_point_paths.cpp` | a ray off a roof launched toward the image in z = 0 (0.9 dB) |
+| `synthetic_hover_relief_golden` | CTest | the roughness exponent among buildings; a relief's share without the elevation's cosine; the hybrid's grating rays reflecting on the way to the microphone; the grating's floor taken at another sub-band's admittance |
+| `synthetic_hover_lossless_golden`; `synthetic_hover_capped_golden` | CTest | a lossless sphere's levels absorbed from its surface under `--buildings`; the turbulence cap without the microphone's own reflection |
+| `halfway between two conditions a tone read from its modes is halfway between their amplitudes`; `tones_sum_*` | `test_sphere_database.cpp`; CTest | the modes read from the first of the blended spheres alone |
+| `synthetic_tones_golden`; `synthetic_multirotor_golden` | CTest | a tone's absorption linear between bands; the near-field term doubled, or without the load-factor correction; the bounce at the state's height and not the emission's |
+| `the contour file's areas are the region less its holes, in each unit` | `test_contour.cpp` | the written area ignoring holes; the conversion to square miles |
+| `--above lapse cools the air above a measured column ...`; `--fill none ...`; the pressures all below ground | `test_atmosphere_builder.cpp` | the lapse's sign; a linear fill held in one wind component; the pressure carried the wrong way from below the ground |
+| `the tail rotor's power is its closed form, in a duct and at speed` | `test_flight_checks.cpp` | a ducted tail rotor taken as an open one; a tail rotor always in hover |
 
 **A mutation check that restores a file with `mv` leaves it older than the objects built from the
 mutant, and make then considers it up to date.** `touch` it, or `cp` it back.
