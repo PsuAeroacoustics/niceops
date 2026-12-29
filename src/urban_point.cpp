@@ -346,7 +346,20 @@ void partially_coherent_energies(const PointSourceField& field, const std::vecto
                             for (std::size_t q = 0; q < pairs; q++)
                             {
                                 mean[q] = coherence.mean(centre, degrees[q]);
-                                if (mean[q] > 0.0)
+                                if (!(mean[q] > 0.0))
+                                    continue;
+                                // Without the variance, which takes every
+                                // pair, the live ones move to the front: the
+                                // sums then read them in order (live[q] = q).
+                                if (variance == nullptr)
+                                {
+                                    mean[kept] = mean[q];
+                                    first[kept] = first[q];
+                                    second[kept] = second[q];
+                                    live[kept] = static_cast<std::uint32_t>(kept);
+                                    kept++;
+                                }
+                                else
                                     live[kept++] = static_cast<std::uint32_t>(q);
                             }
                             live.resize(kept);
@@ -477,9 +490,50 @@ void partially_coherent_energies(const PointSourceField& field, const std::vecto
                 double sum = 0.0;
                 for (std::size_t i = 0; i < n; i++)
                     sum += re[i] * re[i] + im[i] * im[i];
-                if (variance == nullptr)
+                // Each weighted term is formed on its own and then added, here
+                // and below alike: written as one expression, a compiler may
+                // fuse the two in one of the loops and not in another, and the
+                // sums would differ in their last bit.
+                if (variance == nullptr && !rotates)
+                {
+                    // term() without a rotor, a block of pairs at a time and
+                    // without a branch, so that it vectorizes; added in order,
+                    // so that the sum is the plain loop's.
+                    constexpr std::size_t block = 256;
+                    std::array<double, block> terms;
+                    const double *L = length.data(), *R = re.data(), *I = im.data(), *S = sine.data(),
+                                 *C = cosine.data();
+                    auto add_pairs = [&](auto pair_at) {
+                        for (std::size_t begin = 0; begin < live.size(); begin += block)
+                        {
+                            const std::size_t m = std::min(block, live.size() - begin);
+                            for (std::size_t k = 0; k < m; k++)
+                            {
+                                const std::size_t q = pair_at(begin + k), i = first[q], j = second[q];
+                                const double x = half * (L[i] - L[j]), x2 = x * x, size = std::abs(x);
+                                const double series = 1.0
+                                        + x2 * (-1.0 / 6.0 + x2 * (1.0 / 120.0 + x2 * (-1.0 / 5040.0 + x2 / 362880.0)));
+                                const double sin_d = S[i] * C[j] - C[i] * S[j];
+                                const double quotient = sin_d / x;
+                                const double p = R[i] * R[j] + I[i] * I[j];
+                                const double t = 2.0 * (size < 0.1 ? series : quotient) * p;
+                                terms[k] = mean[q] * (size > 30.0 ? 0.0 : t);
+                            }
+                            for (std::size_t k = 0; k < m; k++)
+                                sum += terms[k];
+                        }
+                    };
+                    if (cone)
+                        add_pairs([](std::size_t k) { return k; });
+                    else
+                        add_pairs([&](std::size_t k) { return std::size_t {live[k]}; });
+                }
+                else if (variance == nullptr)
                     for (std::uint32_t q : live)
-                        sum += mean[q] * term(q, false).real();
+                    {
+                        const double t = mean[q] * term(q, false).real();
+                        sum += t;
+                    }
                 else
                 {
                     const double weight = (s.g2 - s.g1) / (centre * half_band - centre / half_band);
@@ -488,7 +542,8 @@ void partially_coherent_energies(const PointSourceField& field, const std::vecto
                         if (mean[q] == 0.0 && slot[q] < 0)
                             continue;
                         const std::complex<double> t = term(q, slot[q] >= 0);
-                        sum += mean[q] * t.real();
+                        const double weighted = mean[q] * t.real();
+                        sum += weighted;
                         if (slot[q] >= 0)
                         {
                             const std::complex<double> c = weight * root_spread[q] * t;

@@ -440,6 +440,17 @@ kept about 13% of pairs and the sweep took 0.63–0.79 times direct enumeration;
 cutoff is a conservative crossover for these synthetic distributions; it does not affect which
 pairs contribute or their summation order.
 
+The sum over the pairs in reach forms their terms 256 at a time, without a branch (both forms of the
+sinc, and zero past its cutoff, chosen by value) so that they vectorize, and then adds them in
+order. Under the cone, whose coherency is the same in every band, the pairs in reach are first moved
+to the front of their arrays and read without an index. On the demo approach (every eighth state, seven
+microphones, `--no-gpu -j 1`) that took the run from 235.8 to 205.9 billion instructions, 17.8 to
+13.6 s of CPU, its SELs the same to the last digit. Two rules keep the sum's bits what
+the variance's all-pairs loop gives, which `[source_coherence]` tests: each weighted term is a
+statement of its own before it is added, or GCC fuses the two in one loop and not in the other
+(no pragma stops it); and nothing is moved when the variance is asked for, since it takes every
+pair.
+
 ## Measured and rejected optimizations
 
 ### Rejected
