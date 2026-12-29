@@ -95,13 +95,18 @@ struct Geometry
     // > 0, m l - a b = (r_S^2 r_R^2 + r_S^2 b^2 + r_R^2 a^2) / (m l + a b).
     double eta(double z) const
     {
+        return 2.0 * std::asinh(std::sqrt(half_sinh2(z)));
+    }
+    // sinh^2(eta / 2) there.
+    double half_sinh2(double z) const
+    {
         const double a = z - z_s, b = z - z_r;
         const double m = std::sqrt(r_s * r_s + a * a), l = std::sqrt(r_r * r_r + b * b);
         const double t = (r_s + r_r) * (z - apex);
         const double ab = a * b;
         const double excess = ab > 0.0 ? (rr * rr + r_s * r_s * b * b + r_r * r_r * a * a) / (m * l + ab) : m * l - ab;
         const double q = t * t / (rr * (excess + rr));
-        return 2.0 * std::asinh(std::sqrt(0.5 * q));
+        return 0.5 * q;
     }
     // R(eta) = m + l = sqrt(R0^2 + 4 r_s r_r sinh^2(eta / 2)).
     double path(double eta) const
@@ -117,10 +122,15 @@ struct Geometry
     // c = z_R - z_S, with nothing to cancel near the apex.
     double point(double eta, bool up) const
     {
-        const double d = path(eta), c = z_r - z_s;
+        return point_at(path(eta), std::sinh(eta), up);
+    }
+    // The same from d = R(eta) and sinh(eta).
+    double point_at(double d, double sinh_eta, bool up) const
+    {
+        const double c = z_r - z_s;
         const double denominator = d * d - c * c;
         const double centre = c * (d * d - r_r * r_r + r_s * r_s - c * c) / (2.0 * denominator);
-        const double half = d * rr * std::sinh(eta) / denominator;
+        const double half = d * rr * sinh_eta / denominator;
         return z_s + centre + (up ? half : -half);
     }
     // dR / d eta.
@@ -186,6 +196,22 @@ struct Directivity
         double sum = 0.0;
         for (const Term& t : terms)
             sum += t.s / (2.0 * (h2 + t.q));
+        return sum;
+    }
+    // At sinh^2(eta / 2) = s2.  About a right-angled corner, nu = 2/3,
+    // exp(nu eta / 2) is (s + sqrt(1 + s^2))^(2/3): a cube root for an asinh
+    // and a sinh, the integrand's costliest step.  Near the apex h
+    // would cancel.
+    double at_half_sinh2(double s2) const
+    {
+        const double s = std::sqrt(s2);
+        if (std::abs(nu - 2.0 / 3.0) > 1e-12 || s < 0.01)
+            return (*this)(2.0 * std::asinh(s));
+        const double root = std::cbrt(s + std::sqrt(1.0 + s2)), t = root * root;
+        const double h = 0.5 * (t - 1.0 / t), h2 = h * h;
+        double sum = 0.0;
+        for (const Term& term : terms)
+            sum += term.s / (2.0 * (h2 + term.q));
         return sum;
     }
     complex operator()(const complex& eta) const
@@ -886,7 +912,7 @@ complex twice_diffracted_field(const Edge& first, const Edge& second, const Vec3
             if (!(t.r > 0.0))
                 return 0.0;
             const Geometry g1 = geometry({s.r, s.theta, s.z, t.r, t.theta, t.z});
-            return directivity(first.n, s.theta, t.theta)(g1.eta(z1));
+            return directivity(first.n, s.theta, t.theta).at_half_sinh2(g1.half_sinh2(z1));
         };
         // Within the window, eta no further than where m + n + l reaches its
         // edge.
@@ -1443,7 +1469,7 @@ private:
         const double s2 = (rho - g.length0) * (rho + g.length0) / (4.0 * g.rr);
         if (!(s2 > 0.0))
             return false;
-        z2 = g.point(2.0 * std::asinh(std::sqrt(s2)), up);
+        z2 = g.point_at(rho, 2.0 * std::sqrt(s2) * std::sqrt(1.0 + s2), up);
         return true;
     }
     double integrand(double z1, double level, bool up) const
@@ -1458,8 +1484,7 @@ private:
         const double s2 = (rho - g.length0) * (rho + g.length0) / (4.0 * g.rr);
         if (!(s2 > 0.0))
             return 0.0;
-        const double eta2 = 2.0 * std::asinh(std::sqrt(s2));
-        const double z2 = g.point(eta2, up);
+        const double z2 = g.point_at(rho, 2.0 * std::sqrt(s2) * std::sqrt(1.0 + s2), up);
         if (z2 < two_.lo || z2 > two_.hi)
             return 0.0;
         // sinh(eta2) = 2 sinh(eta2/2) cosh(eta2/2).
@@ -1468,12 +1493,12 @@ private:
         if (!(t.r > 0.0))
             return 0.0;
         const Geometry g1 = geometry({s_.r, s_.theta, s_.z, t.r, t.theta, t.z});
-        const double b1 = parallel_ ? beta1_(g1.eta(z1))
+        const double b1 = parallel_ ? beta1_.at_half_sinh2(g1.half_sinh2(z1))
                                     : directivity(first_.n, p1_, source_half_, half_angle(first_.n, t.theta), s_.theta,
-                                              t.theta)(g1.eta(z1));
-        const double b2 = parallel_ ? beta2_(eta2)
+                                              t.theta).at_half_sinh2(g1.half_sinh2(z1));
+        const double b2 = parallel_ ? beta2_.at_half_sinh2(s2)
                                     : directivity(second_.n, p2_, half_angle(second_.n, q.theta), receiver_half_,
-                                              q.theta, r_.theta)(eta2);
+                                              q.theta, r_.theta).at_half_sinh2(s2);
         return b1 * b2 / (m * g.rr * sinh2);
     }
     // z1 less the first edge's apex for the source and the branch's point of

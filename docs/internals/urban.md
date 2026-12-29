@@ -1804,8 +1804,14 @@ frequency domain, for the point-source model's diffracted rays. What to keep:
   snaps an end within 1e-9 of the edge's length). The solve stopped 1e-20 short, the part read as
   ending before the vertex, and the partner's whole field was added to its ray, 10-16 dB high;
   `a partner's part reaches a shared vertex` holds it.
+- **At a right angle the directivity needs no hyperbolic functions** (`Directivity::at_half_sinh2`).
+  With n = 3/2, sinh^2(nu eta / 2) at nu = 2/3 is algebraic in sinh^2(eta / 2), which the curve gives
+  without its `asinh`: one cube root for an `asinh` and a `sinh`. Below sinh = 0.01 it cancels, and the
+  functions are used, as they are for any other angle. DigiCity's four microphones took 32 s of CPU
+  for 45, the levels the same to 1e-8 dB.
 - **Where its time goes** (FIDELITY has the cost): nearly all of it the level curves' integrand,
-  two `atan2`, two `sinh` and the `asinh` of the two etas, and the directivities' half-angles. The
+  two `atan2`, the hyperbolic functions of the two etas where an angle is not right, and the
+  directivities' half-angles. The
   rounding to the nearest turn in the directivity build and `std::hypot` in the geometry together cost 5% of the run.
 
 Guard tests (`tests/test_edge_source.cpp`, and two in `test_point_paths.cpp`): the plane-wave
