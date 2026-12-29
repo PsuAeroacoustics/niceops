@@ -509,11 +509,24 @@ Abatement flight test by panam (`noise_abatement_2017.build_all`, then
   - Nothing measures 3–17 degrees or the region under the aircraft, so the hover there is an
     interpolation. The low ring is the noisier of the two (5 dB held-out rms against 2.8).
 - **AS350, Be206L3, EC130, RO-44 and RO-66** take the B407's flight recipe and its
-  de-Dopplerized hover source, but no hover correction. Only the B407's hovers are tracked: the
-  AS350 flew the same hover cards on day 292, but the dataset has no tracking file for them.
-  Their hover is the slowest level pass averaged fore to aft (AS350 run 289151, Be206L3 277103,
+  de-Dopplerized hover source, but no hover correction: their hover is the slowest level pass
+  averaged fore to aft, and it reads low
+  ([FIDELITY](../FIDELITY.md#the-databases-hovers)). The source runs are AS350 289151, Be206L3 277103,
   EC130 298295, RO-44 229395, RO-66 234520). No approach card is in any of them, because each
   aircraft's approaches are its validation set.
+- **Whose hovers could be corrected.** Every 2017 aircraft flew the B407's hover card.
+  - Be206L3 (day 279) and RO-66 (day 231) have tracks and recordings. Corrected hovers were built
+    from them (harness `hover/README.md`) and not adopted: they cut the hover's held-out rms by a
+    third to a half, but the approaches' last seconds, already loud, blend the hover in and get
+    worse.
+  - EC130 (day 297) has both too, but its correction has not been built.
+  - RO-44 (day 230) has tracks and no recordings, AS350 (day 292) recordings and no tracks.
+  - The Be206L3's tracked heading drifts by up to 185 degrees over the card, smoothly and also on
+    the ground, so the card's own headings were used; the levels alone do not settle it.
+  - RO-66's day has no station file: its flight card lists 75.4 F and 88.6% humidity. PANAM's
+    fallback of 20% puts 11–15 dB too much at 4–5 kHz.
+  - At grazing (the 0.5–3 degree ring) the levels at Amedee follow the microphone, not the azimuth
+    from the nose, alike on two aircraft: that ring measures the ground there more than the source.
 - **Sphere builds need each site's frame bearing.** The harness's stratified rays must use the
   track frame's own +x bearing, not one bearing for every aircraft: the Eglin layout, where
   RO-44 and RO-66 flew, runs along 140°. Predictions are unaffected by this, since they fit

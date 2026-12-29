@@ -537,7 +537,10 @@ Of the 2017 databases, **B407 is the reference** and the most validated; its sph
 depropagated along curved rays through each run's own atmosphere. Its hover is synthesized from
 the slowest level pass and corrected by hovers measured 0.5–3° and 18–25° below the horizon, so
 treat the hover from 3° to 17.5° and under the aircraft as an interpolation. The other five take
-the B407's recipe without a hover correction. No approach was used to build any of them: the
+the B407's recipe without a hover correction, and where that could be checked (Be206L3, EC130, RO-66)
+their hovers read about 1 to 5 dB low 20° or more below the horizon
+([FIDELITY](FIDELITY.md#the-databases-hovers)): treat a static operation with them as a low estimate.
+No approach was used to build any of them: the
 approaches are the validation set ([FIDELITY](FIDELITY.md#shipped-databases-approach-scores-per-aircraft)).
 Each file records its build at the root (`speed_reference`, the build atmosphere, `hover_source`)
 and `DOPPLER_SHIFT_REMOVED` and `coverage` per group. The spheres keep the measured,
