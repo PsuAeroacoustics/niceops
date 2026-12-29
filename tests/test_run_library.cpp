@@ -282,3 +282,28 @@ TEST_CASE("a track is below the ground where it is below its observers'", "[run_
     CHECK_FALSE(warned(-100, -200));
     CHECK(warned(100, 200));
 }
+
+TEST_CASE("a ground table is rebuilt for a trajectory that reaches farther", "[run_library]")
+{
+    // A short hold beside the microphones, then a flight that passes most of a mile from them: read
+    // from the hold's table, the flight would take its ground at the table's farthest node.
+    std::filesystem::create_directories("integrated");
+    const std::string hold = "integrated/run_library_near_hold.csv", points = "integrated/run_library_beside.csv";
+    std::ofstream(hold) << "duration,x,y,z,heading\n2,-4000,5000,100,210\n";
+    std::ofstream(points) << "id,x,y,z\n1,-4000,5000,0\n2,-4200,4900,0\n";
+    const auto run = [&](const std::string& name, const std::vector<std::string>& tracks) {
+        std::vector<std::string> args = {"-d", "databases/B407_fixed_load_factor.nod", "-v", "databases/B407.json",
+                "-b", points, "--humidity", "70", "-L", "error"};
+        for (std::size_t k = 0; k < tracks.size(); k++)
+            for (const std::string& a : {std::string("-t"), tracks[k], std::string("-o"),
+                         "integrated/run_library_" + name + std::to_string(k) + ".csv"})
+                args.push_back(a);
+        REQUIRE(run_with(args, nullptr) == 0);
+    };
+    const std::string flight = "tracks/S-76D/197421AC.csv";
+    run("near_then_far", {hold, flight});
+    run("far_alone", {flight});
+    const auto alone = slurp("integrated/run_library_far_alone0.csv");
+    REQUIRE(alone.size() > 40);
+    CHECK(slurp("integrated/run_library_near_then_far1.csv") == alone);
+}
