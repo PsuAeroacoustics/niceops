@@ -43,6 +43,8 @@ struct RotorcraftPerformance
 // Reads the vehicle file's rotor, mass and density and its performance keys (MANUAL, "Vehicle file").
 // Throws input_error for a key that is not a positive number.
 RotorcraftPerformance read_performance(const std::string& vehicle_file);
+// The vehicle-file keys the rotor overspeed check needs and `vehicle` lacks ("Main Rotor.inertia", ...).
+std::vector<std::string> missing_overspeed_keys(const RotorcraftPerformance& vehicle);
 
 // v_i / v_h at in-plane speed X = V_x / v_h >= 0 and axial speed Z = V_z / v_h through the disc (climb
 // positive): Glauert's relation, x^2 (X^2 + (Z + x)^2) = 1, on its normal working branch, or below

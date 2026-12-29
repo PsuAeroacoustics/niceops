@@ -40,6 +40,7 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <iomanip>
 #include <iostream>
 #include <limits>
 #include <map>
@@ -68,7 +69,7 @@ using namespace niceops; // NOLINT(google-build-using-namespace) -- ported code 
 
 namespace {
 
-constexpr double infeasible_key = 1.0e6;
+constexpr double infeasible_key = route_infeasible_key;
 constexpr double not_a_number = std::numeric_limits<double>::quiet_NaN();
 
 // A candidate's levels: per weather day, combined, and its scores.
@@ -78,6 +79,7 @@ struct Levels
     std::vector<double> combined; // energy average over the days, by weight
     RouteScore score;             // of the combined levels; objective the worst day's where robust is worst
     std::vector<RouteScore> by_day_score;
+    SourceCoverage coverage; // of the day furthest outside the source database
 };
 
 // One evaluated candidate.
@@ -244,6 +246,60 @@ nlohmann::json score_json(const RouteMetric& metric, const RouteScore& s)
     return j;
 }
 
+nlohmann::json coverage_json(const SourceCoverage& c)
+{
+    return {{"states", c.states}, {"clamped", c.clamped}, {"advance_ratio_clamped", c.advance_ratio_clamped},
+            {"flight_path_angle_clamped", c.flight_path_angle_clamped},
+            {"thrust_coefficient_clamped", c.thrust_coefficient_clamped}, {"load_factor_held", c.load_factor_held},
+            {"mostly_unmeasured", c.mostly_unmeasured}, {"unmeasured_share", c.unmeasured_share}};
+}
+
+nlohmann::json power_json(const RoutePower& p)
+{
+    nlohmann::json j = {{"of_hover", p.of_hover}, {"of_takeoff", nullptr}, {"wind", p.wind}, {"t_s", p.t}};
+    if (std::isfinite(p.of_takeoff))
+        j["of_takeoff"] = p.of_takeoff;
+    return j;
+}
+
+// What the user must know of a route the search may still return: source conditions outside the
+// database (niceops's own warnings, which the search silences), and more power than the aircraft has.
+std::vector<std::string> route_warnings(const std::string& route, const SourceCoverage& c, const RoutePower& power)
+{
+    std::vector<std::string> out;
+    std::ostringstream text;
+    if (c.clamped > 0)
+    {
+        text << route << ": " << c.clamped << " of " << c.states << " states are outside the source database's range (advance ratio "
+             << c.advance_ratio_clamped << ", flight-path angle " << c.flight_path_angle_clamped << ", thrust coefficient "
+             << c.thrust_coefficient_clamped << ") and take the noise of the range's edge, not that of their own conditions.";
+        out.push_back(text.str());
+        text.str("");
+    }
+    if (c.load_factor_held > 0)
+    {
+        text << route << ": " << c.load_factor_held << " of " << c.states << " states are over --max_load_factor and held at it.";
+        out.push_back(text.str());
+        text.str("");
+    }
+    if (c.mostly_unmeasured > 0)
+    {
+        text << route << ": " << c.mostly_unmeasured << " of " << c.states << " states take less than half their source from "
+             << "measured spheres; the rest is extended to other flight path angles or synthesized as a hover, so their "
+             << "levels are extrapolated.";
+        out.push_back(text.str());
+        text.str("");
+    }
+    if (power.of_takeoff > 1.0)
+    {
+        text << std::fixed << std::setprecision(2) << route << " needs up to " << power.of_takeoff << " of the vehicle's takeoff power ("
+             << power.wind << ", t = " << std::setprecision(0) << power.t << " s), by an estimate that reads low, so the "
+             << "aircraft cannot hold its speeds there. limits.max_path_angle or lower ranges bound a climb.";
+        out.push_back(text.str());
+    }
+    return out;
+}
+
 void write_points(const std::string& path, const std::vector<RoutePoint>& points, const std::vector<double>& levels,
         const char* level_name)
 {
@@ -328,6 +384,9 @@ std::vector<Relaxation> relaxations(const RouteProblem& p, const std::vector<dou
         const bool low = x[i] < 0.005, high = x[i] > 0.995;
         if (!low && !high)
             continue;
+        // Widening the planner's range cannot move an end that something else holds.
+        if (!route_range_holder(p, x, i, high).empty())
+            continue;
         const std::string tag = c.range + (c.range == "corridor" ? "" : high ? " high" : " low");
         if (std::find(done.begin(), done.end(), tag) != done.end())
             continue;
@@ -339,18 +398,10 @@ std::vector<Relaxation> relaxations(const RouteProblem& p, const std::vector<dou
             out.push_back({format("corridor %.2f -> %.2f nm either side", p.corridor / 1852.0, q.corridor / 1852.0), q});
             continue;
         }
-        RouteRange* target = c.range == "altitude"   ? &q.altitude
-                : c.range == "speed"                 ? &q.speed
-                : c.range == "approach_speed"        ? &q.approach_speed
-                : c.range == "approach_angle"        ? &q.approach_angle
-                : c.range == "final_length"          ? &q.final_length
-                : c.range == "intercept_length"      ? &q.intercept_length
-                : c.range == "deceleration"          ? &q.deceleration
-                : c.range == "final_radius"          ? &q.final_radius
-                : c.range == "lower_approach_angle"  ? &q.lower_approach_angle
-                                                     : nullptr;
-        if (target == nullptr)
+        const auto range = route_planner_range(c.range);
+        if (range == nullptr)
             continue;
+        RouteRange* target = &(q.*range);
         const double step = 0.1 * (target->high - target->low);
         if (high)
         {
@@ -459,6 +510,15 @@ int main(int argc, char* argv[])
         if (vehicle_file.empty())
             input_error("niceops_route needs the vehicle file on niceops's command line (-v): the flight checks read it.");
         const RotorcraftPerformance vehicle = read_performance(vehicle_file);
+        const auto missing = missing_overspeed_keys(vehicle);
+        if (!missing.empty())
+        {
+            std::string keys;
+            for (const auto& key : missing)
+                keys += (keys.empty() ? "" : ", ") + key;
+            input_error("niceops_route keeps every route within the rotor's overspeed limit, and vehicle file ", vehicle_file,
+                    " does not give ", keys, ", which that check needs.");
+        }
         const std::string units_text = value_after(niceops_args, {"--units"});
         const LengthUnit unit = units_text == "m" ? meters : feet;
         const auto& s = problem.search;
@@ -618,6 +678,9 @@ int main(int argc, char* argv[])
                     auto levels = use.evaluator->evaluate_text(use.track, procedure_track_text(states, unit), announce);
                     l.by_day.push_back(lamax ? levels.lamax : levels.sel);
                     l.by_day_score.push_back(score_route(problem.metric, l.by_day.back(), pts));
+                    const auto outside = [](const SourceCoverage& c) { return c.clamped + c.load_factor_held + c.mostly_unmeasured; };
+                    if (d == 0 || outside(levels.coverage) > outside(l.coverage))
+                        l.coverage = levels.coverage;
                     for (std::size_t i = 0; i < pts.size(); i++)
                         energy[i] += days[d].weight * std::pow(10.0, l.by_day.back()[i] / 10.0);
                     total += days[d].weight;
@@ -675,13 +738,18 @@ int main(int argc, char* argv[])
             {
                 baseline_levels = score_states(baseline_states, true, 0, true);
                 const auto baseline_margins = flown_margins(problem, baseline_states, 0, vehicle, baseline_time);
+                const auto baseline_power = route_peak_power(problem, baseline_states, vehicle);
+                // Its source coverage niceops has just warned of.
+                for (const auto& text : route_warnings("The baseline", SourceCoverage(), baseline_power))
+                    warn(text);
                 nlohmann::json by_day = nlohmann::json::array();
                 for (std::size_t d = 0; d < days.size(); d++)
                     by_day.push_back({{"day", days[d].name}, {"score", score_json(problem.metric, baseline_levels.by_day_score[d])}});
                 report["baseline"] = {{"procedure", problem.baseline}, {"time_s", baseline_time},
                         {"distance_nm", path_length(baseline_states) / 1852.0},
                         {"score", score_json(problem.metric, baseline_levels.score)}, {"by_day", by_day},
-                        {"margins", margins_json(baseline_margins)}};
+                        {"margins", margins_json(baseline_margins)}, {"power", power_json(baseline_power)},
+                        {"source_coverage", coverage_json(baseline_levels.coverage)}};
                 fs::copy_file(problem.baseline, out / "baseline.json", fs::copy_options::overwrite_existing);
                 write_procedure_track((out / "baseline.csv").string(), baseline_states, unit);
                 write_points((out / "baseline_points.csv").string(), points, baseline_levels.combined, level_name);
@@ -782,7 +850,7 @@ int main(int argc, char* argv[])
                 }
                 c.feasible = true;
                 c.levels = score_procedure(c, !clustered, worker);
-                c.key = c.levels.score.objective + 1.0e2 * moved;
+                c.key = route_key(problem.metric, c.levels.score.objective, search_points) + 1.0e2 * moved;
             };
             const auto evaluate = [&](const std::vector<double>& raw, const RouteProblem& p, std::size_t worker) {
                 Candidate c;
@@ -1403,6 +1471,10 @@ int main(int argc, char* argv[])
                 return taken;
             };
             std::vector<Candidate> families;
+            // Every other route scored at the points themselves and within the study's own limits: the
+            // finalists and the front are chosen from these too, since the clusters' order, and a polish by it,
+            // can leave a quieter one behind.
+            std::vector<Candidate> known;
             std::size_t field_size = 0;
             {
                 std::vector<const Candidate*> pool;
@@ -1445,6 +1517,7 @@ int main(int argc, char* argv[])
                         ranked.push_back(&c);
                     for (const auto* c : distinct(ranked, count, true))
                         families.push_back(*c);
+                    known = std::move(field);
                 }
             }
             // Each polished (side by side), and rescored at the points themselves.
@@ -1463,58 +1536,39 @@ int main(int argc, char* argv[])
             }
             for (auto& family : families)
                 rescore(family);
-            std::vector<Candidate> finalists;
-            {
+            for (const auto& c : archive)
+                if (c.rescored) // the cluster check's
+                    known.push_back(c);
+            const auto choose_finalists = [&](std::initializer_list<const std::vector<Candidate>*> lists) {
                 std::vector<const Candidate*> pool;
-                for (const auto& c : families)
-                    pool.push_back(&c);
+                for (const auto* list : lists)
+                    for (const auto& c : *list)
+                        pool.push_back(&c);
+                std::vector<Candidate> out;
                 for (const auto* c : distinct(pool, s.finalists, true))
-                    finalists.push_back(*c);
-            }
+                    out.push_back(*c);
+                return out;
+            };
+            std::vector<Candidate> finalists = choose_finalists({&families, &known});
 
-            // ---- What holds the best route, and what relaxing each buys.
-            nlohmann::json sensitivity = nlohmann::json::array();
-            if (!finalists.empty() && s.sensitivity > 0)
-            {
-                // The control first: the same polish under the study's own limits.  Where it finds a better
-                // route, that is the best route; each relaxation starts from it, and is measured against it,
-                // so a gain is the relaxation's and not further polish.
+            // ---- The control: the best route polished on under the study's own limits, with the budget each
+            // relaxation gets.  Where it finds a better route, that is the best route; each relaxation starts from
+            // it, and is measured against it, so a gain is the relaxation's and not further polish.
+            double control_gain = 0.0;
+            const auto run_control = [&] {
+                if (finalists.empty() || s.sensitivity == 0)
+                    return;
                 Candidate control = polish(finalists.front(), problem, s.sensitivity, "sensitivity", s.seed + 9001U, &archive);
                 rescore(control);
-                const double control_gain = control.best_levels().score.objective - finalists.front().best_levels().score.objective;
+                control_gain = control.best_levels().score.objective - finalists.front().best_levels().score.objective;
                 if (control.feasible && control_gain < 0.0)
                     finalists.front() = control;
-                const Candidate& best = finalists.front();
-                const double base_objective = best.best_levels().score.objective;
-                const double base_energy = best.best_levels().score.energy_mean;
-                sensitivity.push_back({{"relax", "none: the polish continued under the same limits"},
-                        {"objective_change", std::min(control_gain, 0.0)}, {"energy_mean_change_db", nullptr},
-                        {"time_change_s", nullptr}, {"note", "the best route is this polish's where it gained"}});
                 std::fprintf(stderr, "polish continued: %+.3f, %.0f s\n", control_gain, elapsed());
-                RouteProblem best_problem = problem; // its coordinates' own problem, its sequence held
-                best_problem.fix_sequence = best.fix_sequence;
-                const auto items = relaxations(best_problem, best.x, best.margins);
-                std::vector<PolishJob> jobs;
-                for (std::size_t k = 0; k < items.size(); k++)
-                    jobs.push_back({&best, items[k].problem, s.sensitivity, "sensitivity",
-                            s.seed + 9002U + static_cast<std::uint32_t>(k), {}, 1.0 / 16.0, nullptr, nullptr});
-                auto relaxed = polish_all(std::move(jobs));
-                for (std::size_t k = 0; k < items.size(); k++)
-                {
-                    Candidate& c = relaxed[k];
-                    rescore(c);
-                    sensitivity.push_back({{"relax", items[k].what},
-                            {"objective_change", c.best_levels().score.objective - base_objective},
-                            {"energy_mean_change_db", c.best_levels().score.energy_mean - base_energy},
-                            {"time_change_s", c.duration() - best.duration()}});
-                    std::fprintf(stderr, "relaxed %s: %+.3f, %.0f s\n", items[k].what.c_str(),
-                            c.best_levels().score.objective - base_objective, elapsed());
-                }
-            }
+            };
+            run_control();
 
-            // ---- The noise-time front.
-            nlohmann::json front = nlohmann::json::array();
-            std::vector<std::pair<std::string, Candidate>> front_points;
+            // ---- The noise-time front's routes.
+            std::vector<std::pair<std::string, Candidate>> front_limits;
             if (std::isfinite(baseline_time) && !archive.empty())
             {
                 std::vector<const Candidate*> pool;
@@ -1538,7 +1592,7 @@ int main(int argc, char* argv[])
                     const std::size_t at = keep == 1 ? 0 : i * (nondominated.size() - 1) / (keep - 1);
                     if (i > 0 && at == (i - 1) * (nondominated.size() - 1) / std::max<std::size_t>(keep - 1, 1))
                         continue;
-                    front_points.emplace_back("searched", *nondominated[at]);
+                    known.push_back(*nondominated[at]);
                 }
                 // Under a limit past the study's own a polish may take longer than the study allows: what it
                 // finds is on the front as that limit's, and starts the limits it is within, and nothing else.
@@ -1562,26 +1616,130 @@ int main(int argc, char* argv[])
                     Candidate c = polish(*from, q, std::max<std::size_t>(s.polish, 60), "pareto",
                             s.seed + 11001U + static_cast<std::uint32_t>(limit), looser ? &over_time : &archive);
                     if (c.feasible && c.duration() <= baseline_time + limit + 1e-9)
-                        front_points.emplace_back("limit " + std::to_string(static_cast<long>(std::lround(limit))) + " s", c);
+                    {
+                        // Found under a looser limit but within the study's own, it is the study's as well: checked
+                        // again under that, for its margins.
+                        if (!looser)
+                            known.push_back(c);
+                        else
+                        {
+                            RouteProblem own = problem;
+                            own.fix_sequence = c.fix_sequence;
+                            Candidate again = evaluate(c.x, own, 0);
+                            again.phase = "pareto";
+                            if (again.feasible)
+                                known.push_back(std::move(again));
+                        }
+                        front_limits.emplace_back("limit " + std::to_string(static_cast<long>(std::lround(limit))) + " s", c);
+                    }
                     std::fprintf(stderr, "front at %.0f s added: %s, %.0f s\n", limit,
                             c.feasible ? "found" : "none feasible", elapsed());
                 }
-                std::ofstream pf(out / "pareto.csv");
-                pf.precision(10);
-                pf << "source,added_time_s,objective,energy_mean_db,max_db\n";
-                for (auto& [source, c] : front_points)
+            }
+            for (auto& c : known)
+                rescore(c);
+            // A route of the front quieter than the best, within the study's own limits, is the best: the clusters
+            // ranked it lower, or a polish under one of the front's limits ended there.
+            if (std::any_of(known.begin(), known.end(), [&](const Candidate& c) {
+                    return c.best_levels().score.objective < finalists.front().best_levels().score.objective;
+                }))
+            {
+                finalists = choose_finalists({&finalists, &families, &known});
+                std::fprintf(stderr, "the front holds a better best route: %.3f, %.0f s\n",
+                        finalists.front().best_levels().score.objective, elapsed());
+                run_control();
+            }
+
+            // ---- What holds the best route, and what relaxing each buys.
+            nlohmann::json sensitivity = nlohmann::json::array();
+            if (!finalists.empty() && s.sensitivity > 0)
+            {
+                const Candidate& best = finalists.front();
+                const double base_objective = best.best_levels().score.objective;
+                const double base_energy = best.best_levels().score.energy_mean;
+                sensitivity.push_back({{"relax", "none: the polish continued under the same limits"},
+                        {"objective_change", std::min(control_gain, 0.0)}, {"energy_mean_change_db", nullptr},
+                        {"time_change_s", nullptr}, {"note", "the best route is this polish's where it gained"}});
+                RouteProblem best_problem = problem; // its coordinates' own problem, its sequence held
+                best_problem.fix_sequence = best.fix_sequence;
+                const auto items = relaxations(best_problem, best.x, best.margins);
+                std::vector<PolishJob> jobs;
+                for (std::size_t k = 0; k < items.size(); k++)
+                    jobs.push_back({&best, items[k].problem, s.sensitivity, "sensitivity",
+                            s.seed + 9002U + static_cast<std::uint32_t>(k), {}, 1.0 / 16.0, nullptr, nullptr});
+                auto relaxed = polish_all(std::move(jobs));
+                for (std::size_t k = 0; k < items.size(); k++)
+                {
+                    Candidate& c = relaxed[k];
+                    rescore(c);
+                    sensitivity.push_back({{"relax", items[k].what},
+                            {"objective_change", c.best_levels().score.objective - base_objective},
+                            {"energy_mean_change_db", c.best_levels().score.energy_mean - base_energy},
+                            {"time_change_s", c.duration() - best.duration()}});
+                    std::fprintf(stderr, "relaxed %s: %+.3f, %.0f s\n", items[k].what.c_str(),
+                            c.best_levels().score.objective - base_objective, elapsed());
+                }
+            }
+
+            // ---- The noise-time front: of the routes scored at the points, those that none beats (is no later
+            // and no louder, and better in one), and each limit's own, marked where another beats it.
+            nlohmann::json front = nlohmann::json::array();
+            if (std::isfinite(baseline_time) && !archive.empty())
+            {
+                struct Row
+                {
+                    std::string source;
+                    const Candidate* c;
+                    double time, objective;
+                    bool beaten;
+                };
+                std::vector<Row> rows;
+                const auto add = [&](const std::string& source, const Candidate& c) {
+                    rows.push_back({source, &c, c.duration(), c.best_levels().score.objective, false});
+                };
+                for (auto& [source, c] : front_limits)
                 {
                     rescore(c);
-                    const auto& sc = c.best_levels().score;
-                    pf << source << ',' << c.duration() - baseline_time << ',' << sc.objective << ',' << sc.energy_mean
-                       << ',' << sc.max << '\n';
-                    front.push_back({{"source", source}, {"added_time_s", c.duration() - baseline_time},
-                            {"score", score_json(problem.metric, sc)}, {"objective", sc.objective}});
+                    add(source, c);
+                }
+                const std::size_t limits = rows.size();
+                for (const auto* from : {&finalists, &families, &known})
+                    for (const auto& c : *from)
+                        add("searched", c);
+                for (std::size_t i = 0; i < rows.size(); i++)
+                    for (std::size_t j = 0; j < rows.size(); j++)
+                    {
+                        const Row &a = rows[i], &b = rows[j];
+                        const bool same = a.time == b.time && a.objective == b.objective;
+                        // A route listed twice counts once, as a limit's where it is one's.
+                        if (same ? i >= limits && j < i : b.time <= a.time && b.objective <= a.objective)
+                            rows[i].beaten = true;
+                    }
+                std::stable_sort(rows.begin() + static_cast<std::ptrdiff_t>(limits), rows.end(),
+                        [](const Row& a, const Row& b) { return a.time < b.time; });
+                std::rotate(rows.begin(), rows.begin() + static_cast<std::ptrdiff_t>(limits), rows.end());
+                std::ofstream pf(out / "pareto.csv");
+                pf.precision(10);
+                pf << "source,added_time_s,objective,energy_mean_db,max_db,beaten\n";
+                for (const auto& row : rows)
+                {
+                    const bool searched = row.source == "searched";
+                    if (searched && row.beaten)
+                        continue;
+                    const auto& sc = row.c->best_levels().score;
+                    const double added = row.time - baseline_time;
+                    pf << row.source << ',' << added << ',' << sc.objective << ',' << sc.energy_mean << ',' << sc.max << ','
+                       << (row.beaten ? 1 : 0) << '\n';
+                    front.push_back({{"source", row.source}, {"added_time_s", added}, {"score", score_json(problem.metric, sc)},
+                            {"objective", sc.objective}});
+                    if (!searched)
+                        front.back()["beaten"] = row.beaten;
                 }
             }
 
             // ---- The finalists, and each rounded to publishable values.
             const auto coords = route_coordinates(problem);
+            std::vector<std::string> warnings; // given once the log is loud again
             nlohmann::json list = nlohmann::json::array();
             std::size_t rank = 0;
             for (auto& c : finalists)
@@ -1603,7 +1761,8 @@ int main(int argc, char* argv[])
                     fs::copy_file(lamax ? u.lamax_out : u.level, out / (stem + (lamax ? "_LAmax.csv" : "_LAE.csv")),
                             fs::copy_options::overwrite_existing);
                 }
-                nlohmann::json at_bounds = nlohmann::json::array();
+                // Coordinates at an end of their range: the planner's own, or one the route sets.
+                nlohmann::json at_bounds = nlohmann::json::array(), held = nlohmann::json::array();
                 for (std::size_t i = 0; i < c.x.size(); i++)
                 {
                     if (coords[i].range.empty() || (coords[i].range == "corridor" && !problem.allowed.empty()))
@@ -1613,8 +1772,13 @@ int main(int argc, char* argv[])
                     const RouteRange r = route_coordinate_range(own, c.x, i);
                     if (!(r.high - r.low > 1e-9) || (c.x[i] > 0.005 && c.x[i] < 0.995))
                         continue;
-                    at_bounds.push_back({{"coordinate", coords[i].name}, {"end", c.x[i] < 0.5 ? "bottom" : "top"},
-                            {"value", r.at(c.x[i]) / coords[i].to_unit}, {"unit", coords[i].unit}});
+                    const bool top = c.x[i] > 0.5;
+                    nlohmann::json end = {{"coordinate", coords[i].name}, {"end", top ? "top" : "bottom"},
+                            {"value", r.at(c.x[i]) / coords[i].to_unit}, {"unit", coords[i].unit}};
+                    const std::string holder = route_range_holder(own, c.x, i, top);
+                    if (!holder.empty())
+                        end["held_by"] = holder;
+                    (holder.empty() ? at_bounds : held).push_back(end);
                 }
                 nlohmann::json binding = nlohmann::json::array();
                 for (const auto& m : c.margins)
@@ -1634,6 +1798,7 @@ int main(int argc, char* argv[])
                 // value a step either way at a time (at most three from the nearest), takes the best move
                 // until none helps: the infeasible ranked by how far they miss, then the feasible by noise.
                 nlohmann::json published;
+                std::vector<std::string> published_warnings;
                 {
                     const std::size_t knobs = route_published_values(c.design);
                     const auto better = [](const Candidate& a, const Candidate& b) {
@@ -1695,6 +1860,11 @@ int main(int argc, char* argv[])
                         published["score"] = score_json(problem.metric, r.best_levels().score);
                         published["change_from_route_db"] = r.best_levels().score.energy_mean - l.score.energy_mean;
                         published["time_s"] = r.duration();
+                        const auto power = route_peak_power(problem, r.states, vehicle);
+                        published["power"] = power_json(power);
+                        published["source_coverage"] = coverage_json(r.best_levels().coverage);
+                        published_warnings = route_warnings("Route " + std::to_string(rank) + " as published",
+                                r.best_levels().coverage, power);
                     }
                     else
                         published["rejected_by"] = r.failure.empty() ? r.rejected : r.failure;
@@ -1704,11 +1874,18 @@ int main(int argc, char* argv[])
                         f << r.procedure.dump(2) << '\n';
                     }
                 }
+                const auto power = route_peak_power(problem, c.states, vehicle);
+                auto own_warnings = route_warnings("Route " + std::to_string(rank), l.coverage, power);
+                own_warnings.insert(own_warnings.end(), published_warnings.begin(), published_warnings.end());
+                warnings.insert(warnings.end(), own_warnings.begin(), own_warnings.end());
                 nlohmann::json entry = {{"rank", rank}, {"procedure", stem + ".json"}, {"track", stem + ".csv"},
                         {"time_s", c.duration()}, {"distance_nm", path_length(c.states) / 1852.0},
                         {"score", score_json(problem.metric, l.score)}, {"objective", l.score.objective},
                         {"by_day", by_day}, {"design", design_json(problem, c.design)},
                         {"speed_changes", speed_changes(problem, c.design)}, {"at_range_ends", at_bounds},
+                        {"held_by_route", held},
+                        {"power", power_json(power)}, {"source_coverage", coverage_json(l.coverage)},
+                        {"warnings", own_warnings},
                         {"binding", binding}, {"published", published}, {"margins", margins_json(c.margins)},
                         {"found_by", c.phase}};
                 if (!c.fix_sequence.empty())
@@ -1781,6 +1958,10 @@ int main(int argc, char* argv[])
                 day_list.push_back({{"name", d.name}, {"weight", d.weight}, {"niceops", d.args}});
             report["weather"] = {{"days", day_list}, {"robust", problem.worst_day ? "worst" : "mean"}};
             Logger::instance().set_level(saved);
+            if (!std::isfinite(vehicle.takeoff_power) && !finalists.empty())
+                info("Vehicle file ", vehicle_file, " gives no Vehicle.takeoff power: the routes' power is not checked against it.");
+            for (const auto& text : warnings)
+                warn(text);
             if (finalists.empty())
             {
                 warn("No feasible route found among ", evaluated, " candidates (", screened, " screened out, ", unflyable,

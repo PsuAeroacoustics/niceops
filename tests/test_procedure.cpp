@@ -202,6 +202,19 @@ TEST_CASE("a procedure refuses what it cannot fly as asked", "[procedure]")
             R"({"start": {"lat": 39.8, "lon": -74.4, "alt_ft": 1000, "speed_kt": 80, "course_deg": 0},
                 "segments": [{"type": "level", "distance_ft": -500}]})");
     REQUIRE_THROWS_WITH(read_procedure(backward), Catch::Matchers::ContainsSubstring("distance must be positive"));
+    // Past 90 degrees the path runs backward under a heading that points ahead.
+    for (const char* segment : {R"({"type": "climb", "angle_deg": 100, "duration_s": 5})",
+                 R"({"type": "descent", "angle_deg": 120, "duration_s": 5})",
+                 R"({"type": "speed", "to_speed_kt": 20, "angle_deg": -100})",
+                 R"({"type": "speed", "to_speed_kt": 20, "angle_deg": 90})"})
+    {
+        INFO(segment);
+        const auto steep = write_text("niceops_procedure_steep.json",
+                std::string(R"({"start": {"lat": 39.8, "lon": -74.4, "alt_ft": 1000, "speed_kt": 80, "course_deg": 0},
+                    "segments": [)") + segment + "]}");
+        CHECK_THROWS_WITH(read_procedure(steep), Catch::Matchers::ContainsSubstring("angle_deg must be between -90 and 90 degrees"));
+        std::filesystem::remove(steep);
+    }
     std::filesystem::remove(typo);
     std::filesystem::remove(timed);
     std::filesystem::remove(backward);

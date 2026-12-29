@@ -371,6 +371,18 @@ double route_time_bound(const RouteProblem& problem, const RouteDesign& design);
 std::vector<RouteMargin> flown_margins(const RouteProblem& problem, const std::vector<ProcedureState>& states,
         std::size_t final_segment, const RotorcraftPerformance& vehicle, double baseline_time);
 
+// The most engine power the flown states need in the winds of the flight checks: reported, not a limit
+// (the overspeed margin is the only power limit).
+struct RoutePower
+{
+    double of_hover = 0.0;                                       // fraction of hover power
+    double of_takeoff = std::numeric_limits<double>::quiet_NaN(); // NaN where the vehicle file gives no takeoff power
+    double t = 0.0;                                              // s
+    std::string wind;                                            // CheckWind::label
+};
+RoutePower route_peak_power(const RouteProblem& problem, const std::vector<ProcedureState>& states,
+        const RotorcraftPerformance& vehicle);
+
 // Weighted points: name, lat, lon, weight (people, or 1 for a place).
 struct RoutePoint
 {
@@ -400,6 +412,12 @@ struct RouteCoordinate
 std::vector<RouteCoordinate> route_coordinates(const RouteProblem& problem);
 // Coordinate i's range at x (the intercept altitude's low end is the final approach fix's altitude).
 RouteRange route_coordinate_range(const RouteProblem& problem, const std::vector<double>& x, std::size_t i);
+// The problem's own range that a RouteCoordinate::range names, or null ("corridor", "").
+RouteRange RouteProblem::* route_planner_range(const std::string& range);
+// What holds the top or bottom end of coordinate i's range at x short of the problem's own ("the final
+// approach fix's altitude", ...); empty where that end is the problem's own, so that only widening the
+// problem's range would let the coordinate go on.
+std::string route_range_holder(const RouteProblem& problem, const std::vector<double>& x, std::size_t i, bool top);
 // x re-expressed for another problem whose ranges differ, every coordinate keeping its value (within the
 // new ranges).
 std::vector<double> route_reencode(const RouteProblem& from, const RouteProblem& to, const std::vector<double>& x);
@@ -417,6 +435,12 @@ struct RouteScore
 };
 RouteScore score_route(const RouteMetric& metric, const std::vector<double>& levels,
         const std::vector<RoutePoint>& points);
+
+// A feasible route's rank key: its objective, or for Kind::above the percent of the points' weight, so
+// that the key stays far under an infeasible route's (which starts at route_infeasible_key) and the
+// search does not depend on the weights' scale.
+inline constexpr double route_infeasible_key = 1.0e6;
+double route_key(const RouteMetric& metric, double objective, const std::vector<RoutePoint>& points);
 
 // A distance between two designs, in meters: the mean of their flown tracks' horizontal separation
 // and of their altitude difference over the fraction of the way, each sampled at 50 points.  For

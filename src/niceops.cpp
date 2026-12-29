@@ -1182,6 +1182,8 @@ struct RunTotals
     // sphere, through the states' blend weights.
     std::vector<std::array<double, 1 + condition_flag_count>> provenance;
     std::vector<std::vector<std::pair<std::uint32_t, double>>> sphere_energy;
+    // The last trajectory's, for a driven run (TrajectoryLevels).
+    SourceCoverage source;
 };
 
 // --provenance_file: one row per observer, grid or scattered, of where its
@@ -1939,6 +1941,7 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
     source_states.reserve(nt);
     // Per state, for --provenance_file: its ConditionFlag bits.
     std::vector<unsigned char> state_provenance(nt, 0);
+    std::size_t any_clamped = 0;
     for (const auto& state : trajectory.states)
     {
         const auto velocity = nose_source == NoseSource::ground_velocity ? ground_velocity(state)
@@ -2005,6 +2008,7 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
         mu_clamped += blend.advance_ratio_clamped;
         fpa_clamped += blend.flight_path_angle_clamped;
         ct_clamped += blend.thrust_coefficient_clamped;
+        any_clamped += blend.advance_ratio_clamped || blend.flight_path_angle_clamped || blend.thrust_coefficient_clamped;
         const auto origin_weights = Database::origin_weights(blend, origins);
         for (std::size_t o = 0; o < condition_origin_count; o++)
             origin_weight_sum[o] += origin_weights[o];
@@ -2025,6 +2029,9 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
             spheres_blended[std::max<std::size_t>(used, 1) - 1]++;
         }
     }
+    totals.source = {nt, any_clamped, mu_clamped, fpa_clamped, ct_clamped, load_capped, mostly_unmeasured,
+            std::max(0.0, 1.0 - origin_weight_sum[static_cast<std::size_t>(ConditionOrigin::measured)]
+                    / static_cast<double>(std::max<std::size_t>(nt, 1)))};
     if (blend_options.policy == BlendPolicy::aam)
     {
         // How often the gates let AAM interpolate at all: a state on one
@@ -8112,6 +8119,7 @@ static int run_program(int argc, char* argv[], const niceops::RunHooks* hooks)
             TrajectoryLevels out;
             out.sel = std::move(levels);
             out.lamax = std::move(path_totals.lamax);
+            out.coverage = path_totals.source;
             return out;
         });
         return hooks->drive(evaluator);

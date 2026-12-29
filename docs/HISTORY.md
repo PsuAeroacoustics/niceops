@@ -1032,3 +1032,17 @@ cells are within 0.5 dB, and the peak levels differ by 0.07 dB.
   too high for III/1, 3.9 for IV, 1.2 for II and 1.0 for III/2; downwind of a 30 m source they were
   up to 6.9 dB off. Day 284's score with class II went from 2.22 to 2.41 dB rms and with class IV
   from 1.57 to 1.72, the changes above included (neutral: 1.62 to 1.65).
+- **`niceops_route`'s best route and front.** The best route is now taken from every route scored at the points
+  within the study's limits, the noise-time front's polishes among them, and the front drops searched routes
+  that another of its rows beats. On the front test problem the best route went from 77.60 to 77.32 dB, the
+  second finalist from 79.81 to 77.71 dB, and the front from 8 searched rows to 6. Earlier studies' fronts,
+  most of all those searched on clusters, hold such rows, by up to 1.7 dB. Studies without a baseline and
+  without clusters are unchanged. `pareto.csv` has a last column, `beaten`.
+- **`niceops_route` on a metric of `above`** ranks by the percent of the weight, not the weight. Where the
+  weight above the threshold passed a million, infeasible routes had led the search. Its `cmaes` and `cmaes_mads`
+  searches can find other routes at any size; the other methods, under a million, the same ones.
+- **`niceops_route` refuses a vehicle file** without the keys of the overspeed check, which it had left out without
+  a word, and warns of routes outside the source database or past the takeoff power. A route listed at a range's end
+  only because the route itself set that end is now under `held_by_route`, and is not relaxed.
+- **`niceops_procedure` refuses a path angle of 90° or more** on `climb`, `descent` and `speed`, as on
+  `turn`. It had flown them backward.

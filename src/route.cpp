@@ -1558,6 +1558,24 @@ std::vector<RouteMargin> niceops::flown_margins(const RouteProblem& p, const std
     return out;
 }
 
+RoutePower niceops::route_peak_power(const RouteProblem& p, const std::vector<ProcedureState>& states,
+        const RotorcraftPerformance& v)
+{
+    RoutePower most;
+    double highest = -std::numeric_limits<double>::infinity();
+    for (const auto& wind : check_winds(states, p.check_winds, p.check_tailwind))
+    {
+        const auto checked = check_flight(states, v, wind);
+        for (const auto& s : checked.samples)
+            if (s.engine_power > highest)
+            {
+                highest = s.engine_power;
+                most = {highest / checked.hover_power, highest / checked.takeoff_power, s.t, wind.label};
+            }
+    }
+    return most;
+}
+
 // ---------------------------------------------------------------------------------------------
 // Points and scores
 
@@ -1645,6 +1663,16 @@ std::vector<RoutePoint> niceops::read_route_points(const std::string& path)
     if (!(total > 0.0))
         input_error("The route's points ", path, " weigh nothing in all.");
     return points;
+}
+
+double niceops::route_key(const RouteMetric& metric, double objective, const std::vector<RoutePoint>& points)
+{
+    if (metric.kind != RouteMetric::Kind::above)
+        return objective;
+    double weight = 0.0;
+    for (const auto& p : points)
+        weight += p.weight;
+    return 100.0 * objective / weight;
 }
 
 RouteScore niceops::score_route(const RouteMetric& metric, const std::vector<double>& levels,
@@ -1915,6 +1943,41 @@ RouteRange niceops::route_coordinate_range(const RouteProblem& p, const std::vec
             return route_lower_angle_range(p, p.approach_angle.at(x[k + 4]));
         return p.final_radius;
     }
+}
+
+RouteRange RouteProblem::* niceops::route_planner_range(const std::string& range)
+{
+    static const std::map<std::string, RouteRange RouteProblem::*> ranges = {{"altitude", &RouteProblem::altitude},
+            {"speed", &RouteProblem::speed}, {"approach_speed", &RouteProblem::approach_speed},
+            {"approach_angle", &RouteProblem::approach_angle}, {"final_length", &RouteProblem::final_length},
+            {"intercept_length", &RouteProblem::intercept_length}, {"deceleration", &RouteProblem::deceleration},
+            {"final_radius", &RouteProblem::final_radius}, {"lower_approach_angle", &RouteProblem::lower_approach_angle}};
+    const auto found = ranges.find(range);
+    return found == ranges.end() ? nullptr : found->second;
+}
+
+std::string niceops::route_range_holder(const RouteProblem& p, const std::vector<double>& x, std::size_t i, bool top)
+{
+    const std::string range = route_coordinates(p)[i].range;
+    const auto member = route_planner_range(range);
+    if (member == nullptr)
+        return "";
+    const RouteRange own = p.*member, held = route_coordinate_range(p, x, i);
+    const double short_of = top ? own.high - held.high : held.low - own.low;
+    if (std::fabs(short_of) <= 1e-9 * (own.high - own.low))
+        return "";
+    // Every way route_coordinate_range departs from the problem's range.
+    if (range == "altitude")
+        return top ? "limits.monotone: the altitude flown before it" : "the final approach fix's altitude";
+    if (range == "speed")
+        return top ? "limits.monotone: the speed flown before it" : "limits.monotone: the approach speed";
+    if (range == "final_length")
+        return "the intercept fix, which must lie behind the final approach fix";
+    if (range == "deceleration")
+        return "the deceleration that stops within the final approach";
+    if (range == "lower_approach_angle")
+        return "the approach angle";
+    return "the route's own geometry";
 }
 
 std::vector<double> niceops::route_reencode(const RouteProblem& from, const RouteProblem& to, const std::vector<double>& x)

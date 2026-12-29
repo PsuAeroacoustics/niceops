@@ -38,6 +38,13 @@ ranking are in [THEORY §12.2](../THEORY.md#122-margins-for-a-route-search).
   the test flights that went past the model's limit had little real margin, and the model's
   conservatism is wanted. `limits.overspeed_margin` therefore only adds a reserve (0 to under 1);
   a negative value, which would relax the limit, is refused.
+- **A vehicle file that cannot give the overspeed margin is refused** (`missing_overspeed_keys`), not run
+  without it: the margin drops out of `flown_margins` when it is NaN, and the search is then drawn to the
+  routes it would have refused (0.6 dB quieter on one problem, at 122 % rotor speed).
+- **Power over the takeoff rating is reported and warned of, not limited** (`route_peak_power`;
+  overspeed stays the only power limit). It is a climb the optimizer chose, not one it needed: with a start at
+  800 ft, routes for the Be206L3 and RO-44 reached 1.24 to 1.33 of takeoff power, and with a trial margin the
+  same search found routes within the rating that were no louder.
 - **Speed changes are flown on guided fix legs** (`direct_to`/`track_to` with `to_speed`). A speed
   segment between legs flies straight on the old course: on the first brief 1 runs it cost the
   distance the next leg needed to descend, and "misses a fix's altitude" and "misses the final
@@ -79,7 +86,9 @@ ranking are in [THEORY §12.2](../THEORY.md#122-margins-for-a-route-search).
   the setup reads no trajectory, and the middle of the ranges may be unflyable where other routes are
   not (`route_without_a_flyable_middle`).
 - **The search ranks infeasible candidates by how far they miss**, after every feasible one, so it
-  is drawn toward the feasible region rather than lost in it. The unflyable (but for a missed speed,
+  is drawn toward the feasible region rather than lost in it. That needs a feasible key under 10^6
+  always, so `above` is ranked by its percent of the weight (`route_key`), not by the weight: over a large
+  city the weight passed 10^6, and slightly infeasible routes led. The unflyable (but for a missed speed,
   above) share one rank, 10 on the violation's scale.
 - **Results do not depend on `workers`.** Each worker has its own niceops setup (nested
   `RunHooks::drive` calls, one per weather day and worker, so every setup is alive at once), its own
@@ -103,6 +112,16 @@ ranking are in [THEORY §12.2](../THEORY.md#122-margins-for-a-route-search).
   sequence stage's x without its sequence gives another route.
 - **One weather day is the plain run, bit for bit**: the combined levels of a single day are its
   levels (no energy round trip).
+- **The front and finalist 1 are judged at the points, after every polish.** The clusters' order, and a
+  polish by it, can leave a quieter route behind, and a polish under a front limit can end quieter than
+  the best: the front is filtered on the points' scores (a limit keeps its row, marked `beaten`), and a route
+  on it within the study's limits that beats finalist 1 becomes finalist 1, with a control polish of its
+  own. A route found under a looser limit but within the study's own counts, once `evaluate` has given it
+  the study's margins.
+- **A range end is the planner's only where nothing in the decoding holds it short** (`route_range_holder`).
+  Every way `route_coordinate_range` narrows a range needs its line there, or the report calls the final
+  approach fix's altitude the end of the planner's range, and the relaxations spend their budget widening
+  a range that cannot move it.
 - **Finalists differ**, by `route_distance` (the mean of the tracks' horizontal and vertical
   separation at 50 equal fractions of their path lengths), so the report offers alternatives, not
   copies of one.
@@ -143,7 +162,10 @@ ranking are in [THEORY §12.2](../THEORY.md#122-margins-for-a-route-search).
   only evaluate): the MCP server counts its rows for progress, and a killed run leaves whole rows
   (`route_history`).
 - **niceops's stdout** (its per-trajectory physics line) and its log are quieted after the
-  baseline's evaluation, which is made at the run's own log level so its warnings are seen once.
+  baseline's evaluation, which is made at the run's own log level so its warnings are seen once. The
+  warnings about source conditions are each route's own, and an optimizer is drawn past the database's
+  edge, where the source stops getting louder: every evaluation returns its counts
+  (`TrajectoryLevels::coverage`), and the finalists' and published routes' are warned of at the end.
 
 ## Optimizers
 
@@ -196,10 +218,11 @@ The data and scripts are in the MCP prototype's scenario (`mcp/scenarios/east-ha
 sequence, above); without `by_sequence`, one MADS search per allowed-fix sequence (lateral
 coordinates frozen, `make_route_polish` with a mask); the cluster check; the best candidate
 of each distinct family (finalists + 2) polished; the rescore at the points; the finalists; the
-control polish and the relaxations of finalist 1 (`relaxations()`: a range end widened by a tenth of
+control polish of finalist 1; the Pareto front's epsilon polishes, and the finalists again where one of its routes beats
+finalist 1; the relaxations of finalist 1 (`relaxations()`: a range end widened by a tenth of
 its span, kept positive, or a tight limit eased by one step; each problem re-encodes the route with
 `route_reencode`, final-approach coordinates first because the intercept altitude's range depends on
-them); the Pareto front and its epsilon polishes; the published routes (a coordinate search on the
+them); the published routes (a coordinate search on the
 publishing grid, `publish_route` with offsets in `route_published_values` order: in the brief 1 study every
 finalist 1 failed at the nearest values, on the time limit or the overspeed margin it sat on;
 once feasible, two rounds more; at most 200 candidates). `publish_route` holds each value to its range
@@ -377,5 +400,11 @@ saving (1.5-1.9x) is worth having only on large point sets, and unclustered scor
   routes and grid steps, with ranges off the grid and ranges of one value, on each kind of final.
 - `route_end_to_end` (`tests/check_route.cmake`): a short search, then the finalist re-flown and
   rescored, byte for byte; and the published approach angles within their range.
-- `route_front`: no searched point of the front quieter than the best route, where a relaxation is.
+- `route_front`: no searched point of the front quieter than the best route, where a relaxation is; no row
+  beating a searched one, or within the limits the best route; `route_front_clustered` the same from
+  clusters.
+- `route_names_what_holds_a_range`: altitudes the start holds under `monotone` are not called the planner's.
+- `route_above_any_scale`: metric `above` with its weights times 100,000 finds the same route.
+- `route_warns_outside_the_aircraft`: states past the database's top speed (counted as a plain run
+  counts them) and power past the rating; `route_needs_the_overspeed_keys`: the refusal.
 - `route_history`: a killed run's history.

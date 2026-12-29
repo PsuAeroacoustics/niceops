@@ -436,7 +436,7 @@ clock of its own, so `-D`, `--lden_file`, `--cnel_file` and the period levels re
 ### Vehicle file
 
 JSON; values may be numbers or numeric strings. A run ignores other keys (the tail rotor, blade
-counts); `niceops_procedure --flight_check` reads the performance keys below. For example:
+counts); `niceops_procedure --flight_check` and `niceops_route` read the performance keys below. For example:
 
 ```json
 { "Main Rotor": { "radius": "6.705", "tip speed": "220.0" },
@@ -461,6 +461,10 @@ counts); `niceops_procedure --flight_check` reads the performance keys below. Fo
 | `Tail Rotor.arm` | m, main rotor shaft to tail rotor hub. Optional; R + r + 0.3 m if absent. |
 | `Tail Rotor.ducted` | `true` for a fan in a fin (Fenestron). Optional; default `false`. |
 | `Vehicle.takeoff power` | kW, the takeoff (5-minute) rating as the transmission or engine limits it. Optional; `--flight_check` reports power against it. |
+
+`niceops_route` needs `Main Rotor.solidity`, `Main Rotor.inertia`, `Main Rotor.maximum rotor speed` and
+`Vehicle.drag`, and refuses a file without them: it keeps every route within the rotor's overspeed limit,
+which they set.
 
 The performance keys in the shipped vehicle files are estimates, made the same way for every type
 ([THEORY §12.1](THEORY.md#121-vehicle-performance-estimates)); the twins give no takeoff power.
@@ -1990,8 +1994,8 @@ refused:
 | Segment | Keys |
 | --- | --- |
 | `level` | `duration_s` or `distance` |
-| `climb`, `descent` | `angle` (a descent's is taken downward) and `duration_s` or `until_alt` |
-| `speed` | `to_speed`, optional `rate` (default `limits.acceleration`) and `angle` (default level) |
+| `climb`, `descent` | `angle` (under 90° either way; a descent's is taken downward) and `duration_s` or `until_alt` |
+| `speed` | `to_speed`, optional `rate` (default `limits.acceleration`) and `angle` (default level, under 90° either way) |
 | `turn` | `bank` (signed, positive right, under 60°), `turn`, the course change, and optional `angle` (signed, default level) |
 | `hover` | `duration_s`; it must start at rest |
 | `direct_to` | the fix's `lat` and `lon`, optional `alt` there (default level), `bank`, the most it banks (default 20°), and `to_speed` with its `rate`, a change of speed on the way (default: holds its speed; the rate defaults to `limits.acceleration`) |
@@ -2132,7 +2136,13 @@ instruments; climbs and steep finals are allowed.
   fix's altitude and speed is searched only between the final approach fix's and the fix before's,
   so every route searched obeys it.
 
-There is no torque floor: the rotor overspeed limit is the power limit, and it is always held.
+There is no torque floor: the rotor overspeed limit is the power limit, and it is always held; a vehicle
+file without the keys it needs is refused ([Vehicle file](#vehicle-file)). Power at the other end is
+reported, not limited: each route's highest engine power in the winds checked, against
+`Vehicle.takeoff power`, with a warning where it is more than the aircraft has. That is usually a steep
+climb to a fix at speed, which `max_path_angle`, a lower `speed` range or a lower `alt` range prevents.
+Without a rating in the vehicle file (the AW139's and S-76D's have none) the report gives the power as a
+fraction of hover power only.
 
 **A two-angle final** (`ranges.lower_approach_angle`): the final is flown at the approach angle to
 where braking starts, then at a shallower angle (no steeper than the approach angle) while slowing to
@@ -2217,11 +2227,15 @@ settled the answer is. The first seed's search is the one-seed search, candidate
   eased by one step: 10 s more time, 50 ft less height, 1° more path angle, 100 fpm more descent.
   Each relaxation is polished from the best route with `sensitivity` evaluations, and the report
   gives what it gains. A route already improved by the control polish (the same budget, nothing
-  eased) is taken as the best first, so each gain is the relaxation's own.
-- **The Pareto front.** The candidates feasible under the problem's own limits that no other is both
-  quieter and quicker than, by time, and with `pareto_added_time` a polished route for each added-time
-  limit given. That limit stands in for `max_added_time`, so one past it gives a route the problem
-  itself does not allow, marked in the front by its limit.
+  eased) is taken as the best first, so each gain is the relaxation's own. A value that something else
+  holds short of its range's end (an intercept at the final approach fix's altitude, say) is not widened,
+  since the range does not hold it; the report lists it under `held_by_route`.
+- **The Pareto front** (with a baseline). The routes within the problem's own limits that no other is both
+  quieter and quicker than, by time, compared at all the points, and with `pareto_added_time` a polished
+  route for each added-time limit given. That limit stands in for `max_added_time`, so one past it gives a
+  route the problem itself does not allow, marked in the front by its limit. Each limit keeps its row
+  even where another route is quieter and quicker, marked `beaten`. The finalists are chosen after these
+  polishes, so one that ends quieter than the search's best, within the problem's limits, is route 1.
 - **Published.** Each finalist is rounded to what a procedure would publish (altitudes to 100 ft,
   speeds to 5 kt, the path angle to 0.5°, lengths to 0.1 nm, the arc radius to 0.05 nm, decelerations
   to 0.1 kt/s, free fixes to 0.001°), flown, checked and scored again. The best routes sit on a
@@ -2247,8 +2261,10 @@ before it is flown.
 **Output**, in the `-o` folder:
 - `report.json`: the baseline's and each finalist's scores under every metric, time, distance,
   design (fixes, speeds, path angle, arc) and margins, tightest first; the limits that bind it
-  (`binding`), its coordinates at a range's end (`at_range_ends`), its score by weather day, the speed
-  changes it asks for, its published version and how it was found; for the best route the
+  (`binding`), its coordinates at an end of the range you gave (`at_range_ends`) and those at an end
+  something else sets, with what (`held_by_route`), its score by weather day, the speed
+  changes it asks for, its highest engine power (`power`), how its states sit in the source database
+  (`source_coverage`), what it is warned of (`warnings`), its published version and how it was found; for the best route the
   relaxations and what each gains; the search's statistics and the cluster check; the allowed-fix
   sequences searched; the Pareto front; and the candidates' counts with the constraint each rejected
   one missed most.
@@ -2264,6 +2280,13 @@ before it is flown.
   and a run that is stopped leaves the candidates it had evaluated.
 
 **Limits.**
+- The search is free to go where the source database has no data: past its top speed, the source stays
+  that of the top speed while the exposure shortens, so faster routes look quieter than they are, and
+  descents steeper than the steepest measured are blended toward level flight. Each route returned is warned
+  of, with the count of such states, and the report has them (`source_coverage`: the states clamped at
+  the database's range, held at `--max_load_factor`, and mostly from spheres it extended or
+  synthesized, where it records which those are). Keep the `speed` and `approach_angle` ranges inside the
+  database's.
 - The search finds good routes, not the best one. Rerun with other seeds, more restarts or more
   generations to see how much the answer moves.
 - The overspeed constraint inherits the power estimate's low reading in descents, so it refuses

@@ -231,11 +231,13 @@ reference leaves three cases open, and NICEOPS settles them so:
 Two consequences of these rules follow. The path-angle gate changes at level flight, so a state
 between rows 2° either side of level is interpolated while it climbs (5° gate) and takes the
 nearer row alone once it descends (3° gate): the output steps there, as it does wherever a
-bracketing pair crosses a gate. And the shipped databases pad their envelope with copies of
-edge spheres at $\gamma = -24°$ and $35°$, so that the triangulation covers steep states. To
-the AAM search those copies are ordinary rows, wider than either gate from the outermost
-measured row, so a state more than halfway from that row to a padding row takes the padding
-row alone, which repeats edge spheres.
+bracketing pair crosses a gate. And the shipped databases pad their envelope at
+$\gamma = -24°$ and $35°$, so that the triangulation covers steep states, with copies of the
+spheres nearest level flight (within 2° of it) at the same speeds, not of the steepest measured
+ones. A descent steeper than the measured angles is therefore blended toward the level-flight
+source, under every selection rule. To the AAM search the copies are ordinary rows, wider than
+either gate from the outermost measured row, so a state more than halfway from that row to a
+padding row takes the padding row alone: a level-flight sphere.
 
 AAM's FRAME option (load factor as a searched axis), its duration adjustment and its
 nacelle-angle axis are not reproduced.
@@ -3442,7 +3444,11 @@ $$v = \sum_i \max\Big(0, -\frac{m_i}{s_i}\Big),$$
 each margin over its scale $s_i$ (1 for the checks and the ratios, 0.03 for $m_V$, 100 m for heights,
 500 m for a no-overflight area's distance, 60 s for times); a candidate that cannot be flown for any
 other reason has $v = 10$. The search ranks a feasible candidate by its metric
-$J$ and puts every infeasible one after all feasible ones, in order of $v$: key $J$, or $10^6 + 10^3 v$.
+$J$ and puts every infeasible one after all feasible ones, in order of $v$: key $J$, or $10^6 + 10^3 v$. The
+key of the weight above a threshold (below) is $100 J / \sum w_k$, its percent of all the weight.
+
+**Peak power.** A route's highest engine power over the states and winds checked, $P_e$ of §12, is
+reported over the takeoff power and warned of above 1; it is not a margin.
 
 **The metrics**, over points of weight $w_k$ (people, or 1 for a place) at levels $L_k$ (SEL or
 LAmax, niceops's own at each point):

@@ -73,6 +73,13 @@ void refuse_unknown_keys(const nlohmann::json& object, const std::string& where,
     }
 }
 
+// Past 90 degrees the path would run backward under a heading that points ahead.
+void check_path_angle(const ProcedureSegment& s, const std::string& where, const std::string& type)
+{
+    if (!(std::fabs(s.path_angle) < 90.0 * deg_to_rad))
+        input_error(where, " (", type, "): angle_deg must be between -90 and 90 degrees.");
+}
+
 } // namespace
 
 Procedure niceops::read_procedure(const std::string& path)
@@ -195,6 +202,7 @@ Procedure niceops::read_procedure(const nlohmann::json& doc, const std::string& 
                 input_error(w, " (", type, ") needs duration_s or until_alt, one of them.");
             if (s.path_angle == 0.0)
                 input_error(w, " (", type, ") needs a path angle other than zero; use level.");
+            check_path_angle(s, w, type);
         }
         else if (type == "speed")
         {
@@ -205,6 +213,7 @@ Procedure niceops::read_procedure(const nlohmann::json& doc, const std::string& 
             s.path_angle = std::isnan(angle) ? 0.0 : angle;
             if (!(s.target_speed >= 0.0))
                 input_error(w, " (speed): to_speed must not be negative.");
+            check_path_angle(s, w, type);
         }
         else if (type == "turn")
         {
@@ -218,8 +227,7 @@ Procedure niceops::read_procedure(const nlohmann::json& doc, const std::string& 
             // A climbing or descending turn: the path angle is flown as a speed segment's is, signed.
             const double angle = read_quantity(item, w, "angle", angles, false);
             s.path_angle = std::isnan(angle) ? 0.0 : angle;
-            if (!(std::fabs(s.path_angle) < 90.0 * deg_to_rad))
-                input_error(w, " (turn): angle_deg must be between -90 and 90 degrees.");
+            check_path_angle(s, w, type);
         }
         else if (type == "hover")
         {

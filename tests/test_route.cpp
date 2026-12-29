@@ -119,6 +119,104 @@ TEST_CASE("a route flies to a hover over the landing site, down its path angle",
     CHECK(feasible(margins));
 }
 
+TEST_CASE("a route's peak power is reported against the takeoff power, not limited", "[route]")
+{
+    // From 800 ft up to 2,500 ft and more at 100 kt: a climb the 206L3's engine does not have.
+    auto p = read_route_problem(problem_file);
+    p.start_altitude = 800.0 * ft2m;
+    p.altitude = {2500.0 * ft2m, 3000.0 * ft2m};
+    p.speed = {50.0, 55.0};
+    const auto v = read_performance("databases/Be206L3.json");
+    const auto d = decode_route(p, std::vector<double>(route_dimension(p), 0.5));
+    std::size_t final_segment = 0;
+    const auto states = fly_design(p, d, final_segment);
+    const auto most = route_peak_power(p, states, v);
+    // The checks' own number, in the wind it names.
+    double highest = 0.0, hover = 0.0;
+    std::string where;
+    for (const auto& wind : check_winds(states, p.check_winds, p.check_tailwind))
+    {
+        const auto checked = check_flight(states, v, wind);
+        hover = checked.hover_power;
+        for (const auto& s : checked.samples)
+            if (s.engine_power > highest)
+            {
+                highest = s.engine_power;
+                where = wind.label;
+            }
+    }
+    CHECK(most.of_takeoff == Catch::Approx(highest / v.takeoff_power));
+    CHECK(most.of_hover == Catch::Approx(highest / hover));
+    CHECK(most.wind == where);
+    CHECK(most.of_takeoff > 1.0);
+    // Reported only: no margin holds it.
+    for (const auto& m : flown_margins(p, states, final_segment, v, std::numeric_limits<double>::quiet_NaN()))
+        CHECK(m.name.find("power") == std::string::npos);
+    // A vehicle file with no rating: not a number, rather than a pass.
+    auto unrated = v;
+    unrated.takeoff_power = std::numeric_limits<double>::quiet_NaN();
+    CHECK(std::isnan(route_peak_power(p, states, unrated).of_takeoff));
+}
+
+TEST_CASE("the overspeed check names the vehicle keys it lacks", "[route][flight_checks]")
+{
+    auto v = b407();
+    CHECK(missing_overspeed_keys(v).empty());
+    v.rotor_inertia = std::numeric_limits<double>::quiet_NaN();
+    CHECK(missing_overspeed_keys(v) == std::vector<std::string> {"Main Rotor.inertia"});
+    v.drag_area = std::numeric_limits<double>::quiet_NaN();
+    CHECK(missing_overspeed_keys(v) == std::vector<std::string> {"Vehicle.drag", "Main Rotor.inertia"});
+}
+
+TEST_CASE("the end of a coordinate's range is the planner's or the route's own", "[route]")
+{
+    auto p = read_route_problem(problem_file);
+    const std::size_t k = 4 * p.fixes, intercept_altitude = k + 1, deceleration = k + 6;
+    std::vector<double> x(route_dimension(p), 0.5);
+    // A low final approach fix leaves the altitudes their own floor; a high one is the floor.
+    p.altitude.low = 700.0;
+    x[k + 4] = x[k + 5] = 0.0;
+    REQUIRE(decode_route(p, x).final_fix.altitude < p.altitude.low);
+    CHECK(route_range_holder(p, x, intercept_altitude, false).empty());
+    p.altitude.low = 100.0;
+    REQUIRE(decode_route(p, x).final_fix.altitude > p.altitude.low);
+    CHECK(route_range_holder(p, x, intercept_altitude, false) == "the final approach fix's altitude");
+    CHECK(route_range_holder(p, x, intercept_altitude, true).empty());
+    // A free fix's floor is the planner's, but for monotone, which also caps what follows.
+    CHECK(route_range_holder(p, x, 2, false).empty());
+    p.monotone = true;
+    CHECK(route_range_holder(p, x, 2, false) == "the final approach fix's altitude");
+    CHECK(route_range_holder(p, x, intercept_altitude, true) == "limits.monotone: the altitude flown before it");
+    CHECK(route_range_holder(p, x, k + 2, true) == "limits.monotone: the speed flown before it");
+    // The gentlest deceleration that stops within the final.
+    x[k + 3] = 1.0;
+    p.deceleration = {0.1, 2.0};
+    CHECK(route_range_holder(p, x, deceleration, false) == "the deceleration that stops within the final approach");
+    CHECK(route_range_holder(p, x, deceleration, true).empty());
+    // Every named range is one the relaxations can widen.
+    for (const auto& c : route_coordinates(p))
+        CHECK((route_planner_range(c.range) != nullptr) == (!c.range.empty() && c.range != "corridor"));
+}
+
+TEST_CASE("the rank key of a weight above a threshold does not depend on the weights' scale", "[route]")
+{
+    RouteMetric metric;
+    metric.kind = RouteMetric::Kind::above;
+    metric.threshold = 65.0;
+    const std::vector<double> levels {60.0, 66.0, 70.0};
+    std::vector<RoutePoint> few {{"a", 0.0, 0.0, 10.0}, {"b", 0.0, 0.0, 20.0}, {"c", 0.0, 0.0, 30.0}}, many = few;
+    for (auto& q : many)
+        q.weight *= 1e6;
+    const double a = route_key(metric, score_route(metric, levels, few).objective, few);
+    const double b = route_key(metric, score_route(metric, levels, many).objective, many);
+    CHECK(a == Catch::Approx(b).epsilon(1e-12));
+    // A feasible route's key is under every infeasible one's, though 50 million people hear it.
+    CHECK(score_route(metric, levels, many).objective > route_infeasible_key);
+    CHECK(b < 100.0);
+    metric.kind = RouteMetric::Kind::energy_mean;
+    CHECK(route_key(metric, 71.5, many) == 71.5);
+}
+
 TEST_CASE("the route's margins carry the flight checks' refusals", "[route]")
 {
     auto p = read_route_problem(problem_file);
