@@ -900,6 +900,32 @@ TEST_CASE("rays off a roof are reciprocal and leave along minus their length's g
     CHECK(checked >= 3);
 }
 
+TEST_CASE("a specular ray off a roof leaves toward the source's image in the roof", "[point_paths]")
+{
+    // The bounce stands at the roof's height, 6 m, not on the floor: seen from
+    // the source the ray leaves toward the microphone mirrored in z = 6, and that is
+    // minus its length's gradient.  A launch mirrored in z = 0 reads the sphere
+    // several degrees too low.
+    const Buildings city({box(-20.0, -20.0, 20.0, 20.0, 6.0)});
+    const Vec3 s(-9.0, 2.0, 21.0), m(8.0, -3.0, 9.0);
+    const PointSourceField field(city, s, m);
+    std::size_t checked = 0;
+    for (const PointRay& ray : field.rays())
+    {
+        if (ray.wedges != 0 || ray.roof_facades.empty())
+            continue;
+        const Vec3 image(m.x, m.y, 2.0 * 6.0 - m.z), expected = (image - s).normalized();
+        REQUIRE(ray.length == Catch::Approx((image - s).norm()).epsilon(1e-12));
+        const double h = 1e-4;
+        const Vec3 launch = point_ray_launch(ray);
+        CHECK((launch - expected).norm() < 1e-12);
+        const auto length = [&](const Vec3& from) { return (image - from).norm(); };
+        CHECK(std::abs(launch.z + (length(s + Vec3(0.0, 0.0, h)) - length(s - Vec3(0.0, 0.0, h))) / (2.0 * h)) < 1e-6);
+        checked++;
+    }
+    CHECK(checked == 1);
+}
+
 TEST_CASE("a far point source is the plane wave", "[point_paths]")
 {
     // One building, the microphone near it; the source a thousand kilometres

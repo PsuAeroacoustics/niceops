@@ -140,7 +140,7 @@ law in $M_h$: a state off the database's $M_h$ takes its spheres as they are.
 
 ### 2.2 The sphere database
 
-A database (`.nod`, netCDF) holds one sphere per operating condition $(\mu, \gamma, C_T)$, or a\nmultirotor's $(x, z, M_h)$ (§2.1). Each
+A database (`.nod`, netCDF) holds one sphere per operating condition $(\mu, \gamma, C_T)$, or a multirotor's $(x, z, M_h)$ (§2.1). Each
 sphere gives the A-weighted level $L_\mathrm{sph}(\phi, \theta)$, an excess-attenuation factor
 $\mathrm{EAA}(\phi, \theta)$, and optionally one-third-octave band levels
 $L_{\mathrm{sph},b}(\phi, \theta)$, all on the sphere of radius $R_s$ around the rotor hub. The
@@ -254,7 +254,9 @@ $C_{T,\mathrm{ref}}$. By default the law applies only above 1 g, as PANAM applie
 `--load_factor_correction two_sided` applies it below 1 g too, down to `--min_load_factor`
 (default 0.5), below which the correction is held. Both $C_T$ are formed with the vehicle file's
 density whatever `--condition_density` says, since the law is of thrust and not of air: near zero load factor, or below it where
-$C_T$ is negative, the logarithm would fail.
+$C_T$ is negative, the logarithm would fail. The law is that of steady loading noise, whose pressure
+is proportional to thrust, taken for every band; the measurements test it only modestly above 1 g,
+and to small load factors ([FIDELITY](FIDELITY.md#source-options-blend-and-load-factor-law)).
 
 ### 2.4 Reading the sphere
 
@@ -472,7 +474,8 @@ loss or table correction (§8, §9.3). The bands are then weighted and summed in
 ### 4.3 Atmospheric absorption
 
 The absorption coefficient is that of ISO 9613-1 [17], evaluated at each band's center
-frequency. With $T_0 = 293.15$ K, $T_{01} = 273.16$ K, $p_r = 101.325$ kPa, ambient temperature
+frequency rather than integrated over the band, as PANAM takes it when it builds the spheres
+([FIDELITY](FIDELITY.md#band-center-absorption) has what that costs). With $T_0 = 293.15$ K, $T_{01} = 273.16$ K, $p_r = 101.325$ kPa, ambient temperature
 $T$, pressure $p_a$ and relative humidity $h_r$ in percent:
 
 $$
@@ -1227,7 +1230,7 @@ T = \frac{\left\langle\left|\sum_{r \notin \text{run}} A_r\,e^{ikL_r}\right|^2\r
 $$
 
 the denominator being open ground's direct ray and floor reflection. The band average is taken pair
-by pair, $\langle e^{ik\,\Delta L}\rangle = e^{i\bar k\,\Delta L}\,\operatorname{sinc}(h\,\Delta L)$ for
+by pair, $\langle e^{ik\,\Delta L}\rangle = e^{i\bar k\,\Delta L}\,\mathrm{sinc}(h\,\Delta L)$ for
 half-width $h$, over three sub-bands each with its diffraction coefficients at its center; a pair
 whose sinc has fallen below 1/30 is left out. The rays the run evaluates itself -- the first-order
 reflection when it is open from above, and its floor partner when that is open too -- are left out
@@ -1318,7 +1321,7 @@ energy is radiosity among them; one beyond it has no patches to return its share
 whole $\rho$, in the rays and in what lights the patches:
 
 $$
-\mathbf B = S\,\mathbf E + D\,F\,\mathbf B, \qquad S = \operatorname{diag}(\rho s),\ D = \operatorname{diag}(\rho),
+\mathbf B = S\,\mathbf E + D\,F\,\mathbf B, \qquad S = \mathrm{diag}(\rho s),\ D = \mathrm{diag}(\rho),
 $$
 
 with $\mathbf B$ the patches' exitance, $F_{pq} = A_q\cos\theta_p\cos\theta_q/\pi r_{pq}^2$ the
@@ -2417,7 +2420,7 @@ $\sum G / \sum G_\mathrm{open}$ over the frequencies of the band.
 **Oblique incidence.** A plane wave with a component $u_a$ along the street varies as
 $e^{iku_a x}$ there, so in the cross-section it obeys the two-dimensional Helmholtz equation at
 $k_\perp = k|\mathbf{u}_\perp|$, $|\mathbf{u}_\perp| = \sqrt{u_c^2 + u_z^2}$, arriving from
-$\phi = \operatorname{atan2}(u_z, u_c)$; rigid walls do not mix the two, and open ground's
+$\phi = \mathrm{atan2}(u_z, u_c)$; rigid walls do not mix the two, and open ground's
 $\cos^2(k z_m u_z)$ is the same either way. A three-dimensional band $[f_1, f_2]$ toward
 $(u_c, u_a, u_z)$ is therefore the two-dimensional band $[f_1, f_2]\,|\mathbf{u}_\perp|$ toward $\phi$, and one
 run covers every direction. A reduced band below a floor frequency (5 Hz) is taken as open ground.

@@ -619,6 +619,16 @@ it does not bound the error everywhere, and its reference is not a measurement.
 - **Faddeeva fast paths.** The asymptotic series and the Taylor table agree with Weideman's
   series within 1e-11.
 
+### Band-center absorption
+
+Absorption is taken at each band's center frequency. Against integrating it over the band with the
+local slope of the spectrum, on level-pass spheres of four aircraft, two ranges of elevation and three
+atmospheres, that costs the A-weighted level at most 0.013 dB at 600 m, 0.021 at 1500 m and 0.039 at
+3600 m, always low. Single high bands lose more, a white band at 610 m, 293 K and 50 % humidity by
+0.4 dB at 4 kHz, 0.9 at 5 kHz and 9.5 at 10 kHz, and at 20 % humidity by 2.4 dB at 4 kHz. So it bears
+on band outputs and on EPNL's top bands, not on SEL or LAmax. Part of it cancels, since PANAM takes
+the measurements back to the sphere by the same rule; changing one side alone would add error.
+
 ### Ground classes
 
 `--ground_classes` on the demo track, over 14,400 1.2 m pole microphones at the demo grid's
@@ -2776,15 +2786,22 @@ with the shipped database:
 | RO-66 | 88 | day 236, 876 mic-runs | +0.87 / 1.56 |
 | S-76D | 70 | 2019, days 197–198, 826 mic-runs | +1.61 / 2.71 |
 
-- **Every aircraft over-predicts at low elevation.** The AS350 is +1.59 / 2.29 dB at 5–10° of
-  elevation, and carries a +0.6 dB bias overhead. The RO-44 is 1.94 dB rms at 0–5° and 1.23 dB
-  at 5–10°.
+- **At low elevation most aircraft are over-predicted, and the RO-44 is not.** Mean / rms: the AS350
+  is +1.59 / 2.29 dB at 5–10° of elevation, and carries a +0.6 dB bias overhead. The RO-44 is
+  −1.46 / 1.94 dB at 0–5° (45 mic-runs) and +0.24 / 1.23 at 5–10° (118); with the ground fitted at
+  Eglin the means are −2.07 and −0.33, and `--terrain` raises 0–5° by 1.0 dB, so part of that
+  deficit is the site's. The validation study's own runs, with straight rays, have means at 5–10° of
+  +1.0 dB for the B407 (+4.8 on its windy day), +1.4 for the Be206L3, +2.0 for the AS350 and +1.4
+  for the RO-66. The altitude test's AS350 SD1 is low at Salton Sea, by 1.81 dB at 5–10° and 1.90
+  at 10–15°.
 - **EC130.** The day-298 approaches have no ambient run, so their measured SEL carries the
   background and cannot be filtered on SNR. Read its rms, not its median.
 - **RO-44 and RO-66** were scored with the ground at z = 0. At each microphone's own height their
   rms goes to 1.17 and 1.68 dB ([below](#refraction-against-flight-data)).
-- **AS350 and RO-44** were scored on approaches flown on a day that also gave spheres (days 291
-  and 229).
+- **Days shared with the database.** No approach scored here is in a database, but some were flown
+  on a day that gave spheres, so the aircraft, its weight and the air were the same: the AS350's
+  (day 291), the RO-44's (day 229), and the B407's (day 286, which gave 26 of the 118 source runs,
+  20 of them descents).
 - **The B407** is scored on day 286 in
   [Source options](#source-options-blend-and-load-factor-law). Its hover's two measured rings
   score 2.8 dB held-out rms (18–25° below the horizon) and 5 dB (0.5–3°, in
@@ -2846,6 +2863,47 @@ AS350's and RO-44's hovers cannot be checked.
   pattern by microphone, whatever the heading: 3–9 dB over the mean to the north and south, 3–9 dB
   under it to the west (400–1250 Hz; correlation 0.94 between the two aircraft). It bounds what a
   correction fitted there can say about the source at the horizon.
+
+### An error budget
+
+Where the squared error of SEL lies, over ten sets of the validation study: the 2017 approaches and
+steady runs, the R44's turns, and the altitude test's AS350 SD1 at its three sites (database built
+from other flights at Amedee). Microphones on the survey datum, the study's fitted ground. *Bias* is
+the set's mean, *repeats* the scatter between runs of one card at one microphone, and *pattern* what
+is left: the systematic error over direction, speed and angle, with whatever differed between cards.
+Mean squares are in dB²; layered is `--refraction stratified` on the measured profile.
+
+| Set | Mic-runs | rms, straight | rms, layered | Bias² | Repeats | Pattern | Error² below 20° |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| B407 approaches, day 286, calm | 1084 | 1.11 dB | 1.20 dB | 0.14 | 0.31 | 0.79 | 34 % |
+| B407 steady, day 284, windy | 713 | 2.33 | 1.63 | 0.45 | 0.60 | 4.35 | 80 % |
+| Be206L3 approaches | 883 | 1.44 | 1.44 | 0.08 | 0.68 | 1.32 | 55 % |
+| AS350 approaches | 1211 | 1.30 | 1.24 | 0.63 | 0.42 | 0.64 | 54 % |
+| R44 approaches | 585 | 1.24 | 1.89 | 0.10 | 0.40 | 1.04 | 60 % |
+| R44 turns | 4988 | 1.21 | 1.22 | 0.26 | 0.51 | 0.69 | 7 % |
+| R66 approaches | 874 | 1.36 | 1.21 | 0.59 | 0.33 | 0.92 | 63 % |
+| AS350 SD1, Amedee | 2150 | 0.93 | 0.91 | 0.05 | 0.66 | 0.16 | 40 % |
+| AS350 SD1, Salton Sea | 4563 | 1.37 | 1.39 | 0.45 | 0.60 | 0.84 | 28 % |
+| AS350 SD1, Sweetwater | 3628 | 1.65 | 1.62 | 1.10 | 0.90 | 0.72 | 31 % |
+| Mean of the sets, straight | | | | 0.39 | 0.54 | 1.15 | 45 % |
+| Mean of the sets, layered | | | | 0.39 | 0.54 | 1.03 | 43 % |
+
+The shares are straight rays' unless the row says otherwise.
+
+- **Repeats are a quarter of the error**, 0.55 to 0.95 dB of standard deviation. A steady-condition
+  model cannot do better than that on one run, though it is an upper estimate of the floor: it holds
+  weather and track differences too. The SD1 at Amedee is nearly there. Read a gain of a few
+  hundredths of a decibel against it.
+- **Half is pattern**, and it sits at low elevation: microphones below 20° are 24 % of the rows and
+  45 % of the squared error, those below 12° are 12 % and 32 %.
+- **Refraction is worth its cost on one set.** Layered rays gain 0.7 dB on the windy day, 0.15 dB on
+  the R66, nothing much elsewhere, and lose 0.65 dB on the R44 approaches. The windy day is not
+  independent of the model: the flush microphone's boundary constant
+  ([Shadow-transition calibration](#shadow-transition-calibration)) was placed with PE runs on that
+  day's profiles, and the limit on the scattering strength
+  ([Turbulent scattering strength](#turbulent-scattering-strength)) is read from 65 of its
+  microphone-runs. Its measured levels did not enter the constant. A second windy day has not been
+  scored, which is one reason refraction stays off by default.
 
 ### The S-76D at Coyle Field (2019)
 
@@ -2989,6 +3047,39 @@ much (nearest +0.6 dB on day 286, aam +0.03), but single microphones move by up 
   the law, fitted together with speed: about a third of the law.
 
 The evidence is modest and mixed, so the default stays one-sided.
+
+**The load-factor law above 1 g** is tested by the R44's held-out turns alone: 124 runs, banked up to
+30° (n = 1.16; the median run has 0.44 dB of 20 lg n). Mean / MAE / rms of the SEL error are
++0.51 / 0.91 / 1.21 dB with the law, and +0.19 / 0.78 / 1.09 with a third of it (0.34, the slope of
+the repeated runs above). Nearly all of that gain is the shift of the mean, which another cause could
+share. The error grows with 20 lg n by 0.78 dB per dB [0.25, 1.34] when speed and path angle are
+fitted with it, and by 0.24 [−0.30, +0.78] when the day is too, which is no evidence against the law.
+Nothing tests it at a higher load factor, or on another aircraft.
+
+### Scaling the source with the air's density
+
+A sphere's level is used as it is in thinner or denser air than it was measured in. Adding
+20 lg(ρ/ρ<sub>build</sub>), as a thickness source at one tip speed would have, was tried on the
+altitude test's AS350 SD1 (straight rays, SEL, database from Amedee) and **not adopted**:
+
+| Site | Without, bias / MAE | With, bias / MAE |
+| --- | --- | --- |
+| Amedee | +0.22 / 0.73 dB | +0.23 / 0.68 dB |
+| Salton Sea | −0.49 / 0.91 | +0.32 / 0.94 |
+| Sweetwater | +1.06 / 1.38 | +0.11 / 0.98 |
+| pooled MAE | 1.047 | 0.897, change [−0.30, −0.01] over flights |
+
+- With the 2017 AS350 database at its own density the pooled MAE goes the other way, 1.187 to
+  1.22 dB.
+- At 45° of elevation and above, where the ground matters least, it gains nothing (0.92 to 0.91 dB).
+- Three sites are three densities and three grounds, and cannot part the two.
+- Within a flight, at one card and microphone, the error does move with the air's density, by
+  −2.6 ± 0.15 dB per dB of 20 lg ρ: more than twice the law, so temperature, through the tip Mach
+  number, or the time of day is in it.
+
+Expect about a decibel of bias when a database is used at a density well away from its own.
+`--condition_density atmosphere` is not this correction: it raises C<sub>T</sub>, and so the level,
+in thin air, where the measurements are quieter.
 
 ### The sphere's nose
 
@@ -3344,6 +3435,28 @@ feet. For a sloped site, see [Sensitivity studies](#sensitivity-studies).
 
 ### LAmax, TA and EPNL against the 2017 measurements
 
+**LAmax reads low.** Over the ten sets of the [error budget](#an-error-budget), with straight rays, the
+mean LAFmax error is −0.15 to −1.93 dB on nine and +0.17 on the tenth (Sweetwater), where the mean SEL
+error is +0.22 to +1.05 dB on eight and negative on two (the R44 approaches, −0.32, and Salton Sea,
+−0.67). Two causes are known:
+
+- **The prediction does not fluctuate.** About its own smooth curve near the maximum the measured
+  0.1 s level scatters by 0.7–2.1 dB, the predicted by 0.25–0.34, and a fast maximum takes the
+  highest of the fluctuations. Smoothing both over about 1 s removes most of the bias:
+
+  | 456 mic-runs of 32 runs | LAFmax bias | both over about 1 s |
+  | --- | --- | --- |
+  | B407, calm | −0.13 dB | +0.22 dB |
+  | B407, windy | −0.45 | +0.43 |
+  | AS350 | −0.90 | −0.05 |
+  | R66 | −0.98 | +0.04 |
+  | Be206L3 | −2.19 | −0.76 |
+
+- **The blend of spheres flattens the peak**
+  ([Source options](#source-options-blend-and-load-factor-law)).
+
+No constant is added for it: the gap runs from nothing to 2 dB between sets.
+
 **LAmax.** On the four detail runs (`station_plate` on 286270 and 286277, `stratified_plate` on
 284205 and 284211, 188 microphones):
 
@@ -3561,6 +3674,10 @@ range-dependent source fit would confound descent state drift with path loss.
   for `--wind` are a reading of the data report, not a measurement.
 - **The PE's still-air deep shadow** (40–80 dB down) is not physical, and deep in shadows neither
   ray model is right: the floor holds them 25–35 dB above it.
+- **LAmax** reads about 1 dB low on average, by nothing to 2 dB
+  ([LAmax, TA and EPNL](#lamax-ta-and-epnl-against-the-2017-measurements)).
+- **The source does not change with the air's density or temperature**
+  ([Scaling the source with the air's density](#scaling-the-source-with-the-airs-density)).
 - **Turbulent scattering** fitted to pole and board pairs is ten times what the SEL supports.
 - **EPNL** is compared only to 5 kHz, where the measured frames stop, with no pseudo-tone
   exclusion; predicted spectra carry less tone correction than measured.
@@ -3594,6 +3711,8 @@ range-dependent source fit would confound descent state drift with path loss.
     mansard's), the cascade is 3-4 dB rms off the exact field.
   - The FDTD's staircase makes it no reference for a sloped roof at cells of 1.5 mm or
     coarser at EDGE's scale.
-- **Source coverage.** Every aircraft over-predicts at low elevation; the B407 hover between 3°
-  and 17° below the horizon, and under the aircraft, is an interpolation. The hovers of the others
-  are synthesized, and read [1–4 dB low](#the-databases-hovers) where they were checked.
+- **Source coverage.** At low elevation most aircraft are over-predicted and the RO-44 is
+  under-predicted ([approach scores](#shipped-databases-approach-scores-per-aircraft)); the B407
+  hover between 3° and 17° below the horizon, and under the aircraft, is an interpolation. The
+  hovers of the others are synthesized, and read [1–4 dB low](#the-databases-hovers) where they were
+  checked.

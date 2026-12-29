@@ -449,6 +449,9 @@ target_link_libraries(check_band_frames niceops_core)
 # Format 2 databases for the tone runs (tones_*): pure-tone rotors added to a spectral database.
 add_executable(make_tone_database tests/make_tone_database.cpp)
 target_link_libraries(make_tone_database niceops_core)
+# Databases in closed form (synthetic_*, tones_sum_*), which no rebuild of a shipped one moves.
+add_executable(make_synthetic_database tests/make_synthetic_database.cpp)
+target_link_libraries(make_synthetic_database niceops_core)
 add_executable(make_vehicle_database tests/make_vehicle_database.cpp)
 target_link_libraries(make_vehicle_database niceops_core)
 # What --raster_file wrote, against the grid files the same run wrote.
@@ -2135,6 +2138,51 @@ add_test(NAME multirotor_refuse_no_weight COMMAND niceops -d integrated/tones_mu
 set_tests_properties(multirotor_refuse_no_weight PROPERTIES PASS_REGULAR_EXPRESSION "which scale by the vehicle's weight")
 set_tests_properties(multirotor_run multirotor_refuse_aam multirotor_refuse_export multirotor_refuse_no_weight PROPERTIES FIXTURES_REQUIRED multirotor_databases)
 set_tests_properties(condition_density_vehicle_is_golden condition_density_same_air_is_vehicle condition_density_cold_moves_footprint PROPERTIES FIXTURES_REQUIRED "condition_density_runs;demo_coarse_run")
+add_test(NAME docs_render_on_github COMMAND ${CMAKE_COMMAND} -P tests/check_docs.cmake WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+# Runs whose goldens hold a value, not a comparison of the program with itself, from databases in closed
+# form (make_synthetic_database), so that no rebuild of a shipped database moves them.
+add_test(NAME synthetic_database COMMAND make_synthetic_database integrated/synthetic.nod WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+add_test(NAME synthetic_database_lossless COMMAND make_synthetic_database integrated/synthetic_lossless.nod --lossless 1 WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+add_test(NAME synthetic_database_rotors COMMAND make_synthetic_database integrated/synthetic_rotors.nod --rotors 1 WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(synthetic_database synthetic_database_lossless synthetic_database_rotors PROPERTIES FIXTURES_SETUP synthetic_databases)
+# A hover over two blocks, a microphone on a roof among the five: plain with the phase interval; the measured
+# coherence's interval; the floor's impedance and roughness with walls whose relief's shares vary with
+# incidence; levels lossless from the hub; turbulence filling the shadows,
+# and turbulence so strong that the total is held to open ground's.
+set(SYNTHETIC_HOVER niceops -v databases/B407.json --humidity 20 -t tests/data/hover_over_blocks.csv --frame_bearing 90 -b tests/data/hover_microphones.csv --no-gpu -L warn)
+add_test(NAME synthetic_hover_run COMMAND ${SYNTHETIC_HOVER} -d integrated/synthetic.nod --buildings tests/data/hover_blocks.csv --phase_interval 90 -o integrated/synthetic_hover.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+add_test(NAME synthetic_hover_measured_run COMMAND ${SYNTHETIC_HOVER} -d integrated/synthetic.nod --buildings tests/data/hover_blocks.csv --ray_coherence measured --phase_interval 80 --band_limits 250 2000 -o integrated/synthetic_hover_measured.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+add_test(NAME synthetic_hover_relief_run COMMAND ${SYNTHETIC_HOVER} -d integrated/synthetic.nod --buildings tests/data/hover_blocks_relief.csv --ground_effect --roughness 0.2 --facade_relief tests/data/relief_varying.csv -o integrated/synthetic_hover_relief.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+add_test(NAME synthetic_hover_lossless_run COMMAND ${SYNTHETIC_HOVER} -d integrated/synthetic_lossless.nod --buildings tests/data/hover_blocks.csv -o integrated/synthetic_hover_lossless.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+add_test(NAME synthetic_hover_turbulence_run COMMAND ${SYNTHETIC_HOVER} -d integrated/synthetic.nod --buildings tests/data/hover_blocks.csv --scattering 1e-3 -o integrated/synthetic_hover_turbulence.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+add_test(NAME synthetic_hover_capped_run COMMAND ${SYNTHETIC_HOVER} -d integrated/synthetic.nod --buildings tests/data/hover_blocks.csv --scattering 10 -o integrated/synthetic_hover_capped.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+# Pure tones over the default ground, their near field on: the three rotors, and two rotors in a multirotor's axes.
+set(SYNTHETIC_TONES niceops --humidity 20 --units m -b tests/data/tones_microphones.csv -L warn)
+add_test(NAME synthetic_tones_run COMMAND ${SYNTHETIC_TONES} -d integrated/synthetic_rotors.nod -v databases/B407.json -t tests/data/tones_turn.csv -o integrated/synthetic_tones.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+add_test(NAME synthetic_multirotor_database COMMAND make_tone_database integrated/synthetic.nod integrated/synthetic_multirotor.nod --multirotor 1 WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+add_test(NAME synthetic_multirotor_run COMMAND ${SYNTHETIC_TONES} -d integrated/synthetic_multirotor.nod -v tests/data/hexacopter.json -t tests/data/tones_slow.csv -o integrated/synthetic_multirotor.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(synthetic_multirotor_database PROPERTIES FIXTURES_REQUIRED synthetic_databases FIXTURES_SETUP synthetic_multirotor_databases)
+foreach(run hover hover_measured hover_relief hover_lossless hover_turbulence hover_capped tones multirotor)
+  set_tests_properties(synthetic_${run}_run PROPERTIES FIXTURES_REQUIRED synthetic_databases FIXTURES_SETUP synthetic_runs)
+endforeach()
+set_tests_properties(synthetic_multirotor_run PROPERTIES FIXTURES_REQUIRED synthetic_multirotor_databases)
+foreach(golden hover hover_phase_lower hover_phase_upper hover_measured hover_measured_phase_lower hover_measured_phase_upper hover_relief hover_lossless hover_turbulence hover_capped tones multirotor)
+  add_test(NAME synthetic_${golden}_golden COMMAND golden_compare integrated/synthetic_${golden}.csv golden/synthetic_${golden}.csv 1e-6 WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+  set_tests_properties(synthetic_${golden}_golden PROPERTIES FIXTURES_REQUIRED synthetic_runs)
+endforeach()
+# The three rotors' histories against a sum that shares no code with NICEOPS (tests/data/tones_expected.py): a turn
+# in a 10 m/s wind over grass, a descent over soft ground in turbulence, and free-running rotors replayed.
+set(TONES_SUM niceops -d integrated/synthetic_rotors.nod -v databases/B407.json --units m -b tests/data/tones_microphones.csv --ground_effect --tone_near_field off -L warn)
+add_test(NAME tones_sum_turn_wind_run COMMAND ${TONES_SUM} -t tests/data/tones_turn.csv --atmosphere tests/data/tones_wind.csv --speed_reference air --flow_resistance 225 -i integrated/tones_sum_turn_wind -o integrated/tones_sum_turn_wind.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+add_test(NAME tones_sum_line_run COMMAND ${TONES_SUM} -t tests/data/tones_line.csv --humidity 55 --impedance_model variable_porosity --flow_resistance 200 --turbulence 1e-3 -i integrated/tones_sum_line -o integrated/tones_sum_line.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+add_test(NAME tones_sum_replay_run COMMAND ${TONES_SUM} -t tests/data/tones_line.csv --humidity 55 --flow_resistance 225 --rotor_history tests/data/tones_rotors.csv -i integrated/tones_sum_replay -o integrated/tones_sum_replay.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+foreach(case turn_wind line replay)
+  set_tests_properties(tones_sum_${case}_run PROPERTIES FIXTURES_REQUIRED synthetic_databases FIXTURES_SETUP tones_sum_runs)
+  foreach(microphone 0 1 2)
+    add_test(NAME tones_sum_${case}_${microphone} COMMAND golden_compare integrated/tones_sum_${case}_i${microphone}.csv tests/data/tones_expected_${case}_i${microphone}.csv 0.005 WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+    set_tests_properties(tones_sum_${case}_${microphone} PROPERTIES FIXTURES_REQUIRED tones_sum_runs)
+  endforeach()
+endforeach()
 # The same over arrays/coyle_approach.csv, whose microphones stand at different
 # heights.  A grid's observers share one, so their mean coefficients are formed
 # once per state; these take the per-pair path the grid never reaches.
@@ -2509,6 +2557,11 @@ set(BUILD_ATMOSPHERE_HARNESS build --column ${BUILD_ATMOSPHERE_DATA}/lidar_ft.cs
 add_test(NAME build_atmosphere_surface COMMAND niceops_build_atmosphere --units ft build --wind 12kt,250,6.5 --z0 0.1 --surface_layer_depth 3000 --levels_per_decade 10 --temperature 288.15 --humidity 40 --pressure 100 --above lapse --humidity_aloft held_concentration --top 3000 -o integrated/build_atmosphere_surface.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 add_test(NAME build_atmosphere_harness COMMAND niceops_build_atmosphere ${BUILD_ATMOSPHERE_HARNESS} -o integrated/build_atmosphere_harness.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 add_test(NAME build_atmosphere_harness_m COMMAND niceops_build_atmosphere --units m build --column ${BUILD_ATMOSPHERE_DATA}/lidar_m.csv --column ${BUILD_ATMOSPHERE_DATA}/string_m.csv --missing 9999 --humidity 62.5 --levels 0,0.3048,0.9144000000000001,3.048,6.096 --z0 0.030480000000000004 --top 1524 -o integrated/build_atmosphere_harness_m.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+# --units stands after the subcommand as well as before it.
+add_test(NAME build_atmosphere_units_after COMMAND niceops_build_atmosphere build --units m --column ${BUILD_ATMOSPHERE_DATA}/lidar_m.csv --column ${BUILD_ATMOSPHERE_DATA}/string_m.csv --missing 9999 --humidity 62.5 --levels 0,0.3048,0.9144000000000001,3.048,6.096 --z0 0.030480000000000004 --top 1524 -o integrated/build_atmosphere_units_after.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(build_atmosphere_units_after PROPERTIES FIXTURES_SETUP build_atmosphere_runs)
+add_test(NAME build_atmosphere_units_after_agree COMMAND ${CMAKE_COMMAND} -E compare_files integrated/build_atmosphere_units_after.csv integrated/build_atmosphere_harness_m.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(build_atmosphere_units_after_agree PROPERTIES FIXTURES_REQUIRED build_atmosphere_runs)
 set_tests_properties(build_atmosphere_surface build_atmosphere_harness build_atmosphere_harness_m PROPERTIES FIXTURES_SETUP build_atmosphere_runs)
 add_test(NAME build_atmosphere_surface_is_wind COMMAND ${CMAKE_COMMAND} -E compare_files integrated/build_atmosphere_surface.csv integrated/wind_profile_law.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(build_atmosphere_surface_is_wind PROPERTIES FIXTURES_REQUIRED "build_atmosphere_runs;wind_law_runs")
