@@ -939,8 +939,9 @@ balloon profile gave, and on the calm day it did no harm ([FIDELITY](FIDELITY.md
 
 **Stability classes are unvalidated.** `--stability` takes the TA Luft classes `I` to `V`
 (Pasquill `F` to `A`), each a power-law wind and a temperature gradient in the surface layer
-([THEORY §7](THEORY.md#7-the-stratified-moving-atmosphere)). None has been shown to help, one
-day scored after the fact cannot choose a class, and a run that takes one warns. Use `neutral`
+([THEORY §7](THEORY.md#7-the-stratified-moving-atmosphere)). None has been shown to help:
+on the one windy day scored, the classes tried did worse than `neutral`
+([FIDELITY](FIDELITY.md#wind-profile-and-stability)). A run that takes one warns. Use `neutral`
 unless the class is known from measurements.
 
 ### Ground effect

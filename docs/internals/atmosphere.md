@@ -116,8 +116,9 @@ preserve:
   layer the stratified model cannot take.
 - **The stability classes are unvalidated, and warn.** They are TA Luft's exponents and RG 1.23's
   gradients. SELENE's paper gives the classes' gradients and Ekman angles but no exponents, so it
-  is no check on them. One day scored after the fact chooses nothing
-  ([FIDELITY](../FIDELITY.md#wind-profile-and-stability)). Do not make a class a default without
+  is no check on them. TA Luft's exponents score slightly worse on day 284 than the smaller ones
+  they replaced; they stay because they are the cited standard's, and one day scored after the fact
+  chooses nothing ([FIDELITY](../FIDELITY.md#wind-profile-and-stability)). Do not make a class a default without
   measurements of the class.
 
 ## The profile builder (`niceops_build_atmosphere`)
