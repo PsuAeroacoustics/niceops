@@ -138,11 +138,15 @@ std::vector<Facade> facades_and_ridges(const Buildings& buildings)
     std::vector<Facade> out = buildings.facades();
     for (const Edge& e : buildings.edges())
     {
-        const Vec3 end = e.start + e.length * e.direction, middle = 0.5 * (e.start + end);
-        // An edge within its own footprint is a ridge; the others run along
-        // its sides.
-        if (e.vertical || buildings.footprints()[e.building].roof.empty()
-                || buildings.inside(middle.x, middle.y) != e.building)
+        const Vec3 end = e.start + e.length * e.direction;
+        // A ridge is an edge with no wall for a face: it may run over several
+        // touching houses, or along a side two of them share.
+        const double run = std::hypot(e.direction.x, e.direction.y);
+        if (e.vertical || run < 1e-9)
+            continue;
+        const Vec3 across(e.direction.y / run, -e.direction.x / run, 0.0);
+        const Vec3 face1 = std::cos(e.n * pi) * e.face0 + std::sin(e.n * pi) * e.air;
+        if (std::abs(e.face0.dot(across)) < 1e-6 || std::abs(face1.dot(across)) < 1e-6)
             continue;
         Facade wall {e.start.x, e.start.y, end.x, end.y, 0.0, std::max(e.start.z, end.z)};
         wall.top_start = e.start.z;

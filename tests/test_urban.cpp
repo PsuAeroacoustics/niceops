@@ -675,7 +675,8 @@ TEST_CASE("the blockers written with a table's facades leave only the open refle
     // The gables' ridges stand over their eaves: a path in through one slope
     // and out through the other meets no facade.
     const std::vector<Facade> walls = facades_and_ridges(city);
-    REQUIRE(walls.size() == city.facades().size() + 6);
+    // Three ridges in line: touching houses of one height share theirs.
+    REQUIRE(walls.size() == city.facades().size() + 3);
     int false_without = 0;
     for (const Vec3 microphone : {Vec3(30.0, 25.0, 1.5), Vec3(60.0, -6.0, 0.0), Vec3(80.0, -20.0, 4.0),
                  Vec3(100.0, 85.0, 1.2), Vec3(-8.0, 60.0, 14.0)})
@@ -696,6 +697,33 @@ TEST_CASE("the blockers written with a table's facades leave only the open refle
         false_without += check_reflections(city, facades, run.size(), microphone, 0.0).wrong;
     }
     REQUIRE(false_without > 30);
+}
+
+// A gable's ridge blocks however the house is cut up: whole, across the ridge or along it.
+TEST_CASE("a ridge over touching buildings is one wall under it", "[urban]")
+{
+    const auto part = [](double x0, double x1, double y0, double y1, std::vector<RoofPlane> roof) {
+        Footprint f;
+        f.x = {x0, x1, x1, x0};
+        f.y = {y0, y0, y1, y1};
+        f.roof = std::move(roof);
+        return f;
+    };
+    const RoofPlane south {0.0, 0.5, 6.0}, north {0.0, -0.5, 12.0}; // eaves 6 m, the ridge 9 m at y = 6
+    const std::vector<std::vector<Footprint>> cuts {
+            {part(0.0, 20.0, 0.0, 12.0, {south, north})},
+            {part(0.0, 8.0, 0.0, 12.0, {south, north}), part(8.0, 20.0, 0.0, 12.0, {south, north})},
+            {part(0.0, 20.0, 0.0, 6.0, {south}), part(0.0, 20.0, 6.0, 12.0, {north})}};
+    for (const auto& footprints : cuts)
+    {
+        const Buildings house(footprints);
+        const auto walls = facades_and_ridges(house);
+        REQUIRE(walls.size() == house.facades().size() + 1);
+        const Facade& ridge = walls.back();
+        REQUIRE(std::abs(ridge.y0 - 6.0) + std::abs(ridge.y1 - 6.0) < 1e-6);
+        REQUIRE(std::abs(std::abs(ridge.x1 - ridge.x0) - 20.0) < 1e-6);
+        REQUIRE(std::abs(ridge.top_start - 9.0) + std::abs(ridge.top_end - 9.0) < 1e-6);
+    }
 }
 
 TEST_CASE("an urban table keeps its facades' slopes, and version 1 is read level", "[urban]")
