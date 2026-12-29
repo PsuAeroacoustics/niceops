@@ -446,7 +446,7 @@ std::string coherence_mismatch(const TableCoherence& run, const TableCoherence& 
         return text.str();
     };
     return "the table was built with " + describe(table) + ", and its pairs take that; the run's " + describe(run)
-            + " reaches only the pairs it does not cover and plate microphones' offset from bare ground";
+            + " reaches only the pairs it does not cover";
 }
 
 TableCoherence ground_coherence(const GroundModel& ground)

@@ -663,7 +663,7 @@ reflection coefficient of §5.2 at its own frequency and grazing angle,
 $a_r \leftarrow a_r\,\overline{Q(f_r)}\,e^{-2(k\sigma_r\cos\vartheta)^2}$: $Q$ is written for
 $e^{-i\omega t}$, so it enters conjugated. The admittance is the ground model's, tabulated at
 96 points per octave and interpolated in $\lg f$. The geometry is the band model's (§5): the
-plane $z = 0$, the hub's height above it, the model's receiver height $h_r$ and the horizontal
+level plane at the observer's $z$, the hub's height above it, the model's receiver height $h_r$ and the horizontal
 separation. The direct arrival is the observer's own, as the band path's direct level is; the
 image arrival goes to the image of a receiver $h_r$ up at the observer's horizontal position, and
 is carried onto the observer's direct arrival by the ratio of the two fields there,
@@ -2441,10 +2441,10 @@ Guide 1.23 [60] (class A, which has no lower bound, takes −2.0 K/100 m):
 | Class (TA Luft) | Pasquill | Character | $m$ | $dT/dz$ below $\delta$ |
 | --- | --- | --- | --- | --- |
 | I | F | very stable | 0.42 | +2.75 K/100 m |
-| II | E | stable | 0.35 | +0.5 K/100 m |
-| III/1 | D | neutral to stable | 0.22 | −1.0 K/100 m |
-| III/2 | C | neutral to unstable | 0.20 | −1.6 K/100 m |
-| IV | B | unstable | 0.15 | −1.8 K/100 m |
+| II | E | stable | 0.37 | +0.5 K/100 m |
+| III/1 | D | neutral to stable | 0.28 | −1.0 K/100 m |
+| III/2 | C | neutral to unstable | 0.22 | −1.6 K/100 m |
+| IV | B | unstable | 0.20 | −1.8 K/100 m |
 | V | A | very unstable | 0.09 | −2.0 K/100 m |
 
 How the scheme scores is in [FIDELITY](FIDELITY.md#wind-profile-and-stability).
@@ -2574,12 +2574,16 @@ shadow, and extrapolated at its last slope past $\xi = 6$.
 The level is the ray model's, ground term included, up to $\xi = -2$, and the ray's spreading
 plus $V$ from $\xi = -1$ on, where $V$ replaces both the ground term and the creeping-wave
 loss. Between them the two are blended linearly in $\xi$. A cramped band, one whose boundary
-lies within two diffraction lengths of the source ($r_b < 2F$), keeps the ray model up to its
-boundary and blends over $0 \le \xi \le 1$ instead: the table has no lit zone to hand over from.
+lies within two diffraction lengths of the source ($r_b < 2F$, which is
+$\sqrt{y_s} + \sqrt{y_r} < 2$ in Airy lengths, $y = z/\ell$), leaves the table no lit zone to hand
+over from, and its source is too low for Fock's collapse. It takes the residue series of §9.2 at
+the source's own height, on both sides of its boundary, tabulated per band over $\xi$ (every 0.2),
+$s$ and $\sqrt{y_s}$ ($0$ to $2$ every 0.4). Near the source, where the series is not used, it
+keeps the ray model up to its boundary and blends to $V$ over $0 \le \xi \le 1$.
 Bands with $s < 5$ keep the ray model and the creeping-wave loss. A flush plate microphone takes
 the field for a receiver at the plate's top, plus a tabulated offset $K$(band, azimuth): the
-plate's level over bare ground near grazing (computed at 2° elevation, where it barely depends
-on elevation), every 10° of azimuth and interpolated linearly to the pair's own. Without a
+plate's level over smooth bare ground in still air near grazing (computed at 2° elevation, where
+it barely depends on elevation), every 10° of azimuth and interpolated linearly to the pair's own. Without a
 ground model there is no transition, and the creeping-wave loss above applies.
 
 **Each band's boundary.** Through layers (§8.2) a pair has two boundaries, the layered rays'
@@ -2647,7 +2651,12 @@ ground-grazing boundary stands.
 The spreading of each arrival comes from the ray tube,
 $R_\mathrm{eq}^2 = r\lvert dX/d\theta_s\rvert\sin\lvert\theta_r\rvert/\cos\theta_s$, with any
 focusing gain capped at 10 dB per ray. In the shadow the limiting ray's tube is carried out in
-proportion to range and its travel time continued at $c(0)$, as in §8.1.
+proportion to range and its travel time continued at $c(0)$, as in §8.1. Where the limiting ray
+turns at the ground, the shadow is §8.1's, with its transition. The fastest air below the source
+counts as at the ground also when it is a level so close over it that the limiting ray gathers
+under one radian of vertical phase, $k\int\sin\theta\,dz < 1$, between the two at 1 kHz. Where it
+turns at faster air further up, the ground term keeps the limiting ray's own grazing angle,
+$\cos\psi = c(0)/c_\mathrm{max}$, and the shadow takes the creeping-wave loss alone.
 
 **Ducts.** When the air above the source outruns all of the air below it, a ray that reaches
 the ground turns aloft and comes back down. Rays that bounce $m$ times arrive at
@@ -2735,13 +2744,11 @@ $$
 itself, and nothing changes. The decay keeps the boundary's curvature: the creeping-wave rate,
 $s$ and the diffraction length are those of the linear profile whose boundary is $r_b(f)$.
 
-A cramped band ($r_b < 2F$, which is $\sqrt{y_s} + \sqrt{y_r} < 2$ in Airy lengths) takes, under
-`--cramped_ground series` (the default), the residue series of §9.2 at the source's own height,
-with the curvature whose boundary is the band's. It is tabulated per band over $\xi$, $s$ and
-$\sqrt{y_s}$ ($0$ to $2$ every 0.4; $\xi$ every 0.2). Near the source, where the series is not
-used, the band falls back to the ray model. `--cramped_ground straight` takes the ground model
-along the straight path through the lit side and the blend instead, and `ray` the ray model as
-`legacy` does.
+A cramped band ($r_b < 2F$) takes, under `--cramped_ground series` (the default), the residue
+series at the source's own height, as in §8.1, with the curvature whose boundary is the band's.
+Near the source, where the series is not used, the band falls back to the ray model.
+`--cramped_ground straight` takes the ground model along the straight path through the lit side
+and the blend instead, and `ray` the ray model.
 
 The per-band boundaries depend only on bearing, source height and receiver height, so a run
 tabulates them once per trajectory, every 2° of bearing and at nodes even in $\sqrt{z_s}$, and
@@ -2882,11 +2889,15 @@ $$
 K(f, \phi, \varepsilon) = L_\mathrm{plate}(f, \phi, \varepsilon) - L_\mathrm{bare}(f, \varepsilon; h_0),
 $$
 
-the plate's level (§6.2) less bare ground's at $h_0$ (§5), for a source on a 1 km sphere at
+the plate's level (§6.2) less bare ground's at $h_0$ (§5) in still air with the roughness the
+table records, for a source on a 1 km sphere at
 azimuth $\phi$ in the plate's frame and elevation $\varepsilon$, interpolated bilinearly in
 $\phi$ and $\varepsilon$. Unlike the shadow transition's $K$(band, azimuth) of
 §8.1, taken at 2°, it depends on elevation, because over a raised $h_0$ the bare term is a comb
-in elevation that $K$ has to follow; over $h_0 = 0$ it is the plate's offset from flush.
+in elevation that $K$ has to follow; over $h_0 = 0$ it is the plate's offset from flush. A table
+that records turbulence holds its loss, which grows with range and which a plate's level does not
+have: the pair adds $L_\mathrm{bare}$ in still air less $L_\mathrm{bare}$ with the table's
+turbulence, at its own geometry.
 
 Over terrain (§6.3) the table is read in each pair's rotated frame:
 $\Delta L(\beta, h_s', h_r', |d'|, f)$ for a point receiver, and

@@ -1037,7 +1037,9 @@ from per-trajectory tables, within 0.0005 dB rms in SEL ([FIDELITY](FIDELITY.md#
 
 ### Terrain
 
-Without `--terrain` the ground is the plane z = 0 everywhere. `--terrain FILE` gives it a shape:
+Without `--terrain` the ground under each path is level, at its observer's own z: 0 for a grid,
+the z column for an observer file. The refraction profile's heights are taken above it too; the
+air's absorption is taken at heights above z = 0. `--terrain FILE` gives the ground a shape:
 grid observers stand on the terrain (with the microphone at `--receiver_height` or on its plate
 above it), and each source–receiver pair's ground term is taken over its **mean ground plane**,
 the least-squares line through the terrain heights along the path's ground projection. That is
@@ -1149,6 +1151,11 @@ decays along the least attenuated creeping wave and is held at most `--shadow_fl
 the boundary comes from a tabulated exact field, since ray theory fails within a couple of
 diffraction lengths of it.
 
+Under `stratified`, a source in the fastest air below it (the top of an inversion, a low-level jet)
+has another kind of shadow, where the last ray still meets the ground at an angle. There is no
+tabulated field for it: the ground effect stays at that angle, the creeping-wave loss is held at
+`--shadow_floor` as above, and `--scattering` adds nothing there.
+
 What to know before relying on it:
 
 - **Wind directions are compass bearings**, turned by `--frame_bearing` (default +x east). The
@@ -1258,7 +1265,8 @@ one value means every direction), `source_height` and `receiver_height` (above t
 - **Receivers.** A point microphone whose height is outside the table's is refused. A flush plate
   microphone reads the lowest receiver height plus the plate's level over bare ground there, at
   the pair's azimuth and elevation. For plates, give the table a receiver row at 0: over a raised
-  row the bare-ground term is a comb in elevation, which the plate's offset has to follow.
+  row the bare-ground term is a comb in elevation, which the plate's offset has to follow. The
+  offset takes out the turbulence the table records, which a plate's level does not have.
 - **Bearings are compass bearings**, so a rotated frame needs `--frame_bearing`.
 - **Turbulence and roughness come from the table.** A covered pair carries what the table was
   built with, and the run's `--turbulence`, `--gamma_t` and `--roughness` reach only the pairs

@@ -201,6 +201,12 @@ than 1 dB out:
 | fixed 512 | 0.47% | 0.07% |
 | 32 + 8 per hop, capped at 512 (used) | 2.9% | 0.01% |
 
+On a footprint: the demo track in `example_inversion.csv`, 143 nodes, against 8,192 samples. 1.2 m
+microphones are 0.33 dB rms off, 2.1 dB at most, 5 nodes over 1 dB; flush ones 0.41 dB rms, 3.5 dB
+at most, 3 nodes. The errors are 27–47 dB under the footprint's maximum. In `example_windy.csv` they
+are under 0.001 dB. Refining sampled extrema gave 0.19–0.28 dB at 1.2 m and nothing for flush
+microphones, so the sampling stands.
+
 Scaling the sample count with the hops costs 4–8% of a stratified run.
 
 **Geometry checks.** On a linear profile `stratified` reproduces the linear model's closed
@@ -310,14 +316,52 @@ behind its design and constants:
   on a log law and 10 dB on day 284.
 - **Cramped bands.** For a 30–50 ft source under a weak upwind gradient, every band to 500 Hz
   has its boundary within two diffraction lengths of the source. The table alone put the whole
-  path 2–5 dB under the PE, which matched straight rays. Without the creeping-wave loss in the
-  blend, a 30 m source in the linear lapse sat 6 dB under the PE at 250 Hz. Keeping the ray
-  model into the shadow was worse deep in it (day-286 PE matrix, 50–160 Hz: 5.7 dB rms against
-  5.1). The cramped rule costs the lapse case 0.1 dB rms at 200–630 Hz; day 284's PE cases do
-  not move.
-- **The day-286 PE matrix** past 1,000 ft, after the near-source boundary and cramped-band
-  rules: `stratified` against the PE went from 9.5 to 7.5 dB rms at 200–630 Hz, from 11.7 to
-  9.2 at 800–2,000 Hz, and from 5.4 to 5.1 at 50–160 Hz.
+  path 2–5 dB under the PE. Those bands take the residue series at the source's own height;
+  before, they kept the ray model up to the boundary and blended to the table past it. rms
+  against the PE, old rule → series, over grass (variable porosity 200), sources at 5–30 m,
+  flush and 1.2 m microphones, 300–1,200 m out, where the PE is within 20 dB of straight rays:
+
+  | upwind | 63–125 Hz | 250–500 Hz | 1–2 kHz |
+  | --- | --- | --- | --- |
+  | linear gradient, −0.02 /s | 1.8 → 0.1 | 2.8 → 0.7 | 2.8 → 0.5 |
+  | log law, 4 kt | 6.9 → 6.2 | 6.4 → 6.4 | 5.6 → 5.6 |
+  | log law, 10 kt | 5.5 → 5.2 | 4.5 → 4.4 | 5.2 → 5.2 |
+  | six day-284 profiles, sources 20 and 60 ft | 6.0 → 5.6 | 3.5 → 3.5 | 4.3 → 4.3 |
+
+  A single case can lose: 5 m up in the 4 kt log law, 250 Hz went from 5.1 to 5.6 dB. So can a
+  place: for the demo approach's last states (53–103 ft up) in `example_windy.csv`, with and
+  without its calm floor, to three microphones 1,000–4,000 ft off, 63–500 Hz went from 3.7 to
+  3.8 dB. Day 284's 18 stored cases (sources 50–250 m) do not move.
+- **The day-286 PE matrix**, all five source heights (100–1,640 ft), flush and 1.2 m, past
+  1,000 ft, `stratified` against the PE, dB rms:
+
+  | | 50–160 Hz | 200–630 Hz | 800–2,000 Hz |
+  | --- | --- | --- | --- |
+  | current, last profile of each run | 4.2 | 5.1 | 4.8 |
+  | current, the runs' two earlier profiles | 4.7 | 4.9 | 5.0 |
+  | with the ground term at grazing in every shadow, last profile | 4.8 | 7.5 | 9.2 |
+
+  The last row is how a source in the fastest air of its path (330 and 660 ft here, past about
+  7,000 ft) used to be taken: a ground term in its grazing null, 32–42 dB under the PE in the
+  mean over those points.
+- **Noise in a sounding's lowest meters.** A level 0.3–3 m up, 0.05–1 m/s faster than the ground,
+  over an upwind shear; sources at 10 and 40 m, 63 Hz – 4 kHz, to 1.5 km. rms against the PE
+  where it is within 25 dB of straight rays, by the vertical phase the limiting ray gathers under
+  that level at 1 kHz:
+
+  | | flush, under 1 rad | flush, over | 1.2 m, under | 1.2 m, over |
+  | --- | --- | --- | --- | --- |
+  | no ground-grazing boundary | 8.0 | 10.8 | 13.9 | 11.6 |
+  | boundary kept (the rule under 1 rad) | 6.5 | 7.1 | 6.7 | 8.7 |
+  | profile's tangent carried down from the level | 6.8 | 8.2 | 7.7 | 8.9 |
+
+  No case of the day-284 and day-286 matrices has a level that thin, so none moves. Keeping the
+  boundary under every faster level instead costs the day-286 matrix 0.2, 0.4 and 0.6 dB by band
+  group.
+- **The linear fit's 1 m nodes.** Against 0.1 m nodes on `example_windy.csv`, the demo footprint
+  moves by at most 0.02 dB rms and 0.11 dB, `linear` and `stratified`, flush and 1.2 m. A hover
+  at 10–100 ft over 88 microphones moves by 0.05–0.25 dB rms (`linear`) and 0.03–0.12 dB
+  (`stratified`), most, 1.3 dB, 800 ft upwind of a 33 ft hover.
 - **Plates.** The plate over bare ground, K, varies by under 0.1 dB from 0.5° to 10° of
   elevation near grazing. It is about 0 dB up to 1 kHz, +0.9 dB at 2 kHz, +2.6 at 4 kHz and +7
   at 8 kHz, and varies with azimuth by ±1 to ±2.5 dB.
@@ -418,6 +462,11 @@ predicted minus measured, dB:
 | 25 runs, 200–630 Hz | −0.1 | −15.5 | −10.7 | −7.2 | −5.0 | |
 | 25 runs, 800–2,000 Hz | −7.6 | −20.6 | −20.6 | −20.7 | −18.9 | |
 | 5 runs, sources under 150 ft at 3–6 kft, 50–630 Hz | +1.0 to +1.6 | −11.5 to −13.3 | | | −2.5 to −4.5 | +0.3 to +2.5 |
+
+The 25 runs' `stratified` column, and with it the choice of frames, is from a build that took every
+shadow's ground term at grazing. On the same frames the current one gives −6.1, −11.0 and
+−21.8 dB. On the frames where it is itself 10 dB under straight rays (1.6%) it is −10.0, −11.0 and
+−20.1 dB off.
 
 None moves the SEL: the exposure within 10 dB of each microphone's measured peak is unchanged to
 0.02 dB under every option. What they leave:
@@ -2829,8 +2878,13 @@ direction turned by the 13.6° declination, taken as 2 m high. Station winds wer
 | `--wind`, station speed read as knots | **1.62 dB** | **1.25 dB** |
 | `--wind`, station speed read as mph | **1.60 dB** | **1.25 dB** |
 | `--wind`, knots, z₀ = 0.09 m | 1.71 dB | |
-| `--wind --stability II` | 2.22 dB | |
-| `--wind --stability IV` | 1.57 dB | |
+| `--wind --stability II` | 2.41 dB (neutral, same build: 1.65) | |
+| `--wind --stability IV` | 1.72 dB (neutral, same build: 1.65) | |
+
+The rows without a class were scored before the ground went to each observer's z and the shadows'
+2026 review fixes ([HISTORY](HISTORY.md#review-fixes-december-2026)). Those move the scores by a few
+hundredths: day 284 with the nose on the heading, measured profile 1.54 → 1.56 dB and straight rays
+2.19 both; day 286, 1.34 → 1.35 and 1.26 both.
 
 - On the windy day the surface wind alone recovers all of what the measured profile gains over
   straight rays, and a little more: −0.07 dB against the measured profile, [−0.19, +0.05]. The
@@ -2842,8 +2896,9 @@ direction turned by the 13.6° declination, taken as 2 m high. Station winds wer
   lengths, is linear in the built profile. Filling it with the log law (levels at 1.5, 2, 3, 5
   and 7 z₀) moves day 284 by 0.014 dB rms and 0.15 dB at most; dropping every level below 1 m
   moves it by 0.046 dB rms, 0.30 dB at most.
-- **Stability classes are unvalidated.** Class II comes nearly back to straight rays: its
-  inversion and shear deepen the upwind shadow, −3.3 dB median at 5–10°. A separate trial of
+- **Stability classes are unvalidated.** Class II is no better than straight rays: its
+  inversion and shear deepen the upwind shadow, −4.2 dB median at 5–10°. Class IV is 2.0 dB low
+  there, against 0.8 for the neutral log law, for its larger exponent's shear. A separate trial of
   class II's exponent with a +3 K/100 m inversion, driven by the LIDAR's 46 ft wind, scored
   1.90 dB where the log law through that wind scored 1.72. One day, scored after the fact,
   cannot choose a class.

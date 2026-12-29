@@ -1504,8 +1504,14 @@ AtmosphereProfile wind_profile(const Trajectory& trajectory, const PathJob& job,
             microphone_heights.empty()
                     ? 0.0
                     : *std::max_element(microphone_heights.begin(), microphone_heights.end()));
+    // Refracted rays take heights above each observer's own ground.
+    const double highest_state = highest;
     for (const auto& observer : observers)
+    {
         highest = std::max(highest, observer.z + receiver);
+        if (options.refraction)
+            highest = std::max(highest, highest_state - observer.z);
+    }
 
     const AtmosphereProfile profile = synthetic_profile(wind, surface, highest);
     const LengthUnit unit = options.unit;
@@ -2500,6 +2506,21 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
     std::vector<double> state_absorption_integral;
     double z_low = 0.0;
     double z_high = 0.0;
+    // The ground is level under each path at its observer's z (over --terrain,
+    // each path's mean ground line instead): the lowest and highest of them,
+    // z = 0 included, and the sources' own extremes.
+    double lowest_ground = 0.0, highest_ground = 0.0;
+    for (const auto& o : observers)
+    {
+        lowest_ground = std::min(lowest_ground, o.z);
+        highest_ground = std::max(highest_ground, o.z);
+    }
+    double lowest_state = std::numeric_limits<double>::infinity(), highest_state = 0.0;
+    for (const auto& state : source_states)
+    {
+        lowest_state = std::min(lowest_state, state.position.z);
+        highest_state = std::max(highest_state, state.position.z);
+    }
     // When every observer stands at one height -- any grid -- a state's mean
     // coefficient is the same for all of them, so it is formed here once,
     // [state][band], and the loop reads it instead of forming it per pair.
@@ -2531,6 +2552,9 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
     // elevations k * table_plate_step from 0 to 90 degrees.
     constexpr int table_plate_azimuths = 36;
     std::vector<double> table_plate_offset;
+    // A turbulent table's flush row over bare ground, and the same ground in
+    // still air: set only for plate microphones reading such a table.
+    std::optional<GroundModel> table_bare_still, table_bare_turbulent;
     double table_plate_step = 0.0;
     std::size_t table_plate_elevations = 0;
     // --urban_table: where the run's bands sit in it; each observer's receiver
@@ -2811,7 +2835,9 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
                 z_low = std::min(z_low, microphone.z);
                 z_high = std::max(z_high, microphone.z);
             }
-            if (const auto problem = profile_falls_short(*profile, z_high, options.unit, "paths from " + job.trajectory + " reach");
+            // The refracted rays take heights above each observer's own ground.
+            const double z_top = options.refraction ? std::max(z_high, highest_state - lowest_ground) : z_high;
+            if (const auto problem = profile_falls_short(*profile, z_top, options.unit, "paths from " + job.trajectory + " reach");
                     !problem.empty())
                 input_error(problem);
             if (profile->height.size() > 1 && z_low < profile->bottom())
@@ -2903,7 +2929,7 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
                     for (const double cx : {lo_x, hi_x})
                         for (const double cy : {lo_y, hi_y})
                             r_max = std::max(r_max, std::hypot(std::hypot(cx - state.position.x,
-                                    cy - state.position.y), state.position.z));
+                                    cy - state.position.y), state.position.z - lowest_ground));
                 if (terrain_raster)
                 {
                     // Over terrain the geometry is taken over each path's mean
@@ -3043,9 +3069,20 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
             // is interpolated linearly in elevation.  A raised row is still
             // only an approximation of the plate, growing with the row's height
             // and not from the grid, so it is warned about.
+            //
+            // The bare term is the ground the table's row holds, so it takes the
+            // roughness and turbulence the table records and not the run's.  A
+            // turbulent row's loss grows with the range, which no offset formed
+            // at 1 km follows: K is formed in still air, and each pair adds what
+            // turbulence took from the bare ground at its own range
+            // (table_bare_turbulent, below).
             if (plate)
             {
                 GroundModel bare = options.ground;
+                const TableCoherence held = table_coherence(table.provenance());
+                bare.roughness = held.roughness;
+                bare.turbulence = 0.0;
+                bare.gamma_t = 0.0;
                 const double lowest = table.axes().receiver_heights.front();
                 if (lowest > 0.0)
                     warn("Plate microphones read --propagation_table ", options.propagation_table_path,
@@ -3054,6 +3091,15 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
                             "approximates the plate less well the higher the row. Give the table a "
                             "receiver height of 0 for plate microphones.");
                 bare.receiver_height = lowest;
+                if (held.model != "none")
+                {
+                    table_bare_still = bare;
+                    table_bare_turbulent = bare;
+                    table_bare_turbulent->turbulence_model
+                            = held.model == "chessell" ? TurbulenceModel::chessell : TurbulenceModel::harmonoise;
+                    (held.model == "chessell" ? table_bare_turbulent->turbulence : table_bare_turbulent->gamma_t)
+                            = held.value;
+                }
                 const double shortest_wavelength = sound_speed / bands[last_band - 1];
                 const double fringe = lowest > 0.0 ? shortest_wavelength / (2.0 * lowest) : 1.0;
                 table_plate_step = std::clamp(fringe / 8.0, 0.05 * pi / 180.0, 0.5 * pi / 180.0);
@@ -3184,8 +3230,17 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
     if (options.refraction && spectral && profile)
     {
         const double bearing = std::isnan(options.frame_bearing) ? 90.0 : options.frame_bearing;
-        effective_sound_speed = EffectiveSoundSpeed(*profile, bearing, z_low,
-                z_high + EffectiveSoundSpeed::min_fit_span);
+        // The rays run over each observer's own ground: the heights they span
+        // are the sources' and the microphones' above it.
+        double ray_low = std::min(0.0, lowest_state - highest_ground);
+        double ray_high = highest_state - lowest_ground;
+        for (const double height : microphone_height)
+        {
+            ray_low = std::min(ray_low, height);
+            ray_high = std::max(ray_high, height);
+        }
+        effective_sound_speed = EffectiveSoundSpeed(*profile, bearing, ray_low,
+                ray_high + EffectiveSoundSpeed::min_fit_span);
         // The ray models' bounce and shadow terms take ground_impedance_bands,
         // the first class's, which is every microphone's only because run()
         // refuses --ground_classes with --refraction.
@@ -3251,14 +3306,9 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
                 receivers.push_back(plate->thickness());
                 flush_receivers.push_back(true);
             }
-            double state_low = std::numeric_limits<double>::infinity(), state_high = 0.0;
-            for (const auto& state : source_states)
-            {
-                state_low = std::min(state_low, state.position.z);
-                state_high = std::max(state_high, state.position.z);
-            }
             resolved_table.emplace(*layered_sound_speed, *effective_sound_speed, database.band_centers(),
-                    first_band, last_band, options.shadow_phase, std::max(state_low, 0.0), state_high,
+                    first_band, last_band, options.shadow_phase, std::max(lowest_state - highest_ground, 0.0),
+                    std::max(highest_state - lowest_ground, 0.0),
                     receivers, flush_receivers, options.thread_count);
             log("  --shadow_model resolved: each band's shadow boundary from the profile it resolves at ",
                     options.shadow_phase, " rad of vertical phase, tabulated over bearing and source "
@@ -3532,6 +3582,9 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
                         for (std::size_t node = 0; node < table_plate_elevations * table_plate_azimuths; node++)
                             largest = std::max(largest, table_plate_offset[node * table_gains.size() + band]);
                         table_gains[band] *= std::pow(10.0, 0.1 * std::max(largest, 0.0));
+                        // Turbulence takes at most the coherent sum's half.
+                        if (table_bare_turbulent)
+                            table_gains[band] *= 2.0;
                     }
                 }
                 for (std::size_t band = 0; band < path_gains.size(); band++)
@@ -4099,12 +4152,19 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
         if (layered_sound_speed)
             layered_rays.emplace(*layered_sound_speed, *effective_sound_speed, state_positions, state_moments,
                     options.ray_stride, options.waves);
+        // `ground`, straight up to the observer's ground, takes the ends to
+        // heights above it, the profile's; `at_receiver` is there already.
         auto form_ray = [&](std::size_t it, const Vec3& observer,
-                                const EffectiveSoundSpeed::Moments& at_receiver) {
+                                const EffectiveSoundSpeed::Moments& at_receiver, const Vec3& ground) {
             if (layered_rays)
                 return layered_rays->ray(it);
-            return direct_ray(*effective_sound_speed, source_states[it].position, state_moments[it],
-                    observer, at_receiver);
+            if (ground.z == 0.0)
+                return direct_ray(*effective_sound_speed, source_states[it].position, state_moments[it],
+                        observer, at_receiver);
+            Vec3 source = source_states[it].position - ground;
+            source.z = std::max(source.z, 0.0);
+            return direct_ray(*effective_sound_speed, source, effective_sound_speed->moments(source.z),
+                    observer - ground, at_receiver);
         };
         auto finish_ray = [&](std::size_t it, RefractedRay& ray, GroundGeometry ground, double microphone) {
             if (layered_rays)
@@ -4136,6 +4196,7 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
         // Refraction: the moments at each observer's receiver, and the shadow
         // zone's per-band loss.
         std::vector<double> shadow(effective_sound_speed ? database.band_centers().size() : 0, 0.0);
+        std::vector<double> table_still_db, table_turbulent_db;
         std::vector<double> table_loss(options.propagation_table ? database.band_centers().size() : 0, 0.0);
         std::size_t tabled_here = 0, fallback_here = 0;
         // --urban_table's scratch: the direct path's loss, an image's bands,
@@ -4188,6 +4249,10 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
         {
             // Evaluated at the microphone, with this observer's receiver.
             const auto& observer = microphones[index];
+            // The level ground under this observer's paths: at its own z.  Over
+            // --terrain it is each path's mean ground line instead (planes).
+            const double ground_z = terrain_raster ? 0.0 : observers[index].z;
+            const Vec3 ground_offset(0.0, 0.0, ground_z);
             if (layered)
                 layered->integral(observer.z, observer_absorption_integral.data());
             const bool flush = on_plate[index] != 0;
@@ -4236,7 +4301,8 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
                 const double north = east_north[1];
                 const double lowest = options.propagation_table->axes().receiver_heights.front();
                 const TableRead read = plane ? table_read(*plane, flush, lowest)
-                                             : TableRead {source.z, flush ? lowest : microphone_height[index],
+                                             : TableRead {source.z - ground_z,
+                                                       flush ? lowest : microphone_height[index],
                                                        separation.horizontal_norm(), separation};
                 if (plane != nullptr && !flush)
                     terrain_table_point_here++;
@@ -4284,12 +4350,27 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
                     w[1] = (1.0 - e_weight) * a_weight;
                     w[2] = e_weight * (1.0 - a_weight);
                     w[3] = e_weight * a_weight;
+                    if (table_bare_turbulent)
+                    {
+                        const auto bare_level = [&](const GroundModel& bare, std::vector<double>& out) {
+                            out.resize(table_loss.size());
+                            excess_ground_attenuation(bare, ground_impedance_bands, std::max(read.source_height, 0.0),
+                                    read.range, sound_speed, database.band_centers(), out.data(), first_band, last_band,
+                                    false);
+                        };
+                        bare_level(*table_bare_still, table_still_db);
+                        bare_level(*table_bare_turbulent, table_turbulent_db);
+                    }
                 }
                 for (std::size_t band = first_band; band < last_band; band++)
                 {
                     double gain = table_loss[band];
                     if (k[0] != nullptr)
+                    {
                         gain += w[0] * k[0][band] + w[1] * k[1][band] + w[2] * k[2][band] + w[3] * k[3][band];
+                        if (table_bare_turbulent)
+                            gain += table_still_db[band] - table_turbulent_db[band];
+                    }
                     table_loss[band] = -gain;
                     if (added_loss != nullptr)
                         table_loss[band] += added_loss[band];
@@ -4436,9 +4517,10 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
                             source_states[it], absorption_for(it, observer), band_gains, nullptr, nullptr, sound_speed,
                             first_band, last_band, packed_of_state[it], nullptr, 0.0, nullptr, knife, nullptr,
                             bands_out);
-                return database.spectral_level_at_observer(observer, source_states[it], absorption_for(it, observer),
-                        band_gains, ground_here, impedance_here, sound_speed, first_band, last_band,
-                        packed_of_state[it], plate_receiver, plate_mic_azimuth, table_here, bands_out);
+                return database.spectral_level_along(straight_ray(source_states[it].position, observer, ground_z),
+                        source_states[it], absorption_for(it, observer), band_gains, ground_here, impedance_here,
+                        sound_speed, first_band, last_band, packed_of_state[it], plate_receiver, plate_mic_azimuth,
+                        table_here, nullptr, nullptr, bands_out);
             };
             // --urban_table, a microphone with a receiver in it: the direct
             // path as straight_level takes it, less the table's loss in the
@@ -4478,8 +4560,8 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
                 for (std::size_t band = first_band; band < last_band; band++)
                     urban_loss[band] = -urban_loss[band];
                 const double* pair_absorption = absorption_for(it, observer);
-                const double level = database.spectral_level_along(straight_ray(source, observer), source_states[it],
-                        pair_absorption, band_gains, ground_here, impedance_here, sound_speed, first_band, last_band,
+                const double level = database.spectral_level_along(straight_ray(source, observer, ground_z),
+                        source_states[it], pair_absorption, band_gains, ground_here, impedance_here, sound_speed, first_band, last_band,
                         packed_of_state[it], plate_receiver, plate_mic_azimuth, table_here, urban_loss.data(), nullptr,
                         bands_out);
                 double energy = 0.0;
@@ -4494,7 +4576,7 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
                         energy = std::pow(10.0, 0.1 * level);
                     reflected = true;
                     urban_image_here++;
-                    RayPath path = straight_ray(source, image);
+                    RayPath path = straight_ray(source, image, ground_z);
                     path.separation = mirror_direction(facades[k], path.separation);
                     const bool partner = first_order_floor_partner(urban_walls_below[urban_receiver], k, source,
                             observer, observer.z - microphone_height[index]);
@@ -4568,7 +4650,7 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
             // (the reflected ray, for a point receiver) is solved only now,
             // once the state has survived any bound.
             const auto at_receiver = effective_sound_speed
-                    ? effective_sound_speed->moments(observer.z)
+                    ? effective_sound_speed->moments(observer.z - ground_z)
                     : EffectiveSoundSpeed::Moments {};
             const ShadowTransition* transition_here = flush
                     ? (plate_transition ? &*plate_transition : nullptr)
@@ -4576,7 +4658,7 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
             // A point receiver that ShadowTransition serves takes the linear
             // fit's ray past the layered boundary: its lit level there is the fit's.
             if (layered_rays)
-                layered_rays->begin_observer(observer, at_receiver, transition_here != nullptr);
+                layered_rays->begin_observer(observer - ground_offset, at_receiver, transition_here != nullptr, ground_z);
             // The tones (tones.hpp) at this observer: per frequency where the band
             // path is the straight ray over level ground (or none) at a point
             // receiver; otherwise the band fallback, free-field tones times the
@@ -4599,7 +4681,7 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
                     const bool grounded = ground_here != nullptr;
                     tone_evaluator->evaluate(source_states[it], tone_states[it], observer, path_absorption_here,
                             grounded ? &tone_ground_here : nullptr,
-                            0.0, tone_power.data(),
+                            ground_z, tone_power.data(),
                             tone_weighted.data(), &tone_counts_here);
                     return add_tone_power(level, tone_power.data(), tone_weighted.data(), nullptr, first_band,
                             last_band, bands_out);
@@ -4654,7 +4736,7 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
                 {
                     const double hx = ray.path.separation.x / ray.horizontal;
                     const double hy = ray.path.separation.y / ray.horizontal;
-                    resolved_table->lookup(hx, hy, source_states[it].position.z,
+                    resolved_table->lookup(hx, hy, std::max(source_states[it].position.z - ground_z, 0.0),
                             flush ? shadow_transitions.size() : point_of[index], resolved_bands.data());
                 }
                 if (transition_here != nullptr
@@ -4758,7 +4840,7 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
                             loudest_state[index],
                             [&](std::size_t it) {
                                 RefractedGeometry g;
-                                g.ray = form_ray(it, observer, at_receiver);
+                                g.ray = form_ray(it, observer, at_receiver, ground_offset);
                                 const auto e = bound_geometry(it, g.ray);
                                 g.squared_range = e.squared_range;
                                 g.along = e.along;
@@ -4774,7 +4856,7 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
                             [&](std::size_t it) {
                                 if (travel_stamp[it] == generation)
                                     return travel[it];
-                                return sound_speed * form_ray(it, observer, at_receiver).travel_time;
+                                return sound_speed * form_ray(it, observer, at_receiver, ground_offset).travel_time;
                             });
                 }
                 else if (urban_here != nullptr)
@@ -4803,7 +4885,7 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
             {
                 for (std::size_t it = 0; it < nt; it++)
                 {
-                    auto ray = form_ray(it, observer, at_receiver);
+                    auto ray = form_ray(it, observer, at_receiver, ground_offset);
                     // Reception time from the curved ray's travel time, as the
                     // range a straight ray at the surface sound speed would take.
                     ranges[it] = sound_speed * ray.travel_time;
@@ -7634,9 +7716,9 @@ static int run_program(int argc, char* argv[], const niceops::RunHooks* hooks)
         options.propagation_table = std::make_shared<const PropagationTable>(PropagationTable::load(propagation_table));
         options.propagation_table_path = propagation_table;
         // A table pair takes its turbulence and roughness from the table; the
-        // run's reach only the pairs the table does not cover (and the plate
-        // offset's bare ground).  Either way round, a difference would treat
-        // the two kinds of pair differently without a word.
+        // run's reach only the pairs the table does not cover.  Either way
+        // round, a difference would treat the two kinds of pair differently
+        // without a word.
         const TableCoherence table_has = table_coherence(options.propagation_table->provenance());
         const std::string mismatch = coherence_mismatch(ground_coherence(options.ground), table_has);
         if (!mismatch.empty())

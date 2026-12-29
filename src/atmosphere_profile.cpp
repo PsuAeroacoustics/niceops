@@ -616,7 +616,7 @@ struct StabilityClass
     Stability stability;
     const char* klug_manier; // TA Luft's name
     const char* pasquill;
-    // The TA Luft (1986) wind profile exponent: u ~ z^m.
+    // The TA Luft (1986) wind profile exponent, Annex C no. 11: u ~ z^m.
     double exponent;
     // dT/dz, K/m: the middle of the class's range in US NRC Regulatory Guide
     // 1.23's delta-T classification (Pasquill A, below -1.9 K/100 m, at -2.0).
@@ -626,10 +626,10 @@ struct StabilityClass
 
 constexpr StabilityClass stability_classes[] = {
         {Stability::very_stable, "I", "F", 0.42, 0.0275, "very stable"},
-        {Stability::stable, "II", "E", 0.35, 0.005, "stable"},
-        {Stability::neutral_stable, "III/1", "D", 0.22, -0.010, "neutral to stable"},
-        {Stability::neutral_unstable, "III/2", "C", 0.20, -0.016, "neutral to unstable"},
-        {Stability::unstable, "IV", "B", 0.15, -0.018, "unstable"},
+        {Stability::stable, "II", "E", 0.37, 0.005, "stable"},
+        {Stability::neutral_stable, "III/1", "D", 0.28, -0.010, "neutral to stable"},
+        {Stability::neutral_unstable, "III/2", "C", 0.22, -0.016, "neutral to unstable"},
+        {Stability::unstable, "IV", "B", 0.20, -0.018, "unstable"},
         {Stability::very_unstable, "V", "A", 0.09, -0.020, "very unstable"},
 };
 

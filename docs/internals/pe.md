@@ -388,6 +388,11 @@ model; the format is the specification, so other methods can write it. The compo
 - **Plates read the table at its lowest receiver height plus K**, the plate over bare ground
   there per band, azimuth and elevation on a 1 km sphere (`table_plate_offset` in niceops.cpp),
   as ShadowTransition places a plate, bilinear in azimuth and elevation. Things to keep:
+  - **K's bare ground is what the row holds**: the table's roughness, in still air. A turbulent
+    row's loss depends on range, so it is not in K; each pair adds what the table's turbulence
+    takes from the bare ground at its own range (`table_bare_turbulent`), and the bound allows
+    for its 3 dB. With the run's coherence in K at 1 km, a matched turbulent table was up to
+    1.3 dB off the plate run and a mismatched one 3 dB (`turbulent_flush_is_the_plate_model`).
   - **K depends on elevation.** It was taken at 2 degrees for every pair; through the ground-model
     table's flush row that put the demo footprint up to 0.34 dB off
     ([FIDELITY](../FIDELITY.md#propagation-tables)).
@@ -423,8 +428,7 @@ model; the format is the specification, so other methods can write it. The compo
   records nothing is still air, as every table built before the record was, unless it says `gamma_t`
   with no `turbulence_model`: such a table wrote it to six decimals, so it is compared at that
   precision, and "0.000000" counts as turbulent. The check runs either way round: a still run on a
-  turbulent table is warned too, since its uncovered pairs and the plate offset's bare ground are
-  still (`a run's turbulence and roughness are held to its table's, either way round`).
+  turbulent table is warned too, since its uncovered pairs are still (`a run's turbulence and roughness are held to its table's, either way round`).
 - **Thread count is invisible.** `-j` (or `NICEOPS_THREADS`, which only the PE tools read) gives
   the same bits at any count, turbulent tables included, because each march's seeds are fixed
   before the work is dealt out (`pe_tools_thread_count_is_invisible`).

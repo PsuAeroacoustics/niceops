@@ -629,6 +629,36 @@ double resolved_pass(const Path& path, double z_s, double z_r, double c_rs, doub
     return result;
 }
 
+// Whether the fastest air below the source is at the ground, as far as the wave
+// can tell: at the ground itself, or at a level so close over it that the last
+// ray gathers under one radian of vertical phase between the two at 1 kHz, the
+// middle of an A-weighted spectrum.  A sounding whose lowest meter is a tenth of
+// a meter per second out puts it there, and the shadow over it is still the
+// ground-grazing one.  Taken at its word, such a level left the shadow with no
+// boundary, so no transition: 14 dB rms from the parabolic equation where the
+// boundary gives 7.  A level further up, or much faster, turns rays of its own.
+bool fastest_at_ground(const Path& path, double z_s)
+{
+    const Layers& L = path.L;
+    const double c_ground = L.at(0.0), fastest = path.fastest(0.0, z_s);
+    if (!(fastest > c_ground))
+        return true;
+    if (L.at(z_s) >= fastest)
+        return false;
+    constexpr double frequency = 1000.0;
+    const double p = 1.0 / fastest;
+    double z = 0.0, c = c_ground, phase = 0.0;
+    for (std::size_t k = 0; k < L.levels && L.z[k] < z_s && c < fastest && phase < 1.0; k++)
+    {
+        if (!(L.z[k] > z))
+            continue;
+        phase += 2.0 * pi * frequency * p * vertical_phase(p, z, c, L.z[k], L.c[k]);
+        z = L.z[k];
+        c = L.c[k];
+    }
+    return phase < 1.0;
+}
+
 Families families(const Path& path, double z_s, double z_r, bool reflected)
 {
     constexpr double inset = 1e-12;
@@ -919,7 +949,7 @@ DirectEigenray layered_direct_eigenray(const Layers& layers, double z_s, double 
     // 6.5 dB over its range, plus the whole ground term -- 12 dB over free
     // field at 63 Hz where the parabolic equation gives 4.
     const bool aloft = path.fastest_above(z_s) > path.fastest(z_r, z_s);
-    if (fams.count > 0 && !(path.fastest(0.0, z_s) > layers.at(0.0)))
+    if (fams.count > 0 && fastest_at_ground(path, z_s))
     {
         const Family& limit = fams.list[fams.limiting];
         out.boundary = trace_p<false>(path, z_s, z_r, fams.limiting_p, limit.arm, false).dx;
@@ -964,7 +994,15 @@ DirectEigenray layered_direct_eigenray(const Layers& layers, double z_s, double 
     const double p_limit = fams.limiting_p;
     const auto full = trace_p<true>(path, z_s, z_r, p_limit, family.arm, false);
     out.launch = launch_of(p_limit, c_s, false);
+    // Where the limiting ray turns at the ground (a ground-grazing shadow) what
+    // comes further arrives along it.  Where it turns at faster air above the
+    // ground -- a source in an inversion's top or a jet -- it goes on down past
+    // the receiver and meets the ground at its own invariant's angle, as the
+    // last lit ray does.  Taken as grazing there, the ground term sat in its
+    // null and the level fell 30 dB at the shadow's edge.
     out.arrival = 0.0;
+    if (!std::isfinite(out.boundary) && p_limit * path.fastest(0.0, z_r) < 1.0)
+        out.arrival = -std::asin(sine(p_limit, c_r));
     // The tube a little inside the limit, carried out in proportion to range.
     const double inside_theta = out.launch + (family.rising ? -1e-4 : 1e-4);
     const double p_inside = std::clamp(std::cos(inside_theta) / c_s, family.p_lo, family.p_hi);
@@ -2035,12 +2073,14 @@ void layered_finish_ground(const LayeredSoundSpeed& air, RefractedRay& ray, Grou
                     : ReflectedEigenray {};
             grazing = reflected.exists ? reflected.grazing : 0.0;
             length = reflected.exists ? reflected.path_length : direct.path_length;
-            if (!reflected.exists && direct.lit && direct.arrival < 0.0)
+            if (!reflected.exists && direct.arrival < 0.0)
             {
                 // The reflected solve takes its families to be monotonic, so it
                 // misses its ray wherever the direct one is not (a source at a
                 // local maximum of the sound speed), and grazing 0 put the pair in
-                // the ground's null.  The partner of a ray arriving from above
+                // the ground's null.  Past every ray's reach there is no reflected
+                // ray to solve for, and the limiting ray, if it is one that
+                // meets the ground, stands for it.  The partner of a ray arriving from above
                 // meets the ground at its own invariant's angle, as the arrivals'
                 // do, if nothing below the receiver turns it first.
                 const Path through {layers};
@@ -2203,9 +2243,10 @@ StridedLayeredRays::StridedLayeredRays(const LayeredSoundSpeed& air, const Effec
 }
 
 void StridedLayeredRays::begin_observer(const Vec3& receiver, const EffectiveSoundSpeed::Moments& at_receiver,
-        bool linear_past_shadow)
+        bool linear_past_shadow, double ground)
 {
     receiver_ = receiver;
+    ground_ = ground;
     at_receiver_ = at_receiver;
     linear_past_shadow_ = linear_past_shadow;
     for (Anchor& a : anchors_)
@@ -2221,8 +2262,9 @@ void StridedLayeredRays::block_of(std::size_t it, std::size_t& a, std::size_t& b
 
 RefractedRay StridedLayeredRays::solve(std::size_t it, LayeredSolution* memo)
 {
-    return layered_direct_ray(air_, linear_, sources_[it], moments_[it], receiver_, at_receiver_, scratch_,
-            linear_past_shadow_, waves_, memo);
+    const Vec3 from = source(it);
+    return layered_direct_ray(air_, linear_, from, ground_ == 0.0 ? moments_[it] : linear_.moments(from.z),
+            receiver_, at_receiver_, scratch_, linear_past_shadow_, waves_, memo);
 }
 
 StridedLayeredRays::Anchor& StridedLayeredRays::formed(std::size_t anchor)
@@ -2250,7 +2292,7 @@ RefractedRay StridedLayeredRays::ray(std::size_t it)
         const Anchor& a = formed(ia);
         const Anchor& b = formed(ib);
         LayeredSolution between;
-        if (interpolate_layered(a.solution, b.solution, t, layered_chord(sources_[it], receiver_), between))
+        if (interpolate_layered(a.solution, b.solution, t, layered_chord(source(it), receiver_), between))
             return solve(it, &between);
     }
     return solve(it, nullptr);
@@ -2289,7 +2331,7 @@ void StridedLayeredRays::finish(std::size_t it, RefractedRay& ray, GroundGeometr
                         finish_anchor(*x, copy);
                     }
                 LayeredSolution between;
-                if (interpolate_ground(a.solution, b.solution, t, layered_chord(sources_[it], receiver_), between))
+                if (interpolate_ground(a.solution, b.solution, t, layered_chord(source(it), receiver_), between))
                 {
                     layered_finish_ground(air_, ray, ground, microphone_height, scratch_, &between);
                     return;
@@ -2418,7 +2460,7 @@ double layered_shadow_boundary(const Layers& layers, double z_s, double z_r)
     const Path path {layers, z_s, z_r};
     const auto fams = families(path, z_s, z_r, false);
     // As layered_direct_eigenray: the fastest air below the source is at the ground.
-    if (!(fams.count > 0) || path.fastest(0.0, z_s) > layers.at(0.0))
+    if (!(fams.count > 0) || !fastest_at_ground(path, z_s))
         return inf;
     const Family& limit = fams.list[fams.limiting];
     const double boundary = trace_p<false>(path, z_s, z_r, fams.limiting_p, limit.arm, false).dx;

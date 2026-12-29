@@ -2085,6 +2085,40 @@ add_test(NAME straight_plate_scattered COMMAND niceops -d databases/B407_fixed_l
 set_tests_properties(refraction_uniform_plate_scattered straight_plate_scattered PROPERTIES FIXTURES_SETUP refraction_plate_runs)
 add_test(NAME refraction_uniform_plate_is_straight COMMAND golden_compare integrated/refraction_uniform_plate_scattered.csv integrated/straight_plate_scattered.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(refraction_uniform_plate_is_straight PROPERTIES FIXTURES_REQUIRED refraction_plate_runs)
+# The open ground is level at each observer's own z, not at z = 0: the short track and its observers,
+# plates and poles, 5 ft up have the levels of both on z = 0 (tests/data's copy lowered by 5 ft), to
+# round-off; refracted, to the absorption 5 ft of altitude makes.
+set(OPEN_SHORT niceops -d databases/B407_fixed_load_factor.nod -v databases/B407.json --humidity 20 --ground_effect --impedance_model variable_porosity --flow_resistance 200 --plate_table plates/gr1425_vp200.nc -L warn)
+set(OPEN_WIND --wind 6mps,0 --refraction stratified --frame_bearing 90)
+add_test(NAME open_ground_raised COMMAND ${OPEN_SHORT} -t tests/data/urban_track_short.csv -b tests/data/urban_observers_up5.csv --exact_ground -o integrated/open_ground_raised.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+add_test(NAME open_ground_lowered COMMAND ${OPEN_SHORT} -t tests/data/urban_track_short_lowered.csv -b tests/data/urban_observers.csv --exact_ground -o integrated/open_ground_lowered.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+add_test(NAME open_ground_raised_wind COMMAND ${OPEN_SHORT} -t tests/data/urban_track_short.csv -b tests/data/urban_observers_up5.csv ${OPEN_WIND} -o integrated/open_ground_raised_wind.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+add_test(NAME open_ground_lowered_wind COMMAND ${OPEN_SHORT} -t tests/data/urban_track_short_lowered.csv -b tests/data/urban_observers.csv ${OPEN_WIND} -o integrated/open_ground_lowered_wind.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(open_ground_raised open_ground_lowered open_ground_raised_wind open_ground_lowered_wind PROPERTIES FIXTURES_SETUP open_ground_runs)
+add_test(NAME open_ground_at_observer_z COMMAND golden_compare integrated/open_ground_raised.csv integrated/open_ground_lowered.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+add_test(NAME open_ground_at_observer_z_refracted COMMAND golden_compare integrated/open_ground_raised_wind.csv integrated/open_ground_lowered_wind.csv 0.005 WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(open_ground_at_observer_z open_ground_at_observer_z_refracted PROPERTIES FIXTURES_REQUIRED open_ground_runs)
+# A plate's level has no turbulence in it, so in the refracted shadow --turbulence leaves flush
+# microphones alone: the plate's offset is taken from bare ground in still air (up to 2.6 dB low when
+# the bare ground alone took the run's).
+add_test(NAME plate_shadow_still COMMAND ${OPEN_SHORT} -t tests/data/urban_track_short.csv -b tests/data/upwind_flush.csv --wind 6mps,0 --refraction linear --frame_bearing 90 -o integrated/plate_shadow_still.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+add_test(NAME plate_shadow_turbulent COMMAND ${OPEN_SHORT} -t tests/data/urban_track_short.csv -b tests/data/upwind_flush.csv --wind 6mps,0 --refraction linear --frame_bearing 90 --turbulence 4e-4 -o integrated/plate_shadow_turbulent.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(plate_shadow_still plate_shadow_turbulent PROPERTIES FIXTURES_SETUP plate_shadow_runs)
+add_test(NAME plate_shadow_takes_no_turbulence COMMAND ${CMAKE_COMMAND} -E compare_files integrated/plate_shadow_turbulent.csv integrated/plate_shadow_still.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(plate_shadow_takes_no_turbulence PROPERTIES FIXTURES_REQUIRED plate_shadow_runs)
+# Plates read a turbulent table's flush row as the plate model: the offset undoes the turbulence the
+# table holds, at each pair's own range (1.3 dB off when it took the run's, at 1 km).  Then the peak
+# search against a march, since the offset enters its bound.
+set(TURBULENT_FLUSH ${OPEN_SHORT} -t tests/data/urban_track_short.csv -b tests/data/mixed_flush.csv --turbulence 4e-4)
+add_test(NAME turbulent_flush_table COMMAND niceops_propagation_table --method ground_model --units ft --database databases/B407_fixed_load_factor.nod --source_heights 40 80 120 160 200 240 280 --receiver_heights 0 --max_range 4000 --step 15 --impedance_model variable_porosity --flow_resistance 200 --turbulence 4e-4 -o tables/turbulent_flush_test.nc WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(turbulent_flush_table PROPERTIES FIXTURES_SETUP turbulent_flush_file)
+add_test(NAME turbulent_flush_run COMMAND ${TURBULENT_FLUSH} --propagation_table tables/turbulent_flush_test.nc -o integrated/turbulent_flush.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+add_test(NAME turbulent_flush_marched COMMAND ${TURBULENT_FLUSH} --propagation_table tables/turbulent_flush_test.nc -D integrated/turbulent_flush_dnl.csv -o integrated/turbulent_flush_marched.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+add_test(NAME turbulent_flush_reference COMMAND ${TURBULENT_FLUSH} --exact_ground -o integrated/turbulent_flush_reference.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(turbulent_flush_run turbulent_flush_marched turbulent_flush_reference PROPERTIES FIXTURES_REQUIRED turbulent_flush_file FIXTURES_SETUP turbulent_flush_runs)
+add_test(NAME turbulent_flush_is_the_plate_model COMMAND golden_compare integrated/turbulent_flush.csv integrated/turbulent_flush_reference.csv 0.05 WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+add_test(NAME turbulent_flush_windowed_is_exact COMMAND golden_compare integrated/turbulent_flush.csv integrated/turbulent_flush_marched.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(turbulent_flush_is_the_plate_model turbulent_flush_windowed_is_exact PROPERTIES FIXTURES_REQUIRED turbulent_flush_runs)
 # One run over an array of flush plate microphones and microphones on poles at
 # two heights (id,x,y,z,height) has to equal a run over each kind alone: the
 # plates with --plate_table, each pole height as the run's --receiver_height.
@@ -2357,7 +2391,9 @@ add_test(NAME wind_refined COMMAND niceops ${WIND_RUN} --humidity 30 --wind 10kt
 set_tests_properties(wind_built wind_refined PROPERTIES FIXTURES_SETUP wind_runs)
 add_test(NAME wind_replayed COMMAND niceops ${WIND_RUN} --atmosphere integrated/wind_profile.csv -o integrated/wind_replayed.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(wind_replayed PROPERTIES FIXTURES_REQUIRED wind_runs FIXTURES_SETUP wind_replay_runs)
-add_test(NAME wind_is_its_written_profile COMMAND golden_compare integrated/wind_replayed.csv integrated/wind_built.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+# To 1e-6 dB: the levels' heights go to feet and back, and the eigenray solves carry that last bit to
+# 1e-7 dB at one of these microphones, whose own ground the rays' heights are taken from.
+add_test(NAME wind_is_its_written_profile COMMAND golden_compare integrated/wind_replayed.csv integrated/wind_built.csv 1e-6 WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(wind_is_its_written_profile PROPERTIES FIXTURES_REQUIRED wind_replay_runs)
 add_test(NAME wind_is_discretization_independent COMMAND golden_compare integrated/wind_refined.csv integrated/wind_built.csv 0.1 WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(wind_is_discretization_independent PROPERTIES FIXTURES_REQUIRED wind_runs)

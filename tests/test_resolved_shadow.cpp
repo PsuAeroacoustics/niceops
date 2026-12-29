@@ -222,16 +222,16 @@ TEST_CASE("the cramped table is the residue series at the source's height", "[re
     CHECK(std::isnan(transition.cramped_level(0, 0.0, s, 5.0)));
 }
 
-TEST_CASE("a cramped source over a linear lapse follows the PE with --shadow_model resolved", "[resolved]")
+TEST_CASE("a cramped source over a linear lapse follows the PE with either shadow model", "[resolved]")
 {
     // The frozen synthetic set's lin020 case (2026-10-06): still air, -0.02 /s,
     // source 20 ft, flush receiver (3 mm), variable porosity 200, against
     // niceops_pe_compare's PE (split-step Pade, self-starter, five frequencies
     // a band) from 800 to 2000 ft.  The boundary is 1534 ft, within two
-    // diffraction lengths of the source at 500 Hz and 1 kHz, so the legacy
-    // transition keeps the ray model to it -- up to 17 dB under the PE as the
-    // ray's equivalent ground geometry collapses -- where the residue series
-    // at the source's own height is within 0.3 dB.
+    // diffraction lengths of the source at 500 Hz and 1 kHz, so both
+    // transitions take the residue series at the source's own height, within
+    // 0.3 dB.  The ray model kept to the boundary is up to 17 dB under the PE as
+    // the ray's equivalent ground geometry collapses.
     auto profile = read_atmosphere_profile(lapse_profile(-0.02), feet, 0.0);
     profile = profile.with_hydrostatic_pressure(reference_pressure);
     const double c0 = profile.at(0.0).sound_speed();
@@ -268,7 +268,6 @@ TEST_CASE("a cramped source over a linear lapse follows the PE with --shadow_mod
                 z_r, f, 0, 1, 1.0, true, resolved.data());
         const Vec3 source(0.0, 0.0, z_s);
         std::vector<double> scratch;
-        double worst = 0.0, worst_legacy = 0.0;
         for (std::size_t i = 0; i < band.pe.size(); i++)
         {
             const double r = (800.0 + 100.0 * static_cast<double>(i)) * 0.3048;
@@ -283,18 +282,13 @@ TEST_CASE("a cramped source over a linear lapse follows the PE with --shadow_mod
             REQUIRE(transition.apply_resolved(ray, resolved.data(), attenuation, 20.0, 0, 1, &weight, &loss));
             const double level = spreading + (weight > 0.0 ? weight * ground_db : 0.0) - loss;
             double legacy_weight = 1.0, legacy_loss = 0.0;
-            if (!transition.apply(ray, attenuation, 20.0, 0, 1, &legacy_weight, &legacy_loss))
-                legacy_loss = 0.0;
+            REQUIRE(transition.apply(ray, attenuation, 20.0, 0, 1, &legacy_weight, &legacy_loss));
             const double legacy = spreading + (legacy_weight > 0.0 ? legacy_weight * ground_db : 0.0) - legacy_loss;
             INFO(band.frequency << " Hz, " << r / 0.3048 << " ft: PE " << band.pe[i] << ", resolved " << level
                                 << ", legacy " << legacy);
             CHECK(std::fabs(level - band.pe[i]) < 0.5);
-            worst = std::max(worst, std::fabs(level - band.pe[i]));
-            worst_legacy = std::max(worst_legacy, std::fabs(legacy - band.pe[i]));
+            CHECK(std::fabs(legacy - band.pe[i]) < 0.5);
         }
-        INFO(band.frequency << " Hz: worst " << worst << " dB, legacy " << worst_legacy << " dB");
-        CHECK(worst < 0.5);
-        CHECK(worst_legacy > 5.0); // the case is the defect, not a lit path
     }
 }
 
