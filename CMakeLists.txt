@@ -1347,6 +1347,8 @@ set_tests_properties(urban_table_wave urban_table_wave_marched PROPERTIES FIXTUR
 add_test(NAME urban_table_wave_windowed_is_exact COMMAND golden_compare integrated/urban_wave.csv integrated/urban_wave_marched.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 add_test(NAME urban_table_wave_golden COMMAND golden_compare integrated/urban_wave.csv golden/urban_wave.csv 1e-5 WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(urban_table_wave_windowed_is_exact urban_table_wave_golden PROPERTIES FIXTURES_REQUIRED urban_table_wave_runs)
+add_test(NAME urban_table_wave_refuses_floor_absorption COMMAND niceops_urban_table --canyons tests/data/urban_canyons.csv --bands 50 63 80 --frame_bearing 210 --wave_below 63 --floor_absorption 0.3 -o integrated/never.nc WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(urban_table_wave_refuses_floor_absorption PROPERTIES PASS_REGULAR_EXPRESSION "--wave_below solves a street with a rigid floor, which --floor_absorption does not change")
 # --gpu marches the wave equation and nothing else, so without --wave_below it
 # is refused before any work, whatever the build's backend.
 add_test(NAME urban_table_gpu_without_wave_refused COMMAND niceops_urban_table --canyons tests/data/urban_canyons.csv --bands 50 63 80 --frame_bearing 210 --gpu -o integrated/never.nc WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})

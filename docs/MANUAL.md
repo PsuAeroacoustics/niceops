@@ -2402,11 +2402,11 @@ niceops_urban_table --canyons streets.csv --database databases/B407_fixed_load_f
 | `--elevations` | Elevations, degrees. Default 0 to 30 by 1.5, then 35 to 90 by 5. |
 | `--frame_bearing` | The compass bearing of the run's local +x axis. Default 90 (east). |
 | `--absorption` | The walls' absorption where a row gives none. Default 0, rigid. |
-| `--floor_absorption` | The street's absorption, for the rays its floor reflects. Default 0, rigid pavement. |
+| `--floor_absorption` | The street's absorption, for the rays its floor reflects. Default 0, rigid pavement. Not with `--wave_below`. |
 | `--facade_length` | Each wall's length for the run's reflections, centered on the microphone. Default 10 km, effectively infinite. |
 | `--sound_speed` | For the diffracted path's wavelengths, m/s. Default 343.2. |
 | `--no_diffraction` | Leave out the roof edges' diffraction and sum the specular rays in energy: the field then jumps wherever a ray is cut off. For comparison only. |
-| `--wave_below` | Solve each canyon with walls of equal height by the wave equation and use its table for the bands centered at or below this frequency, Hz. Default 0, none. |
+| `--wave_below` | Solve each canyon with walls of equal height by the wave equation and use its table for the bands centered at or below this frequency, Hz. Default 0, none. The street's floor is rigid there, so not with `--floor_absorption`. |
 | `--wave_blend` | Bands above `--wave_below` over which the wave table fades into the geometric one. Default 2. |
 | `--wave_ppw` | The wave solver's grid points per wavelength. Default 15. |
 | `--gpu`, `--no-gpu` | March the wave equation on the GPU (Metal, on a Mac), as below: the default wherever there is one and `--wave_below` is given. `--gpu` asks for it and is refused without one, or without `--wave_below`; `--no-gpu` keeps the CPU. |

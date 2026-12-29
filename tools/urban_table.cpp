@@ -219,6 +219,11 @@ int main(int argc, char** argv)
             gpu::Device::require("--gpu");
         }
         use_gpu = use_gpu && wave_below > 0.0 && gpu::Device::get() != nullptr;
+        // Its open-ground reference and its street are rigid, so the
+        // absorption would stop at the wave band without a word.
+        if (wave_below > 0.0 && floor_absorption > 0.0)
+            throw std::runtime_error("--wave_below solves a street with a rigid floor, which --floor_absorption does "
+                                     "not change: give one or the other");
         if (buildings_file.empty() != receivers_file.empty())
             throw std::runtime_error("--receivers goes with --buildings, and --buildings needs it");
         // Defaults are lengths in metres; a value given is in --units.
