@@ -4178,7 +4178,8 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
                                 const EffectiveSoundSpeed::Moments& at_receiver, const Vec3& ground) {
             if (layered_rays)
                 return layered_rays->ray(it);
-            if (ground.z == 0.0)
+            // A state under the ground is taken as on it.
+            if (ground.z == 0.0 && source_states[it].position.z >= 0.0)
                 return direct_ray(*effective_sound_speed, source_states[it].position, state_moments[it],
                         observer, at_receiver);
             Vec3 source = source_states[it].position - ground;

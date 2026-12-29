@@ -2263,7 +2263,7 @@ void StridedLayeredRays::block_of(std::size_t it, std::size_t& a, std::size_t& b
 RefractedRay StridedLayeredRays::solve(std::size_t it, LayeredSolution* memo)
 {
     const Vec3 from = source(it);
-    return layered_direct_ray(air_, linear_, from, ground_ == 0.0 ? moments_[it] : linear_.moments(from.z),
+    return layered_direct_ray(air_, linear_, from, standing(it) ? moments_[it] : linear_.moments(from.z),
             receiver_, at_receiver_, scratch_, linear_past_shadow_, waves_, memo);
 }
 

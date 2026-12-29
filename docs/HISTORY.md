@@ -1151,3 +1151,8 @@ cells are within 0.5 dB, and the peak levels differ by 0.07 dB.
   integrated across the band, where the GPU took most such sets by pairs and lost what was left of
   rays that cancel by 50 dB and more: a source and a microphone low over porous ground came out as
   noise or as −300 dB at high frequency. The demo district's levels move by 0.006 dB at most.
+- **An aircraft on the ground, or below an observer's, keeps its ground reflection's curve**
+  (`--refraction`). At a height of exactly zero, and below, the ground took a straight ray's grazing
+  angle: one step from a centimeter up to the ground was 6 dB at 150 m and 12.6 dB at 900 m downwind on
+  `example_windy.csv`. States at or under an observer's ground are now taken as on it, within 0.1 dB of
+  the levels a centimeter up. Tracks that stay above every observer's ground are unchanged.

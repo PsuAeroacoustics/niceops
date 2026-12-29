@@ -482,12 +482,16 @@ void finish_ground(RefractedRay& ray, GroundGeometry ground, double microphone_h
     // Straight rays give back the real h and d.
     RayPath& path = ray.path;
     const DirectEigenray& direct = ray.direct;
-    if (ground == GroundGeometry::point && ray.source_z > 0.0)
+    if (ground == GroundGeometry::point)
     {
         // Reflected off the plane z = 0 to the microphone microphone_height
-        // above it, where the ground models put it.
+        // above it, where the ground models put it.  A source on the ground is
+        // taken a millimeter over it, where the ray is within a hair of its
+        // limit: left with a straight ray's grazing angle, an aircraft at its
+        // touchdown lost up to 12 dB downwind in one step.
+        const double source_z = std::max(ray.source_z, 1e-3);
         const auto reflected = direct.lit
-                ? reflected_eigenray(ray.profile, ray.source_z, microphone_height, ray.horizontal)
+                ? reflected_eigenray(ray.profile, source_z, microphone_height, ray.horizontal)
                 : ReflectedEigenray {};
         const double grazing = reflected.exists ? reflected.grazing : 0.0;
         const double length = reflected.exists ? reflected.path_length : direct.path_length;

@@ -4,7 +4,9 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <cmath>
+#include <filesystem>
 #include <fstream>
+#include <iostream>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -222,5 +224,37 @@ TEST_CASE("trajectories of one run on one database are each its own run's, to th
         const auto alone = slurp(out);
         REQUIRE(alone.size() > 100);
         CHECK(slurp("integrated/run_library_together_" + std::to_string(k) + ".csv") == alone);
+    }
+}
+
+TEST_CASE("a refracted run is continuous through a touchdown", "[run_library]")
+{
+    // A state at its observer's ground lost the ground term of the curved ray, up to 12.6 dB downwind.
+    std::filesystem::create_directories("integrated");
+    const std::string hold = "integrated/run_library_touchdown.csv", points = "integrated/run_library_downwind.csv",
+                      out = "integrated/run_library_touchdown_LAE.csv";
+    const auto levels = [&](const char* model, double hold_z, double observer_z) {
+        std::ofstream(hold) << "duration,x,y,z,heading\n1,0,0," << hold_z << ",90\n";
+        std::ofstream(points) << "id,x,y,z\n1,500,0," << observer_z << "\n2,3000,0," << observer_z << "\n3,-500,0,"
+                              << observer_z << "\n";
+        REQUIRE(run_with({"-d", "databases/B407_fixed_load_factor.nod", "-v", "databases/B407.json", "-t", hold, "-b",
+                        points, "--atmosphere", "atmospheres/example_windy.csv", "--refraction", model, "-o", out, "-L",
+                        "warn"}, nullptr) == 0);
+        return last_column(out);
+    };
+    for (const char* model : {"linear", "stratified"})
+    {
+        const auto over = levels(model, 0.01, 0.0);
+        for (const auto& [hold_z, observer_z] : {std::pair {0.0, 0.0}, std::pair {-1.0, 0.0}, std::pair {30.0, 30.0},
+                     std::pair {30.0, 31.0}})
+        {
+            const auto on = levels(model, hold_z, observer_z);
+            REQUIRE(on.size() == over.size());
+            for (std::size_t i = 0; i < on.size(); i++)
+            {
+                INFO(model << ", hold at " << hold_z << " ft over " << observer_z << " ft, microphone " << i + 1);
+                CHECK(std::fabs(on[i] - over[i]) < 0.3);
+            }
+        }
     }
 }
