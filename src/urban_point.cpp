@@ -192,8 +192,9 @@ void partially_coherent_energies(const PointSourceField& field, const std::vecto
     // Every pair: its rays, the distance between their launches as an angle
     // (the chord in degrees: within a few hundredths of a degree of the angle
     // while the decay has not run its course, and with it the decay is a
-    // positive-definite kernel on the sphere), that to the decay's exponent,
-    // and the turns its wrap adds (-1, 0 or +1).
+    // positive-definite kernel on the sphere; the cone is not one either way,
+    // so its sum can come out below zero), that to the decay's exponent, and
+    // the turns its wrap adds (-1, 0 or +1).
     auto& first = scratch.first;
     auto& second = scratch.second;
     auto& degrees = scratch.degrees;
@@ -495,6 +496,8 @@ void partially_coherent_energies(const PointSourceField& field, const std::vecto
                         }
                     }
                 }
+                // Below zero only by the cone, where rays it holds coherent in
+                // turn, but not first with last, cancel (THEORY 6.5).
                 energy[3 * band + static_cast<std::size_t>(part)] = std::max(sum, 0.0);
                 if (variance != nullptr && part == 2)
                 {

@@ -1701,6 +1701,13 @@ sum loses the floor's doubling at the flush microphones (up to 3 dB). The cone c
 coherent sum does (0.200 s against 0.202 s for the rays from three states to 22 microphones on 14
 threads, at 15 m), the interval 2.7 times that; the measured sum 1.4 times.
 
+**The cone's sums below zero.** The default cone is not a positive-definite kernel
+([THEORY §6.5](THEORY.md#65-urban-receivers)), and a sub-band whose sum comes out below zero is
+taken as silent. Over random source and microphone pairs among blocks of buildings, 50 Hz to 2 kHz,
+that was 0.2-0.9% of the sub-bands at 100-500 m, 0.03% nearer, and a whole band in about one in a
+thousand at 150-400 m. Against a Gaussian coherency that also falls to a half at 1°, which has no
+such sums, the demo approach's SELs differ by −0.01 to +0.11 dB.
+
 #### Scattering walls (point source)
 
 `niceops_point_field --scattering` (`DiffuseFacades::point_energy`). A source and microphone

@@ -1594,9 +1594,16 @@ keep in the code:
   only with a first band of a few hundred Hz (at 20 Hz its reach passes 60°). CPU only: the GPU
   takes the default cone sum. `[source_coherence]` holds the sweep to the all-pairs sum the
   variance runs, bit for bit.
-- **The chord, not the angle.** |d_i - d_j| in degrees needs no acos, and a decay in the chord is a
-  positive-definite kernel on the sphere, which a decay in the great-circle angle with an exponent
-  above 1 is not; they differ by hundredths of a degree where the decay is not yet complete.
+- **The chord, not the angle.** |d_i - d_j| in degrees needs no acos, and the measured decay in the
+  chord is a positive-definite kernel on the sphere for exponents to 2 (the fit with the rotor's
+  delay has 1.6, the one without it 2.3), where one in the great-circle angle is so only to 1; they
+  differ by hundredths of a degree where the decay is not yet complete.
+- **The cone is not a positive-definite kernel**, in the chord or the angle, so a sub-band's sum can
+  come out below zero, and the CPU and the GPU take 0 there. Left so, knowingly: a Gaussian of the
+  same half-width clamps nothing and still holds a flush microphone's doubling and a shadow
+  boundary's step, but it moves the demo approach's SELs by about 0.1 dB, costs half as much CPU
+  again and takes the interference out of pairs well inside the cone (a 1.2 m microphone at 400 m
+  loses its 500 Hz null, -11.4 to -6.6 dB).
 - **Buffers per thread, bound once.** The pair arrays live in a `thread_local` `PairScratch`, bound
   to references at the top: each use of a `thread_local` itself is a lookup on macOS, and in the
   pair loops that cost 15% more than the allocations it saved.

@@ -2250,8 +2250,7 @@ $$
 
 $A_i$ ray $i$'s amplitude without its path phase, $\Delta_{ij}$ the pair's path difference, and
 $\theta_{ij} = (180/\pi)\,\lvert\hat d_i - \hat d_j\rvert$ the separation as a chord in degrees
-(within a few hundredths of a degree of the angle while $\bar g$ is not negligible, and so a
-positive-definite kernel on the sphere).
+(within a few hundredths of a degree of the angle while $\bar g$ is not negligible).
 
 By default nothing is assumed of the source (`cone`): with $\theta_c$ = `--coherence_angle`
 (1°),
@@ -2265,7 +2264,12 @@ $$
 the same in every band, and $\Delta_{ij} = L_i - L_j$. Measured on rotorcraft, nothing simple adds
 A-weighted levels better than the energy sum
 ([FIDELITY](FIDELITY.md#coherence-between-emission-directions)); the cone keeps the one emission
-together.
+together. It is a device rather than a source's coherence: no source has a coherency flat to an
+angle and gone soon after, so it is not a positive-definite kernel. Three rays at 0, 0.9° and 1.8°,
+each coherent with the next and the first not with the last, give a coherency matrix with an
+eigenvalue of −0.12, and where such rays cancel the sum can fall below zero. $E_p$ is then taken as
+zero ([FIDELITY](FIDELITY.md#coherence-between-emission-directions) has how often, and what it
+costs).
 
 Where a database records its vehicle's coherence (MANUAL, Source coherence), or under
 `--ray_coherence measured`, the mean is the measured decay
@@ -2274,7 +2278,8 @@ $$
 \bar g_{ij} = \exp\!\left[-\left(\frac{f_b\,\theta_{ij}}{\theta_0}\right)^{p_0}\right],
 $$
 
-$f_b$ the band's center, with a pair whose $\bar g$ is below $e^{-14}$ left out. Where the database
+$f_b$ the band's center, with a pair whose $\bar g$ is below $e^{-14}$ left out: a positive-definite
+kernel in the chord for $p_0 \le 2$. Where the database
 gives the main rotor's blades $B$ and sense $s$ ($+1$ counterclockwise seen from above, $-1$
 clockwise), $\Delta_{ij}$ also carries, in bands up to $f_{\mathrm{rot}}$, the delay a pattern
 turning rigidly with the rotor puts between the two directions: it reaches azimuth
