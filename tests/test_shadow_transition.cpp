@@ -263,6 +263,49 @@ TEST_CASE("a band whose boundary is near the source takes the series at the sour
     }
 }
 
+TEST_CASE("a cramped band takes the series only as far as its path sees one gradient", "[shadow]")
+{
+    // The same source with the fit's boundary moved out from the layered one,
+    // as a log law's stands: the series is whole to a tenth apart, gone from a
+    // fifth, and the share between is the two losses'.  The field itself does not
+    // depend on the ray's own spreading, which its level is formed over.
+    constexpr double c0 = 343.0, z_s = 5.0, z_r = 1.2, a = 0.05, f = 125.0;
+    const ShadowTransition transition({f}, {soft}, z_r, c0, 0, 1);
+    const ShadowAttenuation attenuation({f}, {soft}, 0, 1);
+    const LinearProfile profile {c0, -a};
+    RefractedRay ray;
+    ray.curved = true;
+    ray.profile = profile;
+    ray.source_z = z_s;
+    ray.receiver_z = z_r;
+    ray.horizontal = 0.9 * shadow_boundary(profile, z_s, z_r);
+    ray.direct = direct_eigenray(profile, z_s, z_r, ray.horizontal);
+    ray.path.range = ray.direct.spreading_range;
+    struct Result
+    {
+        double weight = 1.0, loss = 0.0;
+    };
+    auto apart = [&](double ratio, double spreading = 1.0) {
+        RefractedRay moved = ray;
+        moved.direct.linear_boundary = ratio * ray.direct.boundary;
+        moved.path.range *= spreading;
+        Result out;
+        REQUIRE(transition.apply(moved, attenuation, 20.0, 0, 1, &out.weight, &out.loss));
+        return out;
+    };
+    const Result one = apart(1.0), near = apart(1.0999), half = apart(1.15), far = apart(1.2001), law = apart(2.5);
+    CHECK(one.weight == 0.0);
+    CHECK(near.weight == 0.0);
+    CHECK(half.weight == Catch::Approx(0.5).margin(1e-9));
+    // Short of the boundary a band without the series keeps the ray model.
+    CHECK(far.weight == 1.0);
+    CHECK(far.loss == 0.0);
+    CHECK(law.weight == 1.0);
+    CHECK(law.loss == 0.0);
+    // -20 lg(range) - loss: the same whatever the ray's own tube.
+    CHECK(apart(1.0, 0.5).loss + 20.0 * std::log10(0.5) == Catch::Approx(one.loss).margin(1e-9));
+}
+
 TEST_CASE("in the shadow of air fastest at the source the ground term keeps its grazing angle", "[shadow]")
 {
     // A surface inversion capped at the source, 60 m up: the last ray leaves
@@ -318,6 +361,45 @@ TEST_CASE("in the shadow of air fastest at the source the ground term keeps its 
             CHECK(std::abs(level - band.pe[i]) < 6.0);
         }
     }
+}
+
+TEST_CASE("a ray tube that spreads without limit is held to 10 dB under its chord's", "[shadow]")
+{
+    // The fastest air 20 m up and the source just over it: the rays that skim that
+    // level go anywhere from there, and their tubes grow without limit.  Alone they
+    // put 500 Hz 22 dB down at 2.4 km, where niceops_pe_compare's PE (below) has
+    // 11.5.
+    const auto file = std::filesystem::temp_directory_path() / "niceops_skimmed_level.csv";
+    std::ofstream(file) << "z_m,T_K,RH\n0,288,70\n20,288.5,70\n60,288.4,70\n400,289,70\n";
+    auto profile = read_atmosphere_profile(file.string(), meters, 0.0);
+    profile = profile.with_hydrostatic_pressure(reference_pressure);
+    const double c0 = profile.at(0.0).sound_speed();
+    constexpr double z_s = 25.0, z_r = 0.003;
+    const LayeredSoundSpeed layered(profile, 90.0);
+    const EffectiveSoundSpeed linear(profile, 90.0, 0.0, profile.top());
+    GroundModel ground;
+    ground.impedance_model = ImpedanceModel::variable_porosity;
+    ground.flow_resistance = 200.0;
+    ground.receiver_height = z_r;
+    const std::vector<double> ranges = {2000.0, 2100.0, 2200.0, 2300.0, 2400.0};
+    const std::vector<double> pe = {-10.32, -10.74, -11.07, -11.31, -11.47};
+    std::vector<double> scratch;
+    int held = 0;
+    for (std::size_t i = 0; i < ranges.size(); i++)
+    {
+        const double r = ranges[i];
+        RefractedRay ray = layered_direct_ray(layered, linear, Vec3(0.0, 0.0, z_s), linear.moments(z_s),
+                Vec3(r, 0.0, z_r), linear.moments(z_r), scratch, true);
+        layered_finish_ground(layered, ray, GroundGeometry::point, z_r, scratch);
+        const double spreading = 20.0 * std::log10(std::hypot(r, z_s - z_r) / ray.path.range);
+        const double level = spreading
+                + excess_ground_attenuation(ground, ray.path.source_height, ray.path.ground_distance, c0, {500.0})[0];
+        INFO(r << " m: PE " << pe[i] << ", model " << level << ", tube " << spreading);
+        CHECK(spreading >= -max_defocusing_loss_db - 1e-9);
+        held += spreading < -max_defocusing_loss_db + 1e-9;
+        CHECK(std::abs(level - pe[i]) < 3.0);
+    }
+    CHECK(held >= 3);
 }
 
 TEST_CASE("a level the wave cannot resolve over the ground leaves the shadow its boundary", "[shadow]")

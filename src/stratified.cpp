@@ -908,6 +908,25 @@ void LayeredSoundSpeed::along(double hx, double hy, double* out) const
         out[k] = sound_speed_[k] + hx * wind_x_[k] + hy * wind_y_[k];
 }
 
+namespace {
+
+// Where a ray tube's spreading range is held, about spherical spreading's: at
+// most max_focusing_gain_db louder and max_defocusing_loss_db quieter.
+struct TubeLimits
+{
+    double least, most;
+
+    explicit TubeLimits(double chord)
+        : least(chord * std::pow(10.0, -max_focusing_gain_db / 20.0)),
+          most(chord * std::pow(10.0, max_defocusing_loss_db / 20.0))
+    {
+    }
+    // A NaN tube comes out as `least`, as the focusing cap alone took it.
+    double hold(double range) const { return std::min(most, std::max(least, range)); }
+};
+
+} // namespace
+
 DirectEigenray layered_direct_eigenray(const Layers& layers, double z_s, double z_r, double r,
         double guess)
 {
@@ -918,7 +937,7 @@ DirectEigenray layered_direct_eigenray(const Layers& layers, double z_s, double 
     const Jumps jumps(layers, z_s, z_r);
     const double p_guess = std::cos(guess) / c_s;
     const double chord = std::hypot(r, z_s - z_r);
-    const double focus_floor = chord * std::pow(10.0, -max_focusing_gain_db / 20.0);
+    const TubeLimits tube_limits(chord);
 
     DirectEigenray out;
     // A ground-grazing shadow: the fastest air below the source is at the
@@ -978,8 +997,7 @@ DirectEigenray layered_direct_eigenray(const Layers& layers, double z_s, double 
         out.arrival = family.arm.second ? rising : -rising;
         out.path_length = full.ds;
         out.travel_time = full.dt;
-        out.spreading_range
-                = std::max(focus_floor, tube_range(range, family, p, c_s, r, out.arrival));
+        out.spreading_range = tube_limits.hold(tube_range(range, family, p, c_s, r, out.arrival));
         return out;
     }
 
@@ -1017,7 +1035,7 @@ DirectEigenray layered_direct_eigenray(const Layers& layers, double z_s, double 
     const double carried = std::isfinite(tube) && tube > 0.0 && reach > 0.0
             ? tube * r / reach
             : r / std::cos(out.launch);
-    out.spreading_range = std::max(focus_floor, carried);
+    out.spreading_range = tube_limits.hold(carried);
     out.path_length = full.ds + out.shadow_depth;
     out.travel_time = full.dt + out.shadow_depth / layers.at(0.0);
     return out;
@@ -1084,7 +1102,7 @@ std::vector<Arrival> layered_arrivals(const Layers& layers, double z_s, double z
     const double c_r = layers.at(z_r);
     const double c_0 = layers.at(0.0);
     const double chord = std::hypot(r, z_s - z_r);
-    const double focus_floor = chord * std::pow(10.0, -max_focusing_gain_db / 20.0);
+    const TubeLimits tube_limits(chord);
     // A ray going down past the receiver meets the ground only if nothing below
     // the receiver turns it first.
     const double c_0r = path.fastest(0.0, z_r);
@@ -1125,7 +1143,7 @@ std::vector<Arrival> layered_arrivals(const Layers& layers, double z_s, double z
             a.path_length += m * hops.ds;
             a.travel_time += m * hops.dt;
         }
-        a.spreading_range = std::max(focus_floor, tube_range(range, whole, p, c_s, r, a.arrival));
+        a.spreading_range = tube_limits.hold(tube_range(range, whole, p, c_s, r, a.arrival));
         out.push_back(a);
     };
 

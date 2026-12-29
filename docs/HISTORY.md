@@ -1006,23 +1006,42 @@ cells are within 0.5 dB, and the peak levels differ by 0.07 dB.
   model, plates, propagation and urban tables, tones and the refracted rays' heights all take it.
   Grids stand at z = 0 and do not move. Observer files away from it do: a track 60 m up and its
   1.2 m microphones, all lifted by 30 m, had moved by up to 1.7 dB at 1.5 km and flush plates by up
-  to 2.3 dB, and now do not. The 2017 arrays, surveyed within a few feet of z = 0, moved their
-  scores by at most 0.013 dB rms with the nose on the heading.
+  to 2.3 dB, and now do not. Amedee's array, surveyed within
+  2 ft of z = 0, moved the B407's scores by at most 0.02 dB rms. Eglin's, whose boards stand mostly
+  5–7 ft below it, moved a good deal: the R44's approaches went from 1.77 to 1.50 dB rms and the
+  R66's from 1.36 to 1.45 through the measured profiles, and from 1.16 to 1.17 and 1.54 to 1.68 on
+  straight rays ([FIDELITY](FIDELITY.md#refraction-against-flight-data)).
 - **`--refraction stratified`: a shadow behind a source in the fastest air keeps its ground term
   at the last ray's angle.** It was taken at grazing, in the ground's null: levels fell 30–50 dB
   past the last ray where the parabolic equation falls by a few
   ([FIDELITY](FIDELITY.md#shadow-transition-calibration)). Day 286's PE matrix went from
   4.8 / 7.5 / 9.2 to 4.2 / 5.1 / 4.8 dB rms (50–160, 200–630 and 800–2,000 Hz). The
   `stratified_duct_*` goldens rose by at most 0.013 dB.
-- **`--refraction linear` and `stratified`: a band whose shadow boundary is within two diffraction
-  lengths of the source takes the residue series at the source's height**, as
-  `--shadow_model resolved` did. It kept the ray model to the boundary, up to 5 dB off on a linear
-  gradient. Low sources upwind move by a few dB below 500 Hz. On the demo track in
-  `example_windy.csv` the footprint moves by at most 0.10 dB, and by up to 0.56 dB in one cell with
-  the bands stopped at 200 Hz.
+- **Over one gradient, a band whose shadow boundary is within two diffraction lengths of the source
+  takes the residue series at the source's height**, as `--shadow_model resolved` did: every such
+  band under `--refraction linear`, and under `stratified` those whose layered and linear
+  boundaries agree. It kept the ray model to the boundary, up to 5 dB off on a linear gradient. Low
+  sources upwind move by a few dB below 500 Hz. On the demo track in `example_windy.csv` the
+  `linear` footprint moves by at most 0.03 dB, and by up to 0.37 dB with the bands stopped at
+  200 Hz; flight scores under `linear` move by at most 0.005 dB rms. Log laws keep the old rule:
+  given the series too, they gained little against the parabolic equation and lost against flights
+  ([FIDELITY](FIDELITY.md#shadow-transition-calibration)).
+- **The cramped bands' series is taken relative to the ray's own spreading**, which was subtracted
+  where it should have been added, in `--shadow_model resolved`: a tube 3 dB
+  tighter than spherical put the band 6 dB off. R44 approaches under `resolved` went from 1.38 to
+  1.36 dB rms (1.69 to 1.57 at 5–10°); day 284's and 286's moved by at most 0.03 dB. On a uniform
+  gradient the two spreadings are nearly the same, and nothing moves.
+- **`--refraction stratified`: a ray tube spreads by at most 10 dB more than its chord.** Only
+  focusing had a limit; rays skimming a level where the gradient jumps came out 20–50 dB down,
+  which the parabolic equation does not follow. Day 286's PE matrix went from 4.2 / 5.1 / 4.8 to
+  4.0 / 5.0 / 4.8 dB rms; no flight score moves. The goldens rose by at most 0.15 dB
+  (`stratified_duct_*`), 0.05 (`stratified_windy_point*`) and 0.03
+  (`stratified_calm_floor_plate_200hz`).
 - **`--refraction stratified`: fast air too close over the ground for the wave to resolve no
   longer takes the shadow's boundary away.** A noisy lowest meter put the shadow 20–40 dB down in
-  one step. No golden or validation profile has one.
+  one step. On crosswind bearings a log law's lowest levels can be such air:
+  `stratified_windy_point*` moved by at most 0.006 dB and `stratified_calm_floor_plate_200hz` by
+  0.025. No flight score or case of the PE matrices moves.
 - **A plate's offset from bare ground, in refraction shadows and through `--propagation_table`,
   is taken in still air.** The run's turbulence and roughness stood in the bare term alone: plates
   upwind lost up to 2.6 dB with `--turbulence 4e-4`, and plates through a table were up to 1.3 dB
@@ -1030,8 +1049,9 @@ cells are within 0.5 dB, and the peak levels differ by 0.07 dB.
 - **`--stability` takes TA Luft's exponents**: 0.37 (II), 0.28 (III/1), 0.22 (III/2) and 0.20 (IV);
   it had 0.35, 0.22, 0.20 and 0.15. Upwind of a 150 m source, 900 m out, levels were up to 4.5 dB
   too high for III/1, 3.9 for IV, 1.2 for II and 1.0 for III/2; downwind of a 30 m source they were
-  up to 6.9 dB off. Day 284's score with class II went from 2.22 to 2.41 dB rms and with class IV
-  from 1.57 to 1.72, the changes above included (neutral: 1.62 to 1.65).
+  up to 6.9 dB off. Day 284's score with class II went from 2.22 to 2.38 dB rms and with class IV
+  from 1.57 to 1.70, the changes above included (neutral: 1.62 to 1.64): slightly worse. The
+  exponents are kept as the cited standard's.
 - **`niceops_route`'s best route and front.** The best route is now taken from every route scored at the points
   within the study's limits, the noise-time front's polishes among them, and the front drops searched routes
   that another of its rows beats. On the front test problem the best route went from 77.60 to 77.32 dB, the

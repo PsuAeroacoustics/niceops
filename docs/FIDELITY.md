@@ -316,9 +316,9 @@ behind its design and constants:
   on a log law and 10 dB on day 284.
 - **Cramped bands.** For a 30–50 ft source under a weak upwind gradient, every band to 500 Hz
   has its boundary within two diffraction lengths of the source. The table alone put the whole
-  path 2–5 dB under the PE. Those bands take the residue series at the source's own height;
-  before, they kept the ray model up to the boundary and blended to the table past it. rms
-  against the PE, old rule → series, over grass (variable porosity 200), sources at 5–30 m,
+  path 2–5 dB under the PE. The choice is between the ray model up to the boundary, blended to the
+  table past it, and the residue series at the source's own height. rms against the PE, the ray
+  model → the series, over grass (variable porosity 200), sources at 5–30 m,
   flush and 1.2 m microphones, 300–1,200 m out, where the PE is within 20 dB of straight rays:
 
   | upwind | 63–125 Hz | 250–500 Hz | 1–2 kHz |
@@ -328,22 +328,47 @@ behind its design and constants:
   | log law, 10 kt | 5.5 → 5.2 | 4.5 → 4.4 | 5.2 → 5.2 |
   | six day-284 profiles, sources 20 and 60 ft | 6.0 → 5.6 | 3.5 → 3.5 | 4.3 → 4.3 |
 
-  A single case can lose: 5 m up in the 4 kt log law, 250 Hz went from 5.1 to 5.6 dB. So can a
-  place: for the demo approach's last states (53–103 ft up) in `example_windy.csv`, with and
-  without its calm floor, to three microphones 1,000–4,000 ft off, 63–500 Hz went from 3.7 to
-  3.8 dB. Day 284's 18 stored cases (sources 50–250 m) do not move.
+  Flights say otherwise where the profile is a log law. SEL rms, plate microphones, everything else
+  the same, change with the 95% interval over runs:
+
+  | | mic-runs | ray model | series | change |
+  | --- | --- | --- | --- | --- |
+  | R44 approaches, measured profiles | 585 | 1.50 dB | 1.57 | +0.07 [+0.04, +0.11] |
+  | the same, 0–5° | 45 | 3.35 | 3.72 | +0.37 |
+  | day 284, `--wind` | 729 | 1.64 | 1.65 | +0.01 [0.00, +0.03] |
+  | the same, 5–10° | 71 | 2.69 | 2.78 | +0.09 |
+  | day 284, measured profiles, nose on the heading | 729 | 1.55 | 1.56 | +0.002 |
+  | R44 approaches, `--refraction linear` | 585 | 1.39 | 1.39 | 0.00 |
+  | day 284, `--refraction linear` | 729 | 2.01 | 2.00 | −0.005 [−0.009, −0.001] |
+
+  So the series is taken only as far as a path sees one gradient: the PE table's first row, and
+  every path of `--refraction linear`. The log laws and day 284 keep the ray model.
 - **The day-286 PE matrix**, all five source heights (100–1,640 ft), flush and 1.2 m, past
   1,000 ft, `stratified` against the PE, dB rms:
 
   | | 50–160 Hz | 200–630 Hz | 800–2,000 Hz |
   | --- | --- | --- | --- |
-  | current, last profile of each run | 4.2 | 5.1 | 4.8 |
-  | current, the runs' two earlier profiles | 4.7 | 4.9 | 5.0 |
-  | with the ground term at grazing in every shadow, last profile | 4.8 | 7.5 | 9.2 |
+  | current, last profile of each run | 4.0 | 5.0 | 4.8 |
+  | current, the runs' two earlier profiles | 4.6 | 4.8 | 5.0 |
+  | with no limit on a tube's defocusing, last profile | 4.2 | 5.1 | 4.8 |
+  | the same, two earlier profiles | 4.7 | 4.9 | 5.0 |
+  | with that and the ground term at grazing in every shadow, last profile | 4.8 | 7.5 | 9.2 |
 
   The last row is how a source in the fastest air of its path (330 and 660 ft here, past about
   7,000 ft) used to be taken: a ground term in its grazing null, 32–42 dB under the PE in the
   mean over those points.
+- **The limit on a tube's defocusing.** On 16 measured profiles picked because rays there spread
+  without limit (sources 100–300 ft up, flush microphones to 8,000 ft, 63–1,000 Hz), `stratified`
+  minus the PE, rms / mean dB, by the limit:
+
+  | | none | 15 dB | 10 dB | 6 dB |
+  | --- | --- | --- | --- | --- |
+  | the 3,719 points it moves | 12.4 / −8.0 | 10.3 / −5.6 | 8.9 / −2.0 | 8.9 / +1.9 |
+  | every point within 20 dB of straight rays | 9.5 | 7.7 | 6.2 | 5.6 |
+
+  On the day-286 matrix 6 dB is worse than 10 above 200 Hz, by 0.15–0.2 dB. The limit moves no
+  flight score of the B407's two days or the R44's and R66's approaches: at most 0.05 dB at a
+  microphone.
 - **Noise in a sounding's lowest meters.** A level 0.3–3 m up, 0.05–1 m/s faster than the ground,
   over an upwind shear; sources at 10 and 40 m, 63 Hz – 4 kHz, to 1.5 km. rms against the PE
   where it is within 25 dB of straight rays, by the vertical phase the limiting ray gathers under
@@ -390,26 +415,27 @@ point receivers.
 
 | class (case-bands) | legacy | resolved (series) | resolved (straight) |
 | --- | --- | --- | --- |
-| linear lapse (336) | 3.38 / −0.06 | 1.39 / +0.30 | 2.97 / +1.23 |
+| linear lapse (336) | 1.39 / +0.30 | 1.39 / +0.30 | 2.97 / +1.23 |
 | log law, upwind (322) | 4.77 / −1.75 | 3.70 / +0.74 | 4.13 / +1.03 |
-| log law + shear, upwind (167) | 6.73 / −2.71 | 4.25 / −0.20 | 4.82 / +0.16 |
-| log law, crosswind (= adiabatic lapse) (336) | 4.01 / −0.89 | 0.73 / +0.04 | 2.66 / +1.18 |
+| log law + shear, upwind (167) | 6.73 / −2.71 | 4.24 / −0.20 | 4.82 / +0.16 |
+| log law, crosswind (= adiabatic lapse) (336) | 0.73 / +0.04 | 0.73 / +0.04 | 2.66 / +1.18 |
 | downwind (504) | unchanged | unchanged | unchanged |
-| **synthetic, pooled (1833)** | **5.30 / −0.74** | **4.24 / +0.25** | 4.70 / +0.82 |
+| **synthetic, pooled (1833)** | **3.73 / −0.25** | **3.13 / +0.42** | 3.73 / +0.99 |
 | R44 day 229 (300) | 6.58 / −2.81 | 5.19 / −0.47 | 5.70 / +0.28 |
-| B407 day 284 (748) | 5.67 / −2.42 | 5.16 / +0.03 | 5.18 / +0.10 |
+| B407 day 284 (748) | 5.62 / −2.40 | 5.12 / +0.06 | 5.13 / +0.11 |
 | calibration cases (96) | 4.28 / −1.93 | 3.02 / −0.18 | 3.02 / −0.17 |
-| **measured, pooled (1144)** | **5.82 / −2.48** | **5.03 / −0.12** | 5.18 / +0.12 |
+| **measured, pooled (1144)** | **5.79 / −2.47** | **4.99 / −0.10** | 5.15 / +0.13 |
 
 (rms / mean of model minus PE, dB.) Resampling whole profiles, the change in pooled rms is
-−1.06 dB [−1.71, −0.61] on the synthetic set and −0.79 [−1.16, −0.41] on the measured one.
+−0.59 dB [−1.06, −0.13] on the synthetic set and −0.80 [−1.17, −0.41] on the measured one. On a
+linear lapse the two models are one, and the crosswind cases are one.
 
 - **R44 run 229355**, 20 ft source, flush receiver, 1 kHz, at 1000, 1250 and 1500 ft: the PE
   gives −13.6, −17.3 and −20.1 dB; legacy −18.6, −28.2 and −28.9; resolved −14.2, −18.0 and
   −21.7. There the layered boundary is at 446 ft and the fit's at 1306 ft, and the PE's onset
   follows the fit's.
-- **A linear −0.02 /s lapse**, 20 ft source, flush: resolved is within 0.3 dB of the PE from
-  800 to 2000 ft at 500 Hz and 1 kHz; legacy is up to 17 dB low.
+- **A linear −0.02 /s lapse**, 20 ft source, flush: either is within 0.3 dB of the PE from
+  800 to 2000 ft at 500 Hz and 1 kHz.
 - **Decay from the resolved profile's tangent** (kept as `niceops_pe_compare --tangent_decay`)
   is worse on every upwind class: log law upwind 3.93 → 5.35 dB rms, log law with shear
   4.50 → 5.64, with the ray's cramped ground term.
@@ -2704,6 +2730,8 @@ with the shipped database:
   at 5–10°.
 - **EC130.** The day-298 approaches have no ambient run, so their measured SEL carries the
   background and cannot be filtered on SNR. Read its rms, not its median.
+- **RO-44 and RO-66** were scored with the ground at z = 0. At each microphone's own height their
+  rms goes to 1.17 and 1.68 dB ([below](#refraction-against-flight-data)).
 - **AS350 and RO-44** were scored on approaches flown on a day that also gave spheres (days 291
   and 229).
 - **The B407** is scored on day 286 in
@@ -2833,7 +2861,7 @@ microphone):
 | --- | --- | --- | --- | --- |
 | Day 286 approaches, `station_plate`, shipped B407 (25 runs, 1111 mics) | SEL | 1.26 dB | +0.47 [+0.37, +0.57] | +0.24 [+0.02, +0.48] |
 | | LAmax | 1.94 dB | +0.45 [+0.32, +0.60] | +0.34 [+0.18, +0.50] |
-| Day 284 steady runs, `stratified_plate`, `min2_no284` (16 runs, 729 mics) | SEL | 1.69 dB | +0.14 [+0.03, +0.23] | +0.42 [+0.17, +0.66] |
+| Day 284 steady runs, `stratified_plate`, `min2_no284` (16 runs, 729 mics) | SEL | 1.70 dB | +0.14 [+0.03, +0.23] | +0.41 [+0.16, +0.65] |
 | | LAmax | 2.99 dB | −0.38 [−0.61, −0.19] | −0.15 [−0.43, +0.13] |
 
 The barycentric blend is the best of the three on SEL on both days; nearest is worse on every
@@ -2868,7 +2896,7 @@ On day 284 (16 held-out runs, 729 microphones, `min2_no284`), every run flew wes
 
 | Configuration | SEL rms, `velocity` | SEL rms, `heading` | Change [95% CI] | 5–10° elevation |
 | --- | --- | --- | --- | --- |
-| `stratified_plate`, day 284 | 1.69 dB | 1.54 dB | −0.15 [−0.28, −0.02] | 3.02 → 2.26 |
+| `stratified_plate`, day 284 | 1.70 dB | 1.55 dB | −0.14 [−0.27, −0.02] | 3.00 → 2.23 |
 | `station_plate`, day 284 | 2.35 dB | 2.19 dB | −0.17 [−0.28, −0.03] | 5.76 → 5.22 |
 | `station_plate`, day 286 (calm) | 1.26 dB | 1.24 dB | −0.02 [−0.05, +0.01] | 1.83 → 1.69 |
 
@@ -2984,21 +3012,16 @@ direction turned by the 13.6° declination, taken as 2 m high. Station winds wer
 | Atmosphere | day 284, windy (16 steady runs, `min2_no284`, 729 mic-runs) | day 286, calm (25 approaches, 1111 mic-runs) |
 | --- | --- | --- |
 | straight rays, station air | 2.35 dB | 1.26 dB |
-| measured profile (LIDAR and balloon) | 1.69 dB | 1.35 dB |
-| `--wind`, station speed read as knots | **1.62 dB** | **1.25 dB** |
-| `--wind`, station speed read as mph | **1.60 dB** | **1.25 dB** |
-| `--wind`, knots, z₀ = 0.09 m | 1.71 dB | |
-| `--wind --stability II` | 2.41 dB (neutral, same build: 1.65) | |
-| `--wind --stability IV` | 1.72 dB (neutral, same build: 1.65) | |
-
-The rows without a class were scored before the ground went to each observer's z and the shadows'
-2026 review fixes ([HISTORY](HISTORY.md#review-fixes-december-2026)). Those move the scores by a few
-hundredths: day 284 with the nose on the heading, measured profile 1.54 → 1.56 dB and straight rays
-2.19 both; day 286, 1.34 → 1.35 and 1.26 both.
+| measured profile (LIDAR and balloon) | 1.70 dB | 1.36 dB |
+| `--wind`, station speed read as knots | **1.64 dB** | **1.24 dB** |
+| `--wind`, station speed read as mph | **1.61 dB** | **1.24 dB** |
+| `--wind`, knots, z₀ = 0.09 m | 1.74 dB | |
+| `--wind --stability II` | 2.38 dB | |
+| `--wind --stability IV` | 1.70 dB | |
 
 - On the windy day the surface wind alone recovers all of what the measured profile gains over
-  straight rays, and a little more: −0.07 dB against the measured profile, [−0.19, +0.05]. The
-  gain is at the low-elevation microphones, 5.76 → 2.65 dB rms at 5–10°. On the calm day it
+  straight rays, and a little more: −0.06 dB against the measured profile. The gain is at the
+  low-elevation microphones, 5.76 → 2.69 dB rms at 5–10°. On the calm day it
   does no harm.
 - **The profile's discretization.** Refining the levels from 16 to 64 a decade moves the day-284
   results by 0.006 dB rms, 0.105 dB at most; the remainder is the stratified model's arrival
@@ -3006,9 +3029,12 @@ hundredths: day 284 with the nose on the heading, measured profile 1.54 → 1.56
   lengths, is linear in the built profile. Filling it with the log law (levels at 1.5, 2, 3, 5
   and 7 z₀) moves day 284 by 0.014 dB rms and 0.15 dB at most; dropping every level below 1 m
   moves it by 0.046 dB rms, 0.30 dB at most.
-- **Stability classes are unvalidated.** Class II is no better than straight rays: its
-  inversion and shear deepen the upwind shadow, −4.2 dB median at 5–10°. Class IV is 2.0 dB low
-  there, against 0.8 for the neutral log law, for its larger exponent's shear. A separate trial of
+- **Stability classes are unvalidated, and TA Luft's exponents score worse here than the smaller
+  ones they replaced**: 2.38 dB against 2.22 for class II (0.37 for 0.35) and 1.70 against 1.57
+  for class IV (0.20 for 0.15). They are kept because they are the cited standard's, not because
+  the day supports them. Class II is no better than straight rays: its inversion and shear deepen
+  the upwind shadow, −4.4 dB in the mean at 5–10°. Class IV is 1.4 dB low there, against 0.5 for the
+  neutral log law, for its larger exponent's shear. A separate trial of
   class II's exponent with a +3 K/100 m inversion, driven by the LIDAR's 46 ft wind, scored
   1.90 dB where the log law through that wind scored 1.72. One day, scored after the fact,
   cannot choose a class.
@@ -3032,8 +3058,9 @@ under 20° of veer):
   down the log law, it predicts the station cups (2 m, near-neutral runs) to +0.03 m/s (rms 0.37)
   where the study's 0.1 ft gives +0.54 (0.59); the cups alone imply 0.47 m. With it, the R44's
   `stratified_plate` SEL rms at 0–5° falls 4.60 → 4.13 dB [−0.63, −0.31], and over all its
-  mic-runs 1.77 → 1.66 (straight rays: 1.16,
-  [Shipped databases](#shipped-databases-approach-scores-per-aircraft)).
+  mic-runs 1.77 → 1.66 (straight rays: 1.16). That was scored with the ground at z = 0; at the
+  microphones' own heights the study's 0.1 ft gives 3.35 and 1.50 dB, and 0.34 m has not been
+  scored.
 - **Amedee, Salton Sea, Sweetwater**: no run meets the screen (the bulk Richardson number's
   median is +2.0 at Amedee), so the fit is refused. Relaxed screens give values the stability
   decides, not the surface: at Eglin the apparent z₀ runs from the search's lower bound (Ri < −1)
@@ -3119,31 +3146,38 @@ elsewhere in this file are in [Wind profile and stability](#wind-profile-and-sta
 
 | set | mic-runs | `stratified_plate` rms | resolved rms | Δrms [95% CI] |
 | --- | --- | --- | --- | --- |
-| R44 approaches, all | 585 | 1.84 | 1.53 | −0.31 [−0.42, −0.19] |
-| R44 approaches, 0–5° | 45 | 4.74 (mean −3.89) | 3.55 (mean −2.88) | −1.19 [−1.55, −0.73] |
-| R44 approaches, 5–10° | 118 | 2.09 | 1.70 | −0.38 [−0.63, −0.12] |
-| B407 day 284, all | 729 | 1.69 | 1.78 | +0.09 [+0.02, +0.16] |
-| B407 day 284, < 10° | 73 | 2.98 (mean +1.00) | 3.42 (mean +2.32) | +0.44 [+0.03, +0.75] |
-| B407 day 286, all | 1111 | 1.35 | 1.36 | +0.00 [−0.00, +0.01] |
-| B407 day 286, < 10° | 62 | 1.91 | 1.94 | +0.03 [−0.06, +0.11] |
-| R66 approaches, all | 874 | 1.37 | 1.41 | +0.04 [+0.02, +0.05] |
-| R66 approaches, < 10° | 99 | 1.99 | 2.13 | +0.15 [+0.10, +0.20] |
-| R44 turns (held out), all | 4992 | 1.55 | 1.56 | +0.00 [+0.00, +0.00] |
-| R44 turns, < 10° | 11 | 0.94 | 0.90 | −0.04 [−0.07, +0.00] |
+| R44 approaches, all | 585 | 1.50 | 1.36 | −0.14 [−0.18, −0.11] |
+| R44 approaches, 0–5° | 45 | 3.35 (mean −2.37) | 2.75 (mean −1.83) | −0.60 [−0.75, −0.44] |
+| R44 approaches, 5–10° | 118 | 1.76 | 1.57 | −0.18 [−0.27, −0.08] |
+| B407 day 284, all | 729 | 1.70 | 1.78 | +0.08 [−0.01, +0.15] |
+| B407 day 284, < 10° | 73 | 2.96 (mean +0.71) | 3.34 (mean +2.17) | +0.38 [−0.08, +0.74] |
+| B407 day 286, all | 1111 | 1.36 | 1.36 | +0.00 [−0.00, +0.00] |
+| B407 day 286, < 10° | 62 | 1.91 | 1.92 | +0.01 [−0.01, +0.03] |
+| R66 approaches, all | 874 | 1.45 | 1.48 | +0.03 [+0.02, +0.03] |
+| R66 approaches, < 10° | 99 | 2.50 | 2.59 | +0.09 [+0.07, +0.12] |
+| R44 turns (held out), all | 4992 | 1.56 | 1.56 | +0.00 [+0.00, +0.00] |
+| R44 turns, < 10° | 11 | 0.89 | 0.86 | −0.03 [−0.06, +0.01] |
 
-The R44 rows were scored on the RO-44 database before its frame-bearing rebuild
-([HISTORY](HISTORY.md#the-2017-noise-abatement-databases)), so their `stratified_plate` column
-differs from the Eglin scores in [Wind profile and stability](#wind-profile-and-stability). The R66
-rows' 874 mic-runs are the 876 of [Shipped databases](#shipped-databases-approach-scores-per-aircraft)
-less the two whose recording cut the flyover short, which this table's gates also drop.
+**Eglin's scores rest on the ground's height.** Half its microphones stand 5–7 ft below the
+survey's z = 0, and the rest from 18 ft below it to 6 ft above. With the ground at z = 0, as it
+was, the same runs score (straight rays / measured profile) 1.16 / 1.77 dB on the R44's approaches
+and 1.54 / 1.36 on the R66's; with it at each microphone, 1.17 / 1.50 and 1.68 / 1.45. The R66 is
+worse for it, by 0.5 dB rms at 5–10°, and louder there (+2.0 dB in the mean, from +1.3). Two of
+the boards' heights are disputed by 11.7 ft between the survey's two lists. Straight rays still
+beat the measured profile on the R44.
 
-- On the R44 it matches the per-run PE propagation tables (1.47 dB overall and 3.51 at 0–5°)
-  with no table.
+The R66 rows' 874 mic-runs are the 876 of [Shipped
+databases](#shipped-databases-approach-scores-per-aircraft) less the two whose recording cut the
+flyover short, which this table's gates also drop.
+
+- On the R44 it does better than the per-run PE propagation tables did with the ground at z = 0
+  (1.47 dB overall and 3.51 at 0–5°), with no table.
 - It fails the windy day's do-no-harm gate (day 284 below 10°: rms ≤ 3.15, mean +1.00 ± 0.3,
   Δ upper bound ≤ +0.15; all ≤ 1.75). That is the strong-wind over-reach seen against the PE,
   and it is why the option stays opt-in.
-- With per-microphone offsets removed, the R44 rms goes 1.13 → 1.02 (0–5°: 1.82 → 1.33). The
-  approaches' offset of microphones 1, 2 and 4 as a group is not propagation and does not move.
+- With per-microphone offsets removed (and the ground at z = 0, as in the next item), the R44 rms
+  goes 1.13 → 1.02 (0–5°: 1.82 → 1.33). The approaches' offset
+  of microphones 1, 2 and 4 as a group is not propagation and does not move.
 - `--cramped_ground straight` scores the same on day 284 (3.44 below 10°). `--shadow_phase` 0.5,
   as a sensitivity only, gives 3.24 there (mean +2.00) and 1.58 on the R44 approaches (3.79 at
   0–5°). The boundary placement, not the cramped field, is what moves it.

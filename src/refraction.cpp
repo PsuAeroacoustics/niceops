@@ -1003,6 +1003,13 @@ bool ShadowTransition::apply(const RefractedRay& ray, const ShadowAttenuation& a
     if (ray.horizontal - r_s < xi_ray * s_lo * s_lo * c0 / (pi * f_lo) && !(ray.shadow_depth > 0.0))
         return false;
     const LinearProfile one_boundary {c0, -a_one};
+    // How far the path sees one gradient, as the cramped bands' series takes it:
+    // whole where its two boundaries agree within a tenth, not at all from a
+    // fifth apart.  Over a log law the parabolic equation hardly prefers the
+    // series, and it scored worse against flights
+    // (docs/internals/refraction.md).
+    const double apart = fallback ? std::numeric_limits<double>::infinity() : std::max(r_l / r_s, r_s / r_l);
+    const double one_gradient = std::clamp((1.2 - apart) / 0.1, 0.0, 1.0);
     // With scattering, the pair's own terms once: its slant range's spreading
     // against the ray's, and the scattered level's range and height.
     PairTerms pair;
@@ -1044,10 +1051,11 @@ bool ShadowTransition::apply(const RefractedRay& ray, const ShadowAttenuation& a
         // from: the source is then a few l up at most, under the 5 l the table's
         // collapse over source height was checked down to.  Such a band takes the
         // residue series at the source's own height instead, lit side and shadow
-        // alike (cramped_level).
+        // alike (cramped_level), as far as its path sees one gradient.
         const bool cramped = boundary * pi * f / (s * s * c0) < -xi_ray;
         const Place place = s_place(s);
-        if (cramped)
+        double series_share = 0.0, series_loss = 0.0;
+        if (cramped && one_gradient > 0.0)
         {
             const double field = cramped_level(band, xi, s, ray.source_z * pi * f / (s * c0 / 2.0));
             if (std::isfinite(field))
@@ -1055,26 +1063,27 @@ bool ShadowTransition::apply(const RefractedRay& ray, const ShadowAttenuation& a
                 if (std::isnan(ray_spreading_db))
                     ray_spreading_db = 20.0 * std::log10(
                             std::hypot(ray.horizontal, ray.source_z - ray.receiver_z) / ray.path.range);
-                const double v = finish_level(tab, band, field + ray_spreading_db, place, floor, plate_azimuth, pair);
-                ground_weight[band] = 0.0;
-                loss[band] = -std::min(v, tab.max_power_db[band]);
-                continue;
+                const double v = finish_level(tab, band, field - ray_spreading_db, place, floor, plate_azimuth, pair);
+                series_share = one_gradient;
+                series_loss = -std::min(v, tab.max_power_db[band]);
+                if (series_share >= 1.0)
+                {
+                    ground_weight[band] = 0.0;
+                    loss[band] = series_loss;
+                    continue;
+                }
             }
         }
-        // Where the series is not trusted (close to the source) a cramped band
-        // keeps the ray model up to its boundary and blends to the table over
-        // the diffraction length past it, without the creeping-wave loss, which
-        // is valid only deep in the shadow.
+        // Otherwise, and where the series is not trusted (close to the source), a
+        // cramped band keeps the ray model up to its boundary and blends to the
+        // table over the diffraction length past it, without the creeping-wave
+        // loss, which is valid only deep in the shadow.
         double v = cramped && xi <= 0.0 ? std::numeric_limits<double>::quiet_NaN() : level_at(tab, band, xi, place);
-        if (std::isnan(v))
-        {
-            loss[band] = creeping();
-            continue;
-        }
         const double blend_from = cramped ? 0.0 : xi_ray;
         const double blend_to = cramped ? 1.0 : xi_modal;
-        v = finish_level(tab, band, v, place, floor, plate_azimuth, pair);
-        if (xi >= blend_to)
+        if (std::isnan(v))
+            loss[band] = creeping();
+        else if (v = finish_level(tab, band, v, place, floor, plate_azimuth, pair); xi >= blend_to)
         {
             ground_weight[band] = 0.0;
             loss[band] = -v;
@@ -1084,6 +1093,11 @@ bool ShadowTransition::apply(const RefractedRay& ray, const ShadowAttenuation& a
             const double t = (xi - blend_from) / (blend_to - blend_from);
             ground_weight[band] = 1.0 - t;
             loss[band] = (1.0 - t) * (cramped ? 0.0 : creeping()) - t * v;
+        }
+        if (series_share > 0.0)
+        {
+            ground_weight[band] *= 1.0 - series_share;
+            loss[band] = (1.0 - series_share) * loss[band] + series_share * series_loss;
         }
     }
     return true;
@@ -1275,7 +1289,7 @@ bool ShadowTransition::apply_resolved(const RefractedRay& ray, const ResolvedBan
             // floor below the table's boundary level and at best to the
             // table's largest, which the peak search's bound allows for.
             const double v
-                    = finish_level(tab, band, field + pair.spreading_db, s_place(s), floor, plate_azimuth, pair);
+                    = finish_level(tab, band, field - pair.spreading_db, s_place(s), floor, plate_azimuth, pair);
             ground_weight[band] = 0.0;
             loss[band] = -std::min(v, tab.max_power_db[band]);
             continue;

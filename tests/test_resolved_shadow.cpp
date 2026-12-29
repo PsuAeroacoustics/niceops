@@ -288,6 +288,16 @@ TEST_CASE("a cramped source over a linear lapse follows the PE with either shado
                                 << ", legacy " << legacy);
             CHECK(std::fabs(level - band.pe[i]) < 0.5);
             CHECK(std::fabs(legacy - band.pe[i]) < 0.5);
+            // The series is a field, not a loss from the ray's own spreading: a
+            // tube focused by 6 dB leaves the level where it was.
+            RefractedRay focused = ray;
+            focused.path.range *= 0.5;
+            double focused_weight = 1.0, focused_loss = 0.0;
+            REQUIRE(transition.apply_resolved(focused, resolved.data(), attenuation, 20.0, 0, 1, &focused_weight,
+                    &focused_loss));
+            REQUIRE(weight == 0.0);
+            CHECK(focused_weight == 0.0);
+            CHECK(focused_loss - loss == Catch::Approx(20.0 * std::log10(2.0)).margin(1e-9));
         }
     }
 }
