@@ -320,10 +320,11 @@ public:
     // Returns the largest wind speed met, for the log.
     double relative_to_air(const std::function<std::array<double, 2>(double)>& wind);
 
-    // Crop from this x, in METERS.  The caller converts; the command line's
-    // --trim is in the user's units and is converted at the same seam as
-    // everything else.
-    void watts_trim(double xstart_meters);
+    // Crop from where the track, in its own direction of travel, crosses this x
+    // to its lowest or slowest point.  The x is in METERS: the caller converts;
+    // the command line's --trim is in the user's units and is converted at the
+    // same seam as everything else.  `unit` is only what messages are written in.
+    void watts_trim(double xstart_meters, LengthUnit unit = meters);
 
     std::vector<State> states;
     dimensional_data vehicle;

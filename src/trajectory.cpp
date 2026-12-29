@@ -1532,38 +1532,50 @@ double Trajectory::relative_to_air(const std::function<std::array<double, 2>(dou
     return strongest;
 }
 
-void Trajectory::watts_trim(double xstart_meters)
+void Trajectory::watts_trim(double xstart_meters, LengthUnit unit)
 {
     auto mu = column("mu");
     auto z = column("z");
-    auto imin_z = std::min_element(z.begin(), z.end()) - z.begin();
-    auto imin_v = std::min_element(mu.begin(), mu.end()) - mu.begin();
-    auto ixmax = imin_z < imin_v ? imin_z : imin_v;
+    const std::size_t imin_z = std::min_element(z.begin(), z.end()) - z.begin();
+    const std::size_t imin_v = std::min_element(mu.begin(), mu.end()) - mu.begin();
+    // The crop ends at the lowest or the slowest state, whichever comes first, as
+    // D has it.  At a constant speed the slowest is a tie that round-off settles,
+    // usually near the start; the lowest point then decides.
+    constexpr double same_speed = 1e-4;
+    const bool tied = mu[imin_z] <= mu[imin_v] * (1.0 + same_speed);
+    const std::size_t last = tied ? imin_z : std::min(imin_z, imin_v);
     auto x = column("x");
+    // D looked for the first state past the start in +x only, which on a track
+    // flown toward -x is its first state: nothing was cropped, without a word.
+    const double sense = x[last] < x.front() ? -1.0 : 1.0;
     std::size_t ixmin = 0;
     for (std::size_t i = 0; i < x.size(); i++)
     {
-        if (x[i] > xstart_meters)
+        if (sense * x[i] > sense * xstart_meters)
             break;
         ixmin = i;
     }
+    const auto shown = [&](double meters_value) { return meters_value / unit.to_meters; };
     // The trim runs from the last state at or before `xstart` to the track's
     // lowest or slowest point.  A start past that point built a vector from a
     // reversed iterator range, which threw "vector" with no hint of the cause on
     // libc++, and a start on it left a one-state trajectory that has no sample
     // interval to integrate over.
-    const auto last = static_cast<std::size_t>(ixmax);
     if (ixmin >= last)
     {
-        input_error("--trim ", xstart_meters, " m leaves ",
+        input_error("--trim ", shown(xstart_meters), " ", unit.name, " leaves ",
                 ixmin > last ? std::string("nothing") : std::string("one state"),
                 " of the trajectory: it is cropped from the last state at or before the trim "
-                "start to the track's lowest or slowest point, which is at x = ", x[ixmax],
-                " m (the track runs from x = ", x.front(), " m to ", x.back(),
-                " m). Start the trim earlier along the track.");
+                "start to the track's lowest or slowest point, which is at x = ", shown(x[last]),
+                " ", unit.name, " (the track runs from x = ", shown(x.front()), " to ", shown(x.back()), " ", unit.name,
+                "). Start the trim earlier along the track.");
     }
-    info("Trimming trajectory from x = ", x[ixmin], " to ", x[ixmax]);
-    std::vector<State> sub(states.begin() + ixmin, states.begin() + ixmax + 1);
+    if (sense * x.front() > sense * xstart_meters)
+        warn("--trim ", shown(xstart_meters), " ", unit.name, " crops nothing from the start of the track, which begins "
+                "past it, at x = ", shown(x.front()), " ", unit.name, ".");
+    info("Trimming trajectory from x = ", x[ixmin], " to ", x[last]);
+    std::vector<State> sub(states.begin() + static_cast<std::ptrdiff_t>(ixmin),
+            states.begin() + static_cast<std::ptrdiff_t>(last) + 1);
     states.swap(sub);
 }
 

@@ -1377,7 +1377,7 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
     // changes which part of the flight is integrated, and so the levels.
     if (!std::isnan(options.trim_start))
     {
-        trajectory.watts_trim(options.trim_start);
+        trajectory.watts_trim(options.trim_start, options.unit);
     }
 
     // Over flat ground the observers stand at z = 0, so a state below it is

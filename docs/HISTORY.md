@@ -383,7 +383,7 @@ reference figures were drawn at 65–100. That affects figures only; the goldens
 ## Departures from D
 
 Port fidelity is the rule: a D behavior is changed only when a measured case shows it is wrong,
-not when a reading suggests it looks wrong. Four changes have met that bar.
+not when a reading suggests it looks wrong. Five changes have met that bar.
 `golden/state_197421.csv` is trajectory state. The fourth departure changes the path angles
 written there, but only below 3 kt of air speed, which the demo track never reaches (14 m/s and
 faster), so the golden is still D-derived; `golden/197421_LAE.csv` now comes from the C++ build. D can no longer produce it, and
@@ -435,6 +435,16 @@ between +87° and −87° on 1e-4 m/s. The angles' sines are now scaled by a smo
 speed, zero at or below 1 kt and whole from 3 kt (THEORY §2.1). The measured case is in
 [FIDELITY](FIDELITY.md#a-hovers-drift-and-the-flight-path-angle). The goldens are unchanged:
 the demo track never flies under 14 m/s.
+
+### `--trim` on a track flown toward −x
+
+D's `watts_trim` looks for the start of the crop as the last state before x first exceeds the given
+one, which on a track flown toward −x is its first state: nothing was cropped at the start, without a
+word, and the levels were those of the whole track (3.3 and 16 dB SEL too high in two mirrored
+approaches). The start is now where the track crosses x in its own direction, a start the track begins
+past warns, and a constant speed no longer lets round-off pick the slowest state: speeds within 0.01%
+tie, and the lowest point then ends the crop. Every shipped track, all flown toward +x, is cropped as
+before.
 
 ## Changes that affect results
 
@@ -946,3 +956,5 @@ cells are within 0.5 dB, and the peak levels differ by 0.07 dB.
   end curvature, as finer tracks' are and as was documented. A quick stop at 0.12 g given as positions
   every 0.45 s was up to 1.2 dB off the same path at 10 Hz near its end; it is now within 0.05 dB, and
   within 0.16 dB at 0.5 s (1.0 before).
+- **`--trim` crops a track flown toward −x** ([Departures from D](#--trim-on-a-track-flown-toward-x)), and
+  its messages are in `--units`.

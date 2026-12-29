@@ -1306,6 +1306,44 @@ TEST_CASE("watts_trim refuses a start past the end of the crop", "[trajectory][v
     }
 }
 
+TEST_CASE("--trim crops a track in the direction it is flown", "[trajectory][validation]")
+{
+    // The start was looked for in +x only: on a track flown toward -x nothing was
+    // cropped, without a word.
+    const auto flown = [](double sense, double deceleration) {
+        std::vector<State> states;
+        for (int i = 0; i <= 100; i++)
+        {
+            State s {};
+            s.t = 0.5 * i;
+            s.x = sense * (-2000.0 + 50.0 * s.t - 0.5 * deceleration * s.t * s.t);
+            s.z = 300.0 - 5.0 * s.t;
+            // A constant speed ties, to round-off, at every state.
+            s.mu = (50.0 - deceleration * s.t) / 200.0 * (1.0 + 1e-15 * (i % 3));
+            states.push_back(s);
+        }
+        return states;
+    };
+    Trajectory track("tracks/S-76D/197421AC.csv", "databases/S-76D.json");
+    for (const double deceleration : {0.4, 0.0})
+    {
+        track.states = flown(1.0, deceleration);
+        track.watts_trim(-800.0);
+        const std::size_t kept = track.states.size();
+        CHECK(kept < 80);
+        CHECK(kept > 40);
+        CHECK(track.states.front().x <= -800.0);
+        CHECK(track.states.back().t == 50.0); // the lowest state, though the slowest is a tie
+        track.states = flown(-1.0, deceleration);
+        track.watts_trim(800.0);
+        CHECK(track.states.size() == kept);
+        CHECK(track.states.front().x >= 800.0);
+    }
+    // Messages are in the run's unit.
+    track.states = flown(-1.0, 0.0);
+    CHECK_THROWS_WITH(track.watts_trim(-1000.0, feet), Catch::Matchers::ContainsSubstring("--trim -3280.84 ft leaves"));
+}
+
 TEST_CASE("A static operation holds the aircraft at hover, nose on each hold's heading",
         "[trajectory][static]")
 {
