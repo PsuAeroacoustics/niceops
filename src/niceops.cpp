@@ -3254,6 +3254,15 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
     assert(!(options.want_provenance && level_is_transformed));
     // The coverage report needs every state's level, so nothing is skipped.
     const bool bounded = !level_is_transformed && !options.want_coverage && !options.want_provenance;
+    // The spectral path's cutoff is proven by the direction bounds, which those
+    // options leave unbuilt; broadband culls on each state's range and needs none.
+    if (culling && spectral && !bounded)
+        input_error("--db_cutoff does not combine with ",
+                level_is_transformed           ? "-a"
+                        : options.want_coverage ? "--coverage_file"
+                                                : "--provenance_file",
+                " on the spectral path: the bound that proves a state below the cutoff is on the aircraft's level, "
+                "and is not formed for a run that needs every state. Leave out one, or give --no-spectral.");
     DirectionBounds direction_bounds;
     // Only the spectral path has a bound worth building.  A broadband evaluation
     // costs about 20 ns, and the bound test costs more than the evaluations it
@@ -3395,11 +3404,23 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
                 " s.");
     }
 
-    const double cull_below = options.db_cutoff - sel_window_db;
-    // A culled sample contributes no acoustic energy.  Filling with the
-    // threshold instead would be far worse than useless -- thousands of samples
-    // at the floor integrate to well above it.
-    const double culled_level = -std::numeric_limits<double>::infinity();
+    // A day metric finds its window after its penalties are on, so a state
+    // penalized more than the peak can be in the window from further below it:
+    // by the spread of the penalties over this trajectory (0 inside one period).
+    // The period levels, whose penalty is -infinity, are refused by run().
+    double penalty_spread = 0.0;
+    for (std::size_t m = 0; m < day_metric_count; m++)
+        if (day_pass[m] == DayPass::integrate && !day_penalty[m].empty())
+        {
+            const auto [least, most] = std::minmax_element(day_penalty[m].begin(), day_penalty[m].end());
+            penalty_spread = std::max(penalty_spread, *most - *least);
+        }
+    const double cull_below = options.db_cutoff - sel_window_db - penalty_spread;
+    // A culled sample contributes no acoustic energy, only the ambient's (-a).
+    // Filling with the threshold instead would be far worse than useless --
+    // thousands of samples at the floor integrate to well above it.
+    const double silence = -std::numeric_limits<double>::infinity();
+    const double culled_level = add_ambient ? level_with_ambient(silence, ambient_energy) : silence;
     // Broadband culls on a per-state range (cull_range, from the loudest
     // sphere the state blends); spectral culls per direction, on the table
     // above, which is the tighter test.
@@ -6960,6 +6981,25 @@ static int run_program(int argc, char* argv[], const niceops::RunHooks* hooks)
         input_error("--csel_file does not combine with --db_cutoff: the cutoff is proven on the "
                     "A-weighted level, and a state it skips can still carry C-weighted energy, "
                     "which sits mostly below 100 Hz.");
+    }
+    if (!std::isnan(db_cutoff))
+    {
+        // A state the cutoff skips lies below its cull level and enters a
+        // metric as silence: harmless to a window that starts above it, wrong for
+        // a count of what lies above a lower threshold.
+        const double skipped_below = db_cutoff - sel_window_db;
+        if (want_ta && ta_threshold < skipped_below)
+            input_error("--ta_file counts every second above ", ta_threshold, " dBA, and --db_cutoff ", db_cutoff,
+                    " skips states below ", skipped_below, " dBA. Give a --db_cutoff of at most ",
+                    ta_threshold + sel_window_db, ", or none.");
+        if (want_nax && nax_threshold < skipped_below)
+            input_error("--nax_file counts every operation that reaches ", nax_threshold, " dBA, and --db_cutoff ",
+                    db_cutoff, " skips states below ", skipped_below, " dBA. Give a --db_cutoff of at most ",
+                    nax_threshold + sel_window_db, ", or none.");
+        for (std::size_t m = 0; m < day_metric_count; m++)
+            if (const auto metric = static_cast<DayMetric>(m); want_day_metric[m] && is_period_level(metric))
+                input_error(day_metric_option(metric), " does not combine with --db_cutoff: the period's window is "
+                        "found among the states inside it, whose loudest can lie far below the operation's peak.");
     }
     if (want_csel && !std::isnan(ambient_level))
     {

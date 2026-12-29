@@ -325,6 +325,7 @@ The main ones:
 | `--provenance_file` with `-a` | The ambient's energy came from no state or sphere. |
 | `--provenance_spheres` without `--provenance_file` | It is a companion to that file, and takes its limits. |
 | `--csel_file` with `--db_cutoff` | The cutoff is proven on the A-weighted level. |
+| `--db_cutoff` with a period level (`--lday_file`, `--levening_file`, `--lnight_file`, `--laeq_file`); with `--ta_file` or `--nax_file` whose threshold is more than 10 dB below it; on the spectral path, with `-a`, `--coverage_file` or `--provenance_file` | It would skip states the first two count, and the last three need every state. |
 | `--refraction` without `--atmosphere` or `--wind`; `--atmosphere` with `--wind` | One profile, stated once. |
 | `--shadow_model resolved` without `--refraction stratified` and the ground effect; `--scattering` without `--refraction` and the ground effect | They act through the shadow transition, which needs a ground model. |
 | `--tunneling`, `--skip_fill` or `--ray_stride` without `--refraction stratified` | They are stratified-ray options. |
@@ -2798,7 +2799,10 @@ plate can add. That is exact for any observer whose *peak level* reaches `L`. An
 peak level by 1 to 12 dB, though, so a cell at or above `L` in SEL can have its window cut: on
 the demo case a quarter of the cells at or above the cutoff move by a fraction of a dB
 ([FIDELITY](FIDELITY.md#--db_cutoff-and-sel)). Read it as a threshold on peak level, with a few dB
-of margin for SEL. Observers that never reach it come out as `-inf` and do not plot.
+of margin for SEL. Observers that never reach it come out as `-inf` and do not plot, or, with
+`-a`, as the ambient's own exposure. A day metric (`-D`, `--lden_file`, `--cnel_file`) of a flight that
+crosses into another period keeps the states its penalty brings into the window, so it is as
+exact as the SEL.
 
 ### Threads
 

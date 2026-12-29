@@ -694,6 +694,7 @@ set_tests_properties(multi_trajectory_history_run PROPERTIES FIXTURES_REQUIRED m
 set_tests_properties(multi_trajectory_history_names PROPERTIES FIXTURES_REQUIRED multi_history_run)
 add_test(NAME duplicate_output_names_rejected COMMAND niceops -t tracks/S-76D/197421AC.csv -t tracks/S-76D/197405AC.csv --gridstep 1640 -o integrated/same.csv -o integrated/same.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(duplicate_output_names_rejected PROPERTIES PASS_REGULAR_EXPRESSION "Two trajectories would write the same output file")
+set(B407_COARSE -d databases/B407_fixed_load_factor.nod -v databases/B407.json --humidity 20 --gridstep 1640)
 # An unevenly sampled track: the demo thinned to a fifth of its states past t = 70 s gives the demo's
 # levels, windowed and marched alike; 3 s without a state are warned about.
 add_test(NAME uneven_track_thin COMMAND ${CMAKE_COMMAND} -DIN=tracks/S-76D/197421AC.csv -DOUT=integrated/uneven_track.csv -DFROM=3500 -DEVERY=5 -DGAP_FROM=0 -DGAP_TO=0 -P tests/thin_track.cmake WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
@@ -707,6 +708,26 @@ set_tests_properties(uneven_track_gap_is_reported PROPERTIES FIXTURES_REQUIRED u
 add_test(NAME uneven_track_is_the_even_one COMMAND golden_compare integrated/uneven_windowed.csv integrated/demo_coarse.csv 0.1 WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 add_test(NAME uneven_track_windowed_is_exact COMMAND golden_compare integrated/uneven_windowed.csv integrated/uneven_marched.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(uneven_track_is_the_even_one uneven_track_windowed_is_exact PROPERTIES FIXTURES_REQUIRED "uneven_runs;demo_coarse_run")
+# --db_cutoff: what it cannot serve is refused; the ambient of a skipped state still counts; and a day
+# metric over a period's edge keeps every state its own window needs.
+add_test(NAME db_cutoff_refuses_a_lower_time_above COMMAND niceops ${B407_COARSE} --db_cutoff 70 --ta_file integrated/never_ta.csv --ta_threshold 50 -L warn -o integrated/db_cutoff_refuses_a_lower_time_above.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(db_cutoff_refuses_a_lower_time_above PROPERTIES PASS_REGULAR_EXPRESSION "--ta_file counts every second above 50 dBA.*at most 60")
+add_test(NAME db_cutoff_refuses_a_lower_number_above COMMAND niceops ${B407_COARSE} --db_cutoff 70 --nax_file integrated/never_nax.csv --nax_threshold 55 -L warn -o integrated/db_cutoff_refuses_a_lower_number_above.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(db_cutoff_refuses_a_lower_number_above PROPERTIES PASS_REGULAR_EXPRESSION "--nax_file counts every operation that reaches 55 dBA.*at most 65")
+add_test(NAME db_cutoff_refuses_a_period_level COMMAND niceops ${B407_COARSE} --db_cutoff 60 --lday_file integrated/never_lday.csv -L warn -o integrated/db_cutoff_refuses_a_period_level.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(db_cutoff_refuses_a_period_level PROPERTIES PASS_REGULAR_EXPRESSION "--lday_file does not combine with --db_cutoff")
+add_test(NAME db_cutoff_refuses_ambient_with_bands COMMAND niceops ${B407_COARSE} --db_cutoff 60 -a 40 -L warn -o integrated/db_cutoff_refuses_ambient_with_bands.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(db_cutoff_refuses_ambient_with_bands PROPERTIES PASS_REGULAR_EXPRESSION "--db_cutoff does not combine with -a on the spectral path")
+add_test(NAME ambient_cutoff_run COMMAND niceops --no-spectral --no-ground_effect --gridstep 2000 -a 130 -L warn --db_cutoff 200 -o integrated/ambient_cutoff.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+add_test(NAME ambient_reference_run COMMAND niceops --no-spectral --no-ground_effect --gridstep 2000 -a 130 -L warn -o integrated/ambient_reference.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+add_test(NAME ambient_of_skipped_states_counts COMMAND golden_compare integrated/ambient_cutoff.csv integrated/ambient_reference.csv 0.01 WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(ambient_cutoff_run ambient_reference_run PROPERTIES FIXTURES_SETUP ambient_cutoff_runs)
+set_tests_properties(ambient_of_skipped_states_counts PROPERTIES FIXTURES_REQUIRED ambient_cutoff_runs)
+add_test(NAME db_cutoff_across_ten_run COMMAND niceops -d databases/B407_fixed_load_factor.nod -v databases/B407.json --humidity 20 --no-spectral --no-ground_effect --grid 700 1000 100 300 --gridstep 50 --utc_offset 7.873889 -L error --db_cutoff 82 -D integrated/cutoff_dnl.csv -o integrated/cutoff_dnl_sel.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+add_test(NAME db_cutoff_across_ten_reference COMMAND niceops -d databases/B407_fixed_load_factor.nod -v databases/B407.json --humidity 20 --no-spectral --no-ground_effect --grid 700 1000 100 300 --gridstep 50 --utc_offset 7.873889 -L error -D integrated/no_cutoff_dnl.csv -o integrated/no_cutoff_dnl_sel.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+add_test(NAME db_cutoff_keeps_the_dnl_window COMMAND golden_compare integrated/cutoff_dnl.csv integrated/no_cutoff_dnl.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(db_cutoff_across_ten_run db_cutoff_across_ten_reference PROPERTIES FIXTURES_SETUP db_cutoff_across_ten)
+set_tests_properties(db_cutoff_keeps_the_dnl_window PROPERTIES FIXTURES_REQUIRED db_cutoff_across_ten)
 # -D on a geodetic track with no utcsec column and no --start_utc used to date the
 # flight at UTC midnight and add the night penalty (+10 dB) without a word.  It is
 # refused now, and a start time makes the same run work.

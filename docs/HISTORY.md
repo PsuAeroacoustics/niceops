@@ -929,3 +929,7 @@ cells are within 0.5 dB, and the peak levels differ by 0.07 dB.
   off the evenly sampled one, and is now within 0.1 dB. An evenly sampled track, every shipped one among
   them, is unchanged to the bit; the 2017 tracks, whose dropouts reach 0.14 s, should move by
   0.1 dB or less (estimated from their steps, not rerun).
+- **`--db_cutoff`.** The states it skips now hold the `-a` ambient instead of silence, so an observer that never
+  reaches the cutoff reads the ambient's exposure instead of `-inf`. A day metric of a flight across a
+  period's edge keeps the states its penalty brings into the window (DNL was up to 0.13 dB low). Period
+  levels (up to 3.7 dB low) and times and numbers above a threshold under the skipped levels are refused.
