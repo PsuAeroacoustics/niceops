@@ -148,9 +148,10 @@ Terrain::Terrain(const std::string& path)
     const bool has_missing = double_attribute(ncid, varid, "missing_value", missing);
     double scale = 1.0;
     double offset = 0.0;
-    // `|`, not `||`: both attributes have to be read.
-    const bool packed = double_attribute(ncid, varid, "scale_factor", scale)
-            | double_attribute(ncid, varid, "add_offset", offset);
+    // Two statements, not one `||`: both attributes have to be read.
+    const bool scaled = double_attribute(ncid, varid, "scale_factor", scale);
+    const bool shifted = double_attribute(ncid, varid, "add_offset", offset);
+    const bool packed = scaled || shifted;
     for (double& z : elevations_)
     {
         if ((has_fill && z == fill) || (has_missing && z == missing))

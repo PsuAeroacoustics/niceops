@@ -686,7 +686,7 @@ public:
     {
         static constexpr std::uint32_t no_list = std::numeric_limits<std::uint32_t>::max();
         EdgePair pair;
-        SourceEnds from;
+        SourceEnds from {};
         std::uint8_t reach = 0;
         bool any = false;
         std::uint32_t between = no_list, between_count = 0;
