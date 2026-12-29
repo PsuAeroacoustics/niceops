@@ -38,7 +38,11 @@ StateCondition state_condition(const State& state, const Database& database, boo
     // C_T = n W / (rho V_tip^2 pi R^2) is inverse in the density, so another
     // density is a ratio on the trajectory's.  Not multiplied at all when the
     // ratio is 1, so the vehicle file's C_T reaches the blend as it was.
-    condition.thrust_coefficient = density_ratio == 1.0 ? state.CT : state.CT * density_ratio;
+    // Nor on a fixed_load_factor database: the law above scales with thrust, so
+    // both its C_T are formed with one density, and the ratio would be a load
+    // factor no one flew (1.2 dB at 75 kPa).
+    condition.thrust_coefficient = density_ratio == 1.0 || database.fixed_load_factor()
+            ? state.CT : state.CT * density_ratio;
     if (database.fixed_load_factor())
     {
         const double ceiling = max_load_factor * database.reference_thrust_coefficient();

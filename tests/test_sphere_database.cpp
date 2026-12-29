@@ -169,6 +169,13 @@ TEST_CASE("GridAxis::locate matches the bilinear cell it replaces", "[sphere_dat
             // Corner values chosen so the interpolated answer is the weight
             // itself: 0 on `lo` and 1 on `hi`, held constant along the other
             // axis so only this one's weighting shows.
+            if (values[cell.lo] > values[cell.hi])
+            {
+                // Past an end of an axis with no period D extrapolated through
+                // the two ends; the nearer one is held instead.
+                REQUIRE(cell.fraction == (val < values.front() ? 1.0 : 0.0));
+                continue;
+            }
             const double reference = periodic_bilinear_interp(0.0, 0.0, 1.0, 1.0,
                     values[cell.lo], values[cell.hi], 0.0, 1.0, val, 0.5);
             REQUIRE(std::fabs(cell.fraction - reference) <= 1e-12);
@@ -1217,12 +1224,105 @@ TEST_CASE("condition_origin: absent is measured, and a blend's weight sums by or
     std::filesystem::remove(path);
 }
 
+TEST_CASE("condition_origin: without it, the spheres a builder makes are guessed", "[sphere_database]")
+{
+    // A hover at mu 0; three spheres sharing the steepest angle exactly, as
+    // copies carried there do; two at the shallowest, which flown spheres can.
+    const std::vector<std::array<double, 4>> conditions = {
+            {0.0, -3.0, test_ct_reference, 100.0}, {0.1, -24.0, test_ct_reference, 100.0},
+            {0.2, -24.0, test_ct_reference, 100.0}, {0.3, -24.0, test_ct_reference, 100.0},
+            {0.1, 6.0, test_ct_reference, 100.0}, {0.3, 6.0, test_ct_reference, 100.0},
+            {0.2, -5.0, test_ct_reference, 100.0}};
+    const auto path = write_fixed_load_factor_test_database("niceops_condition_origin_guess.nod", conditions, true);
+    {
+        Database db(path);
+        CHECK_FALSE(db.records_origins());
+        const auto likely = db.likely_origins();
+        REQUIRE(likely.size() == conditions.size());
+        CHECK(likely[0] == ConditionOrigin::synthesized_hover);
+        for (const std::size_t i : {1, 2, 3})
+            CHECK(likely[i] == ConditionOrigin::extended_flight_path_angle);
+        for (const std::size_t i : {4, 5, 6})
+            CHECK(likely[i] == ConditionOrigin::measured);
+    }
+    // What the database says stands.
+    set_condition_origins(path, std::vector<std::string>(conditions.size(), "measured"));
+    Database db(path);
+    CHECK(db.records_origins());
+    for (const auto origin : db.likely_origins())
+        CHECK(origin == ConditionOrigin::measured);
+    std::filesystem::remove(path);
+}
+
 TEST_CASE("condition_origin: a value panam does not write is refused", "[sphere_database]")
 {
     const auto path = write_fixed_load_factor_test_database(
             "niceops_condition_origin_bad.nod", fixed_load_factor_conditions, true);
     set_condition_origins(path, {"measured", "extrapolated", ""});
     REQUIRE_THROWS_WITH(Database(path), Catch::Matchers::ContainsSubstring("condition_origin 'extrapolated'"));
+    std::filesystem::remove(path);
+}
+
+TEST_CASE("the weight a blend gives up to an empty sphere is reported", "[sphere_database]")
+{
+    // Sphere 0 has nothing measured at theta 0 and 60; the other two are whole.
+    const double silent = -std::numeric_limits<double>::infinity();
+    const auto path = write_shared_grid_test_database("niceops_empty_share.nod", fixed_load_factor_conditions, true,
+            false, 30.48, [&](std::size_t condition, std::size_t channel) {
+                return condition == 0 && channel % 4 < 2 ? silent : 100.0;
+            });
+    Database db(path);
+    const auto blend = db.blend_at(0.1, 0.2, test_ct_reference); // weights 0.7, 0.1, 0.2
+    CHECK(db.empty_share({0.0, 30.0}, blend) == Catch::Approx(0.7));
+    CHECK(db.empty_share({0.0, 90.0}, blend) == Catch::Approx(0.35)); // halfway to theta 120
+    CHECK(db.empty_share({0.0, 150.0}, blend) == 0.0);
+
+    // An export above the reference thrust raises the levels, and leaves an
+    // empty cell at the floor for its reader to take as empty.
+    const auto sphere = db.interpolate_sphere(0.0, 0.0, 1.5 * test_ct_reference);
+    std::size_t empty = 0, raised = 0;
+    for (const auto& cell : sphere.cells)
+    {
+        empty += cell.dBA <= -999.0;
+        raised += std::fabs(cell.dBA - 100.0 - 20.0 * std::log10(1.5)) < 1e-9;
+    }
+    CHECK(empty == 8);
+    CHECK(empty + raised == sphere.cells.size());
+    std::filesystem::remove(path);
+}
+
+TEST_CASE("past the ends of a cut theta axis the end cell holds", "[sphere_database]")
+{
+    // Theta from 20 to 140 only, with a hole beside each end: the D
+    // extrapolation through the two ends weighted the corners -0.17 and 1.17,
+    // and a hole left the remainder's weights summing to nearly nothing.
+    const double silent = -std::numeric_limits<double>::infinity();
+    const std::vector<double> thetas = {20.0, 60.0, 100.0, 140.0};
+    const auto path = write_shared_grid_test_database("niceops_cut_theta.nod", fixed_load_factor_conditions, true,
+            false, 30.48, [&](std::size_t, std::size_t channel) {
+                return channel == 0 ? silent : 90.0 + 10.0 * static_cast<double>(channel % 4);
+            }, false, {500.0, 2000.0}, {}, {-90.0, -30.0, 30.0, 90.0}, thetas);
+    Database db(path);
+    const auto blend = db.blend_at(0.0, 0.0, test_ct_reference);
+    for (const double phi : {-60.0, -20.0, 0.0, 45.0})
+    {
+        for (const double theta : {0.0, 5.0, 19.9})
+            CHECK(db.eval(db.sphere_radius(), phi, theta, blend) == db.eval(db.sphere_radius(), phi, 20.0, blend));
+        for (const double theta : {140.1, 160.0, 180.0})
+            CHECK(db.eval(db.sphere_radius(), phi, theta, blend) == db.eval(db.sphere_radius(), phi, 140.0, blend));
+    }
+    std::filesystem::remove(path);
+}
+
+TEST_CASE("fixed_load_factor: the air's density does not scale the load", "[sphere_database]")
+{
+    // The correction is on thrust, and both C_T are formed with one density.
+    const auto path = write_fixed_load_factor_test_database(
+            "niceops_fixed_lf_density.nod", fixed_load_factor_conditions, true);
+    Database db(path);
+    State state {};
+    state.CT = test_ct_reference;
+    CHECK(state_condition(state, db, true, 2.0, {}, 1.0 / 0.74).thrust_coefficient == test_ct_reference);
     std::filesystem::remove(path);
 }
 

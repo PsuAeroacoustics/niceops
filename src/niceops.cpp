@@ -1111,7 +1111,8 @@ struct RunTotals
 // by their blend weights as the blend gave them, so a sphere with nothing
 // measured toward the observer, which the evaluation leaves out, still is.  The
 // last two columns are the shares from spheres the database marks extended to a
-// flight path angle or synthesized as a hover (Database::origin).  An observer that
+// flight path angle or synthesized as a hover (Database::origin), NaN where it
+// records no origins.  An observer that
 // heard nothing has no shares, and is written as NaN.
 void write_provenance(const std::vector<Vec3>& observers, const RunTotals& totals, const Database& database,
         const std::string& out_file, LengthUnit unit)
@@ -1123,6 +1124,10 @@ void write_provenance(const std::vector<Vec3>& observers, const RunTotals& total
          << "share_synthesized_hover\n";
     file << std::setprecision(10);
     const double nan = std::numeric_limits<double>::quiet_NaN();
+    const bool origins_recorded = database.records_origins();
+    if (!origins_recorded)
+        warn("--provenance_file ", out_file, ": the database does not record which spheres it extended to other "
+                "flight path angles or synthesized as a hover (condition_origin), so those two shares are NaN.");
     for (std::size_t i = 0; i < totals.provenance.size(); i++)
     {
         const double x = observers[i].x, y = observers[i].y;
@@ -1152,9 +1157,65 @@ void write_provenance(const std::vector<Vec3>& observers, const RunTotals& total
         const auto& condition = database.condition(top->first);
         file << "," << top->first << "," << top->second / p[0] << "," << condition[0] << ","
              << condition[1] << "," << condition[2] << ","
-             << by_origin[static_cast<std::size_t>(ConditionOrigin::extended_flight_path_angle)] / p[0] << ","
-             << by_origin[static_cast<std::size_t>(ConditionOrigin::synthesized_hover)] / p[0] << "\n";
+             << (origins_recorded ? by_origin[static_cast<std::size_t>(ConditionOrigin::extended_flight_path_angle)] / p[0]
+                                  : nan)
+             << ","
+             << (origins_recorded ? by_origin[static_cast<std::size_t>(ConditionOrigin::synthesized_hover)] / p[0]
+                                  : nan)
+             << "\n";
     }
+    finish_output(file, out_file);
+}
+
+// A direction a sphere has no data in is read from the blend's other spheres,
+// whatever their weights (blend_present), so where the sphere carrying most of
+// the weight is the empty one, the level is another flight condition's.  It can
+// be 15 dB off, and it steps as the state crosses to the next simplex.  Said
+// once, for the states that matter: each observer's loudest, at the observers
+// whose exposure is within `near_loudest` dB of the loudest one's.  The straight
+// line to the microphone stands for a refracted or reflected ray's launch.
+void warn_of_empty_directions(const Database& database, const std::vector<Database::SourceState>& states,
+        const Trajectory& trajectory, const std::vector<Vec3>& microphones, const std::vector<double>& exposures,
+        const std::vector<std::size_t>& loudest_state, const std::string& track, LengthUnit unit)
+{
+    constexpr double near_loudest = 10.0;
+    constexpr double large_share = 0.5;
+    const double loudest = *std::max_element(exposures.begin(), exposures.end());
+    std::size_t heard = 0, affected = 0, worst = 0;
+    double worst_exposure = -std::numeric_limits<double>::infinity();
+    std::vector<double> shares(microphones.size(), 0.0);
+    for (std::size_t i = 0; i < microphones.size(); i++)
+    {
+        if (!std::isfinite(exposures[i]) || exposures[i] < loudest - near_loudest)
+            continue;
+        heard++;
+        const auto& state = states[loudest_state[i]];
+        const auto angles = lookup_angles(state.frame, (microphones[i] - state.position).normalized(),
+                !database.upper_hemisphere_measured());
+        shares[i] = database.empty_share(angles, state.blend);
+        if (shares[i] <= large_share)
+            continue;
+        affected++;
+        if (exposures[i] > worst_exposure)
+        {
+            worst_exposure = exposures[i];
+            worst = i;
+        }
+    }
+    if (affected == 0)
+        return;
+    const auto& blend = states[loudest_state[worst]].blend;
+    const std::size_t heaviest = blend.indices[static_cast<std::size_t>(
+            std::max_element(blend.weights.begin(), blend.weights.end()) - blend.weights.begin())];
+    const auto& condition = database.condition(heaviest);
+    warn("At ", affected, " of the ", heard, " observers within ", near_loudest, " dB of the loudest, the spheres "
+            "nearest the loudest state's flight condition have no data toward the microphone, and more than half "
+            "of its blend weight goes to spheres of other conditions: those levels can be off by several dB, and "
+            "step where the flight condition changes a little. The loudest of them, x ",
+            microphones[worst].x / unit.to_meters, ", y ", microphones[worst].y / unit.to_meters, " ", unit.name,
+            ", gives up ", 100.0 * shares[worst], "% at t = ", trajectory.states[loudest_state[worst]].t, " s of ",
+            track, ", near sphere ", heaviest, database.multirotor() ? " (x " : " (mu ", condition[0],
+            database.multirotor() ? ", z " : ", gamma ", condition[1], ").");
 }
 
 // Take the trajectory's flight conditions against the air when its database's
@@ -1700,6 +1761,9 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
     double first_unmeasured = std::numeric_limits<double>::infinity();
     double last_unmeasured = -std::numeric_limits<double>::infinity();
     constexpr double hover_itself = 0.99;
+    // Where the database does not record them, the likely ones.
+    const bool origins_recorded = database.records_origins();
+    const std::vector<ConditionOrigin> origins = database.likely_origins();
     std::array<std::size_t, 4> spheres_blended {};
     // --condition_density atmosphere: C_T formed with the run's air at each
     // state's height, not the vehicle file's density.  Where the run's air is the
@@ -1771,7 +1835,8 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
             warn("--condition_density vehicle places ", job.trajectory, "'s states in multirotor axes with the "
                     "vehicle file's density, but the database's conditions were formed with their own air: v_h and "
                     "M_h move with the ratio of the two densities.");
-        else if (!multirotor && built_with_run != (condition_density == ConditionDensity::atmosphere))
+        else if (!multirotor && !database.fixed_load_factor()
+                && built_with_run != (condition_density == ConditionDensity::atmosphere))
             warn("--condition_density ", to_string(condition_density), " forms C_T with ",
                     run_density ? "the run's air density" : "the vehicle file's density",
                     ", but the database records that its C_T axis used ",
@@ -1854,7 +1919,7 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
         mu_clamped += blend.advance_ratio_clamped;
         fpa_clamped += blend.flight_path_angle_clamped;
         ct_clamped += blend.thrust_coefficient_clamped;
-        const auto origin_weights = database.origin_weights(blend);
+        const auto origin_weights = Database::origin_weights(blend, origins);
         for (std::size_t o = 0; o < condition_origin_count; o++)
             origin_weight_sum[o] += origin_weights[o];
         const auto on = [&](ConditionOrigin origin) { return origin_weights[static_cast<std::size_t>(origin)]; };
@@ -1881,7 +1946,11 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
         log("--blend aam over ", nt, " states: 4 spheres at ", spheres_blended[3], ", 3 at ",
                 spheres_blended[2], ", 2 at ", spheres_blended[1], ", 1 at ", spheres_blended[0], ".");
     }
-    if (run_density)
+    if (run_density && !multirotor && database.fixed_load_factor())
+        warn("--condition_density atmosphere changes nothing here: a fixed_load_factor database has no C_T axis to "
+                "place a state on, and its load-factor law scales with thrust, which the air's density does not "
+                "change.");
+    else if (run_density)
         log("--condition_density atmosphere: C_T formed with ", density_low, " to ", density_high,
                 " kg/m^3 over the states, against the vehicle file's ", vehicle_density, ".");
     if (multirotor)
@@ -1914,13 +1983,23 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
                 blend_options.min_load_factor, " g (--min_load_factor).");
     }
     const double states = static_cast<double>(std::max<std::size_t>(nt, 1));
-    log("Source origin over ", nt, " states: mean blend weight on measured spheres ",
+    if (!origins_recorded)
+        log("The database does not record where its spheres came from (condition_origin): a sphere extended to "
+                "another flight path angle or synthesized as a hover cannot be told from a measured one.");
+    else
+        log("Source origin over ", nt, " states: mean blend weight on measured spheres ",
             origin_weight_sum[static_cast<std::size_t>(ConditionOrigin::measured)] / states,
             ", extended flight path angles ",
             origin_weight_sum[static_cast<std::size_t>(ConditionOrigin::extended_flight_path_angle)] / states,
             ", synthesized hovers ",
             origin_weight_sum[static_cast<std::size_t>(ConditionOrigin::synthesized_hover)] / states, ".");
-    if (mostly_unmeasured > 0)
+    if (mostly_unmeasured > 0 && !origins_recorded)
+        warn(mostly_unmeasured, " of ", nt, " states (t = ", first_unmeasured, " to ", last_unmeasured,
+                " s) take more than half their source from spheres at the ends of the database's flight path angle "
+                "range or at a hover, which a builder makes rather than measures: their levels are probably "
+                "extrapolated. The database does not record its spheres' origins (condition_origin), so which "
+                "were measured is not known.");
+    else if (mostly_unmeasured > 0)
         warn(mostly_unmeasured, " of ", nt, " states (t = ", first_unmeasured, " to ", last_unmeasured,
                 " s) take less than half their source from measured spheres: the rest is from spheres the "
                 "database extended to other flight path angles or synthesized as a hover, so their levels are "
@@ -4980,6 +5059,11 @@ Trajectory process_trajectory(const Database& database, const PathJob& path_job,
         screen_receiver_clamped += receiver_clamped_here;
         screen_table_bypassed += table_bypassed_here;
     });
+
+    // Not for every candidate of a search driven in process, only the one it announces.
+    if (nt > 0 && (options.cache == nullptr || options.announce))
+        warn_of_empty_directions(database, source_states, trajectory, microphones, integrated_levels, loudest_state,
+                job.trajectory, options.unit);
 
     if (terrain_raster)
     {

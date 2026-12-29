@@ -745,6 +745,16 @@ add_test(NAME db_cutoff_across_ten_reference COMMAND niceops -d databases/B407_f
 add_test(NAME db_cutoff_keeps_the_dnl_window COMMAND golden_compare integrated/cutoff_dnl.csv integrated/no_cutoff_dnl.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(db_cutoff_across_ten_run db_cutoff_across_ten_reference PROPERTIES FIXTURES_SETUP db_cutoff_across_ten)
 set_tests_properties(db_cutoff_keeps_the_dnl_window PROPERTIES FIXTURES_REQUIRED db_cutoff_across_ten)
+# Source data the run leans on without its saying so: a loudest state whose own sphere is empty toward
+# the microphone, and a database that does not record which of its spheres were measured.
+add_test(NAME empty_sphere_is_reported COMMAND niceops --units m -d databases/EC130_fixed_load_factor.nod -v databases/EC130.json --humidity 50 -t tests/data/level_run_empty_sphere.csv --origin 40 -77 -b tests/data/observer_at_origin.csv -L warn -o integrated/empty_sphere.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(empty_sphere_is_reported PROPERTIES PASS_REGULAR_EXPRESSION "At 1 of the 1 observers within 10 dB of the loudest, the spheres nearest.*near sphere 57 ")
+add_test(NAME unrecorded_origins_are_reported COMMAND niceops --no-spectral --no-ground_effect -d databases/RO-44_fixed_load_factor.nod -v databases/RO-44.json --accept_vehicle_mismatch -t tracks/S-76D/197426AC.csv --gridstep 2000 -L warn -o integrated/unrecorded_origins.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(unrecorded_origins_are_reported PROPERTIES PASS_REGULAR_EXPRESSION "take more than half their source from spheres at the ends of the database.s flight path angle range.*does not record its spheres. origins")
+add_test(NAME unrecorded_origins_are_not_shares COMMAND ${CMAKE_COMMAND} -E cat integrated/provenance.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(unrecorded_origins_are_not_shares PROPERTIES FIXTURES_REQUIRED provenance_runs PASS_REGULAR_EXPRESSION "62\\.583[^\n]*,nan,nan\n")
+add_test(NAME fixed_load_factor_takes_no_density COMMAND niceops -d databases/B407_fixed_load_factor.nod -v databases/B407.json --no-spectral --no-ground_effect --gridstep 2000 --condition_density atmosphere --pressure 75 -L warn -o integrated/fixed_load_factor_takes_no_density.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(fixed_load_factor_takes_no_density PROPERTIES PASS_REGULAR_EXPRESSION "--condition_density atmosphere changes nothing here")
 # -D on a geodetic track with no utcsec column and no --start_utc used to date the
 # flight at UTC midnight and add the night penalty (+10 dB) without a word.  It is
 # refused now, and a start time makes the same run work.

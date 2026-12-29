@@ -66,11 +66,10 @@ measured case that the D behavior is wrong, not a reading that it looks wrong.
   component wants `heading[1]`. That is the D original's latent bug, kept.
 - The `-F` state figures are named `state_CT_.png` and so on, with the separator before the
   extension, as the D original named them ([build.md](build.md#plotting)).
-- θ is not periodic, but the sphere lookup reads it through the D original's
-  `periodic_bilinear_interp`: in a database whose θ nodes stop short of 0° or 180°, a direction
-  past the last node falls in the cell that joins the last node to the first, and is read by a
-  slight linear extrapolation from them (the cell bracketing in `sphere_database.cpp` reproduces
-  the knot sort). Kept for port fidelity.
+- θ is not periodic, but the D original read it through `periodic_bilinear_interp`: in a database
+  whose θ nodes stop short of 0° or 180°, a direction past the last node was extrapolated from the
+  cell joining the last node to the first. The end node is held instead, a departure
+  ([HISTORY](../HISTORY.md#past-the-last-theta-node)).
 - `fatal()` is `[[noreturn]]` and aborts, matching D's logger; RAII cleanup intentionally does
   not run on fatal paths.
 

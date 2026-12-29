@@ -630,6 +630,12 @@ public:
     {
         return conditions_.size();
     }
+    // Whether every group records where its condition came from
+    // (condition_origin); without it each counts as measured.
+    bool records_origins() const
+    {
+        return std::find(origin_recorded_.begin(), origin_recorded_.end(), 0) == origin_recorded_.end();
+    }
     // Where a sphere's condition came from (its group's condition_origin).
     ConditionOrigin origin(std::size_t sphere) const
     {
@@ -639,11 +645,21 @@ public:
     // three sum to one.
     std::array<double, condition_origin_count> origin_weights(const Blend& blend) const
     {
+        return origin_weights(blend, origins_);
+    }
+    static std::array<double, condition_origin_count> origin_weights(const Blend& blend,
+            const std::vector<ConditionOrigin>& origins)
+    {
         std::array<double, condition_origin_count> out {};
         for (std::size_t k = 0; k < blend.weights.size(); k++)
-            out[static_cast<std::size_t>(origins_[blend.indices[k]])] += blend.weights[k];
+            out[static_cast<std::size_t>(origins[blend.indices[k]])] += blend.weights[k];
         return out;
     }
+    // Every sphere's origin, those a group does not record guessed from the
+    // conditions, for a warning and nothing else: the copies a builder carries
+    // to steeper and shallower path angles share an end of the range exactly, as
+    // flown spheres never do, and its hover stands at an advance ratio of 0.
+    std::vector<ConditionOrigin> likely_origins() const;
     // The file's root attributes and scalar variables, as text, for --manifest.
     const std::map<std::string, std::string>& root_attributes() const
     {
@@ -697,6 +713,10 @@ public:
     // channel coverage, all or nothing).  `angles` are (phi, theta) in
     // degrees, as lookup_angles() gives them.
     double unmeasured_share(const std::array<double, 2>& angles, const Blend& blend) const;
+
+    // The share of a direction's blend weight that sits on empty cells: spheres
+    // with no data there at all, whose weight eval() hands to the others.
+    double empty_share(const std::array<double, 2>& angles, const Blend& blend) const;
 
     double level_at_observer(const Vec3& observer,
             const Vec3& source, const Vec3& velocity,
@@ -1295,6 +1315,7 @@ private:
     std::vector<double> sphere_max_;
     std::vector<std::array<double, 3>> conditions_;
     std::vector<ConditionOrigin> origins_;
+    std::vector<char> origin_recorded_; // per condition
     std::map<std::string, std::string> root_attributes_;
     std::size_t suspect_cells_ = 0;
     std::size_t suspect_bands_ = 0;

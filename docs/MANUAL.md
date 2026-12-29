@@ -588,7 +588,16 @@ extended and synthesized spheres, and warns, with their number and time span, ab
 take less than half their weight from measured spheres (a state on the hover itself excepted: a
 hovering trajectory is meant to use it). `--provenance_file` gives each observer's share of its
 exposure from the extended and the synthesized spheres. A database without `condition_origin`
-counts every sphere as measured.
+does not say which spheres were measured: the run then warns about states that take most of
+their weight from spheres that look made (several sharing the steepest or the shallowest path angle
+exactly, or a hover), and the provenance shares are NaN.
+
+A sphere can also have no data in some directions, a side or an elevation its flights never
+covered. A state that needs one takes the level from the other spheres it blends, however small
+their weights, and that level can be another flight condition's: off by several dB, and jumping where a
+small change of speed or path angle brings in different spheres. The run warns when this
+is so at the loudest state of observers within 10 dB of the loudest, naming the state and the sphere;
+fly the condition again, or take the level at those observers from a run a little faster or steeper.
 
 Two other policies exist for comparing with other codes and with regulatory practice. Neither
 predicts better ([FIDELITY](FIDELITY.md#source-options-blend-and-load-factor-law)); they show how
@@ -753,8 +762,10 @@ The air is taken as dry.
   `thrust_coefficient_density` (`vehicle`, or absent, or `run`). On a helicopter database the run
   warns when its choice differs, since states and spheres then disagree about C<sub>T</sub> by the
   ratio of the two densities; a multirotor database must say `run`.
-- **Use it when the database was built that way**, or to see what a hot or high day does to the
-  operating condition: a lighter air raises C<sub>T</sub>.
+- **Use it when the database was built that way**, or, on a database whose C<sub>T</sub> varies, to see
+  what a hot or high day does to the operating condition: a lighter air raises C<sub>T</sub>.
+- **It changes nothing on a `fixed_load_factor` database**, and the run says so: there is no
+  C<sub>T</sub> axis, and the load-factor law follows the thrust, which the air does not change.
 - The log gives the densities the states took.
 
 ### The sphere's nose
@@ -1563,7 +1574,7 @@ others:
   `--min_load_factor`; then the sphere that supplied the most of it (its index in the database),
   its share, and its stored μ, γ and C<sub>T</sub>; last, the shares from spheres the database
   marks as extended to another flight path angle and as a synthesized hover (`condition_origin`;
-  zero on a database that does not record it). Each state counts as the SEL counts it (inside
+  NaN on a database that does not record it). Each state counts as the SEL counts it (inside
   the 10 dB-down window, or the whole history under `--full_history`), and its energy is shared
   among its spheres by their blend weights, so a sphere with nothing measured toward the observer
   is still credited. The run evaluates every state, as `--coverage_file` does, whose share is

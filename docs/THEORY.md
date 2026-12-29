@@ -184,7 +184,9 @@ $$
 
 A raw weight of 1 or more on a vertex takes that sphere whole. A sphere that has no data in a
 direction (stored at or below −999 dB) is dropped from that direction's blend, and the remaining
-weights are renormalized. A query still outside the hull takes the nearest (extended) vertex.
+weights are renormalized, however small they are: where the sphere nearest the state is the empty
+one, the level there is another condition's, and it steps as $\mathbf{q}$ crosses into a simplex
+with other vertices. The run warns of it. A query still outside the hull takes the nearest (extended) vertex.
 The blend depends only on the operating condition, so it is formed once per state.
 
 **Alternatives.** Two other ways to choose the spheres exist for comparison with other models.
@@ -248,7 +250,8 @@ $$
 added to every level and band. $C_T$ is capped at `--max_load_factor` (default 2) times
 $C_{T,\mathrm{ref}}$. By default the law applies only above 1 g, as PANAM applies it.
 `--load_factor_correction two_sided` applies it below 1 g too, down to `--min_load_factor`
-(default 0.5), below which the correction is held: near zero load factor, or below it where
+(default 0.5), below which the correction is held. Both $C_T$ are formed with the vehicle file's
+density whatever `--condition_density` says, since the law is of thrust and not of air: near zero load factor, or below it where
 $C_T$ is negative, the logarithm would fail.
 
 ### 2.4 Reading the sphere
@@ -296,9 +299,8 @@ This form of $\phi$ holds below the tip-path plane. $\theta$ is 0° ahead and 18
 $\phi$ is 0° straight down along $-\hat{\mathbf{n}}$, +90° to starboard, −90° to port and,
 above the plane, ±180° straight up. A direction above the tip-path plane reads its mirror
 image below unless every sphere stores its upper half. The level in a direction is interpolated
-bilinearly between grid nodes, periodically in $\phi$. $\theta$ has no period: past the last
-$\theta$ node the cell joining the last and first nodes extrapolates slightly, a quirk kept
-from the D original. The blend in §2.3 is applied at each of the four grid corners first. A
+bilinearly between grid nodes, periodically in $\phi$. $\theta$ has no period: beyond its first
+or last node the level is that node's. The blend in §2.3 is applied at each of the four grid corners first. A
 corner with no data after the blend is dropped from the bilinear interpolation in the same way,
 and the other corners' weights are renormalized.
 
