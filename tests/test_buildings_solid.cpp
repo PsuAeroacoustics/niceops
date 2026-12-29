@@ -310,6 +310,16 @@ TEST_CASE("vertices a hair apart are one", "[buildings][solid]")
     }
 }
 
+// The last two go round their corner, and the first, which overlaps the third,
+// leads into them: the search for the arc they fill went on for ever.
+TEST_CASE("buildings that overlap at a corner of others are taken as given", "[buildings][solid]")
+{
+    const Buildings city({polygon({{0, 0}, {10, 0}, {10, 10}, {0, 10}}, 9.0),
+            polygon({{-10, 0}, {0, 0}, {0, 10}, {-10, 10}}, 9.0),
+            polygon({{-10, 0}, {-10, -10}, {10, -10}, {10, 10}, {0, 10}, {0, 0}}, 9.0)});
+    REQUIRE(city.edges().size() > 8);
+}
+
 // A party wall is no opening.  Along the plane two houses touch on, every leg
 // was open: a microphone behind the terrace heard the source through it (20 dB
 // at 1 kHz), and one standing in the wall was accepted.

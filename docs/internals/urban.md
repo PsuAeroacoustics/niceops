@@ -327,6 +327,10 @@ long buildings reproduce `canyon_ratio` to 1e-9 dB (FIDELITY, Buildings). What t
     they gave.
   - Overlaps are judged after that, by the pieces of each outline between the other's sides, a
     centimeter in. Doubled walls and edges were 5 dB rms and up to 18 dB loud, without a message.
+  - `cut_overlaps` then cuts the lower of each two round the higher (`cut_round`, a polygon
+    difference on the outlines' common points): maps draw a tower inside its block's outline, and one
+    such pair must not refuse a district. The areas must add up and `Buildings` must take the result,
+    or the pair stays as it was, with a warning. Never let it throw.
 - **The plan grid's cells are at most 64 an item** (`PlanGrid`; never held below 4096), so that one
   building 100 km off does not take 2 GB. Where that binds, larger cells give a query more
   candidates, no fewer.

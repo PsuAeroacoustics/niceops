@@ -2572,11 +2572,15 @@ block is divided into such buildings, it is the same block to the model. Their o
 agree exactly, nor their walls be drawn quite straight. Vertices within 2 cm of a neighbor's outline
 are moved onto it, and those within 5 cm of their wall's line onto that line (at most 0.5% and 1% of
 the building's shorter extent), with a line on stderr that counts them; a wider gap is a gap, and
-sound passes through it. Buildings may not overlap:
+sound passes through it. Buildings that overlap by more than a centimeter draw a warning that names
+them:
 
-- One wholly inside another no lower is left out, with a warning: a building given twice, say.
-- Any other overlap of more than a centimeter is refused, naming the buildings. Cut one's outline
-  along the other's; for a tower on a lower block, give the block as the buildings around it.
+- One wholly inside another no lower is left out: a building given twice, say.
+- Otherwise the lower is cut round the higher, as for a tower drawn inside the outline of the block
+  it stands on. The two are then one solid.
+- Two pitched roofs with neither the higher throughout, and outlines that meet at a single point,
+  cannot be cut. They stay as given, and levels near them may be some decibels off: cut one's outline
+  along the other's, or leave one out.
 
 A building more than 5 km from every other draws a warning, for a mistyped coordinate.
 

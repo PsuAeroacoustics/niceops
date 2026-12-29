@@ -1072,8 +1072,9 @@ cells are within 0.5 dB, and the peak levels differ by 0.07 dB.
   rounding let sound between touching houses and diffracted it at every vertex, 1.3 to 2.2 dB rms and
   up to 35 dB off in a band. A building wholly inside another is left out, and so is a GeoJSON
   outline that its `building:part` features cover; both used to double walls and edges (3 to 6 dB rms).
-  Other overlaps are refused. The shipped districts, DigiCity's and EDGE's among them, are read as
-  they were, but for one vertex of DigiCity's that lies in line.
+  Of two that overlap otherwise, the lower is cut round the higher. The shipped districts,
+  DigiCity's and EDGE's among them, are read as they were, but for one vertex of DigiCity's that
+  lies in line.
 - **Levels among buildings are the same with source and microphone exchanged.** Four causes were
   left: the search for a ray over two or three edges could start where they cross and find nothing
   (up to 4 dB beside an L); an end on a wall under a roof's edge, or on the riser of a step, was taken

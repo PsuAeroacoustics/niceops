@@ -3,7 +3,6 @@
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
-#include <catch2/matchers/catch_matchers_string.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -12,6 +11,7 @@
 #include <fstream>
 #include <random>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -215,7 +215,7 @@ TEST_CASE("the shipped districts are read as given", "[building_input][solid]")
 
 // A building within another no lower adds nothing to the solid, but doubled
 // its walls and edges.
-TEST_CASE("a building within another is left out, and buildings that cross are refused", "[building_input][solid]")
+TEST_CASE("a building within another is left out", "[building_input][solid]")
 {
     const House block = box(0, 20, 0, 12, 9), other = box(30, 40, 0, 12, 7);
     const Vec3 source(-50, 4, 3), microphone(25, 7, 1.5);
@@ -236,12 +236,96 @@ TEST_CASE("a building within another is left out, and buildings that cross are r
     // The larger given last.
     REQUIRE(read({box(3, 8, 2, 5, 6), other, block}).ids == std::vector<std::string> {"2", "3"});
 
-    using Catch::Matchers::ContainsSubstring;
-    REQUIRE_THROWS_WITH(read({block, other, box(15, 25, 5, 20, 9)}), ContainsSubstring("building 1 with 3"));
-    REQUIRE_THROWS_WITH(read({block, box(3, 8, 2, 5, 12)}), ContainsSubstring("building 1 with 2"));   // a tower
-    REQUIRE_THROWS_WITH(read({block, box(20 - 0.04, 28, 0, 12, 9)}), ContainsSubstring("overlap")); // 4 cm
     // Touching at a side, a corner, or a hair apart is no overlap.
     REQUIRE(read({block, box(20, 28, 3, 15, 9), box(-9, 0, 12, 20, 5), box(20.005, 25, -8, 2.997, 4)}).ids.size() == 4);
+}
+
+// Maps draw a tower inside the outline of the block it stands on, and houses
+// over their neighbors' walls.  The lower is cut round the higher, one solid:
+// the same levels as the ground divided by hand.
+TEST_CASE("the lower of two buildings that overlap is cut round the higher", "[building_input][solid]")
+{
+    const Vec3 source(-50, 4, 3), microphone(25, 7, 1.5), behind(9, 30, 1.5);
+    const House block = box(0, 20, 0, 12, 6);
+    struct Case
+    {
+        const char* what;
+        std::vector<House> given, divided;
+        std::vector<std::string> ids; // read as
+    };
+    const std::vector<Case> cases {
+            {"a tower inside", {block, box(5, 9, 3, 8, 15)},
+                    {box(0, 20, 0, 3, 6), box(0, 20, 8, 12, 6), box(0, 5, 3, 8, 6), box(9, 20, 3, 8, 6),
+                            box(5, 9, 3, 8, 15)},
+                    {"1", "2"}},
+            {"a tower on the front, given first", {box(5, 9, 0, 8, 15), block},
+                    {box(0, 5, 0, 12, 6), box(9, 20, 0, 12, 6), box(5, 9, 8, 12, 6), box(5, 9, 0, 8, 15)}, {"1", "2"}},
+            {"a tower across the block", {block, box(5, 9, -2, 14, 15)},
+                    {box(0, 5, 0, 12, 6), box(9, 20, 0, 12, 6), box(5, 9, -2, 14, 15)}, {"1", "1", "2"}},
+            {"over a corner", {block, box(15, 28, 5, 20, 9)},
+                    {box(0, 15, 0, 12, 6), box(15, 20, 0, 5, 6), box(15, 28, 5, 20, 9)}, {"1", "2"}},
+            {"as high as each other", {block, box(15, 28, 5, 20, 6)},
+                    {box(0, 20, 0, 12, 6), box(20, 28, 5, 12, 6), box(15, 28, 12, 20, 6)}, {"1", "2"}},
+            {"a tower on a tower", {block, box(3, 12, 2, 9, 10), box(5, 9, 4, 11, 15)},
+                    {box(0, 20, 0, 2, 6), box(0, 3, 2, 12, 6), box(12, 20, 2, 12, 6), box(3, 5, 9, 12, 6),
+                            box(9, 12, 9, 12, 6), box(5, 9, 11, 12, 6), box(3, 12, 2, 4, 10), box(3, 5, 4, 9, 10),
+                            box(9, 12, 4, 9, 10), box(5, 9, 4, 11, 15)},
+                    {"1", "2", "3"}},
+            {"a neighbor 4 cm over the wall", {block, box(19.96, 28, 0, 12, 9)},
+                    {box(0, 19.96, 0, 12, 6), box(19.96, 28, 0, 12, 9)}, {"1", "2"}},
+            {"a rim no wider than a wall's error", {block, box(0.04, 19.96, 0.04, 11.96, 9)},
+                    {box(0.04, 19.96, 0.04, 11.96, 9)}, {"2"}}};
+    for (const Case& c : cases)
+        for (const double angle : {0.0, 0.7})
+        {
+            const auto turned = [&](std::vector<House> houses) {
+                for (House& house : houses)
+                    for (auto& [x, y] : house.points)
+                        std::tie(x, y) = std::pair(x * std::cos(angle) - y * std::sin(angle),
+                                x * std::sin(angle) + y * std::cos(angle));
+                return houses;
+            };
+            INFO(c.what << ", turned by " << angle);
+            const std::size_t before = Logger::instance().warning_count();
+            const BuildingInput in = read(turned(c.given)), hand = read(turned(c.divided));
+            CHECK(Logger::instance().warning_count() == before + 1);
+            CHECK(in.ids == c.ids);
+            CHECK(in.absorption.size() == in.footprints.size());
+            CHECK(in.relief.size() == in.footprints.size());
+            CHECK(overlapping_footprints(in.footprints).crossing.empty());
+            for (const Vec3& at : {microphone, behind})
+                CHECK(largest_difference(levels(in.footprints, source, at), levels(hand.footprints, source, at))
+                        < 1e-4);
+        }
+}
+
+// Where the outlines will not divide, the district still runs, with a warning
+// that names them.
+TEST_CASE("overlaps that cannot be cut are left with a warning", "[building_input][solid]")
+{
+    // A tower's corner on the block's front from inside: the block round it
+    // would touch itself there.
+    const std::size_t before = Logger::instance().warning_count();
+    const BuildingInput in = read({box(0, 20, 0, 12, 6), {{{10, 0}, {13, 3}, {10, 6}, {7, 3}}, 15}});
+    REQUIRE(in.ids.size() == 2);
+    REQUIRE(Logger::instance().warning_count() == before + 1);
+    for (double level : levels(in.footprints, Vec3(-50, 4, 3), Vec3(25, 7, 1.5)))
+        REQUIRE(std::isfinite(level));
+    // Two gables across each other, neither the higher.
+    Footprint a, b;
+    a.x = {0, 20, 20, 0};
+    a.y = {0, 0, 8, 8};
+    a.roof = {{0.0, 0.8, 5.0}, {0.0, -0.8, 11.4}};
+    a.top = roof_top(a);
+    b.x = {6, 14, 14, 6};
+    b.y = {-6, -6, 14, 14};
+    b.roof = {{0.8, 0.0, 0.2}, {-0.8, 0.0, 16.2}};
+    b.top = roof_top(b);
+    std::vector<Footprint> gables {a, b};
+    const Cuts cuts = cut_overlaps(gables, {{0, 1}});
+    REQUIRE(cuts.cut.empty());
+    REQUIRE(cuts.left.size() == 1);
+    REQUIRE(gables.size() == 2);
 }
 
 TEST_CASE("a building far from every other draws a warning", "[building_input][solid]")

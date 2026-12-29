@@ -425,7 +425,9 @@ void joined_corners(double x, double y, const std::vector<Wedge>& wedges, std::v
                 continue;
             std::vector<std::size_t> arc {wedges[i].building};
             std::size_t last = i;
-            while (stands(after[last]))
+            // At most once round: buildings that overlap can lead one into
+            // others' round that it is no part of.
+            while (stands(after[last]) && arc.size() < n)
             {
                 last = after[last];
                 arc.push_back(wedges[last].building);
