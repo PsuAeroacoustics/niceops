@@ -316,14 +316,22 @@ behind its design and constants:
   on a log law and 10 dB on day 284.
 - **Cramped bands.** For a 30–50 ft source under a weak upwind gradient, every band to 500 Hz
   has its boundary within two diffraction lengths of the source. The table alone put the whole
-  path 2–5 dB under the PE, which matched straight rays. Without the creeping-wave loss in the
-  blend, a 30 m source in the linear lapse sat 6 dB under the PE at 250 Hz. Keeping the ray
-  model into the shadow was worse deep in it (day-286 PE matrix, 50–160 Hz: 5.7 dB rms against
-  5.1). The cramped rule costs the lapse case 0.1 dB rms at 200–630 Hz; day 284's PE cases do
-  not move.
-- **The day-286 PE matrix** past 1,000 ft, after the near-source boundary and cramped-band
-  rules: `stratified` against the PE went from 9.5 to 7.5 dB rms at 200–630 Hz, from 11.7 to
-  9.2 at 800–2,000 Hz, and from 5.4 to 5.1 at 50–160 Hz.
+  path 2–5 dB under the PE. Those bands take the residue series at the source's own height;
+  before, they kept the ray model up to the boundary and blended to the table past it. rms
+  against the PE, old rule → series, over grass (variable porosity 200), sources at 5–30 m,
+  flush and 1.2 m microphones, 300–1,200 m out, where the PE is within 20 dB of straight rays:
+
+  | upwind | 63–125 Hz | 250–500 Hz | 1–2 kHz |
+  | --- | --- | --- | --- |
+  | linear gradient, −0.02 /s | 1.8 → 0.1 | 2.8 → 0.7 | 2.8 → 0.5 |
+  | log law, 4 kt | 6.9 → 6.2 | 6.4 → 6.4 | 5.6 → 5.6 |
+  | log law, 10 kt | 5.5 → 5.2 | 4.5 → 4.4 | 5.2 → 5.2 |
+  | six day-284 profiles, sources 20 and 60 ft | 6.0 → 5.6 | 3.5 → 3.5 | 4.3 → 4.3 |
+
+  A single case can lose: 5 m up in the 4 kt log law, 250 Hz went from 5.1 to 5.6 dB. So can a
+  place: for the demo approach's last states (53–103 ft up) in `example_windy.csv`, with and
+  without its calm floor, to three microphones 1,000–4,000 ft off, 63–500 Hz went from 3.7 to
+  3.8 dB. Day 284's 18 stored cases (sources 50–250 m) do not move.
 - **The day-286 PE matrix**, all five source heights (100–1,640 ft), flush and 1.2 m, past
   1,000 ft, `stratified` against the PE, dB rms:
 

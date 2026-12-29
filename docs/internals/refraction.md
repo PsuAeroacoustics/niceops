@@ -107,15 +107,15 @@ is in [THEORY §8.1](../THEORY.md); the calibration against the PE is in
   xi = -1 on. Those nodes enter only the blend, at a weight of 0.4 or less. The trusted test
   (`modal_sum`) bounds the terms' sizes, not their phases, so it passes them. A fix would move
   results; none has been made.
-- **A cramped band keeps the ray model to the boundary.** When a band's boundary is nearer the
-  source than two diffraction lengths, it keeps the ray model to the boundary, blends to V over
-  the next diffraction length, and takes V beyond (`cramped` in `apply`). There the source is a
-  few l up at most, under the 5 l the collapse was checked to, and the table has no lit zone to
-  hand over from. A 30–50 ft source under a weak upwind gradient is cramped at every band to
-  500 Hz, and V alone put the whole path under the PE, which straight rays matched. The
-  blend leaves the creeping-wave loss out: it is valid only deep in the shadow. The
-  alternatives (the ray model into the shadow too, or the ray model with only V's fall past the
-  boundary) were both worse deep in it.
+- **A cramped band takes the residue series at the source's own height** (`cramped_level`, in
+  `apply` and `apply_resolved` alike). When a band's boundary is nearer the source than two
+  diffraction lengths, the source is a few l up at most, under the 5 l the collapse was checked
+  to, and the table has no lit zone to hand over from. A 30–50 ft source under a weak upwind
+  gradient is cramped at every band to 500 Hz. V alone put the whole path under the PE; keeping
+  the ray model to the boundary, and blending to V past it, was several dB off both ways on a
+  plain linear gradient, where the series is the exact field. That rule remains only where the
+  series is NaN, close to the source, without the creeping-wave loss in its blend: it is valid
+  only deep in the shadow.
 - **K's bare ground is smooth and still, whatever the run's.** V and the plate's level carry no
   turbulence, so a turbulent bare term left its own loss in K, at 1 km
   (`plate_shadow_takes_no_turbulence`).
@@ -432,7 +432,8 @@ something; the goldens and every other CTest check that the default did not move
 equations are in [THEORY §8.3](../THEORY.md); the scores against the PE and flight data, and why
 it stays opt-in, are in [FIDELITY](../FIDELITY.md#resolved-shadow-against-the-pe).
 
-Three causes of the deep shadow were found, and the option answers the first and third:
+Three causes of the deep shadow were found. The option answers the first and third; both models
+answer the second, with the cramped bands' series:
 
 - **A layer the wave does not resolve sets the boundary.** Ray theory fixes a ground-grazing
   boundary by c(z_s)/c(0) alone. On run 229355 the log law extrapolated below the LIDAR's 46 ft
@@ -441,8 +442,7 @@ Three causes of the deep shadow were found, and the option answers the first and
   vertical phase.
 - **The lit side's ground term collapses.** The equivalent straight geometry
   h' = L sin(grazing) - h_r goes to 0 approaching the boundary, so the ground model sits in its
-  grazing null, 8–20 dB under the true field. A cramped band keeps that ray model up to the
-  boundary.
+  grazing null, 8–20 dB under the true field.
 - **The decay is tied to the boundary**, a = c0 root^2 / r_b^2. With the fit casting no shadow,
   the fallback multiple of r_s gave 0.07–0.11 /s, far too fast.
 
@@ -466,7 +466,7 @@ What to preserve:
   (`ShadowTransition::cramped_level`); the modes and H0(kappa r) are shared across heights
   (`upward_pressure_heights`). Near the source, where the series is not trusted (NaN), the band
   falls back to the ray model. `straight` (the ground model along the straight path through the
-  lit side and the blend) and `ray` (as legacy) remain as `--cramped_ground` values. The choice
+  lit side and the blend) and `ray` (the ray model) remain as `--cramped_ground` values. The choice
   among the three was made on the synthetic set alone, before the measured set was scored.
 - **The per-band boundaries depend only on bearing, source height and receiver**, so a run
   tabulates them once per trajectory (`ResolvedShadowTable`: every `bearing_step` = 2 degrees,

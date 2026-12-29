@@ -2565,8 +2565,12 @@ shadow, and extrapolated at its last slope past $\xi = 6$.
 The level is the ray model's, ground term included, up to $\xi = -2$, and the ray's spreading
 plus $V$ from $\xi = -1$ on, where $V$ replaces both the ground term and the creeping-wave
 loss. Between them the two are blended linearly in $\xi$. A cramped band, one whose boundary
-lies within two diffraction lengths of the source ($r_b < 2F$), keeps the ray model up to its
-boundary and blends over $0 \le \xi \le 1$ instead: the table has no lit zone to hand over from.
+lies within two diffraction lengths of the source ($r_b < 2F$, which is
+$\sqrt{y_s} + \sqrt{y_r} < 2$ in Airy lengths, $y = z/\ell$), leaves the table no lit zone to hand
+over from, and its source is too low for Fock's collapse. It takes the residue series of §9.2 at
+the source's own height, on both sides of its boundary, tabulated per band over $\xi$ (every 0.2),
+$s$ and $\sqrt{y_s}$ ($0$ to $2$ every 0.4). Near the source, where the series is not used, it
+keeps the ray model up to its boundary and blends to $V$ over $0 \le \xi \le 1$.
 Bands with $s < 5$ keep the ray model and the creeping-wave loss. A flush plate microphone takes
 the field for a receiver at the plate's top, plus a tabulated offset $K$(band, azimuth): the
 plate's level over smooth bare ground in still air near grazing (computed at 2° elevation, where
@@ -2731,13 +2735,11 @@ $$
 itself, and nothing changes. The decay keeps the boundary's curvature: the creeping-wave rate,
 $s$ and the diffraction length are those of the linear profile whose boundary is $r_b(f)$.
 
-A cramped band ($r_b < 2F$, which is $\sqrt{y_s} + \sqrt{y_r} < 2$ in Airy lengths) takes, under
-`--cramped_ground series` (the default), the residue series of §9.2 at the source's own height,
-with the curvature whose boundary is the band's. It is tabulated per band over $\xi$, $s$ and
-$\sqrt{y_s}$ ($0$ to $2$ every 0.4; $\xi$ every 0.2). Near the source, where the series is not
-used, the band falls back to the ray model. `--cramped_ground straight` takes the ground model
-along the straight path through the lit side and the blend instead, and `ray` the ray model as
-`legacy` does.
+A cramped band ($r_b < 2F$) takes, under `--cramped_ground series` (the default), the residue
+series at the source's own height, as in §8.1, with the curvature whose boundary is the band's.
+Near the source, where the series is not used, the band falls back to the ray model.
+`--cramped_ground straight` takes the ground model along the straight path through the lit side
+and the blend instead, and `ray` the ray model.
 
 The per-band boundaries depend only on bearing, source height and receiver height, so a run
 tabulates them once per trajectory, every 2° of bearing and at nodes even in $\sqrt{z_s}$, and

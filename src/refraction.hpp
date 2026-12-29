@@ -549,12 +549,13 @@ public:
             double plate_azimuth = 0.0, const double* cramped_field = nullptr) const;
     // What apply_resolved() gives a cramped band's lit side; `straight` needs
     // the ground model (a point receiver's at this receiver height; a plate's
-    // ground is the plate the constructor took).  `series` makes ready the
-    // cramped table below, which apply_resolved() then reads when it is given
-    // no cramped_field of its own; each column is built when first read.
+    // ground is the plate the constructor took).  `series` reads the cramped
+    // table below when apply_resolved() is given no cramped_field of its own.
+    // apply() takes the series whatever this says.
     void set_cramped_ground(CrampedGround mode, const GroundModel* ground = nullptr);
-    // The cramped table: per band, the residue series' level re free field at
-    // the slant range, for a source y_s = z_s / l up, at xi and s (as level()),
+    // The cramped table, for apply() and apply_resolved() alike, each column
+    // built when first read: per band, the residue series' level re free field
+    // at the slant range, for a source y_s = z_s / l up, at xi and s (as level()),
     // the receiver this transition's.  NaN where the series is not trusted
     // (near the source) or y_s is past cramped_root_max^2 (tests).
     double cramped_level(std::size_t band, double xi, double s, double y_s) const;

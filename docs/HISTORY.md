@@ -937,6 +937,12 @@ cells are within 0.5 dB, and the peak levels differ by 0.07 dB.
   ([FIDELITY](FIDELITY.md#shadow-transition-calibration)). Day 286's PE matrix went from
   4.8 / 7.5 / 9.2 to 4.2 / 5.1 / 4.8 dB rms (50–160, 200–630 and 800–2,000 Hz). The
   `stratified_duct_*` goldens rose by at most 0.013 dB.
+- **`--refraction linear` and `stratified`: a band whose shadow boundary is within two diffraction
+  lengths of the source takes the residue series at the source's height**, as
+  `--shadow_model resolved` did. It kept the ray model to the boundary, up to 5 dB off on a linear
+  gradient. Low sources upwind move by a few dB below 500 Hz. On the demo track in
+  `example_windy.csv` the footprint moves by at most 0.10 dB, and by up to 0.56 dB in one cell with
+  the bands stopped at 200 Hz.
 - **`--refraction stratified`: fast air too close over the ground for the wave to resolve no
   longer takes the shadow's boundary away.** A noisy lowest meter put the shadow 20–40 dB down in
   one step. No golden or validation profile has one.
