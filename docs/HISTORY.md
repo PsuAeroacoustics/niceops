@@ -942,3 +942,7 @@ cells are within 0.5 dB, and the peak levels differ by 0.07 dB.
   which in a hover is the wind: from 8 kt of wind up a static hold's `heading` had no effect. A B407
   hold at 40 m heading 180 with the wind from north moves by up to 3.4 dB at 200 m in 4 kt of wind and
   1.1 dB in 8 kt. Calm air, a ground reference and states above 8 kt over the ground are unchanged.
+- **The ends of a WGS84 track sampled every 0.43 to 0.5 s are freed** from the smoothing spline's zero
+  end curvature, as finer tracks' are and as was documented. A quick stop at 0.12 g given as positions
+  every 0.45 s was up to 1.2 dB off the same path at 10 Hz near its end; it is now within 0.05 dB, and
+  within 0.16 dB at 0.5 s (1.0 before).

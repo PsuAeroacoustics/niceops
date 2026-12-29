@@ -72,6 +72,8 @@ does not ([FIDELITY](../FIDELITY.md#trajectory-smoothing)).
 - For positions at 0.5 s spacing or finer with a nonzero `--path_smoothing`, the fit is made
   over the track extended by 10 s each way along a local quadratic through the last 3 s, so the
   natural condition lands on the extension. Only the part over the data is kept.
+- An end needs five samples in its 3 s. At eight, spacings from 0.43 to 0.5 s were left natural
+  (`a 2 Hz track's ends are freed`).
 - Sparse waypoints and `--path_smoothing 0` are unchanged, bit for bit, on purpose: a quadratic
   through a few waypoints is a guess, and the exact interpolant has no bias to remove.
 - The AC path does no smoothing, so the goldens did not move. The effect on the dense demo

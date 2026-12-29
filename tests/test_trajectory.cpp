@@ -2001,3 +2001,31 @@ TEST_CASE("a velocity column that is not read is named", "[trajectory][geodetic]
     CHECK(load_warnings(track_with_velocity(same, 5.0, "time,lat,lon,alt,pitch,roll,groundspeed")).find("will not be read")
             == std::string::npos);
 }
+
+TEST_CASE("a 2 Hz track's ends are freed", "[trajectory][geodetic][spline]")
+{
+    // Documented for spacings to 0.5 s, but the freed fit asked for eight samples
+    // in its 3 s window: from 0.43 s up the end acceleration was pinned to zero.
+    // A quick stop at a constant 0.12 g, positions only.
+    const LocalFrame frame(Geodetic {39.8, -74.4, 0.0});
+    for (const double spacing : {0.25, 0.4286, 0.45, 0.5})
+    {
+        std::ostringstream text;
+        text << "time,lat,lon,alt\n" << std::setprecision(14);
+        for (int i = 0; i * spacing <= 38.0; i++)
+        {
+            const double t = i * spacing;
+            const auto g = frame.to_geodetic(Vec3(48.0 * t - 0.5 * 0.12 * standard_gravity * t * t, 0.0, 0.0));
+            text << t << "," << g.latitude << "," << g.longitude << ",40\n";
+        }
+        GeodeticInput input;
+        input.frame = frame;
+        input.path_smoothing = 3.048;
+        const std::string contents = text.str();
+        const Trajectory track("stop.csv", configure_vehicle("databases/S-76D.json"), input, meters, &contents);
+        const State& last = track.states.back();
+        INFO("spacing " << spacing);
+        CHECK(last.nx * last.LF == Catch::Approx(-0.12).margin(0.02));
+        CHECK(last.vx == Catch::Approx(48.0 - 0.12 * standard_gravity * last.t).margin(1.0));
+    }
+}

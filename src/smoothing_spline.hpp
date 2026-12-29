@@ -69,7 +69,7 @@ public:
     // evaluated.  `rms` is a root-mean-square residual per point (so the budget
     // keeps the meaning it has on the plain fit): the tolerance is rms^2 times the
     // number of points, extension included.  An end with too few points in its
-    // window (under 8) or a window that is not spanned is left natural.
+    // window (under 5) or a window that is not spanned is left natural.
     //
     // Returns a spline over the extended range; evaluate it inside [x.front(),
     // x.back()].  residual() and fitted() refer to the extended points.
