@@ -924,6 +924,12 @@ cells are within 0.5 dB, and the peak levels differ by 0.07 dB.
 
 ## Review fixes, December 2026
 
+- **`niceops_route`'s best route and front.** The best route is now taken from every route scored at the points
+  within the study's limits, the noise-time front's polishes among them, and the front drops searched routes
+  that another of its rows beats. On the front test problem the best route went from 77.60 to 77.32 dB, the
+  second finalist from 79.81 to 77.71 dB, and the front from 8 searched rows to 6. Earlier studies' fronts,
+  most of all those searched on clusters, hold such rows, by up to 1.7 dB. Studies without a baseline and
+  without clusters are unchanged. `pareto.csv` has a last column, `beaten`.
 - **`niceops_route` on a metric of `above`** ranks by the percent of the weight, not the weight. Where the
   weight above the threshold passed a million, infeasible routes had led the search. Its `cmaes` and `cmaes_mads`
   searches can find other routes at any size; the other methods, under a million, the same ones.

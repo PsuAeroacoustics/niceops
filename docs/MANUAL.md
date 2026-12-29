@@ -2167,11 +2167,15 @@ settled the answer is. The first seed's search is the one-seed search, candidate
   eased by one step: 10 s more time, 50 ft less height, 1° more path angle, 100 fpm more descent.
   Each relaxation is polished from the best route with `sensitivity` evaluations, and the report
   gives what it gains. A route already improved by the control polish (the same budget, nothing
-  eased) is taken as the best first, so each gain is the relaxation's own.
-- **The Pareto front.** The candidates feasible under the problem's own limits that no other is both
-  quieter and quicker than, by time, and with `pareto_added_time` a polished route for each added-time
-  limit given. That limit stands in for `max_added_time`, so one past it gives a route the problem
-  itself does not allow, marked in the front by its limit.
+  eased) is taken as the best first, so each gain is the relaxation's own. A value that something else
+  holds short of its range's end (an intercept at the final approach fix's altitude, say) is not widened,
+  since the range does not hold it; the report lists it under `held_by_route`.
+- **The Pareto front** (with a baseline). The routes within the problem's own limits that no other is both
+  quieter and quicker than, by time, compared at all the points, and with `pareto_added_time` a polished
+  route for each added-time limit given. That limit stands in for `max_added_time`, so one past it gives a
+  route the problem itself does not allow, marked in the front by its limit. Each limit keeps its row
+  even where another route is quieter and quicker, marked `beaten`. The finalists are chosen after these
+  polishes, so one that ends quieter than the search's best, within the problem's limits, is route 1.
 - **Published.** Each finalist is rounded to what a procedure would publish (altitudes to 100 ft,
   speeds to 5 kt, the path angle to 0.5°, lengths to 0.1 nm, the arc radius to 0.05 nm, decelerations
   to 0.1 kt/s, free fixes to 0.001°), flown, checked and scored again. The best routes sit on a

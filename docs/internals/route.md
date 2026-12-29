@@ -111,6 +111,12 @@ ranking are in [THEORY §12.2](../THEORY.md#122-margins-for-a-route-search).
   sequence stage's x without its sequence gives another route.
 - **One weather day is the plain run, bit for bit**: the combined levels of a single day are its
   levels (no energy round trip).
+- **The front and finalist 1 are judged at the points, after every polish.** The clusters' order, and a
+  polish by it, can leave a quieter route behind, and a polish under a front limit can end quieter than
+  the best: the front is filtered on the points' scores (a limit keeps its row, marked `beaten`), and a route
+  on it within the study's limits that beats finalist 1 becomes finalist 1, with a control polish of its
+  own. A route found under a looser limit but within the study's own counts, once `evaluate` has given it
+  the study's margins.
 - **A range end is the planner's only where nothing in the decoding holds it short** (`route_range_holder`).
   Every way `route_coordinate_range` narrows a range needs its line there, or the report calls the final
   approach fix's altitude the end of the planner's range, and the relaxations spend their budget widening
@@ -211,10 +217,11 @@ The data and scripts are in the MCP prototype's scenario (`mcp/scenarios/east-ha
 sequence, above); without `by_sequence`, one MADS search per allowed-fix sequence (lateral
 coordinates frozen, `make_route_polish` with a mask); the cluster check; the best candidate
 of each distinct family (finalists + 2) polished; the rescore at the points; the finalists; the
-control polish and the relaxations of finalist 1 (`relaxations()`: a range end widened by a tenth of
+control polish of finalist 1; the Pareto front's epsilon polishes, and the finalists again where one of its routes beats
+finalist 1; the relaxations of finalist 1 (`relaxations()`: a range end widened by a tenth of
 its span, kept positive, or a tight limit eased by one step; each problem re-encodes the route with
 `route_reencode`, final-approach coordinates first because the intercept altitude's range depends on
-them); the Pareto front and its epsilon polishes; the published routes (a coordinate search on the
+them); the published routes (a coordinate search on the
 publishing grid, `publish_route` with offsets in `route_published_values` order: in the brief 1 study every
 finalist 1 failed at the nearest values, on the time limit or the overspeed margin it sat on;
 once feasible, two rounds more; at most 200 candidates). `publish_route` holds each value to its range
@@ -392,7 +399,9 @@ saving (1.5-1.9x) is worth having only on large point sets, and unclustered scor
   routes and grid steps, with ranges off the grid and ranges of one value, on each kind of final.
 - `route_end_to_end` (`tests/check_route.cmake`): a short search, then the finalist re-flown and
   rescored, byte for byte; and the published approach angles within their range.
-- `route_front`: no searched point of the front quieter than the best route, where a relaxation is.
+- `route_front`: no searched point of the front quieter than the best route, where a relaxation is; no row
+  beating a searched one, or within the limits the best route; `route_front_clustered` the same from
+  clusters.
 - `route_names_what_holds_a_range`: altitudes the start holds under `monotone` are not called the planner's.
 - `route_above_any_scale`: metric `above` with its weights times 100,000 finds the same route.
 - `route_warns_outside_the_aircraft`: states past the database's top speed (counted as a plain run

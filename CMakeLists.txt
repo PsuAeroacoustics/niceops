@@ -2726,6 +2726,10 @@ add_test(NAME route_front COMMAND ${CMAKE_COMMAND}
   -DROUTE=$<TARGET_FILE:niceops_route> -DOUT=${CMAKE_CURRENT_BINARY_DIR}/route_front
   -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_route_front.cmake
   WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+add_test(NAME route_front_clustered COMMAND ${CMAKE_COMMAND}
+  -DROUTE=$<TARGET_FILE:niceops_route> -DOUT=${CMAKE_CURRENT_BINARY_DIR}/route_front_clustered -DCLUSTERS=10
+  -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_route_front.cmake
+  WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 # The overspeed limit is always held, so a vehicle file without the keys it needs is refused.
 add_test(NAME route_needs_the_overspeed_keys COMMAND niceops_route tests/data/route_problem.json
   -o ${CMAKE_CURRENT_BINARY_DIR}/route_no_inertia -- -d databases/B407_fixed_load_factor.nod
@@ -2748,6 +2752,10 @@ add_test(NAME route_above_any_scale COMMAND ${CMAKE_COMMAND}
   -DROUTE=$<TARGET_FILE:niceops_route> -DOUT=${CMAKE_CURRENT_BINARY_DIR}/route_above
   -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_route_above.cmake
   WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+# Left out of CI (tests/extended.cmake): route_front, and the [route] unit tests of route_range_holder and
+# route_key, stay.
+set_tests_properties(route_front_clustered route_names_what_holds_a_range route_above_any_scale
+  PROPERTIES LABELS extended)
 # history.csv grows as the search goes, and a killed run leaves whole rows.
 add_test(NAME route_history COMMAND ${CMAKE_COMMAND}
   -DROUTE=$<TARGET_FILE:niceops_route> -DOUT=${CMAKE_CURRENT_BINARY_DIR}/route_history

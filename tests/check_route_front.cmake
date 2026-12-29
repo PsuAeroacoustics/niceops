@@ -1,10 +1,24 @@
 # niceops_route's noise-time front: the best route sits at the approach angle's range end, so the
 # sensitivity stage widens that range and finds quieter routes there.  They are not routes the problem
 # allows: the front's searched points are none of them quieter than the best route, nor over the time limit.
-#   -DROUTE -DOUT
+# Nor does any point of the front beat a searched one (no later, no louder, and better in one) or, within the
+# time limit, the best route; the limits' own rows stay, marked where one is beaten.  With CLUSTERS the search
+# scores that many clusters of the points, whose order is not the points' own.
+#   -DROUTE -DOUT [-DCLUSTERS]
 set(args -d databases/B407_fixed_load_factor.nod -v databases/B407.json --no-spectral -L warn)
 file(REMOVE_RECURSE ${OUT})
-execute_process(COMMAND ${ROUTE} tests/data/route_problem_front.json -o ${OUT} -- ${args}
+set(problem_file tests/data/route_problem_front.json)
+if(CLUSTERS)
+  file(READ ${problem_file} problem)
+  string(JSON problem SET "${problem}" search cluster_points ${CLUSTERS})
+  foreach(key observers baseline)
+    string(JSON name GET "${problem}" ${key})
+    string(JSON problem SET "${problem}" ${key} "\"${CMAKE_CURRENT_SOURCE_DIR}/tests/data/${name}\"")
+  endforeach()
+  set(problem_file ${OUT}/problem.json)
+  file(WRITE ${problem_file} "${problem}")
+endif()
+execute_process(COMMAND ${ROUTE} ${problem_file} -o ${OUT} -- ${args}
   RESULT_VARIABLE status OUTPUT_QUIET ERROR_VARIABLE err)
 if(NOT status EQUAL 0)
   message(FATAL_ERROR "niceops_route failed (${status}): ${err}")
@@ -12,9 +26,11 @@ endif()
 file(READ ${OUT}/report.json report)
 string(JSON best GET ${report} finalists 0 objective)
 # The case is one: a relaxation gained.
-string(JSON relaxed GET ${report} finalists 0 relaxations 1 objective_change)
-if(NOT relaxed LESS 0)
-  message(FATAL_ERROR "no relaxation found a quieter route, so this tests nothing: ${relaxed}")
+if(NOT CLUSTERS)
+  string(JSON relaxed GET ${report} finalists 0 relaxations 1 objective_change)
+  if(NOT relaxed LESS 0)
+    message(FATAL_ERROR "no relaxation found a quieter route, so this tests nothing: ${relaxed}")
+  endif()
 endif()
 string(JSON n LENGTH ${report} pareto)
 math(EXPR last "${n} - 1")
@@ -34,6 +50,25 @@ foreach(i RANGE ${last})
     endif()
   else()
     math(EXPR limits "${limits} + 1")
+    string(JSON marked GET ${report} pareto ${i} beaten)
+  endif()
+  # Beaten by another row, or beating the best route?
+  set(beaten OFF)
+  foreach(j RANGE ${last})
+    string(JSON other GET ${report} pareto ${j} objective)
+    string(JSON earlier GET ${report} pareto ${j} added_time_s)
+    if(NOT other GREATER objective AND NOT earlier GREATER added AND (other LESS objective OR earlier LESS added))
+      set(beaten ON)
+    endif()
+  endforeach()
+  if(source STREQUAL "searched" AND beaten)
+    message(FATAL_ERROR "the front's searched route at ${added} s, ${objective} dB, is beaten by another of its rows")
+  endif()
+  if(NOT source STREQUAL "searched" AND NOT marked STREQUAL beaten)
+    message(FATAL_ERROR "the front's '${source}' row is marked beaten ${marked}, and is ${beaten}")
+  endif()
+  if(objective LESS best AND NOT added GREATER 5)
+    message(FATAL_ERROR "the front has ${objective} dB at ${added} s, within the limit of 5 s and quieter than the best route's ${best}")
   endif()
 endforeach()
 if(searched EQUAL 0 OR NOT limits EQUAL 2)
