@@ -149,6 +149,10 @@ public:
         // 0 for its default.  Less is a fast mode, at a cost in dB that
         // depends on the layout.
         double path_radius = 0.0;
+        // Facade reflections on each side of a single diffraction and of a
+        // double one (PointPathOptions').
+        std::size_t max_edge_reflections = 2;
+        std::size_t max_twice_reflections = 2;
         // Diffraction by the edge-source integral (edge_source.hpp), on the
         // CPU.
         bool edge_source = false;

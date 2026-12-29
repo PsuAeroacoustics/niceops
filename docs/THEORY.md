@@ -1646,7 +1646,8 @@ would lie under the floor or in a building (the line gone into the ground or a w
 street), $F$ slides back along the line toward the second edge to the last point where neither
 does, and $d_3$, $C$ and $g$ are taken from there. $\beta_s$ puts most of the jump above the line,
 because the receiver's aperture is the accurate field below it. This is a fitted transition, not a
-diffraction coefficient: $\beta_s$ and the fade's power were fitted against boundary-element
+diffraction coefficient, and it is not reciprocal, the step being looked for from the receiver's side
+only: $\beta_s$ and the fade's power were fitted against boundary-element
 solutions over one step, which is why it is not the default
 ([FIDELITY](FIDELITY.md#a-point-source-among-buildings), "Across a step"). Where $g$
 falls below $10^{-3}$ it is tapered to 0 and the two foot fields are not taken. A source on

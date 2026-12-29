@@ -1268,6 +1268,24 @@ the full-wave reference (`niceops_fdtd_field`) at 63, 125 and 250 Hz: 0.16 dB rm
 38° off the first wall's line and 0.14 at 42°. With the shared face's end point taking the mirror's
 coefficient, which has a pole at 40°, it was 2.45 and 1.84, 7.4 at worst.
 
+**Deep streets.** The default two reflections on each side of an edge (`--max_edge_reflections`,
+`--max_twice_reflections`) are enough for a source well above the roofs and too few for a low one over
+a street narrower than the roofs are high. On a 3 x 3 grid of blocks, the default less six
+reflections, mean level by the source's elevation:
+
+| Streets | 1-5° | 5-15° | 15-30° | 30-60° |
+| --- | --- | --- | --- | --- |
+| 4 m | −3.3 dB | −2.7 | −1.2 | −0.06 |
+| 12 m | −0.7 | −0.3 | −0.04 | −0.01 |
+
+More is not always better: against the full-wave reference in two 3 m gaps, single bands were 3-11 dB
+low at the default and within 3 dB at four, and at eight one overshot by 5 dB.
+
+**The jump split and reciprocity.** `--tilted_step_split` looks for the step from the microphone's side
+only, so exchanging the source and the microphone over touching blocks of unequal height moves the
+level: over 400 random pairs, 0.01 dB median, 0.27 at the 90th percentile, 2.66 at most. Without it the
+exchange agrees to round-off.
+
 **Terraced houses.** A row given as touching houses of one height is the row of long blocks: three
 rows 9 m high and 10 m deep, 12 m streets, sources 60 and 120 m out at 12 and 25 m, microphones 16 m
 behind the last at 1.5 and 8 m, 63-500 Hz, 32 band levels against boundary elements averaged over

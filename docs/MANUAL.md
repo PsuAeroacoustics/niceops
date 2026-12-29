@@ -205,8 +205,9 @@ is a physical quantity, given here in meters with its value in feet.
 | `--state_tolerance` | With `--buildings`: dB by which the buildings' effect, taken linearly between the states evaluated, may miss a state's A-weighted level. Default 0.02; 0 evaluates every state ([Not every state is evaluated](#not-every-state-is-evaluated)). |
 | `--exact_shared_faces` | With `--buildings`: take the integral over a flat roof between its two edges, or down a step between two roofs' edges, at every wavenumber, not only where the cascade of the two edges cannot stand in for it. The reference; much slower. |
 | `--no_profile_pe` | With `--buildings`: over a row of flat-roofed blocks with a street (or a roof lower than both its neighbors), crossed near grazing, the cascades' rays rather than the row's profile marched by a parabolic equation, for comparison, or as a fast mode ([Speed and fast modes](#speed-and-fast-modes)). |
-| `--tilted_step_split` | With `--buildings`: across the line through a ridge or roof edge and the edge of the lower roof it steps down to, split the field's jump either side rather than take it as the rays leave it, which steps where the microphone crosses the line. It removes that seam from maps behind a step, and about doubles those microphones' cost. Not taken under `--ray_coherence energy`, which has no jump to split. Off by default: fitted on one step, and on another worse above the line ([FIDELITY](FIDELITY.md#a-point-source-among-buildings), "Across a step"). |
+| `--tilted_step_split` | With `--buildings`: across the line through a ridge or roof edge and the edge of the lower roof it steps down to, split the field's jump either side rather than take it as the rays leave it, which steps where the microphone crosses the line. It removes that seam from maps behind a step, and about doubles those microphones' cost. With it a level depends a little on which end is the source, the field taken at the microphone's foot, not at the source's. Not taken under `--ray_coherence energy`, which has no jump to split. Off by default: fitted on one step, and on another worse above the line ([FIDELITY](FIDELITY.md#a-point-source-among-buildings), "Across a step"). |
 | `--path_radius` | With `--buildings`: the horizontal distance from a source or microphone within which buildings' edges and walls enter its rays. Default 150 m (492.13 ft); less is a fast mode, at a cost in dB that depends on the layout ([Speed and fast modes](#speed-and-fast-modes)). |
+| `--max_edge_reflections`, `--max_twice_reflections` | With `--buildings`: facade reflections on each side of a single diffraction, and of a double one. Default 2 each ([Deep streets](#deep-streets)). |
 | `--gpu`, `--no-gpu` | With `--buildings`: form and sum each state's rays on the GPU (Metal, on a Mac), the default wherever there is one and the rays add `cone`, `coherent` or `energy` without `--phase_interval`; `measured`, the interval and `--edge_source` are the CPU's. `--gpu` asks for it and is refused where it cannot run; `--no-gpu` keeps the CPU ([On the GPU](#on-the-gpu)). |
 | `--terrain` | A bare-earth elevation grid (netCDF, for example USGS 3DEP) ([Terrain](#terrain)). Needs the run's frame: `--origin` (with `--frame_bearing` for rotated axes; the AC tracks use 210), or a geodetic track. Not with `--refraction`. The three rows below are refused without it. |
 | `--terrain_offset` | Added to every terrain height to put the grid on the trajectory's vertical datum. Default 0. |
@@ -1525,6 +1526,16 @@ row's march, most of the time wherever such rows are crossed, terraces given hou
 In a dense district the default radius also takes memory, a gigabyte or more on each thread with
 hundreds of houses in reach: use fewer threads (`-j`) or a smaller radius where that does not fit.
 What each costs is measured in [FIDELITY](FIDELITY.md#the-point-source-model-in-a-run).
+
+#### Deep streets
+
+Sound that comes over a roof into a street narrower than its roofs are high goes on between the
+walls, and with a low source most of what reaches the street's floor may have reflected more often
+than the default orders trace: the levels are then too low, by several decibels where the walls are
+hard. There, take `--max_edge_reflections` and `--max_twice_reflections` at 4 to 6, and check that
+the levels have settled from one order to the next; past that the rays added graze the roofs' edges
+and can overshoot. The cost grows with the walls in reach. `niceops_point_field` takes the same two
+options.
 
 ## Metrics and output files
 

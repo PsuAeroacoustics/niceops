@@ -5523,6 +5523,7 @@ static int run_program(int argc, char* argv[], const niceops::RunHooks* hooks)
     double patch_size = 4.0;      // m
     double diffuse_radius = 0.0;  // m; 0 for the rays' reach
     double path_radius = 0.0;     // m; 0 for PointPathOptions' 150 m
+    std::size_t max_edge_reflections = 2, max_twice_reflections = 2;
     bool exact_shared_faces = false;
     bool no_profile_pe = false;
     bool tilted_step_split = false;
@@ -6114,6 +6115,14 @@ static int run_program(int argc, char* argv[], const niceops::RunHooks* hooks)
             "With --buildings: the horizontal distance from a source or microphone within which buildings' edges "
             "and walls enter its rays (default 150 m). Less is faster where the buildings spread out, at a cost in "
             "dB that depends on the layout (FIDELITY, 'Fast modes').");
+    app.add_option("--max_edge_reflections", max_edge_reflections,
+            "With --buildings: facade reflections on each side of a single diffraction (default 2). 4 to 6 for a low "
+            "source and a microphone in a street narrower than its roofs are high.")
+            ->check(CLI::Range(0, 20));
+    app.add_option("--max_twice_reflections", max_twice_reflections,
+            "With --buildings: facade reflections on each side of a double diffraction (default 2), as "
+            "--max_edge_reflections.")
+            ->check(CLI::Range(0, 20));
     app.add_flag("--edge_source", buildings_edge_source,
             "With --buildings: the rays diffract by the edge-source integral (BTM's, over each edge's length, its ends "
             "and the transitions the cascade misses), on the CPU, instead of UTD. Tens of times UTD's cost.");
@@ -7036,6 +7045,8 @@ static int run_program(int argc, char* argv[], const niceops::RunHooks* hooks)
             || app.count("--no-gpu") > 0)
         input_error("--exact_shared_faces, --no_profile_pe, --tilted_step_split, --edge_source, "
                     "--state_tolerance, --path_radius, --gpu and --no-gpu go with --buildings.");
+    else if (app.count("--max_edge_reflections") > 0 || app.count("--max_twice_reflections") > 0)
+        input_error("--max_edge_reflections and --max_twice_reflections go with --buildings.");
     else if (app.count("--ray_coherence") > 0 || app.count("--coherence_angle") > 0
             || app.count("--phase_interval") > 0)
         input_error("--ray_coherence, --coherence_angle and --phase_interval go with --buildings.");
@@ -7360,6 +7371,8 @@ static int run_program(int argc, char* argv[], const niceops::RunHooks* hooks)
         input.patch_size = patch_size;
         input.diffuse_radius = diffuse_radius;
         input.path_radius = path_radius;
+        input.max_edge_reflections = max_edge_reflections;
+        input.max_twice_reflections = max_twice_reflections;
         input.turbulence = scattering;
         input.exact_shared_faces = exact_shared_faces;
         input.no_profile_pe = no_profile_pe;

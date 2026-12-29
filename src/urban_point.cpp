@@ -563,6 +563,8 @@ std::shared_ptr<const UrbanDistrict> UrbanDistrict::read(const std::string& file
     d.paths.tilted_step_split = input.tilted_step_split;
     if (input.path_radius > 0.0)
         d.paths.radius = input.path_radius;
+    d.paths.max_edge_reflections = input.max_edge_reflections;
+    d.paths.max_twice_reflections = input.max_twice_reflections;
     d.paths.edge_source = input.edge_source;
     if (!input.scattering_file.empty())
         d.scattering_spectrum = read_scattering_spectrum(input.scattering_file, input.units);
