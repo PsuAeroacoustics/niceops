@@ -313,6 +313,12 @@ void chain_ends(const std::vector<const Edge*>& g, const Vec3& pa, const Vec3& p
     }
 }
 
+// Two edges take the shared-face aperture as parallel ones within half a degree
+// (this cosine): a surveyed wall is out of square by a millimeter or a
+// centimeter, and the aperture's error for it is a hundredth of a decibel,
+// where the cascade, all it had before, is a decibel off in the transition.
+constexpr double nearly_parallel = 1.0 - 4e-5;
+
 // Whether an angle lies in the wedge's air, strictly or with its faces.
 bool in_air(double theta, double n, bool faces)
 {
@@ -2851,7 +2857,7 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
         ray.path.push_back(q2_real);
         ray.path.insert(ray.path.end(), to_microphone.begin(), to_microphone.end());
         ray.path.push_back(microphone);
-        if (options.shared_face && std::abs(g1.direction.dot(h2.direction)) > 1.0 - 1e-9)
+        if (options.shared_face && std::abs(g1.direction.dot(h2.direction)) > nearly_parallel)
         {
             // The plane normal to the edges: x from edge 1 toward
             // edge 2, z into the air off the face they share, or

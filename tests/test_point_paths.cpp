@@ -2248,6 +2248,33 @@ TEST_CASE("around an obtuse corner the shared face keeps the end's own coefficie
     }
 }
 
+// A block surveyed a millimeter or a centimeter out of square is the square
+// block: its opposite edges take the shared face as parallel ones do.  Taken
+// only within 1.3 mm in 30 m, the level behind it jumped by up to 1.1 dB.
+TEST_CASE("a block a little out of square is the square one", "[point_paths]")
+{
+    const std::vector<double> bands {63.0, 125.0, 250.0, 500.0, 1000.0};
+    const auto levels = [&](double askew, const Vec3& s, const Vec3& m) {
+        Footprint f = box(0.0, 0.0, 30.0, 10.0, 8.0);
+        f.y[2] += askew;
+        const Buildings city({f});
+        const std::vector<double> reflection(city.facades().size() * bands.size(), 1.0);
+        std::vector<double> out(bands.size());
+        PointSourceField(city, s, m).band_levels(reflection, 1.0, bands, 343.2, out.data());
+        return out;
+    };
+    double worst = 0.0;
+    for (const Vec3& s : {Vec3(12.0, -30.0, 3.0), Vec3(20.0, -60.0, 12.0), Vec3(5.0, -40.0, 9.0)})
+        for (const Vec3& m : {Vec3(15.0, 14.0, 1.5), Vec3(10.0, 25.0, 1.5), Vec3(18.0, 14.0, 7.8)})
+        {
+            const auto square = levels(0.0, s, m), out = levels(2e-3, s, m);
+            for (std::size_t i = 0; i < bands.size(); i++)
+                worst = std::max(worst, std::abs(out[i] - square[i]));
+        }
+    INFO("worst " << worst << " dB");
+    CHECK(worst < 0.03);
+}
+
 // The diffracted paths ruled out before they are solved or checked are only
 // those that could not have been rays: among DigiCity's containers, a block
 // of a district, and a grid of blocks of mixed heights over several of

@@ -954,3 +954,7 @@ cells are within 0.5 dB, and the peak levels differ by 0.07 dB.
   of it, or nothing, stopped one sample short where the sampling rounded past the edge's end, as it did
   for one length in seven, and a band moved by up to 3.4 dB when the district was turned or mirrored. It
   is now the whole edge. No golden moved.
+- **Walls a little out of square.** The shared-face form was kept to edges parallel within 0.0026°
+  (1.4 mm in 30 m), and behind a block out of square by more than that a band stepped by up to 1.1 dB
+  (0.21 rms) to the cascade's. It now takes edges within 0.5° of parallel, and the step is gone
+  (0.005 dB rms). No golden moved.

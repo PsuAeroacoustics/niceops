@@ -1554,6 +1554,10 @@ stays its own $\gamma$. In space the ray is the field in
 the plane at $k\sin\beta$ times $\sin\beta/\sqrt{\ell_t}$, $\ell_t$ the ray's length in the plane: a
 wave $e^{ik_t\ell_t}/\sqrt{\ell_t}$ in the plane is $e^{ik\ell}/\ell$ in space, $\ell = \ell_t/\sin\beta$.
 
+Edges within half a degree of parallel (a cosine of $1 - 4\times10^{-5}$) are taken as parallel here:
+a wall surveyed a few centimeters out of square is a square one to a hundredth of a decibel, and
+the cascade it would otherwise keep is up to 1.1 dB off.
+
 **Both ends above the face's plane.** With the source and the receiver both above a shared
 face's plane, each before its own edge, neither can be the aperture's source, and the cascade fails
 as an end nears the plane for the same reason as below it: the second edge lies in the first's
