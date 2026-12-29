@@ -446,9 +446,10 @@ struct PointRay
     // never the floor, whose partners are traced -- by the facade whose reflection
     // coefficient it takes (no_facade: a rigid one), or no_surface.  Every
     // ray arriving there has a partner reflected at the end itself, of one
-    // length, so the ray carries (1 + R) for it; halved where the ray's wedge
-    // at that end has the surface as a face (`*_on_face`), whose coefficient
-    // holds its reflection already.
+    // length, so the ray carries (1 + R) for it; halved where its leg at that
+    // end runs along the surface (`*_on_face`): from an edge whose wedge has
+    // it as a face, its coefficient holds the face's reflection already; over
+    // a gap in the surface, as over a roof's notch, the leg has no partner.
     static constexpr std::size_t no_surface = no_facade - 1;
     std::size_t source_surface = no_surface;
     std::size_t microphone_surface = no_surface;
@@ -647,6 +648,11 @@ public:
     {
         return surface_;
     }
+    // Whether the end lies on a surface and p in that surface's plane.
+    bool in_surface_plane(const Vec3& p) const
+    {
+        return on_surface() && std::abs((p - point_).dot(surface_normal_)) <= Buildings::contact;
+    }
     const PointPathOptions& options() const
     {
         return options_;
@@ -696,6 +702,7 @@ private:
     Vec3 point_;
     bool source_ = false;
     std::size_t surface_ = PointRay::no_surface;
+    Vec3 surface_normal_;
     std::vector<Slope> slopes_;
     std::vector<Bounce> bounces_;
     PointPathOptions options_;

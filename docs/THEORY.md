@@ -1461,7 +1461,8 @@ are reciprocal too.
 **A reflection between the two edges** (`--max_between_reflections`, 1 by default). Mirrored in a
 facade or the floor, the second edge -- its faces with it, so that its own angles are its own -- and
 the microphone's image make the path a double diffraction of its own, which the same search solves.
-A facade must face both edges and lie within the pair's own extent of them (at least 1 m); its
+A facade must face both edges and pass within three times the pair's extent -- the greatest plan
+distance between the ends of the two edges, each taken whole, at least 1 m -- of one of those ends; its
 reflection point must lie on it, and both edges' points in front of it. The floor is always tried,
 its bounce in the air: where a twice-diffracted ray's point runs down a corner to the wall's foot,
 the ray that bounces on the floor between the edges takes over. Its wedge terms are the
@@ -1571,6 +1572,10 @@ stays its own $\gamma$. In space the ray is the field in
 the plane at $k\sin\beta$ times $\sin\beta/\sqrt{\ell_t}$, $\ell_t$ the ray's length in the plane: a
 wave $e^{ik_t\ell_t}/\sqrt{\ell_t}$ in the plane is $e^{ik\ell}/\ell$ in space, $\ell = \ell_t/\sin\beta$.
 
+Edges within half a degree of parallel (a cosine of $1 - 4\times10^{-5}$) are taken as parallel here:
+a wall surveyed a few centimeters out of square is a square one to a hundredth of a decibel, and
+the cascade it would otherwise keep is up to 1.1 dB off.
+
 **Both ends above the face's plane.** With the source and the receiver both above a shared
 face's plane, each before its own edge, neither can be the aperture's source, and the cascade fails
 as an end nears the plane for the same reason as below it: the second edge lies in the first's
@@ -1588,12 +1593,16 @@ $u_{S'}$ the aperture with the source's mirror as its source and $u_{R'}$ the sa
 receiver's end, each weighted by the other end's angle above the plane, so that the end nearer it,
 whose transition it is, governs. As an end falls to the plane its own mirror takes all the weight
 and meets its aperture from below: either side, the pair's field there is half the near edge's ray.
-A wall between two corners is the same problem turned on its side, the ends in front of the wall
-beyond its corners, and takes the same rule. The mirror needs the face along the line between the
-edges. Across a step (below), the near edge's
-transition at the far one is not odd in that sense, and the mirrored field does not hold there
-([FIDELITY](FIDELITY.md#a-point-source-among-buildings)): the cascade stands, and the field steps
-at the line unless `--tilted_step_split` splits the jump (below).
+Only the transition is odd in $\gamma$. Away from the plane what the near edge sheds along the face is
+its coefficient at the end's own angle, so the aperture's end correction (the ratio of the edge's
+coefficient to the aperture's own end wave) takes that coefficient, negated, not the mirror's, which
+has a pole of its own where the mirror meets the reflection boundary of the edge's other face: 45°
+above a roof, and an angle $2\beta$ off a wall that turns by $\beta$ at its corner. A wall between
+two corners is the same problem turned on its side, the ends in front of the wall beyond its
+corners, and takes the same rule. The mirror needs the face along the line between the edges. Across
+a step (below), the near edge's transition at the far one is not odd in that sense, and the mirrored
+field does not hold there ([FIDELITY](FIDELITY.md#a-point-source-among-buildings)): the cascade
+stands, and the field steps at the line unless `--tilted_step_split` splits the jump (below).
 
 **Across a step.** Two parallel edges that share no face -- a ridge above a step down to a lower
 roof's edge, a taller block's far edge above a lower neighbor's -- take the same integral where the
@@ -1654,7 +1663,8 @@ would lie under the floor or in a building (the line gone into the ground or a w
 street), $F$ slides back along the line toward the second edge to the last point where neither
 does, and $d_3$, $C$ and $g$ are taken from there. $\beta_s$ puts most of the jump above the line,
 because the receiver's aperture is the accurate field below it. This is a fitted transition, not a
-diffraction coefficient: $\beta_s$ and the fade's power were fitted against boundary-element
+diffraction coefficient, and it is not reciprocal, the step being looked for from the receiver's side
+only: $\beta_s$ and the fade's power were fitted against boundary-element
 solutions over one step, which is why it is not the default
 ([FIDELITY](FIDELITY.md#a-point-source-among-buildings), "Across a step"). Where $g$
 falls below $10^{-3}$ it is tapered to 0 and the two foot fields are not taken. A source on
@@ -1811,7 +1821,9 @@ the distance with that curvature: for parallel edges the unfolded path's, exact 
 Likewise the second's. With both edges' ends near, at a corner of their parameters, no product of
 the two holds, and the ray takes the integral, as it does near a partner's boundary point, which the
 ratios know nothing of. The twice-diffracted integral itself is held to $10^{-3}$ in its curves'
-quadrature and $10^{-4}$ in their interpolation. How closely the ratios and these tolerances
+quadrature and $10^{-4}$ in their interpolation. An end within $10^{-4}$ rad of a face's plane is
+taken at that angle from it: closer, the plane's boundary is a peak of the integrand narrower than any
+quadrature resolves, and the field does not change with it. How closely the ratios and these tolerances
 reproduce the integral is in [FIDELITY](FIDELITY.md#a-point-source-among-buildings).
 
 **What the rays leave out.** Four edges or more except over roof edges (`--max_chain`, above); more
@@ -1895,7 +1907,12 @@ $1 + R$, $R$ the surface's specular amplitude reflection $\sqrt{\rho(1-s)}$ (1 f
 roof). Where the ray's wedge at that end has the surface as a face, its coefficient already holds
 that face's reflection (rigidly: a hard wedge's four terms pair on its face), and the ray takes
 $(1 + R)/2$; the leg to the end is then on the face, which every test admits for such an end and
-no other, and the angle there is the face's own. Whether the end lies on the face is geometric,
+no other, and the angle there is the face's own. The end's image in a wall square to its surface, or
+in the floor, lies on the same face and is taken as the end is. A leg that comes to the end in its
+surface's plane but over a gap in it, from another arm of an L's roof or a wall in line beyond a
+passage, grazes the surface as one from its own edge does and takes $(1 + R)/2$ too; where the leg
+on the far side of the edge runs in that plane as well, the coefficient is its limit from the
+surface's own side. Whether the end lies on the face is geometric,
 within `contact` of its plane, as the surface itself is; an end whose wedge's other leg runs along
 the same face (an edge's grazing backscatter along its own roof) is no ray. A grating ray takes
 $(1 + R)^2$ in energy, the diffuse field's gathering at the microphone the same, and the
@@ -2158,8 +2175,10 @@ w = S\Bigl(\frac{40^\circ - \min(e_s, e_m)}{15^\circ}\Bigr)\,
 $$
 
 and the rays they stand for by $1 - w$: $S$ the smoothstep, $e$ each end's elevation over its
-neighboring roof's edge, $m$ the least distance along a crossed side from the plan line's crossing
-to that side's nearer end, $\ell_p$ the plan line's length from the source to the microphone, and
+neighboring roof's edge, $m$ the least distance along a crossed wall from the plan line's crossing
+to the wall's nearer end, the wall running on through touching flat-roofed buildings of the same
+height whose sides carry its line on (a terrace's, not each house's),
+$\ell_p$ the plan line's length from the source to the microphone, and
 $\phi$ each end's angle off the vertical over its outer corner, 90° at or below that roof's height,
 where it would come over the roof and the profile stop applying. A row of touching blocks that only
 steps up or down keeps the cascades, which hold across a step, as do pitched roofs and a footprint

@@ -318,6 +318,24 @@ public:
     // The building an edge stands on at t along it (Edge::building is only its
     // first).
     std::size_t building_at(std::size_t edge, double t) const;
+    // The straight run of pieces an edge is one of (continue_edges): its first
+    // piece and its last, the edge itself where nothing cut it.  What is asked of an
+    // edge as a whole -- whether two are one, or meet at a corner -- is asked
+    // of its run.
+    struct Run
+    {
+        std::size_t first = 0, last = 0;
+    };
+    const Run& edge_run(std::size_t edge) const
+    {
+        return edge_runs_[edge];
+    }
+    // An edge's run's two ends.
+    std::array<Vec3, 2> run_ends(std::size_t edge) const
+    {
+        const Edge& last = edges_[edge_runs_[edge].last];
+        return {edges_[edge_runs_[edge].first].start, last.start + last.length * last.direction};
+    }
 
     // The tallest roof.
     double max_top() const
@@ -526,6 +544,7 @@ private:
     std::vector<Edge> edges_;
     std::vector<std::vector<Owner>> owners_; // per edge, in order along it
     std::vector<std::vector<std::uint32_t>> edges_of_;
+    std::vector<Run> edge_runs_;
     // Per building: x min, x max, y min, y max.
     std::vector<double> bounds_;
     double max_top_ = 0.0;

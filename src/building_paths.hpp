@@ -107,6 +107,10 @@ struct BuildingRay
     std::vector<std::size_t> facades;
     int floor = 0;
     bool diffracted = false;
+    // Whether the ray's last leg runs along the surface the microphone lies
+    // on: from an edge whose wedge has it as a face, or over a gap in it
+    // (BuildingReceiver::surface_factor).
+    bool on_face = false;
     std::size_t edge = 0;
     // A diffracted ray's departure and arrival in the edge's own angle, as
     // wedge_angles takes them: the coefficient is wanted at every sub-band's
@@ -139,6 +143,10 @@ std::vector<std::size_t> orientations_near(const Buildings& buildings, const Vec
 // `points`, ascending: the edges a ray from or to there may diffract at.
 std::vector<std::size_t> edges_near(const Buildings& buildings, const Vec3& point, double radius);
 std::vector<std::size_t> edges_near(const Buildings& buildings, const std::vector<Vec3>& points, double radius);
+
+// The unit normal, into the air, of the wall, roof or slope `on` that the
+// point p lies on (Buildings::support); zero for none.
+Vec3 surface_normal(const Buildings& buildings, const Buildings::Support& on, const Vec3& p);
 
 // A specular ray traced back from a point: the facades it reflected in, the
 // point's side first, how far it went to its last reflection, and where that
@@ -328,8 +336,8 @@ private:
     };
     std::vector<Roof> roofs_;
     // A ray's factor from the surface, R its amplitude reflection: 1 + R, or
-    // (1 + R) / 2 where the ray's last wedge has the surface as a face; 1 off
-    // every surface.
+    // (1 + R) / 2 where the ray arrives along it (on_face); 1 off every
+    // surface.
     double surface_factor(const BuildingRay& ray, double r) const;
 };
 

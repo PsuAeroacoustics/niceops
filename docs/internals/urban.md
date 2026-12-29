@@ -501,8 +501,9 @@ checks. What to keep:
   between the edges and the reach pre-checks for any of them; the image loop and the two bounce
   loops (a bounce at the source's end against the microphone's images, and the reverse) share
   both. A bounce side's leg is `roof_leg`, which the once-diffracted slope sides use too: the
-  reflection on the roof, then the floor's bounce. Its end takes no face (`end_face` -1), and
-  its floor records the whole unfolded leg, as a slope's does. A bounce at each end is the
+  reflection on the roof, then the floor's bounce. Its image takes a face
+  as any image does (`end_face`): for an end on a wall the wall's own planes hold it. Its floor
+  records the whole unfolded leg, as a slope's does. A bounce at each end is the
   source's bounces against the microphone's (0.08 dB at most on the suburb's rooftop microphones).
   Not done: facades on a bounce side, and thrice or chains: a continuity sweep of the suburb found
   no step from either (FIDELITY, "What the pitched suburb's field still steps at"). Tests: `a roof's reflection after two edges
@@ -534,9 +535,19 @@ on the floor or in the air; THEORY §6.5 ("Ends on a surface") has the rule. Wha
   reflection, so a ray whose end wedge has the surface as a face takes `(1 + R) / 2`
   (`*_on_face`). Which face an end lies on is geometric (`edge_face`, within `contact` of the
   face's plane), not angular: an angular slack disagrees with `contact` with distance, and a point
-  1 µm up at 5 m then took the full factor on top of the face's reflection (+4 dB). A floor image
-  of an end on a wall lies on the wall's face too (`end_face` takes it), and so does its pruning
-  view (`view_from`'s `faces`).
+  1 µm up at 5 m then took the full factor on top of the face's reflection (+4 dB). An image
+  of an end in the floor or in a wall square to its surface lies on the surface's face too
+  (`end_face` takes any image), and so does its pruning view (`view_from`'s `faces`). Taken as off
+  the face, the images in the other wall of an L's court lost their rays or took the whole factor,
+  up to 7 dB (`an end on a wall beside another is one a hair off it`).
+- **A leg in the surface's own plane over a gap is on the face as well** (`in_surface_plane`): past
+  a notch in a roof the last edge is another arm's, whose wedge does not have the surface as a face
+  (`edge_face` -1), yet the leg grazes it. The other leg may then run in the plane past the edge
+  too, exactly on a boundary of the coefficient: `end_wedge_angles` takes the limit from above the
+  surface, and the shared face's aperture places the end on the same side as the rays do
+  (`off_plane`), or one of them counts the near edge's ray the other left out, 6 dB
+  (`an end on a roof across a notch is one a hair above it`). The plane-wave tables have the same
+  rule (`BuildingRay::on_face`).
 - **A leg that doubles back along its face is no ray** (`doubles_back`): the far edge's
   backscatter along the roof to a microphone on it, which the shared-face form also double counts.
 - **The factor lives in `reflected_amplitude`**, so every amplitude path takes it, the GPU's
@@ -605,6 +616,11 @@ exactly. What to keep:
     It costs nothing measurable: 3,000 of DigiCity's field microphones on the GPU took 4.27 -> 4.40 s
     with the source at the hover spot and 1.95 -> 1.97 s with it 12 m up, though there a quarter of
     them move, through walls between corners.
+  - **The end point's Keller coefficient is the end's own, negated** (`keller_angles`), not the
+    mirror's. The two agree near the plane; the mirror's has a pole at the other face's reflection
+    boundary, which an ordinary source meets at a corner that turns by less than 45°: 14 dB of
+    level at 40° off a wall that turns by 20° (`around an obtuse corner the shared face keeps the
+    end's own coefficient`).
   - **No fade back to the cascade far from the plane.** From 20° up the mirror and the cascade agree
     to 0.03 dB rms against the BEM, and where an end passes over its own edge (the rule's other
     boundary, the cascade beyond it) the level steps by what it did with the cascade on both sides,
@@ -785,14 +801,30 @@ exactly. What to keep:
   are proved leg by leg (`visible_stretch`, below), which on the pitched suburb cut a microphone's
   tracing 3.0-3.5x. `twice-diffracted rays reflect to max_twice_reflections at either end` holds
   the rays at one to be those at two that reflect once, and swaps the ends.
+- **A straight edge in pieces is one edge** (`Buildings::edge_run`, `run_ends`). A vertex in line, a
+  terrace's party walls and a junction's split cut one line into pieces, and no two pieces of a run
+  make a pair, a middle edge or a corner that meets the next: with vertices in line on its walls a block
+  otherwise traces rays between a wall and itself, and a corner the triple search leaves out comes
+  back (`the ray set does not turn on the axes,
+  the grid or a wall's pieces`). What `continue_edges` joins is a run.
 - **A reflection between two edges unfolds about the facade or the floor** (`max_between_reflections`,
   1). The second edge and the microphone's image are mirrored in it (`mirrored_edge`: every vector of the
   edge with it, so that `Edge::angle`, which reads `face0` and `air`, gives the mirror its own
   angles), and the pair is solved as any other. What to keep:
-  - **The candidates are per pair, once a field** (`between_of`): facades near the pair (within its
-    own extent, at least 1 m) that both edges face, whose heights meet the band between the edges',
+  - **The candidates are per pair, once a field** (`between_of`): facades near the pair (`PairReach`)
+    that both edges face, whose heights meet the band between the edges',
     and -- every end in front -- whose plan the hull of the four end-to-mirror segments crosses.
     Those are necessary conditions, so pruning off finds the same rays.
+  - **The reach is a plan distance, tested on the facade itself** (`PairReach`, for the triple's middle
+    edges too): within three times the pair's greatest plan extent of one of its ends. The grids' cells
+    only list what is asked. When the cells were the test, a district turned, or one with a building
+    added kilometers off (which sets the cells' size), had other rays, up to 2.9 dB at one
+    microphone. Three is measured: over three 81-block districts turned at random, against no limit, one
+    extent leaves 0.13 dB rms, two 0.017, three 0.004 (0.027 worst) and the cells' box left 0.032. The
+    wider reach costs nothing overall because each facade is tested in its own frame
+    (`Buildings::frame`), where the mirror keeps the distance along it: with that the 256-house grid
+    below took 5.0 s of CPU for 5.4, and 1024 houses 23 for 22; through `mirror_in` they took 7.8 and
+    50.
   - **The reflection at a wall's foot must count.** Between a low roof's two edges the ray grazes
     the roof and meets the tall neighbor's wall exactly at its bottom; that is the image of a right
     angle, exact, and `folded_path_open` takes it.
@@ -1063,6 +1095,13 @@ exactly. What to keep:
     profile` pins it to BEM, `a dip split between footprints is still a dip` the runs, and
     `touching steps keep their cascades` the gate. So do a single block
     and a pitched roof.
+  - **The margin is the terrace's, not the house's** (`wall_beyond`): along each crossed side the wall
+    goes on through touching flat roofs of the same top, and the plan line's crossings of houses with
+    one top merge across a party wall. The houses the wall runs through join the row's buildings, or
+    their rays would stand beside the profile that already carries them. The walk stops once it is
+    past what the weight can use, so a long terrace costs no more. `a row of terraced houses is the
+    row of blocks they add up to` holds it, through a house, along a party wall and at a vertex in
+    line.
   - **Callers that sum rays themselves must apply `row_profile_factor`.** The three-argument
     `point_ray_amplitude(ray, reflected, k)` omits it, so wherever a profile is taken the rays it
     stands for are summed at full weight on top of the profile's. The validation harness's
@@ -1230,6 +1269,11 @@ from 0.33 to 0.043 s a pair. Grouped by where they act:
   source's and microphone's places from their ends (`PathEnd::View`), so `keller_point` takes
   one square root an edge, not two, and a once-diffracted ray's Keller point takes none: both
   ends' places are the views', worked out once an end rather than once a pair of images.
+- **A field's pairs and the ways between them are kept in blocks** (`Pool`), not vectors: a vector's
+  doubling holds up to three times what it keeps, on every thread. On grids of 256 and 1024 houses 30 m
+  apart, two microphones, the default radius, one thread, the peak is 960 and 3186 MB, where vectors
+  took 1.5 times that for 1024, 4778 MB, for the same bytes out. A reference to a pair lasts the
+  field.
 - **The source's reach pre-checks are kept on the pair** (`PairTable::Met`, `Via::reach`).
   Which of the source's ends reach the first edge, by each way, depends only on those ends and
   the way's `Side`, and the loops meet a pair from the same ends once per microphone image.
@@ -1699,6 +1743,13 @@ frequency domain, for the point-source model's diffracted rays. What to keep:
   included (at 1.5 the error was 4.6e-4, from the 1/sqrt the integrand has at the apex); moments by
   the recurrence from a radian of phase and a Horner series below (36 terms summed per call took
   432 us a ray for 72 wavenumbers; 82 us now, against 880 us for 72 descent calls).
+- **A second-order end in a face's plane is taken 1e-4 rad off it** (`off_face_planes`). In the
+  plane of a block's side wall a boundary of the far corner's wave lies on the microphone: a peak of the
+  integrand narrower than its nodes, which the quadrature stepped over, 20 dB low in the plane. The
+  field is flat in that angle, to 0.05 dB from 1e-5 to 1e-3 rad. An end exactly in the plane goes to the
+  side the rays put it on, above for one on a surface and below for one in the open; across the
+  plane the field keeps the rays' own step, up to 0.35 dB (`the edge source is continuous through a
+  side wall's plane`).
 - **Second order is integrated over its level curves** (`LevelCurves`, `twice_diffracted_spectrum`):
   G(Lambda) does not depend on k, so one set of curves serves every sub-band. Rejected before it:
   a nested integral per wavenumber in a smooth window, whose taper needs 40 to 80 radians to be
@@ -1811,8 +1862,14 @@ frequency domain, for the point-source model's diffracted rays. What to keep:
   snaps an end within 1e-9 of the edge's length). The solve stopped 1e-20 short, the part read as
   ending before the vertex, and the partner's whole field was added to its ray, 10-16 dB high;
   `a partner's part reaches a shared vertex` holds it.
+- **At a right angle the directivity needs no hyperbolic functions** (`Directivity::at_half_sinh2`).
+  With n = 3/2, sinh^2(nu eta / 2) at nu = 2/3 is algebraic in sinh^2(eta / 2), which the curve gives
+  without its `asinh`: one cube root for an `asinh` and a `sinh`. Below sinh = 0.01 it cancels, and the
+  functions are used, as they are for any other angle. DigiCity's four microphones took 32 s of CPU
+  for 45, the levels the same to 1e-8 dB.
 - **Where its time goes** (FIDELITY has the cost): nearly all of it the level curves' integrand,
-  two `atan2`, two `sinh` and the `asinh` of the two etas, and the directivities' half-angles. The
+  two `atan2`, the hyperbolic functions of the two etas where an angle is not right, and the
+  directivities' half-angles. The
   rounding to the nearest turn in the directivity build and `std::hypot` in the geometry together cost 5% of the run.
 
 Guard tests (`tests/test_edge_source.cpp`, and two in `test_point_paths.cpp`): the plane-wave

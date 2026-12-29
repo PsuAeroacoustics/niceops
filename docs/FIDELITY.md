@@ -1329,6 +1329,37 @@ block alone, and two touching (a step up or down, no street), are left to the ca
 rms for the block, 0.62 and 1.99 for the steps, which the profile field does not better (0.65 and
 2.03 in two dimensions).
 
+**At an obtuse corner.** A block 8 m high whose wall turns by 20° at a corner, 12 m each way, the
+source 18 m from the corner and 4 m up, 12 microphones in front of the other wall 1.5 m up, against
+the full-wave reference (`niceops_fdtd_field`) at 63, 125 and 250 Hz: 0.16 dB rms with the source
+38° off the first wall's line and 0.14 at 42°. With the shared face's end point taking the mirror's
+coefficient, which has a pole at 40°, it was 2.45 and 1.84, 7.4 at worst.
+
+**Deep streets.** The default two reflections on each side of an edge (`--max_edge_reflections`,
+`--max_twice_reflections`) are enough for a source well above the roofs and too few for a low one over
+a street narrower than the roofs are high. On a 3 x 3 grid of blocks, the default less six
+reflections, mean level by the source's elevation:
+
+| Streets | 1-5° | 5-15° | 15-30° | 30-60° |
+| --- | --- | --- | --- | --- |
+| 4 m | −3.3 dB | −2.7 | −1.2 | −0.06 |
+| 12 m | −0.7 | −0.3 | −0.04 | −0.01 |
+
+More is not always better: against the full-wave reference in two 3 m gaps, single bands were 3-11 dB
+low at the default and within 3 dB at four, and at eight one overshot by 5 dB.
+
+**The jump split and reciprocity.** `--tilted_step_split` looks for the step from the microphone's side
+only, so exchanging the source and the microphone over touching blocks of unequal height moves the
+level: over 400 random pairs, 0.01 dB median, 0.27 at the 90th percentile, 2.66 at most. Without it the
+exchange agrees to round-off.
+
+**Terraced houses.** A row given as touching houses of one height is the row of long blocks: three
+rows 9 m high and 10 m deep, 12 m streets, sources 60 and 120 m out at 12 and 25 m, microphones 16 m
+behind the last at 1.5 and 8 m, 63-500 Hz, 32 band levels against boundary elements averaged over
+each band. As long blocks, −0.15 dB mean, 0.62 rms, −1.42 worst; the same rows cut into 8 m or 30 m
+houses give the same levels to 0.01 dB. Judged house by house, whose party walls then ended the row
+under the line, they kept the cascades: +6.8 mean, 9.4 rms, +17.4 worst.
+
 **Dip.** A touching roof lower than both its neighbors takes the profile field as a street does
 (THEORY §6.5). Blocks 10, 8 and 10 m high touching over 30 m, rigid ground, boundary elements with
 the CHIEF points below the dip's floor; line sources below the roofs' plane (100 m off), 1.15° and
@@ -2148,6 +2179,25 @@ source on it, within 0.155 dB of a hair above it, the largest at 125 Hz beyond t
 same backscatter (the ridge's wave down the slope, off the eave and back). In the plane-wave
 tables a receiver on a wall is one a hair off it, the wall's rays traced, to 0.001 dB over rigid
 walls in every direction, either side of grazing included.
+
+Where the surface has another beside it, in an L's court or over the notch in its roof, the
+last leg may reflect in the other wall or cross the gap in the surface's own plane. Against the
+full-wave reference (`niceops_fdtd_field`, 63-500 Hz, rigid), dB rms, the microphones on the
+surface and 0.1 mm off it:
+
+| Scene | Band levels | On it | A hair off it |
+| --- | --- | --- | --- |
+| On the walls of an L's court | 40 | 1.29 | 1.24 |
+| The same, both ends behind the building | 20 | 7.00 | 6.99 |
+| On an L's roof, the source beyond its notch | 44 | 2.74 | 2.28 |
+| On a wall in line with another across a passage, six reflections at an edge | 48 | 3.68 | 4.03 |
+
+The deep shadow's 7 dB is the model's either way, and at six reflections as at two. The passage
+needs its reflections: at the default two it is 6.5 and 7.2 dB. What is left between the columns is
+the backscatter along the face again. In the
+plane-wave tables, over an L's court with the edges unending, the microphone on a wall is the one
+10 µm off it to 0.001 dB in 288 directions and five bands; judged on the last edge's own faces alone
+it is 1.4-3.0 dB off at the 90th percentile and 14.6 at worst.
 
 **Tables over roofs.** A plane-wave table for a microphone 3 m over a flat roof, 2 m over a slope,
 or lying on either, is the point-source field of a source 10⁸ m off along the wave, relative to

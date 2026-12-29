@@ -1078,3 +1078,45 @@ cells are within 0.5 dB, and the peak levels differ by 0.07 dB.
   taken as not given, a hard wall.
 - **One building far from the rest** took memory with the square of its distance (2 GB at 100 km);
   the district's grid is now bounded, and a building over 5 km from any other draws a warning.
+- **Terraces given house by house take the row's profile field** in `--buildings` and
+  `niceops_point_field`. The profile's margin was measured to each house's own party wall, so a
+  terrace of touching footprints, as OpenStreetMap has them, silently kept the cascades: behind
+  three rows of 8 m houses 9.4 dB rms too loud against boundary elements, 17 dB at worst, and 0.4-1.4 dB
+  of SEL in a run at observers behind rows off to the side of the track (none under it). It is now the
+  row of long blocks. Runs over such terraces take longer, as they do over long blocks. No golden moved.
+- **`--edge_source` with a microphone in the plane of a block's side wall.** The second-order
+  integral stepped over a peak there, and behind a 30 x 10 m block the field in line with its side
+  was 20 dB low at 63 Hz and 26 dB at 125 Hz. It is now within 0.5 dB of the full-wave reference, and
+  of its neighbors. Points more than about 10 µrad off every wall's plane keep their levels. No
+  golden moved.
+- **Microphones and sources on a wall or a roof with another beside it.** The image of such an end
+  in a wall square to its own surface lies on that surface's face, and a leg over a gap in the
+  surface's plane grazes it; both now take the end's half factor, in the point-source model and in
+  the plane-wave tables (`--urban_table`). Before, their rays were dropped or took the whole
+  factor: exchanging the ends in an L's court moved a band by up to 7 dB, an L's roof across its notch
+  was 4.9 dB rms off the full-wave solution where it is 2.7, a wall in line with another across a
+  passage 5.7 where it is 3.7 (at six reflections; at the default two, 6.0 where it is 6.5, two
+  errors no longer canceling), and a table's band was up to 14.6 dB off the microphone 10 µm from
+  the wall. Ends off every surface, and on an isolated wall or roof, are unchanged. No golden moved.
+- **Corners that turn by less than 45°.** With both ends in front of a wall and near 2β off the line of
+  one that turns by β at its corner, or 45° above a roof's plane, the shared face's mirrored field ran
+  into a pole of the mirror's own coefficient and the level rose without limit. In `niceops --buildings`
+  a suburb whose outlines were 5 cm out of line gained 4.0 and 5.3 dB of SEL at two of 24 observers. The
+  coefficient is now the end's own; right-angled blocks move by about 0.01 dB rms. No golden moved
+  beyond its tolerance.
+- **`--edge_source` and an edge's length.** A partner's part of an edge that should have been the whole
+  of it, or nothing, stopped one sample short where the sampling rounded past the edge's end, as it did
+  for one length in seven, and a band moved by up to 3.4 dB when the district was turned or mirrored. It
+  is now the whole edge. No golden moved.
+- **Walls a little out of square.** The shared-face form was kept to edges parallel within 0.0026°
+  (1.4 mm in 30 m), and behind a block out of square by more than that a band stepped by up to 1.1 dB
+  (0.21 rms) to the cascade's. It now takes edges within 0.5° of parallel, and the step is gone
+  (0.005 dB rms). No golden moved.
+- **Walls and roof edges given in pieces.** A vertex in the middle of a straight wall, or a house in
+  two halves, made pairs of the pieces of one edge and brought back triple diffractions at its
+  corners, and a point field moved by up to 2.5 dB in a band. Pieces in line are now one edge. No
+  golden moved.
+- **What is tried between two edges** in `--buildings` and `niceops_point_field`, the walls a ray may
+  reflect in there and a triple diffraction's middle edge, no longer depends on the axes or on buildings
+  elsewhere in the district. Levels in dense districts move by about 0.03 dB rms, and by up to 2.9 dB at
+  single microphones. No golden moved.

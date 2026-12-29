@@ -179,8 +179,9 @@ Geometry:
 - **An end may lie on a wall or a level roof** (`Buildings::support`, within `contact`;
   [urban.md](docs/internals/urban.md#ends-on-a-surface-and-each-microphones-floor-buildingssupport-pathendsurface)).
   The floor's partners are traced; a wall's or a roof's are a factor `1 + R` in
-  `reflected_amplitude`, halved where the end wedge has that surface as a face (judged
-  geometrically, `edge_face`, never by an angular slack). A plate on a roof takes `P_d + R P_r`.
+  `reflected_amplitude`, halved where the end wedge has that surface as a face, for the end's
+  images as for the end, or the leg runs in its plane over a gap (judged geometrically, `edge_face`
+  and `in_surface_plane`, never by an angular slack). A plate on a roof takes `P_d + R P_r`.
   An end on a slope takes the roof's coefficient; ends on edges are refused, as are plates on walls
   and slopes. In a run each microphone's floor is at its observer's z unless it stands on z = 0 or
   a surface of the district (`floor_height`); each floor is evaluated with the source lowered by

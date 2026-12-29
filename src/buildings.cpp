@@ -1364,6 +1364,14 @@ void Buildings::continue_edges()
         }
         return on_wall(p);
     };
+    // What counts as one edge is a straight run only: a round tower drawn in
+    // small bends must keep its opposite sides two edges.
+    edge_runs_.resize(edges_.size());
+    for (std::size_t i = 0; i < edges_.size(); i++)
+        edge_runs_[i] = {i, i};
+    for (const std::vector<std::size_t>& run : edge_runs(1e-6))
+        for (std::size_t i : run)
+            edge_runs_[i] = {run.front(), run.back()};
     // Each run of pieces from its first: its length and its ends' planes.  A
     // wall drawn a degree or two out of line, as a terrace's houses are,
     // diffracts as one: ends at each bend would each take their share off

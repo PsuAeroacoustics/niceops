@@ -207,6 +207,7 @@ is a physical quantity, given here in meters with its value in feet.
 | `--no_profile_pe` | With `--buildings`: over a row of flat-roofed blocks with a street (or a roof lower than both its neighbors), crossed near grazing, the cascades' rays rather than the row's profile marched by a parabolic equation, for comparison, or as a fast mode ([Speed and fast modes](#speed-and-fast-modes)). |
 | `--tilted_step_split` | With `--buildings`: across the line through a ridge or roof edge and the edge of the lower roof it steps down to, split the field's jump either side rather than take it as the rays leave it, which steps where the microphone crosses the line. It removes that seam from maps behind a step, and about doubles those microphones' cost. Not taken under `--ray_coherence energy`, which has no jump to split. Off by default: fitted on one step, and on another worse above the line ([FIDELITY](FIDELITY.md#a-point-source-among-buildings), "Across a step"). |
 | `--path_radius` | With `--buildings`: the horizontal distance from the source or the microphone within which buildings' edges and walls enter the rays between them. Default 150 m (492.13 ft); less is a fast mode, at a cost in dB that depends on the layout ([Speed and fast modes](#speed-and-fast-modes)). |
+| `--max_edge_reflections`, `--max_twice_reflections` | With `--buildings`: facade reflections on each side of a single diffraction, and of a double one. Default 2 each ([Deep streets](#deep-streets)). |
 | `--gpu`, `--no-gpu` | With `--buildings`: form and sum each state's rays on the GPU (Metal, on a Mac), the default wherever there is one and the rays add `cone`, `coherent` or `energy` without `--phase_interval`; `measured`, the interval and `--edge_source` are the CPU's. `--gpu` asks for it and is refused where it cannot run; `--no-gpu` keeps the CPU ([On the GPU](#on-the-gpu)). |
 | `--terrain` | A bare-earth elevation grid (netCDF, for example USGS 3DEP) ([Terrain](#terrain)). Needs the run's frame: `--origin` (with `--frame_bearing` for rotated axes; the AC tracks use 210), or a geodetic track. Not with `--refraction`. The three rows below are refused without it. |
 | `--terrain_offset` | Added to every terrain height to put the grid on the trajectory's vertical datum. Default 0. |
@@ -1581,8 +1582,20 @@ whose recorded coherence selects the measured model the run stops at that track.
 Two options trade dB for time, and neither is the default. `--path_radius` below its 150 m leaves
 out the buildings farther from each end, which pays where they spread out and costs nothing where
 everything is near. `--no_profile_pe` takes the cascades' rays over a row of roofs instead of the
-row's march, most of the time wherever such rows are crossed. What each costs is measured in
-[FIDELITY](FIDELITY.md#the-point-source-model-in-a-run).
+row's march, most of the time wherever such rows are crossed, terraces given house by house included.
+In a dense district the default radius also takes memory, a gigabyte or more on each thread with
+hundreds of houses in reach: use fewer threads (`-j`) or a smaller radius where that does not fit.
+What each costs is measured in [FIDELITY](FIDELITY.md#the-point-source-model-in-a-run).
+
+#### Deep streets
+
+Sound that comes over a roof into a street narrower than its roofs are high goes on between the
+walls, and with a low source most of what reaches the street's floor may have reflected more often
+than the default orders trace: the levels are then too low, by several decibels where the walls are
+hard. There, take `--max_edge_reflections` and `--max_twice_reflections` at 4 to 6, and check that
+the levels have settled from one order to the next; past that the rays added graze the roofs' edges
+and can overshoot. The cost grows with the walls in reach. `niceops_point_field` takes the same two
+options.
 
 A source or microphone closely surrounded by a great many walls can have more ways to reflect than
 the search follows (20,000 images of it). The deepest reflections are then left out and the run
@@ -2618,12 +2631,15 @@ absorption: a level roof replaces the floor, and reaches an end or an edge above
 may reflect with walls and the floor on either side, or next to the edge of a once-diffracted
 ray. A twice-diffracted ray may reflect in a level roof or a slope between either end, or both, and its edge.
 Over a row of two or more flat-roofed blocks with a street between, or touching with a roof lower
-than both its neighbors (a dip; touching blocks of one height count as one roof), crossed near grazing, where
+than both its neighbors (a dip; touching blocks of one height count as one roof, along the row as
+across it, so a terrace may be given house by house), crossed near grazing, where
 the cascades over three and four roof edges do not settle, the rays over the row give way to its
 two-dimensional field from a parabolic equation over its cross-section ([THEORY §6.5](THEORY.md),
 "Over a row of roofs"), its floor bounces at the ends taking the floor as any ray's do. It is taken
 up to a size in wavelengths, k times the row's width across from 3000, gone by 6000: 1-2 kHz over a
-terrace 160 m across, above 5.5 kHz over one street.
+terrace 160 m across, above 5.5 kHz over one street. Houses of slightly different heights, even by a
+centimeter, are not one roof: such a terrace keeps the cascades, which can be 10 dB loud behind
+it, so give a terrace's houses one height where they are meant to have one.
 `--no_slope_facades` omits paths combining slopes and walls for comparison,
 `--no_twice_roofs` the twice-diffracted rays off a roof, `--no_roof_lighting` the scattering
 patches' lighting off a roof, and `--no_profile_pe` the row's profile field;

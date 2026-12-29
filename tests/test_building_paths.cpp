@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <complex>
+#include <utility>
 #include <vector>
 
 #include "building_paths.hpp"
@@ -423,4 +424,42 @@ TEST_CASE("a microphone on a wall takes the wall's reflection", "[building_paths
         }
     INFO("worst " << worst << " dB");
     REQUIRE(worst < 0.01);
+}
+
+// Where the wall has another beside it, a ray may reflect in that one between
+// its edge and the microphone, whose image there still lies on its own wall's
+// face; and on a roof with a notch the wave from the first arm's edges comes
+// over the gap in the roof's own plane, with no partner off it.  Each took the
+// surface's whole factor: up to 7 dB from the microphone a hair off it.  The
+// edges unending: the ends of those whose plane the microphone is in are the
+// point-source model's too (FIDELITY).
+TEST_CASE("a table's microphone on a wall or a roof of an L is one a hair off it", "[building_paths]")
+{
+    Footprint l;
+    l.x = {0.0, 11.0, 11.0, 4.0, 4.0, 0.0};
+    l.y = {0.0, 0.0, 4.0, 4.0, 13.0, 13.0};
+    l.top = 6.0;
+    const Buildings city({l});
+    BuildingPathOptions unending;
+    unending.edge_ends = false;
+    const std::vector<double> bands {125.0, 500.0, 2000.0};
+    const std::vector<double> rigid(city.facades().size() * bands.size(), 1.0);
+    const std::vector<std::pair<Vec3, Vec3>> places {{Vec3(6.0, 4.0, 2.5), Vec3(6.0, 4.0 + 1e-5, 2.5)},
+            {Vec3(4.0, 7.0, 2.5), Vec3(4.0 + 1e-5, 7.0, 2.5)}, {Vec3(10.0, 3.0, 6.0), Vec3(10.0, 3.0, 6.0 + 1e-5)}};
+    for (const auto& [on, off] : places)
+    {
+        const BuildingReceiver at(city, on, {}, unending), near(city, off, {}, unending);
+        double worst = 0.0;
+        for (double azimuth = 3.7; azimuth < 360.0; azimuth += 20.0)
+            for (double elevation : {7.3, 37.3, 67.3})
+            {
+                std::vector<double> a(bands.size()), b(bands.size());
+                at.ratio(direction(azimuth, elevation), rigid, 0.7, bands, 343.2, a.data());
+                near.ratio(direction(azimuth, elevation), rigid, 0.7, bands, 343.2, b.data());
+                for (std::size_t i = 0; i < bands.size(); i++)
+                    worst = std::max(worst, std::abs(10.0 * std::log10(a[i] / b[i])));
+            }
+        INFO("microphone " << on.x << ", " << on.y << ", " << on.z << ": worst " << worst << " dB");
+        CHECK(worst < 0.05);
+    }
 }
