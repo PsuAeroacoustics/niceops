@@ -2043,6 +2043,20 @@ profile field. The levels cut up less those whole, dB:
 | In four about an inner point | 0.0032 | 0.063 |
 | Not cut, with vertices in line on every side | 0.0037 | 0.063 |
 
+The same as a map gives them: the 120 districts with flat roofs only, each building's coordinates off
+by up to 5.5 mm on their own (a rounding to 1e-7 degrees or a centimeter), read from a CSV. The levels
+less the exact whole's, dB, with the outlines as given and as the reader tidies them:
+
+| The cut | As given, rms | largest | Tidied, rms | largest |
+| --- | --- | --- | --- | --- |
+| Not cut, with vertices in line on every side | 2.23 | 33.4 | 0.020 | 0.15 |
+| In two | 2.11 | 35.0 | 0.032 | 0.59 |
+| In three, at a T-junction | 1.32 | 10.4 | 0.129 | 3.42 |
+| Not cut, no vertex added (the rounding itself) | | | 0.033 | 0.43 |
+
+The 3.42 dB is one microphone's 125 Hz band, 44 dB down, where the moved corners alone, uncut, give
+the same.
+
 #### Microphones on roofs and walls
 
 A source or a microphone lying on a wall or a flat roof (THEORY §6.5, "Ends on a surface"), against

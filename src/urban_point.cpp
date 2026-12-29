@@ -552,7 +552,7 @@ std::shared_ptr<const UrbanDistrict> UrbanDistrict::read(const std::string& file
     }
     catch (const std::invalid_argument& e)
     {
-        throw std::runtime_error(std::string(e.what()) + " (counting buildings from 1 in file order)");
+        throw std::runtime_error(std::string(e.what()) + " (counting buildings from 1 in file order, but for any left out)");
     }
     d.reflection.resize(d.city.facades().size());
     for (std::size_t f = 0; f < d.reflection.size(); f++)

@@ -390,6 +390,7 @@ add_executable(niceops_unit_tests
   tests/test_buildings_solid.cpp
   tests/test_building_paths.cpp
   tests/test_diffuse_facades.cpp
+  tests/test_footprint_cleanup.cpp
   tests/test_geojson_buildings.cpp
   tests/test_point_paths.cpp
   tests/test_profile_pe.cpp

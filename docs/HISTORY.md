@@ -948,3 +948,14 @@ demo district are unaffected unless a point says so.
   **A gable's end wall above a lower neighbor** could lose half its length the same way (up to
   2.8 dB in front of it), and **a flat roof between a gable's eave and its ridge** put edges with the
   wrong building (up to 1.5 dB).
+- **Districts are tidied as they are read.** Neighbors' outlines within 2 cm of each other are brought
+  together and vertices within 5 cm of their wall's line onto it; as the model took them, a map's
+  rounding let sound between touching houses and diffracted it at every vertex, 1.3 to 2.2 dB rms and
+  up to 35 dB off in a band. A building wholly inside another is left out, and so is a GeoJSON
+  outline that its `building:part` features cover; both used to double walls and edges (3 to 6 dB rms).
+  Other overlaps are refused. The shipped districts, DigiCity's and EDGE's among them, are read as
+  they were, but for one vertex of DigiCity's that lies in line.
+- **An `absorption` or `scattering` in GeoJSON that is not a number** (`"90%"`) is refused. It was
+  taken as not given, a hard wall.
+- **One building far from the rest** took memory with the square of its distance (2 GB at 100 km);
+  the district's grid is now bounded, and a building over 5 km from any other draws a warning.

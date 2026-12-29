@@ -293,6 +293,29 @@ long buildings reproduce `canyon_ratio` to 1e-9 dB (FIDELITY, Buildings). What t
     exactly parallel to a wall or through a corner is a knife edge of the model, and a grid
     district samples those lines.
 
+- **A district is tidied as it is read** (`settle_district`, `src/footprint_cleanup`), since a
+  map's rounding undoes all of the above. Two houses a centimeter apart or over each other were 2 dB
+  rms and up to 35 dB off ([FIDELITY](../FIDELITY.md#the-same-blocks-cut-up)), and a vertex a
+  millimeter out of line up to 20.
+  - `weld_vertices` brings vertices of two buildings together, `Outlines::settle` a vertex onto
+    another's side, which takes that vertex as its own at once (moved in turns until nothing
+    moved, two slightly bent sides slid along each other for dozens of rounds), and
+    `Outlines::straighten` brings each run of vertices onto its line (Douglas and Peucker's division, so an arc keeps its shape within the
+    tolerance). Copies of a vertex move together. Dropping a building's own vertices in line does
+    not do instead: where a party wall ends, the vertex is a corner of both houses, and the front's
+    bend of a tenth of a degree there left 0.8 dB rms and 10 dB at worst.
+  - A vertex at the crossing of two walls in line stays, as does one with another building a gap of
+    up to 5 cm away, which a move could close or cross.
+  - The tolerances are above the 1.2 cm of a coordinate of seven decimals and, by their shares of a
+    building's extent, below the detail of a scale model (EDGE's, at 1/12, is read as given).
+  - `Buildings` itself welds only within `contact`: tests and tools that make footprints get what
+    they gave.
+  - Overlaps are judged after that, by the pieces of each outline between the other's sides, a
+    centimeter in. Doubled walls and edges were 5 dB rms and up to 18 dB loud, without a message.
+- **The plan grid's cells are at most 64 an item** (`PlanGrid`; never held below 4096), so that one
+  building 100 km off does not take 2 GB. Where that binds, larger cells give a query more
+  candidates, no fewer.
+
 ### Scattering walls
 
 - **Scattering walls are radiosity, solved backwards** (`DiffuseFacades`, THEORY §6.5). The

@@ -2462,11 +2462,24 @@ inner rings courtyards. It is projected into the run's frame, so give the run's 
 Heights are meters, from the properties `height` or `building:height` (a number, or text such as
 `12.5 m` or `40 ft`), else `building:levels` times `--level_height`; buildings with none are
 refused unless `--default_height` is given. A feature raised off the ground (`min_height` or
-`building:min_level` above zero: a bridge, an overhang) is left out and counted. Optional numeric
-properties `absorption` and `scattering` set the walls'. Buildings that share a side exactly, as
-terraced houses in OpenStreetMap do, stand against each other there: the shared wall is inside the
-taller one, which keeps only what stands above the lower roof. However a block is divided into such
-buildings, it is the same block to the model.
+`building:min_level` above zero: a bridge, an overhang) is left out and counted. Optional
+properties `absorption` and `scattering`, numbers, set the walls'; one that is not a number is
+refused. An outline whose `building:part` features, on the ground, cover nine tenths of it or more
+is left out for them.
+
+**Buildings that touch** (CSV or GeoJSON), as terraced houses do, stand against each other: the wall
+they share is inside the taller one, which keeps only what stands above the lower roof. However a
+block is divided into such buildings, it is the same block to the model. Their outlines need not
+agree exactly, nor their walls be drawn quite straight. Vertices within 2 cm of a neighbor's outline
+are moved onto it, and those within 5 cm of their wall's line onto that line (at most 0.5% and 1% of
+the building's shorter extent), with a line on stderr that counts them; a wider gap is a gap, and
+sound passes through it. Buildings may not overlap:
+
+- One wholly inside another no lower is left out, with a warning: a building given twice, say.
+- Any other overlap of more than a centimeter is refused, naming the buildings. Cut one's outline
+  along the other's; for a tower on a lower block, give the block as the buildings around it.
+
+A building more than 5 km from every other draws a warning, for a mistyped coordinate.
 
 | Option | Meaning |
 | --- | --- |

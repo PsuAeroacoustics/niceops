@@ -283,7 +283,7 @@ int main(int argc, char** argv)
             }
             catch (const std::invalid_argument& e)
             {
-                throw std::runtime_error(buildings_file + ": " + e.what() + " (counting buildings from 1 in file order)");
+                throw std::runtime_error(buildings_file + ": " + e.what() + " (counting buildings from 1 in file order, but for any left out)");
             }
             if (city.shared_sides() > 0)
             {

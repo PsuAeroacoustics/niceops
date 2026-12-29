@@ -374,7 +374,7 @@ int main(int argc, char** argv)
         }
         catch (const std::invalid_argument& e)
         {
-            throw std::runtime_error(buildings_file + ": " + e.what() + " (counting buildings from 1 in file order)");
+            throw std::runtime_error(buildings_file + ": " + e.what() + " (counting buildings from 1 in file order, but for any left out)");
         }
         // A wall reflects rho = 1 - alpha of what reaches it and scatters s
         // of that: the rays carry rho (1 - s), and the diffuse field the rest.
