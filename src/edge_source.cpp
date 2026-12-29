@@ -991,9 +991,15 @@ Stretch where_along(const Edge& edge, const Edge& other, const C& condition)
     }
     if (lo > hi)
         return {1.0, 0.0};
+    // Past an end of the edge there is nothing to refine: judged by half a
+    // sample, for whether i / samples times the length lands on the end or a
+    // rounding short of it varies with the length, and the end itself is then
+    // never tried.
+    const double step = other.length / samples;
     const auto refine = [&](double inside, double outside) {
-        if (outside < 0.0 || outside > other.length)
+        if (outside < -0.5 * step || outside > other.length + 0.5 * step)
             return inside;
+        outside = std::clamp(outside, 0.0, other.length);
         for (int i = 0; i < 60; i++)
         {
             const double c = 0.5 * (inside + outside);
@@ -1001,7 +1007,6 @@ Stretch where_along(const Edge& edge, const Edge& other, const C& condition)
         }
         return 0.5 * (inside + outside);
     };
-    const double step = other.length / samples;
     return {refine(lo, lo - step), refine(hi, hi + step)};
 }
 

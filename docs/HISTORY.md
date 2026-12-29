@@ -950,3 +950,7 @@ cells are within 0.5 dB, and the peak levels differ by 0.07 dB.
   a suburb whose outlines were 5 cm out of line gained 4.0 and 5.3 dB of SEL at two of 24 observers. The
   coefficient is now the end's own; right-angled blocks move by about 0.01 dB rms. No golden moved
   beyond its tolerance.
+- **`--edge_source` and an edge's length.** A partner's part of an edge that should have been the whole
+  of it, or nothing, stopped one sample short where the sampling rounded past the edge's end, as it did
+  for one length in seven, and a band moved by up to 3.4 dB when the district was turned or mirrored. It
+  is now the whole edge. No golden moved.
