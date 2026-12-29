@@ -47,7 +47,9 @@ Commands and options are in `README.md`; rationale is in
   error far from its cause.
 - Plotting needs `python3-venv`. Without it the build's environment step only warns and falls
   back to the system interpreter's packages, so CI checks the environment explicitly.
-- **CI never builds the Metal backend** (it runs on Linux, where `NICEOPS_GPU=AUTO` is `OFF`).
+- **CI builds the Metal backend only in its macOS job**, which runs when `src/gpu`, the CPU code its
+  kernels restate, `tests/test_gpu.cpp` or `.github` changes, and which skips every `[gpu]` case where
+  the runner has no Metal device. Its other jobs run on Linux, where `NICEOPS_GPU=AUTO` is `OFF`.
   Build and test a GPU change on a Mac; the GCC check above covers the disabled backend.
 - **Keep the C++ sources in one static library.** A separate target that calls back into
   `niceops_core` makes a cycle, which breaks Linux only. `-DNICEOPS_PLOTTING=OFF` is the only
@@ -363,5 +365,7 @@ Speed:
   and aborts, so RAII cleanup doesn't run on fatal paths.
 - Flags are defined in the CLI11 setup in `src/niceops.cpp`; document a new one in the MANUAL.
 - **Licensing:** the project is MIT. `THIRD_PARTY_NOTICES.md` holds verbatim notices for the
-  fetched dependencies; regenerate it from `build/_deps` when one changes. The `Agg` backend in
+  fetched dependencies; regenerate it from `build/_deps` when one changes, but keep the
+  python-acoustics notice, which covers ported code (`src/atmosphere.hpp`) and is not in
+  `build/_deps`. The `Agg` backend in
   `plotting.cpp` is load-bearing: the Qt backends would pull in GPL PyQt.
