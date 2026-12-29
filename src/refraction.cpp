@@ -465,7 +465,7 @@ RefractedRay direct_ray(const EffectiveSoundSpeed& air, const Vec3& source,
     path.direction = Vec3(horizontal * hx, horizontal * hy, std::sin(ray.direct.launch));
     path.range = ray.direct.spreading_range;
     path.path_length = ray.direct.path_length;
-    path.source_height = source.z;
+    path.source_height = std::max(source.z, 0.0);
     path.ground_distance = r;
     ray.travel_time = ray.direct.travel_time;
     ray.shadow_depth = ray.direct.shadow_depth;

@@ -1983,6 +1983,19 @@ add_test(NAME straight_plate_scattered COMMAND niceops -d databases/B407_fixed_l
 set_tests_properties(refraction_uniform_plate_scattered straight_plate_scattered PROPERTIES FIXTURES_SETUP refraction_plate_runs)
 add_test(NAME refraction_uniform_plate_is_straight COMMAND golden_compare integrated/refraction_uniform_plate_scattered.csv integrated/straight_plate_scattered.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(refraction_uniform_plate_is_straight PROPERTIES FIXTURES_REQUIRED refraction_plate_runs)
+# The open ground is level at each observer's own z, not at z = 0: the short track and its observers,
+# plates and poles, 5 ft up have the levels of both on z = 0 (tests/data's copy lowered by 5 ft), to
+# round-off; refracted, to the absorption 5 ft of altitude makes.
+set(OPEN_SHORT niceops -d databases/B407_fixed_load_factor.nod -v databases/B407.json --humidity 20 --ground_effect --impedance_model variable_porosity --flow_resistance 200 --plate_table plates/gr1425_vp200.nc -L warn)
+set(OPEN_WIND --wind 6mps,0 --refraction stratified --frame_bearing 90)
+add_test(NAME open_ground_raised COMMAND ${OPEN_SHORT} -t tests/data/urban_track_short.csv -b tests/data/urban_observers_up5.csv --exact_ground -o integrated/open_ground_raised.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+add_test(NAME open_ground_lowered COMMAND ${OPEN_SHORT} -t tests/data/urban_track_short_lowered.csv -b tests/data/urban_observers.csv --exact_ground -o integrated/open_ground_lowered.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+add_test(NAME open_ground_raised_wind COMMAND ${OPEN_SHORT} -t tests/data/urban_track_short.csv -b tests/data/urban_observers_up5.csv ${OPEN_WIND} -o integrated/open_ground_raised_wind.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+add_test(NAME open_ground_lowered_wind COMMAND ${OPEN_SHORT} -t tests/data/urban_track_short_lowered.csv -b tests/data/urban_observers.csv ${OPEN_WIND} -o integrated/open_ground_lowered_wind.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(open_ground_raised open_ground_lowered open_ground_raised_wind open_ground_lowered_wind PROPERTIES FIXTURES_SETUP open_ground_runs)
+add_test(NAME open_ground_at_observer_z COMMAND golden_compare integrated/open_ground_raised.csv integrated/open_ground_lowered.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+add_test(NAME open_ground_at_observer_z_refracted COMMAND golden_compare integrated/open_ground_raised_wind.csv integrated/open_ground_lowered_wind.csv 0.005 WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(open_ground_at_observer_z open_ground_at_observer_z_refracted PROPERTIES FIXTURES_REQUIRED open_ground_runs)
 # One run over an array of flush plate microphones and microphones on poles at
 # two heights (id,x,y,z,height) has to equal a run over each kind alone: the
 # plates with --plate_table, each pole height as the run's --receiver_height.

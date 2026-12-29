@@ -658,7 +658,7 @@ reflection coefficient of §5.2 at its own frequency and grazing angle,
 $a_r \leftarrow a_r\,\overline{Q(f_r)}\,e^{-2(k\sigma_r\cos\vartheta)^2}$: $Q$ is written for
 $e^{-i\omega t}$, so it enters conjugated. The admittance is the ground model's, tabulated at
 96 points per octave and interpolated in $\lg f$. The geometry is the band model's (§5): the
-plane $z = 0$, the hub's height above it, the model's receiver height $h_r$ and the horizontal
+level plane at the observer's $z$, the hub's height above it, the model's receiver height $h_r$ and the horizontal
 separation. The direct arrival is the observer's own, as the band path's direct level is; the
 image arrival goes to the image of a receiver $h_r$ up at the observer's horizontal position, and
 is carried onto the observer's direct arrival by the ratio of the two fields there,

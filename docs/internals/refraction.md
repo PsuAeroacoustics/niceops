@@ -40,7 +40,12 @@ closed-form circular-arc eigenrays.
   ground sit below the plane, and clamping them once made plate runs disagree with the
   straight model. Uniform air reproduces the straight run to 1e-9 for plates, point receivers
   and bare observers (`refraction_uniform_*_is_straight`). The reflected ray goes to the
-  microphone's height above the plane z = 0, where the ground models put it.
+  microphone's height above its own ground, where the ground models put it.
+- **Every path's ground is level at its observer's z** (`ground_z` in niceops.cpp), as over
+  `--terrain` and among `--buildings`. The rays are solved in heights above it: the source is
+  lowered by it, and one below it is put on it. So a survey datum does not change a level
+  (`open_ground_at_observer_z`, `open_ground_at_observer_z_refracted`). Absorption alone keeps
+  heights above z = 0, the air's.
 - **The same bounds cover refraction.** The peak search and `--db_cutoff` take a refracted
   state's geometry as its launch direction scaled by its ray tube's range, so the existing
   `DirectionBounds` tables bound it unchanged. Absorption and the shadow's loss are losses, and
@@ -460,9 +465,8 @@ What to preserve:
   the resolved model changes nothing, and its run was the plain duct's to the byte), and
   the `[resolved][bounds]` Catch2 case sweeps it. `tests/test_resolved_shadow.cpp` pins a linear
   -0.02 /s lapse case (20 ft source, flush) against the PE.
-- **One approximation**: the table indexes receivers by their height above the ground (the
-  run's point heights and the plate), so scattered observers whose surveyed z is not 0 are
-  looked up at that height.
+- **The table indexes receivers by their height above their own ground** (the run's point
+  heights and the plate), and sources by theirs, over the range the observers' z spans.
 - `--shadow_phase` and `--cramped_ground` without `--shadow_model resolved` are refused.
 
 ## Cost

@@ -924,6 +924,13 @@ cells are within 0.5 dB, and the peak levels differ by 0.07 dB.
 
 ## Review fixes, December 2026
 
+- **The open ground is level at each observer's own z**, as over `--terrain` and among
+  `--buildings`; it was the plane z = 0, while the microphone stood at its own height. The ground
+  model, plates, propagation and urban tables, tones and the refracted rays' heights all take it.
+  Grids stand at z = 0 and do not move. Observer files away from it do: a track 60 m up and its
+  1.2 m microphones, all lifted by 30 m, had moved by up to 1.7 dB at 1.5 km and flush plates by up
+  to 2.3 dB, and now do not. The 2017 arrays, surveyed within a few feet of z = 0, moved their
+  scores by at most 0.013 dB rms with the nose on the heading.
 - **`--stability` takes TA Luft's exponents**: 0.37 (II), 0.28 (III/1), 0.22 (III/2) and 0.20 (IV);
   it had 0.35, 0.22, 0.20 and 0.15. Upwind of a 150 m source, 900 m out, levels were up to 4.5 dB
   too high for III/1, 3.9 for IV, 1.2 for II and 1.0 for III/2; downwind of a 30 m source they were

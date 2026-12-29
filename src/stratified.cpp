@@ -2211,9 +2211,10 @@ StridedLayeredRays::StridedLayeredRays(const LayeredSoundSpeed& air, const Effec
 }
 
 void StridedLayeredRays::begin_observer(const Vec3& receiver, const EffectiveSoundSpeed::Moments& at_receiver,
-        bool linear_past_shadow)
+        bool linear_past_shadow, double ground)
 {
     receiver_ = receiver;
+    ground_ = ground;
     at_receiver_ = at_receiver;
     linear_past_shadow_ = linear_past_shadow;
     for (Anchor& a : anchors_)
@@ -2229,8 +2230,9 @@ void StridedLayeredRays::block_of(std::size_t it, std::size_t& a, std::size_t& b
 
 RefractedRay StridedLayeredRays::solve(std::size_t it, LayeredSolution* memo)
 {
-    return layered_direct_ray(air_, linear_, sources_[it], moments_[it], receiver_, at_receiver_, scratch_,
-            linear_past_shadow_, waves_, memo);
+    const Vec3 from = source(it);
+    return layered_direct_ray(air_, linear_, from, ground_ == 0.0 ? moments_[it] : linear_.moments(from.z),
+            receiver_, at_receiver_, scratch_, linear_past_shadow_, waves_, memo);
 }
 
 StridedLayeredRays::Anchor& StridedLayeredRays::formed(std::size_t anchor)
@@ -2258,7 +2260,7 @@ RefractedRay StridedLayeredRays::ray(std::size_t it)
         const Anchor& a = formed(ia);
         const Anchor& b = formed(ib);
         LayeredSolution between;
-        if (interpolate_layered(a.solution, b.solution, t, layered_chord(sources_[it], receiver_), between))
+        if (interpolate_layered(a.solution, b.solution, t, layered_chord(source(it), receiver_), between))
             return solve(it, &between);
     }
     return solve(it, nullptr);
@@ -2297,7 +2299,7 @@ void StridedLayeredRays::finish(std::size_t it, RefractedRay& ray, GroundGeometr
                         finish_anchor(*x, copy);
                     }
                 LayeredSolution between;
-                if (interpolate_ground(a.solution, b.solution, t, layered_chord(sources_[it], receiver_), between))
+                if (interpolate_ground(a.solution, b.solution, t, layered_chord(source(it), receiver_), between))
                 {
                     layered_finish_ground(air_, ray, ground, microphone_height, scratch_, &between);
                     return;

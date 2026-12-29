@@ -375,9 +375,12 @@ public:
             const std::vector<Vec3>& sources, const std::vector<EffectiveSoundSpeed::Moments>& moments,
             std::size_t stride, const WaveOptions& waves);
     // The observer the rays end at from now on; the last one's anchors go.
-    // `linear_past_shadow` as layered_direct_ray takes it.
+    // `linear_past_shadow` as layered_direct_ray takes it.  The rays run over
+    // level ground at height `ground`, from which the air's heights are taken;
+    // `receiver` and its moments are above it already, and each source is
+    // lowered by it here (one below it, onto it).
     void begin_observer(const Vec3& receiver, const EffectiveSoundSpeed::Moments& at_receiver,
-            bool linear_past_shadow);
+            bool linear_past_shadow, double ground = 0.0);
     // State it's ray, as layered_direct_ray gives it.
     RefractedRay ray(std::size_t it);
     // Its ground finish, as layered_finish_ground's: an anchor's from its own
@@ -398,6 +401,11 @@ private:
     Anchor& slot(std::size_t anchor) { return anchors_[(anchor + stride_ - 1) / stride_]; }
     Anchor& formed(std::size_t anchor);
     RefractedRay solve(std::size_t it, LayeredSolution* memo);
+    Vec3 source(std::size_t it) const
+    {
+        const Vec3& s = sources_[it];
+        return ground_ == 0.0 ? s : Vec3(s.x, s.y, std::max(s.z - ground_, 0.0));
+    }
 
     const LayeredSoundSpeed& air_;
     const EffectiveSoundSpeed& linear_;
@@ -408,6 +416,7 @@ private:
     Vec3 receiver_;
     EffectiveSoundSpeed::Moments at_receiver_ {};
     bool linear_past_shadow_ = false;
+    double ground_ = 0.0;
     std::vector<Anchor> anchors_;
     std::vector<double> scratch_;
 };

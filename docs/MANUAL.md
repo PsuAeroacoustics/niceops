@@ -1006,7 +1006,9 @@ from per-trajectory tables, within 0.0005 dB rms in SEL ([FIDELITY](FIDELITY.md#
 
 ### Terrain
 
-Without `--terrain` the ground is the plane z = 0 everywhere. `--terrain FILE` gives it a shape:
+Without `--terrain` the ground under each path is level, at its observer's own z: 0 for a grid,
+the z column for an observer file. The refraction profile's heights are taken above it too; the
+air's absorption is taken at heights above z = 0. `--terrain FILE` gives the ground a shape:
 grid observers stand on the terrain (with the microphone at `--receiver_height` or on its plate
 above it), and each source–receiver pair's ground term is taken over its **mean ground plane**,
 the least-squares line through the terrain heights along the path's ground projection. That is
