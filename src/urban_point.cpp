@@ -1070,7 +1070,9 @@ std::size_t UrbanDistrict::levels(const Database& database, const std::vector<Da
             g.floor = [&](double sin_grazing, double leg, std::size_t b) {
                 const auto q = spherical_reflection_coefficient(sin_grazing, pi * bands[b] * leg / sound_speed,
                         floor.admittance[3 * b + 1], floor.boundary_loss);
-                return std::complex<double>(q[0], q[1]);
+                // The roughness's coherent part, as floor_factors takes it.
+                const double x = 2.0 * pi * bands[b] / sound_speed * floor.roughness * sin_grazing;
+                return std::exp(-2.0 * x * x) * std::complex<double>(q[0], q[1]);
             };
         else
             g.floor = [&](double, double, std::size_t) { return std::complex<double>(std::sqrt(floor.reflection)); };

@@ -1959,7 +1959,9 @@ scattering into every elevation. Three things follow:
   mean of $e_m$ over the band's three sub-bands as $e_0$ is taken in each. The source's image tree
   goes as deep as the grating rays' reflections need, whatever the edges' orders. A grating ray and
   its floor partner are one length near the floor, as a specular ray and its partner are, so the
-  floor variants of one order add with their phases over the band; the orders add in energy. -
+  floor variants of one order add with their phases over the band; the orders add in energy. That
+  phase is the least's, $k(|P - S'| + |P - M'|) + 2\pi m x/\Lambda$: near the wall the variants meet
+  it at different $x$. The band averages over the length alone, the phase's rate with $k$. -
   **What a relief scatters further** (`--relief_scattering`). With `orders` that is all; a path with
   two non-specular orders is left out. With `lambert` the grating rays are off, and the diffuse
   field takes the rest by Lambert's law, each lighting path depositing $s(\psi) = 1 - e_0(\psi)$ at
@@ -1972,7 +1974,8 @@ scattering into every elevation. Three things follow:
   re-emits what reaches that wall. A relief's scattering is its walls': the roof, which takes a
   wall's coefficients, does not scatter by it. Beyond a microphone's diffuse reach, by Lambert's law
   alone, a relief reflects whole, as a plain wall there does. A grating ray's floor bounce takes the
-  floor's coefficient with its phase, and at a plate microphone $P_d$, or $P_r$ off the floor.
+  floor's coefficient with its phase and its roughness's coherent part, and at a plate microphone
+  $P_d$, or $P_r$ off the floor.
 
 The ray model of a grating holds where a receiver sees many periods (a Fresnel zone wider than the
 period); nearer, the relief's facets are what it sees, and a relief that size is geometry, modeled

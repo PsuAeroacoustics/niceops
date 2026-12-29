@@ -942,3 +942,8 @@ cells are within 0.5 dB, and the peak levels differ by 0.07 dB.
   the patches: `niceops_point_field --scattering 0.5` in a dense town, with a diffuse radius of 60
   ft, moves shadowed microphones by up to 0.65 dB, and those with a clear sight of the source by
   nothing.
+- **Grating rays near their wall** (`--facade_relief`, `--relief`). A grating ray and its floor
+  partner meet the relief at different points along it when the source is near, and the order's own
+  phase there, 2πmx/Λ, was left out of their sum. Bands move by about 0.3 dB rms at 500 Hz for a
+  loudspeaker in a street, 0.8 at worst, and by nothing much for an aircraft; and the ground's
+  `--roughness`, which every other floor bounce took, now takes a grating ray's down too.

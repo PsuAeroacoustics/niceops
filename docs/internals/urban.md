@@ -364,7 +364,9 @@ long buildings reproduce `canyon_ratio` to 1e-9 dB (FIDELITY, Buildings). What t
     (`grating_spreading`, 1/L^2 at order 0 -- a test). Per band, at its center.
   - **A group's floor variants add with their phases** (`grating_band_energies`). In energy they
     lost 3 dB near the floor against the specular rays' coherent pairs, and the canyon's sawtooth
-    came out 1.3 dB too low.
+    came out 1.3 dB too low. Each carries the order's phase where it meets the wall, 2 pi m x /
+    period (`GratingRay::phase`), which is not its partner's near a wall: `a grating ray and its
+    floor partner differ by the wall's own phase` holds the pair to the wall's field summed directly.
   - **The hybrid counts nothing twice**: grating rays carry a relief's first scattering to the
     microphone, the diffuse field only what it scatters onto other walls
     (`DiffuseOptions::first_scattering_elsewhere`, w = S (y - g) on the relief's patches), its
