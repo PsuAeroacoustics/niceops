@@ -34,6 +34,7 @@
 // As with --refraction linear, this is the effective-sound-speed approximation:
 // rays stay in the vertical plane of the bearing.
 
+#include <algorithm>
 #include <cstddef>
 #include <limits>
 #include <vector>
