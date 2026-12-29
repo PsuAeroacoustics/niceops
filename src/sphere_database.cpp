@@ -4589,15 +4589,26 @@ std::vector<ConditionOrigin> Database::likely_origins() const
     std::map<double, std::size_t> at_angle; // ascending
     for (const auto& condition : conditions_)
         at_angle[condition[1]]++;
+    // A database computed on a grid of angles shares its inner ones as well, and its
+    // ends, or a hover, are no more made up than the rest of it.  Flown spheres share
+    // an angle only over the loads one flight was scaled to, far fewer than the copies.
+    std::size_t inner = 0;
+    for (auto angle = at_angle.begin(); angle != at_angle.end(); ++angle)
+        if (angle != at_angle.begin() && std::next(angle) != at_angle.end())
+            inner = std::max(inner, angle->second);
+    const std::size_t copies = std::max<std::size_t>(3, 2 * inner + 1);
+    const bool extended = at_angle.size() > 2
+            && std::max(at_angle.begin()->second, std::prev(at_angle.end())->second) >= copies;
+    const bool gridded = inner >= 3 && !extended;
     for (std::size_t s = 0; s < origins.size(); s++)
     {
-        if (origin_recorded_[s])
+        if (origin_recorded_[s] || gridded)
             continue;
         const auto here = at_angle.find(conditions_[s][1]);
         const bool at_an_end = here == at_angle.begin() || std::next(here) == at_angle.end();
         if (conditions_[s][0] == 0.0)
             origins[s] = ConditionOrigin::synthesized_hover;
-        else if (at_an_end && here->second >= 3)
+        else if (extended && at_an_end && here->second >= copies)
             origins[s] = ConditionOrigin::extended_flight_path_angle;
     }
     return origins;

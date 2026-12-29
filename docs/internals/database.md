@@ -57,7 +57,8 @@ scattered (φ, θ) channels of dBA level and EAA excess-attenuation factor.
   spheres, other than states on the synthesized hover itself (weight 0.99 or more), which a
   hovering trajectory is meant to use. Where a database records none (B407, Be206L3, EC130, RO-44
   and RO-66 as shipped), `likely_origins` guesses for that warning alone: three spheres or more sharing an
-  end of the path-angle range exactly, or an advance ratio of 0. The threshold is a majority, not fitted. On the 2019 S-76D
+  end of the path-angle range exactly, and more than twice as many as share any inner angle, or an
+  advance ratio of 0; of a database computed on a grid of angles it guesses nothing. The threshold is a majority, not fitted. On the 2019 S-76D
   build (58 measured spheres, 62 extended, 3 synthesized hovers) it warns on 21 of the 31
   approaches, whose flare and climb-out over the array lie between the measured conditions (21
   to 1164 states each; 12% of the approaches' blend weight is extended), and on none of the 39
