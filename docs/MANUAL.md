@@ -137,7 +137,7 @@ is a physical quantity, given here in meters with its value in feet.
 | `--min_load_factor` | With `two_sided`, the smallest load factor, g, the law is taken to. Default 0.5; at most 1. Refused without `two_sided`. |
 | `--speed_reference` | `ground` or `air`: which velocity sets μ, the path angle and the `velocity` nose. Default: what the database records, ground if nothing ([Speed reference](#speed-reference)). |
 | `--condition_density` | `vehicle` or `atmosphere`: which air density C<sub>T</sub> (or a multirotor database's axes) is formed with, the vehicle file's or the run's air at each state's height. Default: `vehicle` for a helicopter database, `atmosphere` for a multirotor one ([The density in C<sub>T</sub>](#the-density-in-ct)). |
-| `--rotor_azimuth`, `--rotor_history`, `--sync_group`, `--tone_coherence`, `--tone_ground`, `--tone_near_field` | A format 2 database's rotor tones: each rotor's azimuth, or its logged azimuth and speed over time, coherent groups declared for the run, coherent or energy sums, the ground per tone or per band, and the spheres' near-field term ([Pure-tone sources](#pure-tone-sources-format-2)). |
+| `--rotor_azimuth`, `--rotor_history`, `--sync_group`, `--tone_coherence`, `--tone_ground`, `--tone_near_field`, `--tone_blend`, `--tone_interpolation` | A format 2 database's rotor tones: each rotor's azimuth, or its logged azimuth and speed over time, coherent groups declared for the run, coherent or energy sums, the ground per tone or per band, the spheres' near-field term, how tones blend between operating conditions, and how they are read between a sphere's grid nodes ([Pure-tone sources](#pure-tone-sources-format-2)). |
 | `--nose` | `velocity`, `ground_velocity` or `heading`. Default: what the database's `azimuth_reference` records, `velocity` if nothing ([The sphere's nose](#the-spheres-nose)). |
 | `--accept_vehicle_mismatch` | Warn, rather than refuse, when the vehicle file disagrees with the database by more than 2 percent ([Vehicle file](#vehicle-file)). |
 | `--source_radius` | The source's own size, in `--units`. Inside the database's sphere radius, spreading and absorption run on down to it, and below it the level is held. Default: the sphere radius, so an observer inside the sphere hears the sphere's level. For a source much smaller than its sphere, such as a multirotor on a 100 ft sphere passing a few meters from a microphone. Refused at or below 0, or beyond the sphere radius. |
@@ -264,10 +264,9 @@ is a physical quantity, given here in meters with its value in feet.
 on the command line (`--grid`, `--gridstep`, `--trim`, `--ground_elevation`, `--receiver_height`,
 `--path_smoothing`, `--terrain_offset`, `--terrain_step`, `--screening_min_height`, `--roughness`,
 `--layer_depth`, `--roughness_length`, `--surface_layer_depth`, `--patch_size`, `--diffuse_radius`,
-`--path_radius` and the anemometer height in `--wind`), every file carrying a length
-(trajectories, observers, `--atmosphere` heights, a CSV `--buildings` and `--roofs`, level output,
-histories),
-and the figure axes.
+`--path_radius`, `--source_radius` and the anemometer height in `--wind`), every file carrying a
+length (trajectories, observers, `--atmosphere` heights, a CSV `--buildings` and `--roofs`, level
+output, histories), and the figure axes.
 
 **`--units` says what your files already are; it does not convert them.** The shipped tracks
 and observer sets are in feet, so running them with `--units m` reads feet as meters and flies
@@ -2394,6 +2393,9 @@ niceops --atmosphere atmospheres/run.csv --pressure 101.2 --refraction stratifie
 
 niceops_build_atmosphere fit_z0 runs/*.csv --missing 9999 -o site_z0.json
 niceops_build_atmosphere build ... --z0_from site_z0.json -o atmospheres/run.csv
+
+# Lengths in meters, on the command line and in the files:
+niceops_build_atmosphere build --units m --column mast_m.csv --z0 0.03 --top 1500 -o mast.csv
 ```
 
 **Inputs to `build`.** Each `--column FILE` gives every variable it carries, under the column

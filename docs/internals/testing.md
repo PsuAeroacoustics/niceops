@@ -72,6 +72,10 @@ experimental source-workflow scripts in `tools/`: emission-clock alignment, guar
 patching, separation of heading offsets, absolute held-out scoring, correction extent,
 condition-bin bounds, frame alignment and common prediction coverage. It is not a CTest.
 
+`docs_render_on_github` (`tests/check_docs.cmake`) searches the documentation for what GitHub shows
+as an error or as itself: `\operatorname` in math (write `\mathrm`) and a line break left as a
+literal `\n`.
+
 ## Golden files
 
 | File | Made by | Compared by (tolerance) | Producing run | Regenerate |
@@ -116,10 +120,10 @@ worktree and covers the three traps that otherwise make the result unusable: the
 `niceops.d` revision, D's 6-significant-figure default output, and hardcoded `/usr/local`
 paths.
 
-The goldens that move when a shipped database is rebuilt are the `197421_*`, `metrics_*` and
-`terrain_ridge_*` files (`S-76D_load_factors.nod`) and the `stratified_*`, `urban_*`,
-`buildings_scattering`, `terrain_hills_*` and `terrain_steep_*` files (`B407_fixed_load_factor.nod`). The
-`synthetic_*` ones read no shipped database.
+The goldens that move when a shipped database is rebuilt are `197421_LAE.csv` and `metrics_*`
+(`S-76D_load_factors.nod`), and `stratified_*`, `terrain_*`, `urban_*` and `buildings_scattering.csv`
+(`B407_fixed_load_factor.nod`). The `synthetic_*` ones read no shipped database, and
+`state_197421.csv` is the track's and the vehicle's.
 
 Notes on each:
 

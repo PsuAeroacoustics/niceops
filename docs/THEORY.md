@@ -140,7 +140,7 @@ law in $M_h$: a state off the database's $M_h$ takes its spheres as they are.
 
 ### 2.2 The sphere database
 
-A database (`.nod`, netCDF) holds one sphere per operating condition $(\mu, \gamma, C_T)$, or a\nmultirotor's $(x, z, M_h)$ (§2.1). Each
+A database (`.nod`, netCDF) holds one sphere per operating condition $(\mu, \gamma, C_T)$, or a multirotor's $(x, z, M_h)$ (§2.1). Each
 sphere gives the A-weighted level $L_\mathrm{sph}(\phi, \theta)$, an excess-attenuation factor
 $\mathrm{EAA}(\phi, \theta)$, and optionally one-third-octave band levels
 $L_{\mathrm{sph},b}(\phi, \theta)$, all on the sphere of radius $R_s$ around the rotor hub. The
@@ -1227,7 +1227,7 @@ T = \frac{\left\langle\left|\sum_{r \notin \text{run}} A_r\,e^{ikL_r}\right|^2\r
 $$
 
 the denominator being open ground's direct ray and floor reflection. The band average is taken pair
-by pair, $\langle e^{ik\,\Delta L}\rangle = e^{i\bar k\,\Delta L}\,\operatorname{sinc}(h\,\Delta L)$ for
+by pair, $\langle e^{ik\,\Delta L}\rangle = e^{i\bar k\,\Delta L}\,\mathrm{sinc}(h\,\Delta L)$ for
 half-width $h$, over three sub-bands each with its diffraction coefficients at its center; a pair
 whose sinc has fallen below 1/30 is left out. The rays the run evaluates itself -- the first-order
 reflection when it is open from above, and its floor partner when that is open too -- are left out
@@ -1318,7 +1318,7 @@ energy is radiosity among them; one beyond it has no patches to return its share
 whole $\rho$, in the rays and in what lights the patches:
 
 $$
-\mathbf B = S\,\mathbf E + D\,F\,\mathbf B, \qquad S = \operatorname{diag}(\rho s),\ D = \operatorname{diag}(\rho),
+\mathbf B = S\,\mathbf E + D\,F\,\mathbf B, \qquad S = \mathrm{diag}(\rho s),\ D = \mathrm{diag}(\rho),
 $$
 
 with $\mathbf B$ the patches' exitance, $F_{pq} = A_q\cos\theta_p\cos\theta_q/\pi r_{pq}^2$ the
@@ -2413,7 +2413,7 @@ $\sum G / \sum G_\mathrm{open}$ over the frequencies of the band.
 **Oblique incidence.** A plane wave with a component $u_a$ along the street varies as
 $e^{iku_a x}$ there, so in the cross-section it obeys the two-dimensional Helmholtz equation at
 $k_\perp = k|\mathbf{u}_\perp|$, $|\mathbf{u}_\perp| = \sqrt{u_c^2 + u_z^2}$, arriving from
-$\phi = \operatorname{atan2}(u_z, u_c)$; rigid walls do not mix the two, and open ground's
+$\phi = \mathrm{atan2}(u_z, u_c)$; rigid walls do not mix the two, and open ground's
 $\cos^2(k z_m u_z)$ is the same either way. A three-dimensional band $[f_1, f_2]$ toward
 $(u_c, u_a, u_z)$ is therefore the two-dimensional band $[f_1, f_2]\,|\mathbf{u}_\perp|$ toward $\phi$, and one
 run covers every direction. A reduced band below a floor frequency (5 Hz) is taken as open ground.
