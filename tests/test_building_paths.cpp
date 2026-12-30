@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <complex>
+#include <utility>
 #include <vector>
 
 #include "building_paths.hpp"
@@ -423,4 +424,84 @@ TEST_CASE("a microphone on a wall takes the wall's reflection", "[building_paths
         }
     INFO("worst " << worst << " dB");
     REQUIRE(worst < 0.01);
+}
+
+// Where the wall has another beside it, a ray may reflect in that one between
+// its edge and the microphone, whose image there still lies on its own wall's
+// face; and on a roof with a notch the wave from the first arm's edges comes
+// over the gap in the roof's own plane, with no partner off it.  Each took the
+// surface's whole factor: up to 7 dB from the microphone a hair off it.  The
+// edges unending: the ends of those whose plane the microphone is in are the
+// point-source model's too (FIDELITY).
+TEST_CASE("a table's microphone on a wall or a roof of an L is one a hair off it", "[building_paths]")
+{
+    Footprint l;
+    l.x = {0.0, 11.0, 11.0, 4.0, 4.0, 0.0};
+    l.y = {0.0, 0.0, 4.0, 4.0, 13.0, 13.0};
+    l.top = 6.0;
+    const Buildings city({l});
+    BuildingPathOptions unending;
+    unending.edge_ends = false;
+    const std::vector<double> bands {125.0, 500.0, 2000.0};
+    const std::vector<double> rigid(city.facades().size() * bands.size(), 1.0);
+    const std::vector<std::pair<Vec3, Vec3>> places {{Vec3(6.0, 4.0, 2.5), Vec3(6.0, 4.0 + 1e-5, 2.5)},
+            {Vec3(4.0, 7.0, 2.5), Vec3(4.0 + 1e-5, 7.0, 2.5)}, {Vec3(10.0, 3.0, 6.0), Vec3(10.0, 3.0, 6.0 + 1e-5)}};
+    for (const auto& [on, off] : places)
+    {
+        const BuildingReceiver at(city, on, {}, unending), near(city, off, {}, unending);
+        double worst = 0.0;
+        for (double azimuth = 3.7; azimuth < 360.0; azimuth += 20.0)
+            for (double elevation : {7.3, 37.3, 67.3})
+            {
+                std::vector<double> a(bands.size()), b(bands.size());
+                at.ratio(direction(azimuth, elevation), rigid, 0.7, bands, 343.2, a.data());
+                near.ratio(direction(azimuth, elevation), rigid, 0.7, bands, 343.2, b.data());
+                for (std::size_t i = 0; i < bands.size(); i++)
+                    worst = std::max(worst, std::abs(10.0 * std::log10(a[i] / b[i])));
+            }
+        INFO("microphone " << on.x << ", " << on.y << ", " << on.z << ": worst " << worst << " dB");
+        CHECK(worst < 0.05);
+    }
+}
+
+// A crescent is one whether its front is drawn in 11 pieces or 32: a path by
+// a join, whose point is past the end of the pieces either side, was no ray,
+// and some microphones behind the finer one heard nothing.
+TEST_CASE("a table hears round a crescent's bends", "[building_paths]")
+{
+    const auto crescent = [](int pieces) {
+        Footprint block;
+        block.top = 6.0;
+        const auto corner = [&](double radius, int i) {
+            const double a = (-30.0 + 60.0 * i / pieces) * pi / 180.0;
+            block.x.push_back(radius * std::sin(a));
+            block.y.push_back(radius * std::cos(a) - 40.0);
+        };
+        for (int i = 0; i <= pieces; i++)
+            corner(40.0, i);
+        for (int i = pieces; i >= 0; i--)
+            corner(32.0, i);
+        return Buildings({block});
+    };
+    const Buildings coarse = crescent(11), fine = crescent(32);
+    const std::vector<double> bands {125.0, 250.0};
+    double sum = 0.0;
+    int count = 0;
+    for (double x = -15.0; x < 15.01; x += 1.0)
+        for (double azimuth : {75.0, 90.0, 110.0})
+        {
+            std::vector<double> a(2), b(2);
+            const auto ratio = [&](const Buildings& city, std::vector<double>& out) {
+                BuildingReceiver(city, Vec3(x, -17.0, 1.5), {}, BuildingPathOptions {})
+                        .ratio(direction(azimuth, 8.0), std::vector<double>(city.facades().size() * 2, 1.0), 1.0, bands,
+                                340.0, out.data());
+            };
+            ratio(coarse, a);
+            ratio(fine, b);
+            for (std::size_t i = 0; i < 2; i++, count++)
+                sum += std::pow(10.0 * std::log10(a[i] / b[i]), 2.0);
+        }
+    const double rms = std::sqrt(sum / count);
+    INFO(rms << " dB rms");
+    REQUIRE(rms < 1.5);
 }

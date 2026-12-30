@@ -16,6 +16,7 @@
 #include <functional>
 #include <iterator>
 #include <limits>
+#include <random>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -169,6 +170,13 @@ TEST_CASE("GridAxis::locate matches the bilinear cell it replaces", "[sphere_dat
             // Corner values chosen so the interpolated answer is the weight
             // itself: 0 on `lo` and 1 on `hi`, held constant along the other
             // axis so only this one's weighting shows.
+            if (values[cell.lo] > values[cell.hi])
+            {
+                // Past an end of an axis with no period D extrapolated through
+                // the two ends; the nearer one is held instead.
+                REQUIRE(cell.fraction == (val < values.front() ? 1.0 : 0.0));
+                continue;
+            }
             const double reference = periodic_bilinear_interp(0.0, 0.0, 1.0, 1.0,
                     values[cell.lo], values[cell.hi], 0.0, 1.0, val, 0.5);
             REQUIRE(std::fabs(cell.fraction - reference) <= 1e-12);
@@ -500,6 +508,45 @@ TEST_CASE("azimuth_reference is read from the database root and survives export"
     REQUIRE(std::string(to_string(AzimuthReference::track)) == "track");
 }
 
+TEST_CASE("flight_path_angle_reference is read from the database root and survives export", "[sphere_database][export]")
+{
+    // Absent is geometric, as every database built before the attribute was.
+    const Database source(legacy_database);
+    REQUIRE(source.path_angle_reference() == PathAngleReference::geometric);
+    const auto sphere = source.interpolate_sphere(0.15, -4.0, 0.006);
+    REQUIRE_FALSE(sphere.path_angle_reference.has_value());
+    const auto path = (std::filesystem::temp_directory_path() / "niceops_path_angle_reference.nod").string();
+    const auto with_attribute = [&](const char* value) {
+        write_sphere(sphere, path);
+        int ncid = 0;
+        REQUIRE(nc_open(path.c_str(), NC_WRITE, &ncid) == NC_NOERR);
+        REQUIRE(nc_redef(ncid) == NC_NOERR);
+        REQUIRE(nc_put_att_text(ncid, NC_GLOBAL, "flight_path_angle_reference", std::strlen(value), value) == NC_NOERR);
+        REQUIRE(nc_close(ncid) == NC_NOERR);
+    };
+
+    // An export of a database that records nothing records nothing.
+    write_sphere(sphere, path);
+    REQUIRE_FALSE(Database(path).interpolate_sphere(0.15, -4.0, 0.006).path_angle_reference.has_value());
+    for (const auto reference : {PathAngleReference::effective, PathAngleReference::geometric})
+    {
+        with_attribute(to_string(reference));
+        const Database reloaded(path);
+        REQUIRE(reloaded.path_angle_reference() == reference);
+        // And re-exported, it carries the attribute on.
+        const auto copy = (std::filesystem::temp_directory_path() / "niceops_path_angle_copy.nod").string();
+        write_sphere(reloaded.interpolate_sphere(0.15, -4.0, 0.006), copy);
+        const Database again(copy);
+        CHECK(again.path_angle_reference() == reference);
+        CHECK(again.interpolate_sphere(0.15, -4.0, 0.006).path_angle_reference == reference);
+        std::filesystem::remove(copy);
+    }
+    with_attribute("tip_path_plane");
+    REQUIRE_THROWS_WITH(Database(path), Catch::Matchers::ContainsSubstring(
+            "flight_path_angle_reference is 'tip_path_plane'; expected 'geometric' or 'effective'"));
+    std::filesystem::remove(path);
+}
+
 TEST_CASE("a database records its sphere frame, and an unknown one is refused", "[sphere_database]")
 {
     // NICEOPS's sphere is level, as PANAM's and NORAH2's are; AAM's and WOPWOP's are in
@@ -553,6 +600,18 @@ TEST_CASE("a database that records its whole vehicle supplies it", "[sphere_data
     put("main_rotor_radius_meters", 5.334);
     put("main_rotor_tip_speed_meters_per_sec", 230.7);
     put("vehicle_weight_newtons", 22064.9625);
+    {
+        // The shipped database records its density, and the sphere carries it: take it away.
+        int ncid = 0, var = 0;
+        REQUIRE(nc_open(path.c_str(), NC_WRITE, &ncid) == NC_NOERR);
+        if (nc_inq_varid(ncid, "air_density_kg_m3", &var) == NC_NOERR)
+        {
+            REQUIRE(nc_redef(ncid) == NC_NOERR);
+            REQUIRE(nc_rename_var(ncid, var, "no_density") == NC_NOERR);
+            REQUIRE(nc_enddef(ncid) == NC_NOERR);
+        }
+        REQUIRE(nc_close(ncid) == NC_NOERR);
+    }
     // Without the density, no vehicle: the default vehicle file stands, and an
     // operations row with none (an empty file) is refused.
     REQUIRE(!database_vehicle(Database(path), path));
@@ -1217,12 +1276,122 @@ TEST_CASE("condition_origin: absent is measured, and a blend's weight sums by or
     std::filesystem::remove(path);
 }
 
+TEST_CASE("condition_origin: without it, the spheres a builder makes are guessed", "[sphere_database]")
+{
+    // A hover at mu 0; three spheres sharing the steepest angle exactly, as
+    // copies carried there do; two at the shallowest, which flown spheres can.
+    const std::vector<std::array<double, 4>> conditions = {
+            {0.0, -3.0, test_ct_reference, 100.0}, {0.1, -24.0, test_ct_reference, 100.0},
+            {0.2, -24.0, test_ct_reference, 100.0}, {0.3, -24.0, test_ct_reference, 100.0},
+            {0.1, 6.0, test_ct_reference, 100.0}, {0.3, 6.0, test_ct_reference, 100.0},
+            {0.2, -5.0, test_ct_reference, 100.0}};
+    const auto path = write_fixed_load_factor_test_database("niceops_condition_origin_guess.nod", conditions, true);
+    {
+        Database db(path);
+        CHECK_FALSE(db.records_origins());
+        const auto likely = db.likely_origins();
+        REQUIRE(likely.size() == conditions.size());
+        CHECK(likely[0] == ConditionOrigin::synthesized_hover);
+        for (const std::size_t i : {1, 2, 3})
+            CHECK(likely[i] == ConditionOrigin::extended_flight_path_angle);
+        for (const std::size_t i : {4, 5, 6})
+            CHECK(likely[i] == ConditionOrigin::measured);
+    }
+    // What the database says stands.
+    set_condition_origins(path, std::vector<std::string>(conditions.size(), "measured"));
+    Database db(path);
+    CHECK(db.records_origins());
+    for (const auto origin : db.likely_origins())
+        CHECK(origin == ConditionOrigin::measured);
+    std::filesystem::remove(path);
+}
+
+TEST_CASE("condition_origin: a database computed on a grid of angles has none guessed", "[sphere_database]")
+{
+    // Its ends and its hover are as good as its middle; every run near them warned.
+    std::vector<std::array<double, 4>> conditions;
+    for (const double angle : {-12.0, -6.0, 0.0, 6.0})
+        for (const double mu : {0.0, 0.1, 0.2, 0.3})
+            conditions.push_back({mu, angle, test_ct_reference, 100.0});
+    const auto path = write_fixed_load_factor_test_database("niceops_condition_origin_grid.nod", conditions, true);
+    {
+        const Database db(path);
+        CHECK_FALSE(db.records_origins());
+        for (const auto origin : db.likely_origins())
+            CHECK(origin == ConditionOrigin::measured);
+    }
+    std::filesystem::remove(path);
+}
+
 TEST_CASE("condition_origin: a value panam does not write is refused", "[sphere_database]")
 {
     const auto path = write_fixed_load_factor_test_database(
             "niceops_condition_origin_bad.nod", fixed_load_factor_conditions, true);
     set_condition_origins(path, {"measured", "extrapolated", ""});
     REQUIRE_THROWS_WITH(Database(path), Catch::Matchers::ContainsSubstring("condition_origin 'extrapolated'"));
+    std::filesystem::remove(path);
+}
+
+TEST_CASE("the weight a blend gives up to an empty sphere is reported", "[sphere_database]")
+{
+    // Sphere 0 has nothing measured at theta 0 and 60; the other two are whole.
+    const double silent = -std::numeric_limits<double>::infinity();
+    const auto path = write_shared_grid_test_database("niceops_empty_share.nod", fixed_load_factor_conditions, true,
+            false, 30.48, [&](std::size_t condition, std::size_t channel) {
+                return condition == 0 && channel % 4 < 2 ? silent : 100.0;
+            });
+    Database db(path);
+    const auto blend = db.blend_at(0.1, 0.2, test_ct_reference); // weights 0.7, 0.1, 0.2
+    CHECK(db.empty_share({0.0, 30.0}, blend) == Catch::Approx(0.7));
+    CHECK(db.empty_share({0.0, 90.0}, blend) == Catch::Approx(0.35)); // halfway to theta 120
+    CHECK(db.empty_share({0.0, 150.0}, blend) == 0.0);
+
+    // An export above the reference thrust raises the levels, and leaves an
+    // empty cell at the floor for its reader to take as empty.
+    const auto sphere = db.interpolate_sphere(0.0, 0.0, 1.5 * test_ct_reference);
+    std::size_t empty = 0, raised = 0;
+    for (const auto& cell : sphere.cells)
+    {
+        empty += cell.dBA <= -999.0;
+        raised += std::fabs(cell.dBA - 100.0 - 20.0 * std::log10(1.5)) < 1e-9;
+    }
+    CHECK(empty == 8);
+    CHECK(empty + raised == sphere.cells.size());
+    std::filesystem::remove(path);
+}
+
+TEST_CASE("past the ends of a cut theta axis the end cell holds", "[sphere_database]")
+{
+    // Theta from 20 to 140 only, with a hole beside each end: the D
+    // extrapolation through the two ends weighted the corners -0.17 and 1.17,
+    // and a hole left the remainder's weights summing to nearly nothing.
+    const double silent = -std::numeric_limits<double>::infinity();
+    const std::vector<double> thetas = {20.0, 60.0, 100.0, 140.0};
+    const auto path = write_shared_grid_test_database("niceops_cut_theta.nod", fixed_load_factor_conditions, true,
+            false, 30.48, [&](std::size_t, std::size_t channel) {
+                return channel == 0 ? silent : 90.0 + 10.0 * static_cast<double>(channel % 4);
+            }, false, {500.0, 2000.0}, {}, {-90.0, -30.0, 30.0, 90.0}, thetas);
+    Database db(path);
+    const auto blend = db.blend_at(0.0, 0.0, test_ct_reference);
+    for (const double phi : {-60.0, -20.0, 0.0, 45.0})
+    {
+        for (const double theta : {0.0, 5.0, 19.9})
+            CHECK(db.eval(db.sphere_radius(), phi, theta, blend) == db.eval(db.sphere_radius(), phi, 20.0, blend));
+        for (const double theta : {140.1, 160.0, 180.0})
+            CHECK(db.eval(db.sphere_radius(), phi, theta, blend) == db.eval(db.sphere_radius(), phi, 140.0, blend));
+    }
+    std::filesystem::remove(path);
+}
+
+TEST_CASE("fixed_load_factor: the air's density does not scale the load", "[sphere_database]")
+{
+    // The correction is on thrust, and both C_T are formed with one density.
+    const auto path = write_fixed_load_factor_test_database(
+            "niceops_fixed_lf_density.nod", fixed_load_factor_conditions, true);
+    Database db(path);
+    State state {};
+    state.CT = test_ct_reference;
+    CHECK(state_condition(state, db, true, 2.0, {}, 1.0 / 0.74).thrust_coefficient == test_ct_reference);
     std::filesystem::remove(path);
 }
 
@@ -1764,6 +1933,45 @@ TEST_CASE("a dropped dBA cell drops its spectrum too", "[sphere_database][screen
         CHECK(sphere.amplitudes[gated_channel * bands.size() + band] <= Database::no_energy_floor_db + 1.0);
     CHECK(sphere.amplitudes[(gated_channel + 1) * bands.size()] == 90.0);
     std::filesystem::remove(path);
+}
+
+TEST_CASE("the band screen flags what the median says, however the bands lie", "[sphere_database][screen][spectrum]")
+{
+    // The screen skips the median where most bands lie near the largest.  Spectra of two or three
+    // well separated levels, gated bands among them, put cells on both sides of that and on it.
+    for (const std::size_t n_bands : {std::size_t {5}, std::size_t {6}, std::size_t {9}})
+    {
+        std::vector<double> bands;
+        for (std::size_t b = 0; b < n_bands; b++)
+            bands.push_back(100.0 * std::pow(2.0, static_cast<double>(b)));
+        const auto level = [&](std::size_t condition, std::size_t cell, std::size_t band) {
+            std::mt19937 random(static_cast<unsigned>(1000 * condition + 37 * cell + band + 100000 * n_bands));
+            random.discard(5);
+            const double steps[4] = {40.0, 85.0, 85.5, 131.0};
+            return random() % 9 == 0 ? -std::numeric_limits<double>::infinity() : steps[random() % 4];
+        };
+        const auto path = write_shared_grid_test_database("niceops_band_screen_medians.nod", uniform_conditions, false,
+                true, 30.48, {}, false, bands, level);
+        std::size_t expected = 0;
+        for (std::size_t condition = 0; condition < uniform_conditions.size(); condition++)
+            for (std::size_t cell = 0; cell < 16; cell++)
+            {
+                std::vector<double> held;
+                for (std::size_t band = 0; band < n_bands; band++)
+                    if (std::isfinite(level(condition, cell, band)))
+                        held.push_back(level(condition, cell, band));
+                if (held.size() < 5)
+                    continue;
+                std::sort(held.begin(), held.end());
+                const double median = 0.5 * (held[(held.size() - 1) / 2] + held[held.size() / 2]);
+                for (const double v : held)
+                    expected += v - median > Database::suspect_band_margin_db;
+            }
+        INFO(n_bands << " bands");
+        CHECK(expected > 0);
+        CHECK(Database(path).suspect_bands() == expected);
+        std::filesystem::remove(path);
+    }
 }
 
 TEST_CASE("a band far above its cell's spectrum is reported, listed and dropped when asked",
@@ -3036,6 +3244,98 @@ TEST_CASE("a flight-path database in level flight reads as the same data labeled
     REQUIRE(largest > 0.01);
     std::filesystem::remove(level_path);
     std::filesystem::remove(path_path);
+}
+
+TEST_CASE("an accelerating state reads the steady flight at its effective path angle, turned with its thrust axis",
+        "[sphere_database][format2]")
+{
+    // What an "effective" database's spheres are (flight_path_angle_reference): the
+    // state's thrust axis turned upright, velocity and observer with it, is a steady
+    // flight whose geometric path angle is the state's effective one.  So the two must
+    // read the same level, through every way a run reads a sphere, in either frame.
+    const std::vector<std::array<double, 4>> conditions
+            = {{0.1, -20.0, test_ct_reference, 0.0}, {0.4, -20.0, test_ct_reference, 0.0},
+                {0.1, 20.0, test_ct_reference, 0.0}, {0.4, 20.0, test_ct_reference, 0.0}};
+    const std::vector<double> phis = {-150.0, -90.0, -30.0, 30.0, 90.0, 150.0};
+    const std::vector<double> thetas = {0.0, 45.0, 90.0, 135.0, 180.0};
+    const auto level = [&](std::size_t condition, std::size_t cell) {
+        const double phi = phis[cell / thetas.size()] * pi / 180.0, theta = thetas[cell % thetas.size()] * pi / 180.0;
+        return 90.0 + 0.4 * conditions[condition][1] + 10.0 * conditions[condition][0] + 8.0 * std::cos(theta)
+                + 5.0 * std::sin(theta) * std::sin(phi) - 3.0 * std::sin(theta) * std::cos(phi);
+    };
+    const auto path = write_shared_grid_test_database("niceops_effective_state.nod", conditions, true, true, 30.48, level,
+            false, {500.0, 2000.0},
+            [&](std::size_t condition, std::size_t cell, std::size_t band) { return level(condition, cell) - 3.0 * band; },
+            phis, thetas);
+    dimensional_data vehicle;
+    vehicle.tip_speed = 200.0;
+    vehicle.radius = 6.0;
+    vehicle.rho = 1.2;
+    vehicle.weight = test_ct_reference * vehicle.rho * vehicle.tip_speed * vehicle.tip_speed * pi * 36.0;
+    // Slowing down in level flight; speeding up in a climb; a level left turn; a descending, slowing right turn.
+    const double motions[4][6] = {{45.0, 0.0, 0.0, -0.15, 0.0, 0.0}, {40.0, 10.0, 3.0, 0.12, 0.03, 0.02},
+            {50.0, 0.0, 0.0, 0.0, 0.45, 0.0}, {30.0, -20.0, -4.0, -0.1, -0.35, 0.05}};
+    for (const char* frame : {"level", "flight_path"})
+    {
+        set_root_text(path, "sphere_frame", frame);
+        const Database database(path);
+        for (const auto& m : motions)
+        {
+            State state {};
+            state.vx = m[0];
+            state.vy = m[1];
+            state.vz = m[2];
+            state.nx = m[3];
+            state.ny = m[4];
+            state.nz = 1.0 + m[5];
+            derive_flight_parameters(state, vehicle);
+            const Vec3 velocity(m[0], m[1], m[2]), thrust(state.nx, state.ny, state.nz);
+            // The turn taking the thrust axis to the vertical: rows of any right-handed triad on it.
+            const Vec3 a = Vec3(0.3, 1.0, 0.1).cross(thrust).normalized(), b = thrust.cross(a);
+            const auto upright = [&](const Vec3& v) { return Vec3(a.dot(v), b.dot(v), thrust.dot(v)); };
+            State steady {};
+            const Vec3 u = upright(velocity);
+            steady.vx = u.x;
+            steady.vy = u.y;
+            steady.vz = u.z;
+            steady.nz = 1.0;
+            derive_flight_parameters(steady, vehicle);
+            CHECK(std::fabs(steady.fpa - state.fpa_e) < 1e-9);
+            // One thrust, so that the load factor is not in the comparison.
+            const auto source = [&](const State& s, bool qsam) {
+                const auto c = state_condition(s, database, qsam, 2.0, {});
+                const auto nose = nose_direction(s, std::nullopt);
+                return database.source_state(Vec3(0.0, 0.0, 0.0), Vec3(nose[0], nose[1], nose[2]),
+                        Vec3(s.nx, s.ny, s.nz), c.advance_ratio, c.flight_path_angle, test_ct_reference);
+            };
+            const auto flown = source(state, true), reference = source(steady, true), geometric = source(state, false);
+            double worst = 0.0, off = 0.0;
+            for (double x = -400.0; x <= 400.0; x += 100.0)
+                for (double y = -350.0; y <= 350.0; y += 100.0)
+                {
+                    const Vec3 observer(x, y, -120.0), turned = upright(observer);
+                    const double here = database.level_at_observer(observer, flown);
+                    worst = std::max(worst, std::fabs(here - database.level_at_observer(turned, reference)));
+                    off = std::max(off, std::fabs(here - database.level_at_observer(observer, geometric)));
+                    double bands[2], expected[2];
+                    database.spectrum_along(flown, observer.normalized(), bands, 0, 2);
+                    database.spectrum_along(reference, turned.normalized(), expected, 0, 2);
+                    for (int k = 0; k < 2; k++)
+                        worst = std::max(worst, std::fabs(bands[k] - expected[k]));
+                }
+            CHECK(worst < 1e-9);
+            // The path angle to the horizontal is another condition (a level turn's is the same one).
+            if (std::fabs(state.fpa - state.fpa_e) > 1.0)
+                CHECK(off > 0.4);
+        }
+    }
+    // A left turn's rotor leans left, so the ground straight below is to port of its axis, by the bank.
+    const auto bank = lookup_angles(sphere_frame(Vec3(50.0, 0.0, 0.0), Vec3(0.0, std::tan(0.5), 1.0)), Vec3(0.0, 0.0, -1.0));
+    CHECK(std::fabs(bank[0] + 0.5 * 180.0 / pi) < 1e-9);
+    // And slowing down tips it back, nose up, so that point is behind the axis.
+    const auto slowing = lookup_angles(sphere_frame(Vec3(50.0, 0.0, 0.0), Vec3(-std::tan(0.1), 0.0, 1.0)), Vec3(0.0, 0.0, -1.0));
+    CHECK(std::fabs(slowing[1] - (90.0 + 0.1 * 180.0 / pi)) < 1e-9);
+    std::filesystem::remove(path);
 }
 
 TEST_CASE("lossless sphere levels absorb from the hub, others from the sphere", "[sphere_database][format2]")
@@ -4387,6 +4687,116 @@ TEST_CASE("a phased tone is read between grid nodes from rotating modes, to 0.01
     REQUIRE(worst_modes < 0.01);
     REQUIRE(worst_grid > 0.05);
     std::filesystem::remove(path);
+}
+
+TEST_CASE("halfway between two conditions a tone read from its modes is halfway between their amplitudes",
+        "[sphere_database][format2][tones]")
+{
+    // One band-limited field at both conditions, twice as strong at the second and
+    // turned 40 deg: at half the advance ratio the modes' weighted sum is
+    // (1 + 2 e^{i 40 deg}) / 2 times the field, between the grid's nodes as at them.
+    const auto field = [](double phi_deg, double theta_deg) {
+        const auto [f, st, up] = grid_direction(phi_deg, theta_deg);
+        const std::complex<double> i(0.0, 1.0);
+        return 2.0 + (f + i * st) * (f + i * st) + 0.6 * up * (f - i * st) + 0.3 * up;
+    };
+    ToneFixture fixture;
+    fixture.harmonics = {2};
+    fixture.grid_phis.clear();
+    fixture.grid_thetas.clear();
+    for (int d = -90; d <= 90; d += 10)
+        fixture.grid_phis.push_back(d);
+    for (int d = 0; d <= 180; d += 10)
+        fixture.grid_thetas.push_back(d);
+    const auto phis = fixture.grid_phis, thetas = fixture.grid_thetas;
+    const double turned = 40.0;
+    fixture.condition_amplitude = [&](std::size_t condition, std::size_t, std::size_t m, std::size_t n, std::size_t) {
+        return 80.0 + 20.0 * std::log10((condition == 1 ? 2.0 : 1.0) * std::abs(field(phis[m], thetas[n])));
+    };
+    fixture.condition_phase = [&](std::size_t condition, std::size_t, std::size_t m, std::size_t n, std::size_t) {
+        return std::arg(field(phis[m], thetas[n])) * 180.0 / pi + (condition == 1 ? turned : 0.0);
+    };
+    const auto path = write_tone_test_database("niceops_tone_modes_halfway.nod", fixture);
+    const Database database(path);
+    REQUIRE(database.tone_sources()[0].mode_degree == std::vector<int> {4});
+    const auto state = database.source_state(
+            Vec3(0.0, 0.0, 100.0), Vec3(10.0, 0.0, 0.0), Vec3(0.0, 0.0, 1.0), 0.5, 0.0, test_ct_reference);
+    REQUIRE(std::fabs(weight_on(state.blend, 0) - 0.5) < 1e-12);
+    REQUIRE(std::fabs(weight_on(state.blend, 1) - 0.5) < 1e-12);
+    const std::complex<double> factor = 0.5 * (1.0 + std::polar(2.0, turned * pi / 180.0));
+    for (double phi = -83.0; phi <= 83.0; phi += 33.0)
+        for (double theta = 7.0; theta <= 173.0; theta += 26.0)
+        {
+            const auto g = grid_direction(phi, theta);
+            const Vec3 d = (state.frame.nose * g.forward + state.frame.starboard * g.starboard
+                    + state.frame.normal * g.up).normalized();
+            Database::ToneLookup out[1];
+            database.tone_directivity(0, state, d, out);
+            const auto expected = factor * field(phi, theta);
+            CHECK(std::fabs(out[0].level_db - (80.0 + 20.0 * std::log10(std::abs(expected)))) < 0.01);
+            CHECK(std::fabs(std::remainder(out[0].phase - std::arg(expected), 2.0 * pi)) < 1e-3);
+        }
+    std::filesystem::remove(path);
+}
+
+TEST_CASE("a tone's rotating modes do not depend on the tones fitted beside it", "[sphere_database][format2][tones]")
+{
+    // The loader factors the fit once for each set of cells that holds a tone, and leaves a fit
+    // at the condition that rejects it.  Four tones of one smooth field: whole; missing from three
+    // cells; rough at the last condition only; whole again.  Each must be what it is alone.
+    const auto field = [](double phi_deg, double theta_deg) {
+        const auto [f, st, up] = grid_direction(phi_deg, theta_deg);
+        const std::complex<double> i(0.0, 1.0);
+        return 2.0 + (f + i * st) * (f + i * st) + 0.6 * up * (f - i * st) + 0.3 * up;
+    };
+    ToneFixture fixture;
+    fixture.tags = {"front"};
+    fixture.shaft_rates = {40.0};
+    fixture.grid_phis.clear();
+    fixture.grid_thetas.clear();
+    for (int d = -90; d <= 90; d += 10)
+        fixture.grid_phis.push_back(d);
+    for (int d = 0; d <= 180; d += 10)
+        fixture.grid_thetas.push_back(d);
+    const auto phis = fixture.grid_phis, thetas = fixture.grid_thetas;
+    const std::size_t last_condition = fixed_load_factor_conditions.size() - 1;
+    // The tones by shaft order: 2 and 8 whole, 4 with a hole, 6 rough.
+    const auto write = [&](const std::string& name, const std::vector<int>& harmonics) {
+        fixture.harmonics = harmonics;
+        fixture.condition_amplitude = [&, harmonics](std::size_t, std::size_t, std::size_t m, std::size_t n, std::size_t k) {
+            if (harmonics[k] == 4 && m == 5 && n >= 6 && n <= 8)
+                return -std::numeric_limits<double>::infinity();
+            return 80.0 + 20.0 * std::log10(std::abs(field(phis[m], thetas[n])));
+        };
+        fixture.condition_phase = [&, harmonics](std::size_t condition, std::size_t, std::size_t m, std::size_t n,
+                                          std::size_t k) {
+            const double smooth = std::arg(field(phis[m], thetas[n])) * 180.0 / pi;
+            return harmonics[k] == 6 && condition == last_condition ? smooth + 137.0 * static_cast<double>((3 * m + 7 * n) % 5)
+                                                                    : smooth;
+        };
+        return write_tone_test_database(name, fixture);
+    };
+    const auto path = write("niceops_tone_modes_together.nod", {2, 4, 6, 8});
+    const Database together(path);
+    const auto& source = together.tone_sources()[0];
+    REQUIRE(source.mode_degree == std::vector<int> {4, 4, 0, 4});
+    std::filesystem::remove(path);
+    const auto coefficients = [](const ToneSource& s, std::size_t k, std::size_t conditions) {
+        std::vector<std::complex<double>> c;
+        for (std::size_t i = 0; i < conditions; i++)
+        {
+            const auto from = s.modes.begin() + static_cast<std::ptrdiff_t>((i * s.tone_count() + k) * s.mode_stride);
+            c.insert(c.end(), from, from + static_cast<std::ptrdiff_t>(s.mode_stride));
+        }
+        return c;
+    };
+    const std::size_t conditions = fixed_load_factor_conditions.size();
+    CHECK(coefficients(source, 0, conditions) == coefficients(source, 3, conditions));
+    CHECK(coefficients(source, 0, conditions) != coefficients(source, 1, conditions));
+    const auto hole_path = write("niceops_tone_modes_alone.nod", {4});
+    const Database hole(hole_path);
+    CHECK(coefficients(hole.tone_sources()[0], 0, conditions) == coefficients(source, 1, conditions));
+    std::filesystem::remove(hole_path);
 }
 
 TEST_CASE("band_type pure_tone passes only a format 2 database that lists tone sources", "[sphere_database][format2]")

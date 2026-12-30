@@ -1,5 +1,6 @@
 #include "pe_table.hpp"
 
+#include <algorithm>
 #include <limits>
 #include <sstream>
 #include <stdexcept>
@@ -40,10 +41,27 @@ std::vector<double> build_pe_table(const PeTableRequest& q, const std::function<
     // idle while each march's few top-band tasks finished, about 4.5 of 14
     // busy on the frozen recipe.  The tasks are independent and each band is
     // summed in order, so the values are the same bits either way.
+    //
+    // Bearings either side of a wind of one direction have the same profile, and
+    // where it is the same to the bit one bearing's marches serve both.  Not where
+    // it is the same but for its rounding: a march turns the last bit of a sound
+    // speed into some 1e-7 dB.  Nor under turbulence, whose marches have screens of
+    // their own.
+    std::vector<std::size_t> marched; // the bearings marched, in order
+    std::vector<std::size_t> march_of(nbear); // which of them each bearing reads
+    for (std::size_t b = 0; b < nbear; b++)
+    {
+        const auto same = std::find_if(marched.begin(), marched.end(),
+                [&](std::size_t other) { return !turbulent && q.c_by_bearing[other] == q.c_by_bearing[b]; });
+        march_of[b] = static_cast<std::size_t>(same - marched.begin());
+        if (same == marched.end())
+            marched.push_back(b);
+    }
     std::vector<PeSetup> setups;
     std::vector<double> centers;
-    setups.reserve(nbear * sources.size() * nb);
-    for (std::size_t b = 0, march_index = 0; b < nbear; b++)
+    setups.reserve(marched.size() * sources.size() * nb);
+    std::size_t march_index = 0;
+    for (const std::size_t b : marched)
         for (std::size_t one = 0; one < sources.size(); one++, march_index++)
             for (std::size_t band = 0; band < nb; band++)
             {
@@ -76,20 +94,23 @@ std::vector<double> build_pe_table(const PeTableRequest& q, const std::function<
     if (progress)
     {
         std::ostringstream text;
-        text << nbear * sources.size() << " marches (" << nbear << " bearings x " << sources.size()
-             << (reciprocal ? " receiver" : " source") << " heights) x " << nb << " bands x " << q.samples
+        text << marched.size() * sources.size() << " marches (" << marched.size() << " bearings x "
+             << sources.size() << (reciprocal ? " receiver" : " source") << " heights";
+        if (marched.size() < nbear)
+            text << "; " << nbear - marched.size() << " more bearings have the profile of one of these";
+        text << ") x " << nb << " bands x " << q.samples
              << " frequencies" << (realizations > 1 ? " x " + std::to_string(realizations) + " realizations" : "")
              << " in one pool";
         progress(text.str());
     }
     const auto results = solve_pe_bands(setups, centers, q.samples, realizations);
-    for (std::size_t b = 0, task = 0; b < nbear; b++)
+    for (std::size_t b = 0; b < nbear; b++)
         for (std::size_t one = 0; one < sources.size(); one++)
-            for (std::size_t band = 0; band < nb; band++, task++)
+            for (std::size_t band = 0; band < nb; band++)
                 for (std::size_t k = 0; k < reads.size(); k++)
                     for (std::size_t r = 0; r < nr; r++)
                     {
-                        const PeResult& result = results[task];
+                        const PeResult& result = results[(march_of[b] * sources.size() + one) * nb + band];
                         const double level = r < result.range.size() ? result.relative_level[k][r]
                                                                      : std::numeric_limits<double>::quiet_NaN();
                         if (reciprocal)

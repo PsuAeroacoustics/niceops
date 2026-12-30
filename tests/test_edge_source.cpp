@@ -495,6 +495,90 @@ TEST_CASE("the edge source is the same with the district turned", "[edge_source]
     }
 }
 
+// The same for walls of any length, mirrored too: a partner's wave over the
+// whole of an edge is whole where the sampling's last point rounds a hair past
+// the end, which a length does one time in seven.  Taken to stop a sample
+// short, it moved a band of the first court by 1.9 dB between the mirrored
+// copy and the others.
+TEST_CASE("the edge source does not turn on an edge's length", "[edge_source]")
+{
+    const std::vector<double> bands {125.0, 500.0};
+    for (int scene = 0; scene < 4; scene++)
+    {
+        const double grow = 1.0 + 0.0123456 * scene;
+        const double a = 10.275657690259152 * grow, b = 9.9014985561245439 * grow, t = 4.6995439050722521;
+        std::vector<double> first;
+        for (int placed = 0; placed < 4; placed++)
+        {
+            const double angle = placed * 0.7313, c = std::cos(angle), s = std::sin(angle);
+            const double flip = placed == 3 ? -1.0 : 1.0;
+            const auto turn = [&](double x, double y) { return std::pair(c * x - s * flip * y, s * x + c * flip * y); };
+            Footprint l;
+            for (const auto& [x, y] : {std::pair(0.0, 0.0), std::pair(a, 0.0), std::pair(a, t), std::pair(t, t),
+                         std::pair(t, b), std::pair(0.0, b)})
+            {
+                const auto p = turn(x, y);
+                l.x.push_back(p.first);
+                l.y.push_back(p.second);
+            }
+            l.top = 5.7521616168032397;
+            const Buildings city({l});
+            PointPathOptions options;
+            options.edge_source = true;
+            const auto source = turn(4.96909363, 6.65403154), microphone = turn(23.30747754, 6.99706125);
+            const PointSourceField field(city, Vec3(source.first, source.second, 6.47285509),
+                    Vec3(microphone.first, microphone.second, 1.43633554), options);
+            const std::vector<double> reflection(city.facades().size() * bands.size(), 0.9);
+            std::vector<double> out(bands.size());
+            field.band_levels(reflection, 1.0, bands, 340.0, out.data());
+            if (first.empty())
+                first = out;
+            for (std::size_t i = 0; i < bands.size(); i++)
+            {
+                INFO("court " << scene << ", copy " << placed << ", " << bands[i] << " Hz");
+                CHECK(std::abs(out[i] - first[i]) < 0.01);
+            }
+        }
+    }
+}
+
+// A microphone in the plane of a wall, past its corner, hears the edge source's
+// field either side of that plane.  There the wave along the wall has its
+// boundary at the far corner, a peak of the integrand the quadrature stepped
+// over: 20 dB low in the plane, 0.7 dB a micrometer off it.
+TEST_CASE("the edge source is continuous through a side wall's plane", "[edge_source]")
+{
+    Footprint block;
+    block.x = {0.0, 30.0, 30.0, 0.0};
+    block.y = {0.0, 0.0, 10.0, 10.0};
+    block.top = 8.0;
+    const Buildings city({block});
+    PointPathOptions options;
+    options.edge_source = true;
+    const std::vector<double> bands {63.0, 125.0, 250.0};
+    const std::vector<double> reflection(city.facades().size() * bands.size(), 1.0);
+    const auto levels = [&](double x) {
+        const PointSourceField field(city, Vec3(4.0, -20.0, 2.0), Vec3(x, 14.0, 1.5), options);
+        std::vector<double> out(bands.size());
+        field.band_levels(reflection, 1.0, bands, 340.0, out.data());
+        return out;
+    };
+    // The full-wave reference, niceops_fdtd_field at 63, 125 and 250 Hz.
+    const std::vector<double> reference {-32.4, -34.5, -36.2};
+    const std::vector<double> behind = levels(1e-2);
+    for (double x : {0.0, 1e-6, 1e-4, -1e-6, -1e-4})
+    {
+        const std::vector<double> at = levels(x);
+        for (std::size_t i = 0; i < bands.size(); i++)
+        {
+            INFO(bands[i] << " Hz, " << x << " m off the wall's plane: " << at[i]);
+            // Within 10 micrometers of the plane the field is the air side's.
+            CHECK(std::abs(at[i] - behind[i]) < (x < 1e-5 ? 0.4 : 0.05));
+            CHECK(std::abs(at[i] - reference[i]) < 0.5);
+        }
+    }
+}
+
 // A partner's part along an edge that runs to a vertex the two edges share
 // reaches the end exactly: the search skips the shared vertex and bisected to
 // a hair short of it, so a wave over the whole edge was taken as a partner and

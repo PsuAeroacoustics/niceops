@@ -66,6 +66,23 @@ enum class AzimuthReference
 std::optional<AzimuthReference> parse_azimuth_reference(const std::string& name);
 const char* to_string(AzimuthReference reference);
 
+// Which flight path angle a database's spheres are filed at, and which axes they
+// are in: `effective`, the velocity's angle to the plane normal to the mean
+// acceleration plus gravity's reaction, with that plane's axes -- a state's own
+// under --qsam (THEORY 2.1 and 2.4); or `geometric`, the angle to the horizontal
+// in level axes.  They differ only where the aircraft that made a sphere was
+// accelerating.  Recorded at the root as the text attribute
+// flight_path_angle_reference; see Database::path_angle_reference().
+enum class PathAngleReference
+{
+    geometric,
+    effective,
+};
+
+// "geometric" or "effective"; nullopt for anything else.
+std::optional<PathAngleReference> parse_path_angle_reference(const std::string& name);
+const char* to_string(PathAngleReference reference);
+
 // Where a sphere's operating condition came from, as panam records it in each
 // group's text attribute condition_origin: measured in flight, extended to a
 // steeper or shallower flight path angle than any measured one, or a hover
@@ -372,6 +389,18 @@ private:
     bool usable_ = false;
 };
 
+// What Database::spectral_direction_bounds keeps between trajectories scored against one database
+// (a route search's): for one set of band gains, each condition's weighted spectrum levels and each
+// blend's bound row, which depend on nothing else.  New gains start it afresh.  Not thread safe.
+struct DirectionBoundsCache
+{
+    std::vector<double> gains;
+    std::vector<std::array<int, 2>> home;
+    std::vector<double> spectrum_level;
+    std::vector<char> spectrum_has_empty, condition_done;
+    std::map<std::vector<std::size_t>, std::vector<double>> rows; // by blend indices, numerators
+};
+
 namespace detail {
 
 // tan of each azimuth sector edge, so the sector test in bin() is a multiply
@@ -618,6 +647,12 @@ public:
     {
         return conditions_.size();
     }
+    // Whether every group records where its condition came from
+    // (condition_origin); without it each counts as measured.
+    bool records_origins() const
+    {
+        return std::find(origin_recorded_.begin(), origin_recorded_.end(), 0) == origin_recorded_.end();
+    }
     // Where a sphere's condition came from (its group's condition_origin).
     ConditionOrigin origin(std::size_t sphere) const
     {
@@ -627,11 +662,22 @@ public:
     // three sum to one.
     std::array<double, condition_origin_count> origin_weights(const Blend& blend) const
     {
+        return origin_weights(blend, origins_);
+    }
+    static std::array<double, condition_origin_count> origin_weights(const Blend& blend,
+            const std::vector<ConditionOrigin>& origins)
+    {
         std::array<double, condition_origin_count> out {};
         for (std::size_t k = 0; k < blend.weights.size(); k++)
-            out[static_cast<std::size_t>(origins_[blend.indices[k]])] += blend.weights[k];
+            out[static_cast<std::size_t>(origins[blend.indices[k]])] += blend.weights[k];
         return out;
     }
+    // Every sphere's origin, those a group does not record guessed from the
+    // conditions, for a warning and nothing else: the copies a builder carries
+    // to steeper and shallower path angles share an end of the range exactly, as
+    // flown spheres never do, and its hover stands at an advance ratio of 0.  Of a
+    // database on a grid, whose inner angles are shared too, nothing is guessed.
+    std::vector<ConditionOrigin> likely_origins() const;
     // The file's root attributes and scalar variables, as text, for --manifest.
     const std::map<std::string, std::string>& root_attributes() const
     {
@@ -685,6 +731,10 @@ public:
     // channel coverage, all or nothing).  `angles` are (phi, theta) in
     // degrees, as lookup_angles() gives them.
     double unmeasured_share(const std::array<double, 2>& angles, const Blend& blend) const;
+
+    // The share of a direction's blend weight that sits on empty cells: spheres
+    // with no data there at all, whose weight eval() hands to the others.
+    double empty_share(const std::array<double, 2>& angles, const Blend& blend) const;
 
     double level_at_observer(const Vec3& observer,
             const Vec3& source, const Vec3& velocity,
@@ -795,20 +845,6 @@ public:
         return frequencies_;
     }
 
-    double level_along_bearing(double range, double bearing, double altitude,
-            const Vec3& velocity, const Vec3& normal,
-            double advance_ratio, double flight_path_angle,
-            double thrust_coefficient) const;
-
-    double zero_range_level(double altitude, const Vec3& velocity,
-            const Vec3& normal, double advance_ratio,
-            double flight_path_angle, double thrust_coefficient) const;
-
-    double find_range(double contour_level, double bearing, double altitude,
-            const Vec3& velocity, const Vec3& normal,
-            double advance_ratio, double flight_path_angle,
-            double thrust_coefficient, double threshold, bool zero_range_check) const;
-
     void self_test(const std::string& datafile_path);
 
     // The dBA level and EAA excess-attenuation factor of one (phi, theta) grid
@@ -840,6 +876,8 @@ public:
         SpeedReference speed_reference = SpeedReference::ground;
         // Unset where the source recorded none, so the export does not claim one.
         std::optional<AzimuthReference> azimuth_reference;
+        // Likewise unset where the source recorded none.
+        std::optional<PathAngleReference> path_angle_reference;
         double tip_speed = std::numeric_limits<double>::quiet_NaN();
         double rotor_radius = std::numeric_limits<double>::quiet_NaN();
         double vehicle_weight_newtons = std::numeric_limits<double>::quiet_NaN();
@@ -965,6 +1003,14 @@ public:
     const std::optional<AzimuthReference>& recorded_azimuth_reference() const
     {
         return azimuth_reference_;
+    }
+
+    // Which flight path angle the spheres are filed at, as the root attribute
+    // flight_path_angle_reference records it.  Absent means geometric, which is
+    // how every database before the attribute was built.
+    PathAngleReference path_angle_reference() const
+    {
+        return path_angle_reference_.value_or(PathAngleReference::geometric);
     }
 
     // Whether the database carries per-band spectra alongside the overall level.
@@ -1148,8 +1194,10 @@ public:
     // absorption is never negative, so unlike direction_bounds() it does not
     // depend on the EAA factors.  The ground effect can add up to ~6 dB and is
     // not covered: a caller propagating with it must not use these.
+    // With a cache, what it holds for these gains is reused and what is built is kept: the same
+    // bounds to the bit.
     DirectionBounds spectral_direction_bounds(const std::vector<SourceState>& states,
-            const std::vector<double>& gains) const;
+            const std::vector<double>& gains, DirectionBoundsCache* cache = nullptr) const;
 
     double sphere_radius() const
     {
@@ -1281,6 +1329,7 @@ private:
     std::vector<double> sphere_max_;
     std::vector<std::array<double, 3>> conditions_;
     std::vector<ConditionOrigin> origins_;
+    std::vector<char> origin_recorded_; // per condition
     std::map<std::string, std::string> root_attributes_;
     std::size_t suspect_cells_ = 0;
     std::size_t suspect_bands_ = 0;
@@ -1301,6 +1350,7 @@ private:
     double air_density_ = std::numeric_limits<double>::quiet_NaN();
     SpeedReference speed_reference_ = SpeedReference::ground;
     std::optional<AzimuthReference> azimuth_reference_;
+    std::optional<PathAngleReference> path_angle_reference_;
     bool upper_hemisphere_measured_ = false;
     std::optional<BuildAtmosphere> build_atmosphere_;
     std::optional<double> build_temperature_, build_pressure_;

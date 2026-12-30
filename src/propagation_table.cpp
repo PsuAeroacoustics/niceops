@@ -446,7 +446,7 @@ std::string coherence_mismatch(const TableCoherence& run, const TableCoherence& 
         return text.str();
     };
     return "the table was built with " + describe(table) + ", and its pairs take that; the run's " + describe(run)
-            + " reaches only the pairs it does not cover and plate microphones' offset from bare ground";
+            + " reaches only the pairs it does not cover";
 }
 
 TableCoherence ground_coherence(const GroundModel& ground)
@@ -465,6 +465,79 @@ std::string exact_text(double value)
     char text[32];
     std::snprintf(text, sizeof text, "%.17g", value);
     return text;
+}
+
+namespace {
+
+// A ground as a table's "ground" text gives it, less what its model does not read.
+struct RecordedGround
+{
+    std::string model;
+    double flow_resistance = 0.0, porosity_rate = 0.0, layer_depth = 0.0;
+
+    bool operator==(const RecordedGround& other) const
+    {
+        const auto same = [](double a, double b) { return std::abs(a - b) <= 1e-9 * std::max(std::abs(a), std::abs(b)); };
+        return model == other.model && same(flow_resistance, other.flow_resistance)
+                && (model != "variable_porosity" || same(porosity_rate, other.porosity_rate))
+                && (model != "delany_bazley_layer" || same(layer_depth, other.layer_depth));
+    }
+    std::string text() const
+    {
+        std::ostringstream out;
+        out << model << ", flow resistance " << flow_resistance << " kPa s/m^2";
+        if (model == "variable_porosity")
+            out << ", porosity rate " << porosity_rate << " /m";
+        if (model == "delany_bazley_layer")
+            out << ", layer depth " << layer_depth << " m";
+        return out.str();
+    }
+};
+
+} // namespace
+
+void record_ground(std::map<std::string, std::string>& provenance, const GroundModel& ground)
+{
+    const std::string model = to_string(ground.impedance_model);
+    provenance["ground"] = model + ", flow resistance " + std::to_string(ground.flow_resistance)
+            + " kPa s/m^2, porosity rate " + std::to_string(ground.porosity_rate) + " /m, layer depth "
+            + std::to_string(ground.layer_depth) + " m";
+    provenance["ground_impedance_model"] = model;
+    provenance["ground_flow_resistance_kPa_s_m2"] = exact_text(ground.flow_resistance);
+    provenance["ground_porosity_rate_per_m"] = exact_text(ground.porosity_rate);
+    provenance["ground_layer_depth_m"] = exact_text(ground.layer_depth);
+}
+
+std::string ground_mismatch(const GroundModel& ground, const std::map<std::string, std::string>& provenance)
+{
+    RecordedGround run {to_string(ground.impedance_model), ground.flow_resistance, ground.porosity_rate,
+            ground.layer_depth};
+    RecordedGround table;
+    const auto number = [&](const char* key) {
+        const auto found = provenance.find(key);
+        return found == provenance.end() ? std::numeric_limits<double>::quiet_NaN()
+                                         : std::strtod(found->second.c_str(), nullptr);
+    };
+    if (const auto model = provenance.find("ground_impedance_model"); model != provenance.end())
+        table = {model->second, number("ground_flow_resistance_kPa_s_m2"), number("ground_porosity_rate_per_m"),
+                number("ground_layer_depth_m")};
+    else if (const auto text = provenance.find("ground"); text != provenance.end())
+    {
+        char name[64] = {};
+        if (std::sscanf(text->second.c_str(),
+                    "%63[a-z_], flow resistance %lf kPa s/m^2, porosity rate %lf /m, layer depth %lf m", name,
+                    &table.flow_resistance, &table.porosity_rate, &table.layer_depth) != 4)
+            return {};
+        table.model = name;
+        for (double* value : {&run.flow_resistance, &run.porosity_rate, &run.layer_depth})
+            *value = std::strtod(std::to_string(*value).c_str(), nullptr);
+    }
+    else
+        return {};
+    if (run == table)
+        return {};
+    return "the table was built over " + table.text() + ", and its pairs take that; the run's ground (" + run.text()
+            + ") reaches only the pairs it does not cover and plate microphones' offset from bare ground";
 }
 
 void record_coherence(std::map<std::string, std::string>& provenance, const TableCoherence& coherence)

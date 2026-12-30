@@ -11,6 +11,7 @@
 #include <cmath>
 #include <complex>
 #include <random>
+#include <thread>
 #include <vector>
 
 #include "faddeeva.hpp"
@@ -374,6 +375,10 @@ TEST_CASE("a thin low-resistivity Delany-Bazley layer is refused as non-passive"
     ground.layer_depth = 0.03;
     REQUIRE_THROWS(ground_impedance(ground, {10.0, 1000.0}, 343.0));
     REQUIRE_NOTHROW(ground_impedance(ground, {200.0, 1000.0}, 343.0));
+    // Only among the bands the caller reads; the one left out is rigid.
+    const auto admittance = ground_impedance(ground, {10.0, 1000.0}, 343.0, 1, 2);
+    CHECK(admittance[0] == 0.0);
+    CHECK(admittance[1] == ground_impedance(ground, {1000.0}, 343.0)[0]);
 }
 
 TEST_CASE("grazing past the boundary-loss cutoff keeps the loss, not a total cancellation",
@@ -578,6 +583,45 @@ TEST_CASE("GroundTable interpolates the model to within its stated accuracy, ins
         CHECK(std::sqrt(sum2 / n) < 0.003);
         CHECK(worst < 0.1);
     }
+}
+
+TEST_CASE("a GroundTable filled by many threads at once is the one a single thread fills", "[ground_effect]")
+{
+    // A node is evaluated when a lookup first wants it, whichever thread's: every lookup, first
+    // or not, must read all four nodes of its cell in full.
+    std::vector<double> bands;
+    for (int i = 14; i <= 40; i++)
+        bands.push_back(std::pow(10.0, i / 10.0));
+    const GroundModel ground;
+    const auto impedance = ground_impedance(ground, bands, 340.0);
+    constexpr std::size_t lookups = 3000, workers = 8;
+    std::mt19937_64 random(9);
+    std::uniform_real_distribution<double> height(0.0, 500.0), distance(1.0, 2900.0);
+    std::vector<double> hs(lookups), d(lookups);
+    for (std::size_t i = 0; i < lookups; i++)
+    {
+        hs[i] = height(random);
+        d[i] = distance(random);
+    }
+    const auto fill = [&](const GroundTable& table, bool backward, std::vector<double>& ratios) {
+        ratios.assign(lookups * bands.size(), 0.0);
+        for (std::size_t n = 0; n < lookups; n++)
+        {
+            const std::size_t i = backward ? lookups - 1 - n : n;
+            table.power_ratio(hs[i], d[i], &ratios[i * bands.size()]);
+        }
+    };
+    std::vector<double> alone;
+    fill(GroundTable(ground, impedance, 340.0, bands, 0, bands.size(), 1.0, 3000.0, 161, 20), false, alone);
+    const GroundTable shared(ground, impedance, 340.0, bands, 0, bands.size(), 1.0, 3000.0, 161, 20);
+    std::vector<std::vector<double>> read(workers);
+    std::vector<std::thread> threads;
+    for (std::size_t w = 0; w < workers; w++)
+        threads.emplace_back([&, w] { fill(shared, w % 2 == 1, read[w]); });
+    for (auto& thread : threads)
+        thread.join();
+    for (const auto& ratios : read)
+        CHECK(ratios == alone);
 }
 
 TEST_CASE("add_bounce_loss is the plane-wave reflection loss, once per bounce", "[ground_effect]")

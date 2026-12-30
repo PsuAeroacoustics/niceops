@@ -183,6 +183,16 @@ std::string coherence_mismatch(const TableCoherence& run, const TableCoherence& 
 // turbulence or gamma_t, roughness_m) at full precision.
 void record_coherence(std::map<std::string, std::string>& provenance, const TableCoherence& coherence);
 
+// Writes the ground a table is built over into its provenance: "ground", to be
+// read, and ground_* keys at full precision, to be compared.
+void record_ground(std::map<std::string, std::string>& provenance, const GroundModel& ground);
+
+// The warning's text when a run over `ground` reads a table built over another,
+// empty when they agree or the table records none.  Only what the impedance
+// model reads is compared; a table built before the ground_* keys is compared
+// at the six decimals its text gives.
+std::string ground_mismatch(const GroundModel& ground, const std::map<std::string, std::string>& provenance);
+
 // A value at full precision (%.17g), for provenance.
 std::string exact_text(double value);
 

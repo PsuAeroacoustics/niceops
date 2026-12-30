@@ -77,10 +77,7 @@ DiffuseFacades::DiffuseFacades(const Buildings& buildings, const Vec3& microphon
 {
     const auto& facades = buildings.facades();
     const std::size_t nb = bands.size();
-    specular_.resize(reflection.size());
     reflection_ = reflection;
-    for (std::size_t i = 0; i < reflection.size(); i++)
-        specular_[i] = reflection[i] * (1.0 - scattering[i]);
     in_reach_.assign(facades.size(), 0);
     for (std::size_t f = 0; f < facades.size(); f++)
         in_reach_[f] = horizontal_distance_to_facade(facades[f], microphone) <= options.radius;
@@ -95,6 +92,12 @@ DiffuseFacades::DiffuseFacades(const Buildings& buildings, const Vec3& microphon
         for (std::size_t f = 0; f < facades.size(); f++)
             in_reach_[f] = building[buildings.facade_building(f)];
     }
+    // A wall out of reach reflects its whole rho onto the patches too, since
+    // none of its own returns the rest.
+    specular_ = reflection;
+    for (std::size_t f = 0; f < facades.size(); f++)
+        for (std::size_t b = 0; in_reach_[f] && b < nb; b++)
+            specular_[f * nb + b] *= 1.0 - scattering[f * nb + b];
     for (std::size_t f = 0; f < facades.size(); f++)
     {
         if (!in_reach_[f])
@@ -452,8 +455,9 @@ const std::vector<DiffuseFacades::PatchImage>& DiffuseFacades::patch_images(std:
 {
     if (!patch_images_.empty() && patch_image_order_ == max_order)
         return patch_images_[a];
-    const ImageTree tree = image_tree(*buildings_, patches_[active_[a]].center, options_.radius, max_order,
-            options_.max_images, true, {}, 0);
+    const Vec3& center = patches_[active_[a]].center;
+    const ImageTree tree = image_tree(*buildings_, center, facades_near(*buildings_, {center}, options_.radius),
+            max_order, options_.max_images, true, {}, 0);
     scratch.clear();
     for (const PointImage& image : tree.images)
         // The patch's own face reflects what arrives, it does not light the

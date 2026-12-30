@@ -11,6 +11,7 @@
 
 #include "util/logger.hpp"
 #include "util/netcdf.hpp"
+#include "util/unit_label.hpp"
 
 using namespace niceops; // NOLINT(google-build-using-namespace) -- matches the rest of src/
 
@@ -129,8 +130,7 @@ Terrain::Terrain(const std::string& path)
     // The heights must be meters: a grid in feet read as meters puts the ground
     // three times too high or low with nothing downstream able to tell.
     const std::string units = text_attribute(ncid, varid, "units");
-    if (!units.empty() && units != "m" && units != "meter" && units != "meters" && units != "metre"
-            && units != "metres")
+    if (!units.empty() && !names_unit(units, meters))
     {
         input_error("Terrain file ", path, ": elevation is in '", units, "'; NICEOPS reads "
                 "terrain heights in meters. Convert the grid to meters.");
@@ -148,9 +148,10 @@ Terrain::Terrain(const std::string& path)
     const bool has_missing = double_attribute(ncid, varid, "missing_value", missing);
     double scale = 1.0;
     double offset = 0.0;
-    // `|`, not `||`: both attributes have to be read.
-    const bool packed = double_attribute(ncid, varid, "scale_factor", scale)
-            | double_attribute(ncid, varid, "add_offset", offset);
+    // Two statements, not one `||`: both attributes have to be read.
+    const bool scaled = double_attribute(ncid, varid, "scale_factor", scale);
+    const bool shifted = double_attribute(ncid, varid, "add_offset", offset);
+    const bool packed = scaled || shifted;
     for (double& z : elevations_)
     {
         if ((has_fill && z == fill) || (has_missing && z == missing))

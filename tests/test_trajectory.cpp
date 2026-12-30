@@ -14,6 +14,7 @@
 #include <fstream>
 #include <functional>
 #include <iomanip>
+#include <iostream>
 #include <sstream>
 #include <string>
 #include <unistd.h>
@@ -862,6 +863,43 @@ TEST_CASE("at hover the sphere's nose is the heading, turned into the local fram
     CHECK(nose_direction(bare, 1.0)[0] == 0.1);
 }
 
+TEST_CASE("wind does not turn a hover's nose off its heading", "[trajectory][nose]")
+{
+    // Under --speed_reference air the turn from heading to velocity was weighted by
+    // the airspeed, which in a hover is the wind: by 8 kt of it a static hold's
+    // heading had no effect.  The ground speed says whether it is hovering.
+    const double offset = 0.5 * pi;
+    for (const double wind : {0.0, 4.0, 6.0, 8.0, 12.0, 25.0})
+    {
+        State hold {};
+        hold.wx = wind * knot;
+        hold.heading = 180.0; // local -90 degrees
+        for (const auto source : {NoseSource::velocity, NoseSource::heading})
+        {
+            const auto nose = nose_direction(hold, offset, source);
+            CHECK(nose[0] == Catch::Approx(0.0).margin(1e-12));
+            CHECK(nose[1] == Catch::Approx(-1.0));
+            CHECK(nose[2] == 0.0);
+        }
+    }
+    // Flying, it still turns to the velocity through the air.
+    State flying {};
+    flying.vx = 40.0 * knot;
+    flying.wy = 10.0 * knot;
+    flying.heading = 180.0;
+    CHECK(nose_direction(flying, offset)[1] == -10.0 * knot);
+    // Drifting with the wind leaves no velocity through the air to follow.
+    State drifting {};
+    drifting.vx = drifting.wx = 12.0 * knot;
+    drifting.heading = 180.0;
+    CHECK(nose_direction(drifting, offset)[1] == Catch::Approx(-1.0));
+    // In calm air the two speeds are one, and nothing moved.
+    State slow {};
+    slow.vx = 5.0 * knot;
+    slow.heading = 180.0;
+    CHECK(nose_speed(slow, NoseSource::velocity) == nose_speed(slow, NoseSource::ground_velocity));
+}
+
 TEST_CASE("a known frame, not the track's fit, turns the hover heading", "[trajectory][nose]")
 {
     // A crabbed approach: fast states track west (+x of a 270 frame) on a
@@ -1140,6 +1178,41 @@ TEST_CASE("A column header that declares a conflicting unit is refused", "[traje
     const TempCsv fps("time,lat,lon,alt,vE (ft/s),vN (ft/s),vUp (ft/s)\n" + rows);
     REQUIRE_FALSE(declares(load_problem(fps.path)));
     REQUIRE(declares(load_problem(fps.path, meters)));
+
+    // Every spelling of a unit, wherever it stands in the parentheses.  "metres"
+    // was on no list, and only the first word was read, so "(MSL ft)" passed.
+    for (const char* altitude : {"Altitude (metres)", "Altitude (Metre)", "Altitude (MSL, m)", "Altitude (km)",
+                 "Altitude [kft]", "Altitude (yd)"})
+    {
+        INFO(altitude);
+        const TempCsv track(demo_track_as_geodetic(std::string("time,lat,lon,") + altitude, 50));
+        CHECK(declares(load_problem(track.path, feet)));
+    }
+    for (const char* altitude : {"Altitude (MSL ft)", "Altitude (MSL, ft)", "Altitude (km)", "Altitude (in feet)"})
+    {
+        INFO(altitude);
+        const TempCsv track(demo_track_as_geodetic(std::string("time,lat,lon,") + altitude, 50));
+        CHECK(declares(load_problem(track.path, meters)));
+    }
+    for (const char* altitude : {"Altitude (ft AGL)", "Altitude (MSL, feet)", "Altitude (WGS84)"})
+    {
+        INFO(altitude);
+        const TempCsv track(demo_track_as_geodetic(std::string("time,lat,lon,") + altitude, 50));
+        CHECK_FALSE(declares(load_problem(track.path, feet)));
+    }
+    for (const char* speed : {"metres/s", "m s-1", "meters per second", "kn", "feet per minute"})
+    {
+        INFO(speed);
+        const std::string unit = std::string(" (") + speed + ")";
+        const TempCsv track("time,lat,lon,alt,vE" + unit + ",vN" + unit + ",vUp" + unit + "\n" + rows);
+        CHECK(declares(load_problem(track.path, feet)));
+    }
+    const TempCsv per_second("time,lat,lon,alt,vE (ft s-1),vN (feet per second),vUp (ft/sec)\n" + rows);
+    CHECK_FALSE(declares(load_problem(per_second.path, feet)));
+
+    const TempCsv hold("duration,x (m),y (m),z (m),heading\n5,0,0,12,210\n");
+    CHECK(load_problem(hold.path, feet).find("is in m") != std::string::npos);
+    CHECK(load_problem(hold.path, meters).empty());
 }
 
 TEST_CASE("A geodetic track with a value that is not a number is refused", "[trajectory][geodetic][validation]")
@@ -1231,6 +1304,44 @@ TEST_CASE("watts_trim refuses a start past the end of the crop", "[trajectory][v
         REQUIRE(message.find("--trim") != std::string::npos);
         REQUIRE(message.find("Start the trim earlier") != std::string::npos);
     }
+}
+
+TEST_CASE("--trim crops a track in the direction it is flown", "[trajectory][validation]")
+{
+    // The start was looked for in +x only: on a track flown toward -x nothing was
+    // cropped, without a word.
+    const auto flown = [](double sense, double deceleration) {
+        std::vector<State> states;
+        for (int i = 0; i <= 100; i++)
+        {
+            State s {};
+            s.t = 0.5 * i;
+            s.x = sense * (-2000.0 + 50.0 * s.t - 0.5 * deceleration * s.t * s.t);
+            s.z = 300.0 - 5.0 * s.t;
+            // A constant speed ties, to round-off, at every state.
+            s.mu = (50.0 - deceleration * s.t) / 200.0 * (1.0 + 1e-15 * (i % 3));
+            states.push_back(s);
+        }
+        return states;
+    };
+    Trajectory track("tracks/S-76D/197421AC.csv", "databases/S-76D.json");
+    for (const double deceleration : {0.4, 0.0})
+    {
+        track.states = flown(1.0, deceleration);
+        track.watts_trim(-800.0);
+        const std::size_t kept = track.states.size();
+        CHECK(kept < 80);
+        CHECK(kept > 40);
+        CHECK(track.states.front().x <= -800.0);
+        CHECK(track.states.back().t == 50.0); // the lowest state, though the slowest is a tie
+        track.states = flown(-1.0, deceleration);
+        track.watts_trim(800.0);
+        CHECK(track.states.size() == kept);
+        CHECK(track.states.front().x >= 800.0);
+    }
+    // Messages are in the run's unit.
+    track.states = flown(-1.0, 0.0);
+    CHECK_THROWS_WITH(track.watts_trim(-1000.0, feet), Catch::Matchers::ContainsSubstring("--trim -3280.84 ft leaves"));
 }
 
 TEST_CASE("A static operation holds the aircraft at hover, nose on each hold's heading",
@@ -1675,7 +1786,8 @@ TEST_CASE("a geodetic track's velocity columns orient the offset and are then dr
 TEST_CASE("the fold radius does not depend on a geodetic track's recorded speed", "[lateral_offset]")
 {
     const auto points = left_turn();
-    for (const double scale : {0.5, 1.0, 2.0})
+    // As far off as a recorded speed may be without being refused for it.
+    for (const double scale : {0.75, 1.0, 1.25})
     {
         INFO("recorded speed scale " << scale);
         std::vector<std::array<double, 3>> velocities;
@@ -1691,7 +1803,7 @@ TEST_CASE("the fold radius does not depend on a geodetic track's recorded speed"
             INFO("smoothing " << smoothing);
             // Both false refusals (low recorded speed) and missed folds (high
             // recorded speed) expose mixing measured v with fitted a.
-            CHECK_NOTHROW(Trajectory(track.path, "databases/S-76D.json", offset_input(200.0, smoothing), meters));
+            CHECK_NOTHROW(Trajectory(track.path, "databases/S-76D.json", offset_input(650.0, smoothing), meters));
             CHECK_THAT(refusal([&] {
                 Trajectory(track.path, "databases/S-76D.json", offset_input(1100.0, smoothing), meters);
             }), Catch::Matchers::ContainsSubstring("folds the path"));
@@ -1818,4 +1930,174 @@ TEST_CASE("write the straight tracks for the lateral-offset CTests", "[.offset_t
     write("integrated/offset_center.csv", 0.0);
     write("integrated/offset_left.csv", 500.0 * ft2m);
     write("integrated/offset_right.csv", -500.0 * ft2m);
+}
+
+namespace {
+
+// A WGS84 track with velocity columns, in feet: a descending, decelerating left
+// turn at 5 Hz, its velocities put through `alter` (ft/s) before they are written.
+std::string track_with_velocity(const std::function<void(std::array<double, 3>&)>& alter, double rate = 5.0,
+        const std::string& header = "time,lat,lon,alt,vE,vN,vUp")
+{
+    const LocalFrame frame(Geodetic {39.8, -74.4, 0.0});
+    std::ostringstream out;
+    out << header << "\n" << std::setprecision(12);
+    double east = 0.0, north = 0.0;
+    const double dt = 0.001;
+    const auto velocity = [](double t) {
+        const double speed = 50.0 - 0.5 * t, course = 0.3 + 0.03 * t;
+        return std::array<double, 3> {speed * std::cos(course), speed * std::sin(course), -3.0 - std::sin(0.2 * t)};
+    };
+    double up = 300.0;
+    const int every = static_cast<int>(std::lround(1.0 / (rate * dt)));
+    for (int i = 0; i <= 40000; i++)
+    {
+        const double t = i * dt;
+        const auto v = velocity(t);
+        if (i % every == 0)
+        {
+            const Geodetic g = frame.to_geodetic(Vec3(east, north, 0.0));
+            std::array<double, 3> written {v[0] / ft2m, v[1] / ft2m, v[2] / ft2m};
+            alter(written);
+            out << t << "," << std::setprecision(14) << g.latitude << "," << g.longitude << "," << up / ft2m << ","
+                << written[0] << "," << written[1] << "," << written[2] << "\n";
+        }
+        const auto w = velocity(t + 0.5 * dt);
+        east += w[0] * dt;
+        north += w[1] * dt;
+        up += w[2] * dt;
+    }
+    return out.str();
+}
+
+// What loading `text` says on stderr.
+std::string load_warnings(const std::string& text, const GeodeticInput& input = {})
+{
+    std::ostringstream said;
+    std::streambuf* const before = std::cerr.rdbuf(said.rdbuf());
+    std::string problem;
+    try
+    {
+        const Trajectory track("columns.csv", configure_vehicle("databases/S-76D.json"), input, feet, &text);
+    }
+    catch (const std::exception& e)
+    {
+        problem = e.what();
+    }
+    std::cerr.rdbuf(before);
+    return said.str() + problem;
+}
+
+} // namespace
+
+TEST_CASE("velocity columns that do not match the positions are refused", "[trajectory][geodetic][validation]")
+{
+    // Nothing checked them: values in m/s under ft/s, a vUp positive down or in
+    // ft/min ran with exit 0, 1 to 14 dB off.
+    const auto problem = [](const std::string& text) {
+        const TempCsv file(text);
+        return load_problem(file.path, feet);
+    };
+    using V = std::array<double, 3>;
+    CHECK(problem(track_with_velocity([](V&) {})).empty());
+    const auto scaled = [](double factor) { return [factor](V& v) { for (double& c : v) c *= factor; }; };
+    CHECK(problem(track_with_velocity(scaled(0.3048))).find("as values in m/s would") != std::string::npos);
+    CHECK(problem(track_with_velocity(scaled(0.3048 / 0.514444))).find("as values in kt would") != std::string::npos);
+    CHECK(problem(track_with_velocity([](V& v) { std::swap(v[0], v[1]); })).find("do not match its positions")
+            != std::string::npos);
+    CHECK(problem(track_with_velocity([](V& v) { v[2] = -v[2]; })).find("runs opposite to its altitude")
+            != std::string::npos);
+    CHECK(problem(track_with_velocity([](V& v) { v[2] *= 60.0; })).find("as values in ft/min would")
+            != std::string::npos);
+
+    // Sound columns as coarse as a log gives them say nothing but, where it matters,
+    // that their steps are.
+    const auto rounded = [](double step) {
+        return [step](V& v) { for (double& c : v) c = std::round(c / step) * step; };
+    };
+    CHECK(load_warnings(track_with_velocity([](V&) {}, 50.0)).find("[warn]") == std::string::npos);
+    CHECK(load_warnings(track_with_velocity(rounded(1.6878), 1.0)).find("[warn]") == std::string::npos);
+    CHECK(load_warnings(track_with_velocity(rounded(1.6878), 50.0)).find("moves in steps of 1.6878 ft/s at 50 Hz")
+            != std::string::npos);
+
+    // A hover's columns are drift like its positions, as large as they are.
+    std::ostringstream hover;
+    hover << "time,lat,lon,alt,vE,vN,vUp\n" << std::setprecision(12);
+    for (int i = 0; i < 300; i++)
+        hover << 0.2 * i << "," << 39.8 + 9e-6 * std::sin(1.3 * i) << ",-74.4,100,0,0,0\n";
+    CHECK(problem(hover.str()).empty());
+}
+
+TEST_CASE("an AC track whose velocities are turned off its positions is warned of", "[trajectory][validation]")
+{
+    // As those of ten slow R66 runs of the 2017 set are, by 48 degrees: read without a word, and
+    // the nose pointed there.
+    const auto turned = [](double degrees) {
+        return demo_ac_track([degrees](std::size_t, std::vector<std::string>& f) {
+            const double c = std::cos(degrees * pi / 180.0), s = std::sin(degrees * pi / 180.0);
+            const double vx = std::stod(f[11]), vy = std::stod(f[13]);
+            f[11] = std::to_string(c * vx - s * vy);
+            f[13] = std::to_string(s * vx + c * vy);
+        });
+    };
+    CHECK(load_warnings(turned(0.0)).find("do not match") == std::string::npos);
+    CHECK(load_warnings(turned(-48.0)).find("point 48 degrees to the right of the motion") != std::string::npos);
+    CHECK(load_warnings(turned(48.0)).find("point 48 degrees to the left of the motion") != std::string::npos);
+    const std::string knots = demo_ac_track([](std::size_t, std::vector<std::string>& f) {
+        f[11] = f[12];
+        f[13] = f[14];
+    });
+    CHECK(load_warnings(knots).find("as values in kt would") != std::string::npos);
+}
+
+TEST_CASE("a velocity column that is not read is named", "[trajectory][geodetic][validation]")
+{
+    const auto same = [](std::array<double, 3>&) {};
+    for (const char* header : {"time,lat,lon,alt,vE_kt,vN_kt,vUp_fpm", "time,lat,lon,alt,vE,vN,vd"})
+    {
+        INFO(header);
+        CHECK(load_warnings(track_with_velocity(same, 5.0, header)).find("will not be read") != std::string::npos);
+    }
+    CHECK(load_warnings(track_with_velocity(same, 5.0, "time,lat,lon,alt,pitch,roll,groundspeed")).find("will not be read")
+            == std::string::npos);
+}
+
+TEST_CASE("a subtrack of a track that ends in a turn is warned of", "[trajectory][geodetic][validation]")
+{
+    const auto same = [](std::array<double, 3>&) {};
+    GeodeticInput input;
+    const std::string positions = track_with_velocity(same, 1.0, "time,lat,lon,alt,a,b,c");
+    CHECK(load_warnings(positions, input).find("in a turn") == std::string::npos);
+    input.lateral_offset = 100.0;
+    CHECK(load_warnings(positions, input).find("begins and ends in a turn") != std::string::npos);
+    // The file's own velocities give the direction.
+    CHECK(load_warnings(track_with_velocity(same, 1.0), input).find("in a turn") == std::string::npos);
+}
+
+TEST_CASE("a 2 Hz track's ends are freed", "[trajectory][geodetic][spline]")
+{
+    // Documented for spacings to 0.5 s, but the freed fit asked for eight samples
+    // in its 3 s window: from 0.43 s up the end acceleration was pinned to zero.
+    // A quick stop at a constant 0.12 g, positions only.
+    const LocalFrame frame(Geodetic {39.8, -74.4, 0.0});
+    for (const double spacing : {0.25, 0.4286, 0.45, 0.5})
+    {
+        std::ostringstream text;
+        text << "time,lat,lon,alt\n" << std::setprecision(14);
+        for (int i = 0; i * spacing <= 38.0; i++)
+        {
+            const double t = i * spacing;
+            const auto g = frame.to_geodetic(Vec3(48.0 * t - 0.5 * 0.12 * standard_gravity * t * t, 0.0, 0.0));
+            text << t << "," << g.latitude << "," << g.longitude << ",40\n";
+        }
+        GeodeticInput input;
+        input.frame = frame;
+        input.path_smoothing = 3.048;
+        const std::string contents = text.str();
+        const Trajectory track("stop.csv", configure_vehicle("databases/S-76D.json"), input, meters, &contents);
+        const State& last = track.states.back();
+        INFO("spacing " << spacing);
+        CHECK(last.nx * last.LF == Catch::Approx(-0.12).margin(0.02));
+        CHECK(last.vx == Catch::Approx(48.0 - 0.12 * standard_gravity * last.t).margin(1.0));
+    }
 }

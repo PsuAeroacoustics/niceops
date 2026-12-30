@@ -11,6 +11,7 @@
 #include "buildings.hpp"
 #include "diffuse_facades.hpp"
 #include "gpu/gpu.hpp"
+#include "ground_effect.hpp"
 #include "point_paths.hpp"
 #include "source_coherence.hpp"
 #include "sphere_database.hpp"
@@ -184,6 +185,81 @@ TEST_CASE("a run's diffuse field is niceops_point_field's for an omnidirectional
     }
 }
 
+// The phase interval's ends, for the two rays of open ground whose energies, cross
+// term and so mean and variance are closed forms: the A-weighted energy's mean
+// is the bands' g (I1 + I2), its variance their g^2 2 I1 I2 sinc^2 times the pair's
+// spread, and the ends are the gamma distribution's (1 -+ percent) / 2 quantiles --
+// its cdf there, integrated here, not the inverse the code takes.
+TEST_CASE("two rays' phase interval holds the percent it names", "[urban_point][source_coherence]")
+{
+    const std::vector<double> bands {10.0, 16.0, 25.0};
+    const std::vector<double> gains {1.0, 0.5, 0.2};
+    const double level = 90.0, c0 = 343.2;
+    const Database database(write_omnidirectional_database(bands, level, "niceops_two_rays.nod"));
+    const double radius = database.sphere_radius();
+    const auto district_file = (std::filesystem::temp_directory_path() / "niceops_two_rays.csv").string();
+    {
+        // One block far out of the rays' reach: the floor alone reflects.
+        std::ofstream out(district_file);
+        out << "building,x,y,top\n1,20000,0,5\n1,20010,0,5\n1,20010,10,5\n1,20000,10,5\n";
+    }
+    UrbanDistrict::Input input;
+    input.units = "m";
+    input.to_meters = 1.0;
+    const auto district = UrbanDistrict::read(district_file, input);
+    const Vec3 source(0.0, 0.0, 60.0), microphone(40.0, 0.0, 20.0), image(40.0, 0.0, -20.0);
+    const std::vector<Database::SourceState> states {
+            database.source_state(source, Vec3(30.0, 0.0, 0.0), Vec3(0.0, 0.0, 1.0), 0.15, -4.0, 0.006)};
+    const std::vector<double> no_absorption(bands.size(), 0.0);
+    // The rays leave 18 degrees apart: outside the cone, so they add in energy.
+    const SourceCoherence coherence = cone_coherence(1.0);
+    const Vec3 direct = microphone - source, reflected = image - source;
+    const double degrees = (direct.normalized() - reflected.normalized()).norm() * 180.0 / pi;
+    const double at_one_metre = std::pow(10.0, 0.1 * (level + 20.0 * std::log10(radius)));
+    const double first = at_one_metre / direct.dot(direct), second = at_one_metre / reflected.dot(reflected);
+    double mean = 0.0, variance = 0.0;
+    for (std::size_t b = 0; b < bands.size(); b++)
+    {
+        const double edge = std::pow(2.0, 1.0 / 6.0);
+        const double x = pi * bands[b] * (edge - 1.0 / edge) / c0 * (reflected.norm() - direct.norm());
+        const double cross = 2.0 * std::sqrt(first * second) * std::sin(x) / x;
+        mean += gains[b] * (first + second);
+        variance += gains[b] * gains[b] * 0.5 * cross * cross
+                * coherence.spread(bands[b], degrees, coherence.tonal(b, bands[b]));
+    }
+    const double shape = mean * mean / variance;
+    // The gamma density's integral up to x (Simpson, in x / mean).
+    const auto cdf = [&](double x) {
+        const int n = 20000;
+        const double step = x / mean / n;
+        double sum = 0.0;
+        for (int i = 0; i <= n; i++)
+        {
+            const double u = i * step;
+            const double p = u > 0.0 ? std::exp((shape - 1.0) * std::log(u) - shape * u + shape * std::log(shape)
+                                               - std::lgamma(shape))
+                                     : 0.0;
+            sum += p * (i == 0 || i == n ? 1.0 : i % 2 == 1 ? 4.0 : 2.0);
+        }
+        return sum * step / 3.0;
+    };
+    REQUIRE(shape > 2.0); // no singularity at zero
+    for (const double percent : {90.0, 50.0})
+    {
+        PhaseInterval interval;
+        interval.percent = percent;
+        std::vector<double> levels;
+        district->levels(database, states, {microphone}, no_absorption.data(), gains, 0, bands.size(), c0, 1, coherence,
+                levels, nullptr, nullptr, &interval, 0.0);
+        CHECK(levels[0] == Catch::Approx(10.0 * std::log10(mean)).margin(1e-6));
+        CHECK(cdf(std::pow(10.0, 0.1 * interval.lower[0])) == Catch::Approx(0.5 - percent / 200.0).margin(1e-4));
+        CHECK(cdf(std::pow(10.0, 0.1 * interval.upper[0])) == Catch::Approx(0.5 + percent / 200.0).margin(1e-4));
+        // Wide enough that a wrong percentile or weight would show.
+        CHECK(interval.upper[0] - interval.lower[0] > 1.0);
+    }
+    std::filesystem::remove(district_file);
+}
+
 // Turbulence scattering in a run: behind a long wall the microphone gains the
 // energy turbulence scatters over it, more at high frequency than low, and
 // never past open ground's level (the direct path's free field and the
@@ -280,5 +356,57 @@ TEST_CASE("a run summed in energy takes no tilted-step split", "[urban_point][po
             REQUIRE(bands_with == bands_without);
         else
             REQUIRE(moved > 0.1);
+    }
+}
+
+// The ground's roughness takes its coherent reflection down at every floor
+// bounce, a grating ray's as any ray's: a floor so rough that nothing of it is
+// left is a floor that absorbs everything, beside a wall with a relief too.
+TEST_CASE("a rough floor's bounces are a grating ray's too", "[urban_point][facade_relief]")
+{
+    const std::vector<double> bands {500.0, 1000.0};
+    const Database database(write_omnidirectional_database(bands, 90.0, "niceops_omnidirectional_rough.nod"));
+    const double radius = database.sphere_radius();
+    const auto temporary = std::filesystem::temp_directory_path();
+    const auto district_file = (temporary / "niceops_relief_wall.csv").string();
+    const auto relief_file = (temporary / "niceops_relief_orders.csv").string();
+    {
+        std::ofstream out(district_file);
+        out << "building,x,y,top,relief\n1,0,-100,30,1\n1,1,-100,30,1\n1,1,100,30,1\n1,0,100,30,1\n";
+        std::ofstream table(relief_file);
+        table << "frequency_hz,incidence_deg,order,share,period_m\n";
+        for (double f : {50.0, 20000.0})
+            for (int psi = -85; psi <= 85; psi += 5)
+                table << f << "," << psi << ",-1,0.45,1\n" << f << "," << psi << ",0,0.1,1\n"
+                      << f << "," << psi << ",1,0.45,1\n";
+    }
+    UrbanDistrict::Input rough, absorbing;
+    rough.units = absorbing.units = "m";
+    rough.to_meters = absorbing.to_meters = 1.0;
+    rough.relief_files = absorbing.relief_files = {relief_file};
+    rough.relief_scattering = absorbing.relief_scattering = "orders";
+    absorbing.floor_absorption = 1.0;
+    const Vec3 source(-40.0 - radius, -20.0, 30.0 + radius);
+    const std::vector<Vec3> microphones {Vec3(-15.0, 8.0, 4.0)};
+    const std::vector<Database::SourceState> states {
+            database.source_state(source, Vec3(30.0, 0.0, 0.0), Vec3(0.0, 0.0, 1.0), 0.15, -4.0, 0.006)};
+    const std::vector<double> no_absorption(bands.size(), 0.0), gains = a_weighting_gains(bands, BandLimits {});
+    GroundModel ground;
+    auto levels = [&](const UrbanDistrict::Input& input, const std::vector<MicrophoneFloor>* floors) {
+        std::vector<double> total, out;
+        UrbanDistrict::read(district_file, input)->levels(database, states, microphones, no_absorption.data(), gains,
+                0, bands.size(), 343.2, 1, SourceCoherence {}, total, &out, nullptr, nullptr, 0.0,
+                nullptr, floors);
+        return out;
+    };
+    std::vector<MicrophoneFloor> floors(1);
+    floors[0].ground = &ground;
+    const auto smooth = levels(rough, &floors);
+    ground.roughness = 100.0;
+    const auto scattered = levels(rough, &floors), none = levels(absorbing, nullptr);
+    for (std::size_t b = 0; b < bands.size(); b++)
+    {
+        REQUIRE(scattered[b] == Catch::Approx(none[b]).margin(1e-9));
+        REQUIRE(std::abs(smooth[b] - none[b]) > 0.1);
     }
 }

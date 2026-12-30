@@ -95,7 +95,7 @@ propagators with `pade_propagator` and uses `exact_solutions`; it is described i
   two-ray field (rigid) and to Weyl–van der Pol through NICEOPS's own
   `spherical_reflection_coefficient` (grass), which checks the ground condition's sign too.
 - **The kernel pairs terms into two-lane vectors by hand** (`Lanes`, `src/util/lanes.hpp`, which
-  `urban.cpp`'s band-averaged pair sum shares; `sphere_database.cpp` has its own `Pair` of the
+  `urban.cpp`'s band-averaged pair sum and the spectral path share; `sphere_database.cpp` has its own `Pair` of the
   same kind), with the term count a template parameter. From scalar source the compiler ran one
   term at a time: 11.7 ns a row against 5.9 (second order, eight terms). Each
   solve stores one complex number per row (e_r = a / pivot; the off-diagonals are all a, so the
@@ -231,7 +231,9 @@ split-step reproduce to their printed digits under `--scheme cn`.
 - **Turbulence is phase screens** (`PeSetup::gamma_t`, `outer_scale`, `screen_spacing`,
   `seed`; `pe_compare --gamma_t`). von Kármán in the effective index with C^2 = gamma_t / 4
   (HARMONOISE's gamma_t, the form Ostashev's and HARMONOISE's coherences both reduce to),
-  uniform in height, one screen per outer scale of range, drawn by FFT (`ScreenSource`). The
+  uniform in height, one screen per outer scale of range, drawn by FFT (`ScreenSource`; a
+  real sequence, so a complex transform of half its length, `RealTransform`: a third of a turbulent
+  march's instructions went when it replaced a full one). The
   screen's vertical spectrum is the 3-D spectrum integrated across the plane, so the vertical
   coherence is 3-D's. `solve_pe_band` makes each frequency its own realization. Still air is
   untouched: gamma_t 0 skips it all. `PeSetup::turbulence_z`/`turbulence_gamma` give a strength
@@ -386,6 +388,11 @@ model; the format is the specification, so other methods can write it. The compo
 - **Plates read the table at its lowest receiver height plus K**, the plate over bare ground
   there per band, azimuth and elevation on a 1 km sphere (`table_plate_offset` in niceops.cpp),
   as ShadowTransition places a plate, bilinear in azimuth and elevation. Things to keep:
+  - **K's bare ground is what the row holds**: the table's roughness, in still air. A turbulent
+    row's loss depends on range, so it is not in K; each pair adds what the table's turbulence
+    takes from the bare ground at its own range (`table_bare_turbulent`), and the bound allows
+    for its 3 dB. With the run's coherence in K at 1 km, a matched turbulent table was up to
+    1.3 dB off the plate run and a mismatched one 3 dB (`turbulent_flush_is_the_plate_model`).
   - **K depends on elevation.** It was taken at 2 degrees for every pair; through the ground-model
     table's flush row that put the demo footprint up to 0.34 dB off
     ([FIDELITY](../FIDELITY.md#propagation-tables)).
@@ -404,6 +411,10 @@ model; the format is the specification, so other methods can write it. The compo
 - **With `--refraction` the table takes the pairs it covers and the ray model the rest**
   (`table_level` first in `refracted_level`); that run evaluates every state, since its bounds
   were not built for both geometries.
+- **A run is held to its table's ground and air too** (`ground_mismatch`, and the atmosphere file's
+  SHA-256, so a copy under another name agrees). Only what the impedance model reads is
+  compared. A table built with an atmosphere and read by a run without one is the documented use and
+  draws no warning; a table that records nothing draws none either.
 - **Turbulence and roughness are baked into the table, not applied on it.** A ground-model table
   takes `--turbulence`, `--gamma_t` (HARMONOISE) and `--roughness` into the ground model it
   tabulates, and records them (`record_coherence`: `turbulence_model`, `turbulence` or `gamma_t`,
@@ -417,8 +428,7 @@ model; the format is the specification, so other methods can write it. The compo
   records nothing is still air, as every table built before the record was, unless it says `gamma_t`
   with no `turbulence_model`: such a table wrote it to six decimals, so it is compared at that
   precision, and "0.000000" counts as turbulent. The check runs either way round: a still run on a
-  turbulent table is warned too, since its uncovered pairs and the plate offset's bare ground are
-  still (`a run's turbulence and roughness are held to its table's, either way round`).
+  turbulent table is warned too, since its uncovered pairs are still (`a run's turbulence and roughness are held to its table's, either way round`).
 - **Thread count is invisible.** `-j` (or `NICEOPS_THREADS`, which only the PE tools read) gives
   the same bits at any count, turbulent tables included, because each march's seeds are fixed
   before the work is dealt out (`pe_tools_thread_count_is_invisible`).
@@ -456,6 +466,13 @@ march count's ratio.
   the exact field over rigid ground and grass alike (`tests/test_pe.cpp`). Sources from four
   spacings up are placed as they always were. Tables built before this differ slightly; see
   [HISTORY](../HISTORY.md#changes-that-affect-results).
+- **Bearings with the same profile share its marches** (`build_pe_table`), as two either side of a
+  wind of one direction do. The profiles must be equal to the bit: a march turns the last bit of a
+  sound speed into up to 2.4e-7 dB, so taking those equal to 1e-13 would move tables. The bearings'
+  sines and cosines round apart in a few profiles, and more marches are spared the closer the wind
+  lies to a bearing or midway between two: with the wind from 270°, 5 of 8, 10 of 16 and 23 of 36
+  bearings are marched (37%, 37% and 36% fewer instructions, every value identical). A wind that
+  veers with height spares none, and turbulence none, since every march has its own screens.
 - **A turbulent table is reciprocal only in its ensemble mean**, not realization by
   realization, so the two marches agree to sampling noise. Every march has its own seeds.
 
@@ -490,6 +507,6 @@ specification; `PropagationTable::load` refuses a file that does not match it.
 | `includes_absorption` | global, one integer | nonzero when the values already include atmospheric absorption |
 | `method` | global text | how it was built (`pe`, `ground_model`, or another writer's name) |
 | `bearing_convention` | global text | written for readers; not read |
-| `provenance_*` | global text | free-form build record, read back with the table; `provenance_turbulence_model`, `provenance_turbulence`, `provenance_gamma_t` and `provenance_roughness_m` are read as the table's turbulence and roughness (`table_coherence`) |
+| `provenance_*` | global text | free-form build record, read back with the table; `provenance_turbulence_model`, `provenance_turbulence`, `provenance_gamma_t` and `provenance_roughness_m` are read as the table's turbulence and roughness (`table_coherence`), `provenance_ground_*` (or, in older tables, the text `provenance_ground`) as its ground (`ground_mismatch`), and `provenance_atmosphere` and `provenance_atmosphere_sha256` as its air |
 
 Values are interpolated linearly in dB along each axis.

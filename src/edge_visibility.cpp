@@ -54,16 +54,17 @@ void clip(std::vector<Point2>& polygon, double a, double b, double c, std::vecto
 // segment and w = u t, the solid is a convex polygon in (u, w), and t = w / u
 // ranges between its vertices' ratios.  False where it does not pass through
 // (to within a sliver of area), or would only at the apex.  The solid is the
-// prism `planes` cut by the half-spaces `bounds`.
+// prism `planes`, each moved in by `shrink` more, cut by the half-spaces
+// `bounds`.
 bool hidden_interval(const Vec3& apex, const Vec3& q0, const Vec3& d, double length, const std::vector<Plane>& planes,
-        const Plane* bounds, std::size_t n_bounds, double& lo, double& hi)
+        const Plane* bounds, std::size_t n_bounds, double& lo, double& hi, double shrink = 0.0)
 {
     thread_local std::vector<Point2> polygon, scratch;
     const double past = 1e-6 * std::max(length, 1.0);
     polygon.assign({{0.0, 0.0}, {1.0, -past}, {1.0, length + past}});
     const auto cut = [&](const Plane& p) {
         const Vec3 n(p[0], p[1], p[2]);
-        clip(polygon, n.dot(q0 - apex), n.dot(d), p[3] - n.dot(apex), scratch);
+        clip(polygon, n.dot(q0 - apex), n.dot(d), p[3] - shrink - n.dot(apex), scratch);
         return polygon.size() >= 3;
     };
     for (const Plane& p : planes)
@@ -378,6 +379,96 @@ bool visible_stretch(const Buildings& buildings, const Edge& edge, const Vec3& e
         }
     }
     return uncovered(hidden, v0, v1, length, from, to);
+}
+
+bool wall_visible(const Buildings& buildings, Vec3 apex, std::size_t last, std::size_t wall, double t0, double t1,
+        double slack)
+{
+    const Facade& f = buildings.facades()[wall];
+    Vec3 q0(f.x0, f.y0, 0.0), q1(f.x1, f.y1, 0.0);
+    const double top0 = facade_top(f, q0) + slack;
+    q0.z = top0;
+    q1.z = facade_top(f, q1) + slack;
+    const double length = (q1 - q0).norm();
+    const Vec3 d = (q1 - q0) / length;
+    double v0 = std::max(t0 * length - 1e-6 - slack, 0.0), v1 = std::min(t1 * length + 1e-6 + slack, length);
+    const Frame* from = last < buildings.facades().size() ? &buildings.frame(last) : nullptr;
+    if (from)
+    {
+        // Leaving `last` no higher than its top, off the floor on the way or
+        // not, the path has come down to b's top by a bounded distance from
+        // the plane of `last`: (z - T_a) (1 + s / S) <= z + T_b.
+        const double behind = -from->side(apex), Ta = buildings.facades()[last].top + 1e-6 + slack;
+        const double s0 = from->side(q0), s1 = d.x * from->nx + d.y * from->ny;
+        if (!(behind > 0.0))
+            return true;
+        if (apex.z > Ta)
+        {
+            const double k = apex.z - Ta;
+            keep_where(behind * (Ta + top0) + 1e-6 - s0 * k, behind * d.z - s1 * k, v0, v1);
+            if (v1 < v0)
+                return false;
+        }
+        // At `last` the path is no higher than its top, and on b than b's: the
+        // chord between them passes over it.  The apex comes down to where its
+        // lines to b's top leave `last` no lower than that.
+        {
+            double z = -std::numeric_limits<double>::infinity();
+            for (const double v : {v0, v1})
+            {
+                const double s = std::max(s0 + v * s1, 1e-9), Tb = top0 + v * d.z, r = behind / (behind + s);
+                z = std::max(z, (Ta - r * Tb) / (1.0 - r));
+            }
+            apex.z = std::min(apex.z, z);
+        }
+    }
+    // Where the line from the apex to q leaves the last wall's plane.
+    const auto entry = [&](const Vec3& q) {
+        if (!from)
+            return apex;
+        const double sa = from->side(apex), sq = from->side(q);
+        return sq > sa && sa < 0.0 ? apex + std::clamp(-sa / (sq - sa), 0.0, 1.0) * (q - apex) : apex;
+    };
+    const Vec3 ql = q0 + v0 * d, qh = q0 + v1 * d, qm = q0 + (0.5 * (v0 + v1)) * d;
+    if (!buildings.blocked(entry(qm), qm))
+        return true;
+    const Vec3 el = entry(ql), eh = entry(qh);
+    const double x0 = std::min({el.x, eh.x, ql.x, qh.x}), x1 = std::max({el.x, eh.x, ql.x, qh.x});
+    const double y0 = std::min({el.y, eh.y, ql.y, qh.y}), y1 = std::max({el.y, eh.y, ql.y, qh.y});
+    const double lowest = std::min({el.z, eh.z, ql.z, qh.z});
+    thread_local std::vector<std::pair<double, double>> hidden;
+    thread_local std::vector<std::uint32_t> near;
+    hidden.clear();
+    buildings.near_box(x0, x1, y0, y1, near);
+    Plane in_front {};
+    if (from)
+        in_front = front(*from);
+    for (const std::uint32_t k : near)
+    {
+        if (buildings.footprints()[k].top <= lowest || !boxes_meet(buildings.bounds(k), x0, x1, y0, y1))
+            continue;
+        const std::size_t pieces = std::max<std::size_t>(buildings.convex_pieces(k).size(), 1);
+        for (std::size_t i = 0; i < pieces; i++)
+        {
+            const std::vector<Plane>& planes = buildings.prism(k, i, true);
+            double lo, hi;
+            if (!planes.empty()
+                    && hidden_interval(apex, q0, d, length, planes, from ? &in_front : nullptr, from ? 1 : 0, lo, hi, slack))
+                hidden.push_back({lo, hi});
+        }
+    }
+    std::sort(hidden.begin(), hidden.end());
+    const double hair = 1e-9 * std::max(length, 1.0);
+    double reached = v0;
+    for (const auto& [lo, hi] : hidden)
+    {
+        if (lo + hair >= reached)
+            return true;
+        reached = std::max(reached, hi - hair);
+        if (reached > v1)
+            return false;
+    }
+    return reached <= v1;
 }
 
 } // namespace niceops

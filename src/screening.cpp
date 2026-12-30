@@ -203,26 +203,35 @@ KnifeEdge niceops::knife_edge(const Screen& screen, const std::vector<ScreenPoin
     for (std::size_t k = 2; k + 1 < points.size(); k++)
         if (above(points[k]) > above(points[deepest]))
             deepest = k;
+    // Beside a crag steeper than the sight line is from vertical it stands beyond
+    // the source, or behind the microphone.  d1 or d2 is then negative, and with
+    // one edge the path difference below is still the string's.
     const double plane = along(points[deepest]);
-    assert(plane > 0.0 && plane < distance);
     // Where each horizon ray crosses the plane, above the line of sight: the
     // microphone's through the vertex nearest it, the source's through the
     // vertex nearest the source.  Both vertices lie above the line, so both
-    // crossings do.
+    // crossings do.  A ray that leaves its end away from the plane never crosses
+    // it, which only a plane or a vertex beyond the ends allows.
     const ScreenPoint& near_receiver = points[screen.receiver_edge];
     const ScreenPoint& near_source = points[screen.source_edge];
-    const double receiver_ray = above(near_receiver) * plane / along(near_receiver);
-    const double source_ray = above(near_source) * (distance - plane) / (distance - along(near_source));
+    const auto crossing = [&](const ScreenPoint& vertex, double to_plane, double to_vertex) {
+        return to_plane * to_vertex > 0.0 ? above(vertex) * to_plane / to_vertex : 0.0;
+    };
+    const double receiver_ray = crossing(near_receiver, plane, along(near_receiver));
+    const double source_ray = crossing(near_source, distance - plane, distance - along(near_source));
     KnifeEdge edge;
     edge.d1 = distance - plane;
     edge.d2 = plane;
     edge.height = std::max(receiver_ray, source_ray);
+    if (!(edge.height > 0.0)) // neither crosses: the protrusion itself
+        edge.height = above(points[deepest]);
     // sqrt(d^2 + h^2) - d, written so that it keeps its digits for h << d.
     const auto extra = [&](double d) {
         const double h2 = edge.height * edge.height;
         return h2 / (std::sqrt(d * d + h2) + d);
     };
     edge.delta = extra(edge.d1) + extra(edge.d2);
+    assert(std::isfinite(edge.delta) && edge.delta > 0.0);
     return edge;
 }
 
