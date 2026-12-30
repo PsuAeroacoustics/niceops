@@ -2,6 +2,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <stdexcept>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "util/parallel.hpp"
@@ -67,4 +68,28 @@ TEST_CASE("parallel_chunks rethrows the exception whichever chunk throws it", "[
         message = e.what();
     }
     REQUIRE(message == "all fail");
+}
+
+TEST_CASE("the default thread count is what this process may run on", "[parallel]")
+{
+    REQUIRE(default_thread_count() >= 1);
+#ifdef __linux__
+    // On a thread of its own, whose affinity goes with it.
+    unsigned allowed = 0;
+    bool held = false;
+    std::thread([&] {
+        cpu_set_t now, one;
+        if (sched_getaffinity(0, sizeof now, &now) != 0)
+            return;
+        CPU_ZERO(&one);
+        for (int cpu = 0; cpu < CPU_SETSIZE && CPU_COUNT(&one) == 0; cpu++)
+            if (CPU_ISSET(cpu, &now))
+                CPU_SET(cpu, &one);
+        held = sched_setaffinity(0, sizeof one, &one) == 0;
+        allowed = default_thread_count();
+    }).join();
+    if (!held)
+        SKIP("this process may not set a thread's affinity");
+    REQUIRE(allowed == 1);
+#endif
 }

@@ -4,6 +4,8 @@
 # is in none of the lists fails, so a new one is classified when it is added.
 # cmake -DNICEOPS=<program> -DOUT=<folder> -P tests/check_file_options.cmake, from
 # the source root.
+cmake_minimum_required(VERSION 3.19)
+
 set(inputs trajectoryfile operations database vehicle observer atmosphere rotor_history attitude ground_classes
   plate_table propagation_table urban_table buildings roofs facade_scattering_spectrum facade_relief terrain)
 set(outputs output state dnlfile lden_file cnel_file lday_file levening_file lnight_file laeq_file lamax_file

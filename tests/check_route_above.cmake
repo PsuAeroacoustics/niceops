@@ -2,6 +2,8 @@
 # the same routes are searched and the same one found.  A candidate the limits refuse is ranked after
 # every one they allow, however many people those are over.
 #   -DROUTE -DOUT
+cmake_minimum_required(VERSION 3.19)
+
 file(REMOVE_RECURSE ${OUT})
 file(READ tests/data/route_problem.json problem)
 string(JSON problem SET "${problem}" metric "{\"kind\": \"above\", \"level\": \"sel\", \"threshold_db\": 72}")

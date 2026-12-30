@@ -34,12 +34,23 @@
 #include <thread>
 #include <vector>
 
+#ifdef __linux__
+#include <sched.h>
+#endif
+
 namespace niceops {
 
-// How many workers to use when the caller does not say.  hardware_concurrency
-// is allowed to return 0 when it cannot tell.
+// How many workers to use when the caller does not say: the CPUs this process may
+// run on, which a batch scheduler's job, a container or taskset can hold to fewer
+// than the machine's (glibc's hardware_concurrency counts the machine's).
+// hardware_concurrency is allowed to return 0 when it cannot tell.
 inline unsigned default_thread_count()
 {
+#ifdef __linux__
+    cpu_set_t allowed;
+    if (sched_getaffinity(0, sizeof allowed, &allowed) == 0 && CPU_COUNT(&allowed) > 0)
+        return static_cast<unsigned>(CPU_COUNT(&allowed));
+#endif
     const unsigned hardware = std::thread::hardware_concurrency();
     return hardware > 0 ? hardware : 1u;
 }

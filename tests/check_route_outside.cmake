@@ -2,6 +2,8 @@
 # route is returned, and warned of on stderr and in the report, though the search silences niceops's own
 # warnings.  The count is niceops's own for the route's track.
 #   -DROUTE -DNICEOPS -DOUT
+cmake_minimum_required(VERSION 3.19)
+
 set(args -d databases/Be206L3_fixed_load_factor.nod -v databases/Be206L3.json --no-spectral -L warn)
 file(REMOVE_RECURSE ${OUT})
 execute_process(COMMAND ${ROUTE} tests/data/route_problem_outside.json -o ${OUT} -- ${args}

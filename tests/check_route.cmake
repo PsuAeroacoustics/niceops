@@ -2,6 +2,8 @@
 # niceops_procedure from its procedure file, and scored by niceops at the points: the track and the levels
 # are the route tool's byte for byte (the search's scores are niceops's own, not a proxy).
 #   -DROUTE -DPROCEDURE -DNICEOPS -DOUT
+cmake_minimum_required(VERSION 3.19)
+
 set(args -d databases/B407_fixed_load_factor.nod -v databases/B407.json --no-spectral -L warn)
 file(REMOVE_RECURSE ${OUT})
 execute_process(COMMAND ${ROUTE} tests/data/route_problem.json -o ${OUT} -- ${args} RESULT_VARIABLE status)

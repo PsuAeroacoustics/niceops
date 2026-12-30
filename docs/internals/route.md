@@ -96,6 +96,10 @@ ranking are in [THEORY §12.2](../THEORY.md#122-margins-for-a-route-search).
   on `-j`, so a candidate's score is the same whichever worker and thread count scored it. The speed
   benchmark's routes are bit-identical from 1 to 8 workers. Candidates are handed out in order and
   told back in order.
+- **By default at most 8 workers** (`route_default_workers`), however many threads there are. The setups
+  start one after another, each loading the database (0.2-0.5 s and 60 MB for the B407's), and a round
+  asks for some twenty candidates a seed, about half of them scored. Half of a 192-thread machine's
+  threads took 49 s and 6 GB before the first candidate.
 - **No worker writes to `std::cout`.** `process_trajectory`'s "Physics:" line is printed only when
   the evaluator is asked to announce (the baseline's evaluation). Writing it from worker threads raced
   on the stream's state (ThreadSanitizer found it; it crashed one run in a few without a report), and
@@ -362,6 +366,7 @@ in `history.csv` under its `phase`, and `best_objective` follows the search stag
 | A rejected candidate (prescreen or flown checks) | milliseconds |
 | The default search (3 restarts x 40 generations x 16; about half scored) | about 4 minutes |
 | The same search, CMA-ES seed 1, 1 / 2 / 4 / 8 workers dividing 8 threads (no polish or sensitivity) | 247 / 160 / 128 / 125 s, identical routes |
+| KJPX brief 1, MADS, 480 evaluations, 200 clusters, no polish or sensitivity, 4 / 8 / 16 / 32 / 64 workers dividing 64 threads of a 192-thread machine in use by others, whole run (histories identical) | one seed: 18.5 / 17.7 / 20.6 / 30.7 / 49.5 s; three seeds: 32.4 / 26.2 / 26.9 / 35.2 / 57.3 s. One seed of 1,920 evaluations, 8 / 16 workers: 36.0 / 37.5 s |
 | One evaluation at -j1 / 2 / 4 / 8 | 0.91 / 0.46 / 0.37 / 0.31 s |
 | KJPX brief 1, MADS, 480 evaluations, 4 workers, 200 clusters, no polish or sensitivity, before / with the kept ground tables and spectra / and bounds / and tracks as text (outputs byte-identical) | 35.3 / 19.1 / 15.3 / 14.1 s; the acoustics are then about 70 % of the busy time. The ground table, rebuilt for every candidate, had been a third |
 | The allowed-fix brief with `fixes.intercept` `"allowed"`, seeds 1-3, before / after freezing the dead coordinates and capping the final (no published routes compared) | 90 s added: best route 62.67, 62.86, 63.06 / 62.63, 62.98, 62.80 dB; 180 s: 62.98, 62.58, 62.47 / 63.21, 62.49, 62.53 dB; run times alike. Repeated routes fell from 135 to 13 a run, but the answer moved by less than the seeds' spread: E1's sequences are not impossible once the final is short (they fail the deceleration by 1e-4), and the families are ranked at the clusters (0.4-0.9 dB off the points) |

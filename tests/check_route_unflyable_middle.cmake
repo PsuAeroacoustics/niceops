@@ -3,6 +3,8 @@
 # refusal among its unflyable candidates.  Whether so small a search finds a route is the draw's luck, which
 # differs between standard libraries, so exit status 1 (searched, none found) passes too.
 #   -DROUTE -DOUT
+cmake_minimum_required(VERSION 3.19)
+
 file(REMOVE_RECURSE ${OUT})
 execute_process(COMMAND ${ROUTE} tests/data/route_problem_unflyable_middle.json -o ${OUT} --
     -d databases/B407_fixed_load_factor.nod -v databases/B407.json --no-spectral -L warn

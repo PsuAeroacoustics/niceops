@@ -244,7 +244,7 @@ is a physical quantity, given here in meters with its value in feet.
 
 | Option | Meaning |
 | --- | --- |
-| `-j`, `--threads` | Worker threads for the observer loop. 0 (default) uses one per hardware thread; 1 runs serially. The output is the same at any count. |
+| `-j`, `--threads` | Worker threads for the observer loop. 0 (default) uses one per hardware thread the process may run on (under Linux, a batch job's or a container's share of the machine); 1 runs serially. The output is the same at any count. |
 | `--db_cutoff` | Skip evaluations that provably fall below this level, dB. Off by default; read [the caveat](#--db_cutoff). |
 | `--export_sphere` | Interpolate a whole noise sphere at `--sphere_condition` and write it as a one-group `.nod` database. |
 | `--export_aam` | The same sphere in AAM/RNM format, in AAM's flight-path frame (fly the AAM deck at AOA 0). Needs a database with spectra. |
@@ -2345,7 +2345,7 @@ niceops options added to the command line), and its levels combined by weight as
 or the worst day's objective is kept (`worst`). The report gives each finalist's score by day.
 Days with refraction cost that much more per candidate.
 
-**Speed.** `workers` candidates are scored at once (default half the threads), each in its own
+**Speed.** `workers` candidates are scored at once (default half the threads, at most 8), each in its own
 niceops setup with the threads divided among them; the results do not depend on the count. With
 `cluster_points`, the search scores at that many weighted clusters of the points, and the finalists
 are scored again at every point; the report gives how well the clusters ranked the candidates. A

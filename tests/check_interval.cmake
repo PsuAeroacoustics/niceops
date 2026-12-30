@@ -3,6 +3,8 @@
 # inside, so that an interval collapsed onto the level everywhere fails.
 # cmake -DLEVEL=a.csv -DLOWER=b.csv -DUPPER=c.csv -P tests/check_interval.cmake,
 # from the source root.
+cmake_minimum_required(VERSION 3.19)
+
 foreach(name LEVEL LOWER UPPER)
   file(STRINGS "${${name}}" ${name}_rows)
 endforeach()

@@ -1,6 +1,8 @@
 # What GitHub does not render, in the documentation: \operatorname inside math (\mathrm
 # serves), and a line break left as the two characters \n in the text.
 # cmake -P tests/check_docs.cmake, from the source root.
+cmake_minimum_required(VERSION 3.19)
+
 file(GLOB documents README.md CLAUDE.md docs/*.md docs/internals/*.md)
 list(LENGTH documents count)
 if(count LESS 5)

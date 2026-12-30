@@ -2,6 +2,8 @@
 # search, candidate for candidate (its keys in the history are the one-seed run's, in order), though
 # the three searches' candidates are scored side by side.
 #   -DROUTE -DOUT
+cmake_minimum_required(VERSION 3.19)
+
 set(args -d databases/B407_fixed_load_factor.nod -v databases/B407.json --no-spectral -L warn)
 file(REMOVE_RECURSE ${OUT})
 foreach(run one three)

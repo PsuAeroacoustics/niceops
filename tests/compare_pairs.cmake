@@ -2,6 +2,8 @@
 # that hold several outputs of two runs equal.  cmake -DPAIRS="a1;b1;a2;b2" -P
 # tests/compare_pairs.cmake, from the source root; it names the first pair
 # that differs.
+cmake_minimum_required(VERSION 3.19)
+
 list(LENGTH PAIRS count)
 math(EXPR odd "${count} % 2")
 if(count EQUAL 0 OR odd)

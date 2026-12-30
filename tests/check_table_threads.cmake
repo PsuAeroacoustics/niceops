@@ -3,6 +3,8 @@
 # NICEOPS_THREADS=3 hold the same bits, still and turbulent, PE and ground
 # model, and niceops_pe_compare writes the same CSV.  A NICEOPS_THREADS that is
 # not a positive count is refused rather than ignored.
+cmake_minimum_required(VERSION 3.19)
+
 file(MAKE_DIRECTORY "${OUT}")
 file(WRITE "${OUT}/windy.csv"
   "z_m,T_K,RH,wind_speed_mps,wind_direction\n0,285,30,0,270\n10,285,30,4,270\n1000,280,30,8,270\n")
