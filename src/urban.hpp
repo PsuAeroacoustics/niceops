@@ -131,6 +131,19 @@ bool first_order_image(const std::vector<Facade>& facades, std::size_t self, con
 // floor, through which a floor-reflected path runs once unfolded.
 std::vector<Facade> walls_below(std::vector<Facade> facades);
 
+// The other facades a first-order reflection in one of `mirrors` can be
+// blocked by, for a microphone over a floor at height `floor`: those which
+// first_order_image needs beside the mirrors to give what it gives among all
+// of `facades`, for any source not below the floor and either end of the
+// path, or the microphone's image in the floor (first_order_floor_partner).
+// They are the walls in sight from the microphone's image in a mirror,
+// through it, over the nearer ones; a wall wholly behind a nearer one that
+// is seen as high blocks only what that one does.  The facades are the walls
+// of solids standing on the floor (facades_and_ridges).  Ascending, without
+// the mirrors.
+std::vector<std::size_t> reflection_blockers(const std::vector<Facade>& facades,
+        const std::vector<std::size_t>& mirrors, const Vec3& microphone, double floor);
+
 // Whether the first-order reflection in below[self] also reaches the
 // microphone off the floor at height `floor`: the same test as
 // first_order_image, for the microphone's image in the floor, among the walls
@@ -265,7 +278,9 @@ inline constexpr double urban_gain_floor_db = -300.0;
 class UrbanTable
 {
 public:
-    static constexpr int format_version = 1;
+    // 2 since the facades' sloped tops and bottoms and the walls that only
+    // block a reflection; load() reads 1 too, warning of a district's.
+    static constexpr int format_version = 2;
 
     struct Axes
     {
@@ -277,7 +292,10 @@ public:
     struct Receiver
     {
         Vec3 microphone;               // local frame, m
-        std::vector<Facade> facades;   // for the first-order images
+        // For the first-order images: the facades that reflect, and those
+        // that only block (reflection_blockers), whose reflection is 0 in
+        // every band.
+        std::vector<Facade> facades;
         // [facade][band], energy reflection coefficients in [0, 1]
         std::vector<double> reflection;
     };

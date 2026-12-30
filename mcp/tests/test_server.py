@@ -1,6 +1,7 @@
 """The MCP layer against NICEOPS itself: the demo case through the server equals the golden, refusals
 come back verbatim, inputs are confined, and comparisons refuse runs in different frames."""
 
+import shutil
 import subprocess
 
 import numpy as np
@@ -16,7 +17,8 @@ def test_demo_case_equals_golden():
     rec = runs.run_analysis("demo", **DEMO)
     assert rec["exit_status"] == 0
     sel = config.REPO / rec["outputs"]["sel"]
-    out = subprocess.run([str(config.BUILD / "golden_compare"), str(config.REPO / "golden/197421_LAE.csv"), str(sel)],
+    # The golden flies the database's own vehicle; the server needs a file, which rounds it (0.004 dB).
+    out = subprocess.run([str(config.BUILD / "golden_compare"), str(config.REPO / "golden/197421_LAE.csv"), str(sel), "0.01"],
                          capture_output=True, text=True)
     assert out.returncode == 0, out.stdout + out.stderr
     assert rec["physics"] and rec["physics"][0].startswith("Physics: broadband")
@@ -106,8 +108,12 @@ def test_rejected_command_line_is_explained():
 
 
 def test_unrecorded_origin_is_unknown_not_zero():
-    rec = runs.run_analysis("prov", database="databases/B407_fixed_load_factor.nod", tracks=["tracks/S-76D/197421AC.csv"],
-                            vehicle="databases/B407.json", options={"humidity": 70, "gridstep": 400}, outputs=["provenance"])
+    # Every shipped database records its origins; this older one does not.
+    config.RUNS.mkdir(parents=True, exist_ok=True)
+    old = config.RUNS / "legacy_S-76D.nod"
+    shutil.copyfile(config.REPO / "tests/data/legacy_S-76D.nod", old)
+    rec = runs.run_analysis("prov", database=str(old), tracks=["tracks/S-76D/197421AC.csv"],
+                            vehicle="databases/S-76D.json", options={"humidity": 70, "gridstep": 4000}, outputs=["provenance"])
     shares = results.get_results(rec["run_id"], ["provenance"])["provenance"]["energy_weighted_shares"]
     assert str(shares["share_synthesized_hover"]).startswith("unknown")
 

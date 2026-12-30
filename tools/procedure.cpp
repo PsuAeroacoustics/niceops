@@ -78,6 +78,7 @@ void check_envelope(const std::string& track, LengthUnit unit, const std::string
     const auto chosen = choose_vehicle(database, database_file, vehicle_file, !vehicle_file.empty());
     Trajectory trajectory(track, chosen.vehicle, geodetic, unit);
     check_vehicle(trajectory.vehicle, database, chosen.source, accept_vehicle_mismatch);
+    check_path_angle_reference(database, database_file, qsam);
     BlendOptions blend;
     blend.tip_speed = trajectory.vehicle.tip_speed;
     const auto& states = trajectory.states;

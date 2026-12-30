@@ -17,6 +17,7 @@ import numpy as np  # noqa: E402
 from matplotlib.colors import ListedColormap, TwoSlopeNorm  # noqa: E402
 
 from . import config, results, runs  # noqa: E402
+from .frame import same_frame  # noqa: E402
 
 _INFERNO = ListedColormap(plt.get_cmap("inferno")(np.linspace(0.12, 0.98, 256)))
 
@@ -225,9 +226,10 @@ def difference(base_id: str, alt_id: str, metric: str = "sel", floor_db: float =
     if basemap not in BASEMAPS:
         raise runs.RunRequestError(f"basemap is one of {', '.join(BASEMAPS)}")
     a, b = runs.load_run(base_id), runs.load_run(alt_id)
-    if a["frame"] != b["frame"]:
+    if not same_frame(a, b):
         raise runs.RunRequestError("the runs are in different frames; rerun with the same --origin and --frame_bearing")
-    la, lb = _metric_file(a, metric), _metric_file(b, metric)
+    metric, other = results.paired_metric(a, b, metric)
+    la, lb = _metric_file(a, metric), _metric_file(b, other)
     if la.kind != "grid" or la.z.shape != lb.z.shape or not np.allclose(la.x, lb.x) or not np.allclose(la.y, lb.y):
         raise runs.RunRequestError("difference maps need both runs on the same grid")
     d = lb.z - la.z
@@ -259,7 +261,8 @@ def difference(base_id: str, alt_id: str, metric: str = "sel", floor_db: float =
         ax.set_aspect("equal")
     ax.legend(loc="upper right", fontsize=8)
     fig.colorbar(m, ax=ax, label=f"{metric.upper()} change, dB (alternative - base)", shrink=0.8)
-    ax.set_title(f"{b['name']} minus {a['name']} (where either is at least {floor_db:g} dB)", fontsize=10)
+    paired = f"\n{other} minus {metric}" if other != metric else ""
+    ax.set_title(f"{b['name']} minus {a['name']} (where either is at least {floor_db:g} dB){paired}", fontsize=10)
     return _png(fig)
 
 

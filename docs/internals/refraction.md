@@ -40,7 +40,16 @@ closed-form circular-arc eigenrays.
   ground sit below the plane, and clamping them once made plate runs disagree with the
   straight model. Uniform air reproduces the straight run to 1e-9 for plates, point receivers
   and bare observers (`refraction_uniform_*_is_straight`). The reflected ray goes to the
-  microphone's height above the plane z = 0, where the ground models put it.
+  microphone's height above its own ground, where the ground models put it.
+- **Every path's ground is level at its observer's z** (`ground_z` in niceops.cpp), as over
+  `--terrain` and among `--buildings`. The rays are solved in heights above it: the source is
+  lowered by it, and one below it is put on it. So a survey datum does not change a level
+  (`open_ground_at_observer_z`, `open_ground_at_observer_z_refracted`). Absorption alone keeps
+  heights above z = 0, the air's.
+- **The fit samples the profile every meter.** A log law's lowest meter is therefore a straight
+  line in it. Finer nodes were measured and left out: they move low sources only
+  ([FIDELITY](../FIDELITY.md#shadow-transition-calibration)), and the boundary law's constants
+  were fitted with these.
 - **The same bounds cover refraction.** The peak search and `--db_cutoff` take a refracted
   state's geometry as its launch direction scaled by its ray tube's range, so the existing
   `DirectionBounds` tables bound it unchanged. Absorption and the shadow's loss are losses, and
@@ -98,15 +107,34 @@ is in [THEORY §8.1](../THEORY.md); the calibration against the PE is in
   xi = -1 on. Those nodes enter only the blend, at a weight of 0.4 or less. The trusted test
   (`modal_sum`) bounds the terms' sizes, not their phases, so it passes them. A fix would move
   results; none has been made.
-- **A cramped band keeps the ray model to the boundary.** When a band's boundary is nearer the
-  source than two diffraction lengths, it keeps the ray model to the boundary, blends to V over
-  the next diffraction length, and takes V beyond (`cramped` in `apply`). There the source is a
-  few l up at most, under the 5 l the collapse was checked to, and the table has no lit zone to
-  hand over from. A 30–50 ft source under a weak upwind gradient is cramped at every band to
-  500 Hz, and V alone put the whole path under the PE, which straight rays matched. The
-  blend leaves the creeping-wave loss out: it is valid only deep in the shadow. The
-  alternatives (the ray model into the shadow too, or the ray model with only V's fall past the
-  boundary) were both worse deep in it.
+- **A cramped band over one gradient takes the residue series at the source's own height**
+  (`cramped_level`, in `apply` and `apply_resolved`). When a band's boundary is nearer the source than two
+  diffraction lengths, the source is a few l up at most, under the 5 l the collapse was checked
+  to, and the table has no lit zone to hand over from. A 30–50 ft source under a weak upwind
+  gradient is cramped at every band to 500 Hz. V alone put the whole path under the PE; keeping
+  the ray model to the boundary, and blending to V past it, was several dB off both ways on a
+  plain linear gradient, where the series is the exact field. That rule remains where the
+  series is NaN, close to the source, and where the path sees more than one gradient, without the
+  creeping-wave loss in its blend: it is valid only deep in the shadow.
+- **`apply` takes the series only as far as r_s and r_l agree** (`one_gradient`: whole within a
+  tenth, none from a fifth apart, linear between). It was first given to every cramped band. Under
+  a log law the series is exact for a gradient the air does not have: the PE gains little by it
+  (0.3–0.7 dB rms at 50–160 Hz, nothing above), low sources upwind scored worse against flights
+  with it (R44 approaches +0.07 dB rms, day 284's `--wind` +0.01), and it cost the demo run in
+  `example_windy.csv` a third of its instructions at 492 ft. On the linear model's paths, where it
+  is right, flights hardly tell. The numbers are in
+  [FIDELITY](../FIDELITY.md#shadow-transition-calibration). `apply_resolved` keeps it for every
+  cramped band: its boundaries come from the profile each band resolves, and there the series is
+  the best of the three choices against the PE. `a cramped band takes the series only as
+  far as its path sees one gradient` holds the taper.
+- **The series is a field re free field at the slant range**, and what `apply` hands back is
+  taken off the ray's own spreading: the ray's gain over the slant range comes off it
+  (`field - 20 lg(slant / tube range)`, as the scattered level in `finish_level`). With the sign
+  turned a focused tube counts twice, which a uniform gradient hardly shows. The tests focus the
+  ray's tube by 6 dB and ask for the same level.
+- **K's bare ground is smooth and still, whatever the run's.** V and the plate's level carry no
+  turbulence, so a turbulent bare term left its own loss in K, at 1 km
+  (`plate_shadow_takes_no_turbulence`).
 - `Database::spectral_level_along`'s `ground_weight` is how the ground term is faded out: a
   power of the power ratio, per band.
 - **Through layers, each band gets its own boundary**, r_b = r_s + w (r_l - r_s),
@@ -189,6 +217,19 @@ pair.
   in the log law's lowest meters and took the whole ground term on top, far over the PE at
   63 Hz. The effect on the measured frames is in
   [FIDELITY](../FIDELITY.md#refraction-against-flight-data).
+- **A fast level the wave cannot resolve leaves the boundary** (`fastest_at_ground`). Noise in a
+  sounding's lowest meters puts its fastest air a level above the ground, and testing for the
+  ground alone then dropped the boundary, for a 20–30 dB cliff. The boundary now stands where the
+  last ray gathers under a radian of vertical phase between the two at 1 kHz: `resolved_pass`'s
+  radian, but not its frequency. At the run's highest band nearly every such level is resolved,
+  and the boundary, one for all bands, is worth having in the bands that carry the A-weighted
+  level. Following the profile's tangent down from the fast level instead scored no better
+  ([FIDELITY](../FIDELITY.md#shadow-transition-calibration)).
+- **A shadow with no ground-grazing boundary keeps its ground term at an angle.** With the source
+  in the fastest air, the limiting ray meets the ground at its own invariant's angle, so the
+  shadow's `arrival` and equivalent geometry take that angle, as the last lit ray's do. At 0 the
+  ground model sat in its grazing null under the creeping-wave loss, 30 dB down within a few
+  hundred feet. There is still no transition and no `--scattering` there.
 - **`layered_direct_ray` solves for a microphone below the plane as if on it.** The layers
   hold their lowest speed below z = 0 and the direct-ray solve knows no ground, so it sent a
   ray grazing along under the plane: a "lit" arrival of -0.003 degrees whose tube was 46 times
@@ -323,10 +364,19 @@ in launch angle (32 + 8 per hop the path can hold, at most 512) and every crossi
 solved. In a surface duct (air above the source faster than all of it below) the bounced rays
 come too: X_m(p) = X_0(p) + m L(p), from the same samples. Each earlier bounce costs the
 plane-wave |R|^2 (`add_bounce_loss`), and past every direct ray's reach the strongest is promoted
-to primary. Focusing is capped per ray at `max_focusing_gain_db` (+10 dB); distinct arrivals add
-in energy and can exceed it in total. All solved arrivals are retained (see
+to primary. Focusing is capped per ray at `max_focusing_gain_db` (+10 dB) and defocusing at
+`max_defocusing_loss_db` (10 dB; `TubeLimits`, for the direct ray, the one carried into a shadow and
+every arrival); distinct arrivals add in energy and can exceed the first in total. All solved arrivals are retained (see
 [HISTORY](../HISTORY.md#changes-that-affect-results) for the earlier 24-arrival limit).
 
+- **Defocusing needs the limit as much as focusing.** A piecewise-linear profile's gradient jumps at
+  its levels, and rays that skim one from below and above part company: over measured mornings
+  5–10% of lit pairs had a primary tube more than 10 dB under spherical spreading, the worst about
+  50. The PE spreads such a pair by a few dB more than its chord. 10 dB is PANAM's number for its
+  own rays; on day 286's PE matrix 6, 8 and 15 dB score a little worse
+  ([FIDELITY](../FIDELITY.md#shadow-transition-calibration)). Both limits only bring a tube nearer
+  the chord's, so the search's bound stands. `a ray tube that spreads without limit is held to 10 dB
+  under its chord's` holds it against the PE.
 - **`solve` refuses a bracket that does not land** (residual over 1e-6 r). A family whose end
   ray never arrives stands in as an infinity, so it brackets falsely. In a duct that reported
   the duct's top as a lit ray, 55 dB low.
@@ -407,7 +457,8 @@ something; the goldens and every other CTest check that the default did not move
 equations are in [THEORY §8.3](../THEORY.md); the scores against the PE and flight data, and why
 it stays opt-in, are in [FIDELITY](../FIDELITY.md#resolved-shadow-against-the-pe).
 
-Three causes of the deep shadow were found, and the option answers the first and third:
+Three causes of the deep shadow were found. The option answers all three; the default answers
+the second only where the path sees one gradient, with the same series:
 
 - **A layer the wave does not resolve sets the boundary.** Ray theory fixes a ground-grazing
   boundary by c(z_s)/c(0) alone. On run 229355 the log law extrapolated below the LIDAR's 46 ft
@@ -416,8 +467,7 @@ Three causes of the deep shadow were found, and the option answers the first and
   vertical phase.
 - **The lit side's ground term collapses.** The equivalent straight geometry
   h' = L sin(grazing) - h_r goes to 0 approaching the boundary, so the ground model sits in its
-  grazing null, 8–20 dB under the true field. A cramped band keeps that ray model up to the
-  boundary.
+  grazing null, 8–20 dB under the true field.
 - **The decay is tied to the boundary**, a = c0 root^2 / r_b^2. With the fit casting no shadow,
   the fallback multiple of r_s gave 0.07–0.11 /s, far too fast.
 
@@ -441,7 +491,7 @@ What to preserve:
   (`ShadowTransition::cramped_level`); the modes and H0(kappa r) are shared across heights
   (`upward_pressure_heights`). Near the source, where the series is not trusted (NaN), the band
   falls back to the ray model. `straight` (the ground model along the straight path through the
-  lit side and the blend) and `ray` (as legacy) remain as `--cramped_ground` values. The choice
+  lit side and the blend) and `ray` (the ray model) remain as `--cramped_ground` values. The choice
   among the three was made on the synthetic set alone, before the measured set was scored.
 - **The per-band boundaries depend only on bearing, source height and receiver**, so a run
   tabulates them once per trajectory (`ResolvedShadowTable`: every `bearing_step` = 2 degrees,
@@ -452,17 +502,20 @@ What to preserve:
   per column): a column is one series call, about 14 ms. Built whole it was 8.5 s at `-j 1` for
   an AS350 approach at Amedee (28 bands, one plate; 58 s before the mode sums were trimmed,
   [performance.md](performance.md#the-residue-series-tables)), and that run never reads it:
-  none of its bands is ever cramped. The cramped values do not feed the bound (V's largest
-  power ratio does), which is what lets them wait. A pair pays one table lookup per band.
+  none of its bands is ever cramped. The default transition reads it too, where a band is
+  cramped over one gradient: runs under `--refraction linear`, not the demo run in
+  `example_windy.csv` (87.6 billion instructions at 492 ft; 119.7 with the series under every
+  gradient). The cramped values do not feed the
+  bound (V's largest power ratio does), which is what lets them wait. A pair pays one table
+  lookup per band.
 - **The bound stays exact**: the series and V are held to the transition's largest power ratio,
   and the straight ground term is within the ground's own bound.
   `stratified_resolved_{point,plate,straight_point}_windowed_is_exact` check it (in the calm duct
   the resolved model changes nothing, and its run was the plain duct's to the byte), and
   the `[resolved][bounds]` Catch2 case sweeps it. `tests/test_resolved_shadow.cpp` pins a linear
   -0.02 /s lapse case (20 ft source, flush) against the PE.
-- **One approximation**: the table indexes receivers by their height above the ground (the
-  run's point heights and the plate), so scattered observers whose surveyed z is not 0 are
-  looked up at that height.
+- **The table indexes receivers by their height above their own ground** (the run's point
+  heights and the plate), and sources by theirs, over the range the observers' z spans.
 - `--shadow_phase` and `--cramped_ground` without `--shadow_model resolved` are refused.
 
 ## Cost

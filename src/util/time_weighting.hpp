@@ -221,22 +221,22 @@ inline void for_each_window_piece(const RunningEnergy& e, double window, Visit&&
 
 } // namespace detail
 
-// Each sample's reception-time duration, s: the emission step T times its
+// Each sample's reception-time duration, s: the mean emission step times its
 // reception_factor, exactly the weights the SEL integral applies, so a maximum,
 // a time above and an exposure taken from one history all hear it on the same
 // clock.  `ranges` and `c` as for sound_exposure_level; empty ranges (or no
-// sound speed) give every sample T.
-inline void reception_durations(std::size_t count, double T, const std::vector<double>& ranges,
+// sound speed) give every sample its own step.
+inline void reception_durations(std::size_t count, const SampleSteps& steps, const std::vector<double>& ranges,
         double c, std::vector<double>& durations)
 {
     durations.resize(count);
     const bool reception = ranges.size() == count && c > 0.0;
     for (std::size_t i = 0; i < count; i++)
     {
-        durations[i] = T
-                * (reception ? reception_factor(i, count, T, c,
+        durations[i] = steps.mean()
+                * (reception ? reception_factor(i, count, steps, c,
                                        [&ranges](std::size_t k) { return ranges[k]; })
-                             : 1.0);
+                             : steps.share(i));
     }
 }
 

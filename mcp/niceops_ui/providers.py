@@ -7,6 +7,9 @@ appended to unchanged, thinking blocks included) and exposes neutral turns:
     turn = await provider.complete(system, tools)        # -> Turn
     provider.add_tool_results([ToolResult, ...])
 
+Every tool call of a turn gets exactly one result, an error where the call did not run (the agent
+loop sees to it, also when an exchange is cut short).
+
 Adding a provider means implementing those three methods. Two ship here: Anthropic (the Messages
 API through the official SDK) and Scripted (canned turns, for tests and demos without a model).
 """
@@ -102,8 +105,6 @@ class AnthropicProvider(Provider):
             betas=[self.FALLBACK_BETA],
             fallbacks="default",
         )
-        # Append the whole response unchanged: thinking blocks must be passed back as they came.
-        self.messages.append({"role": "assistant", "content": response.content})
         text, reasoning, calls = [], [], []
         for block in response.content:
             if block.type == "text":
@@ -120,6 +121,11 @@ class AnthropicProvider(Provider):
         usage = {"input_tokens": response.usage.input_tokens, "output_tokens": response.usage.output_tokens,
                  "cache_read_input_tokens": getattr(response.usage, "cache_read_input_tokens", None),
                  "model": response.model}
+        # Append the whole response unchanged: thinking blocks must be passed back as they came. Last, so that
+        # the caller holds every call the conversation does; a refusal before any output has no content, and
+        # the API takes no empty message.
+        if response.content:
+            self.messages.append({"role": "assistant", "content": response.content})
         return Turn("\n".join(text), calls, "\n".join(reasoning), stop, detail, usage)
 
     def add_tool_results(self, results: list[ToolResult]) -> None:

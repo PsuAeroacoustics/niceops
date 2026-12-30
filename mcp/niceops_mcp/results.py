@@ -9,12 +9,14 @@ from __future__ import annotations
 
 import json
 import math
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
 
 from . import catalog, config, runs
+from .frame import same_frame
 
 FT = 0.3048
 
@@ -350,28 +352,119 @@ def get_results(run_id: str, items: list[str], levels_db: list[float] | None = N
 
 # --- comparison ----------------------------------------------------------------------------------
 
+def _track_of(name: str) -> str:
+    """The track a level file's name (sel:<track>_LAE) stands for; any other name as it is."""
+    return re.sub(r"^sel:(.*?)(_LAE)?$", r"\1", name)
+
+
+def _pair_tracks(base, alt) -> dict[str, str]:
+    """base's names against alt's: the same name, else the one left on either side that differs only in
+    the -2, -3, ... a name used again gets, so a revised track meets the one it revises. A track's own name
+    may end in a number too (runways dep-10 and dep-28): lo-3 revises lo only where lo and lo-2 are names
+    here or files of the procedures folder, as runs._publish leaves none out."""
+    base, alt = list(dict.fromkeys(base)), list(dict.fromkeys(alt))
+    names_here = {_track_of(n) for n in (*base, *alt)}
+    folder = config.RUNS / "procedures"
+
+    def known(track: str) -> bool:
+        return track in names_here or any((folder / (track + s)).is_file() for s in (".csv", ".json"))
+
+    def revised(name: str) -> str:
+        track = _track_of(name)
+        m = re.fullmatch(r"(.+)-([2-9]|[1-9]\d+)", track)
+        if m and known(m[1]) and all(known(f"{m[1]}-{i}") for i in range(2, int(m[2]))):
+            return name.replace(track, m[1])
+        return name
+
+    pairs = {n: n for n in base if n in alt}
+    left = [{}, {}]
+    for side, names in zip(left, (base, alt)):
+        for n in names:
+            if n not in pairs:
+                side.setdefault(revised(n), []).append(n)
+    for stem, names in left[0].items():
+        others = left[1].get(stem, [])
+        if len(names) == len(others) == 1:
+            pairs[names[0]] = others[0]
+    return pairs
+
+
+def _unpaired(base, alt, pairs: dict[str, str]) -> dict[str, list[str]]:
+    """The names a pairing leaves out, by the run that has them; empty where there are none."""
+    out = {"only_in_base": sorted(set(base) - set(pairs)), "only_in_alternative": sorted(set(alt) - set(pairs.values()))}
+    return {k: v for k, v in out.items() if v}
+
+
+def paired_metric(base: dict, alt: dict, metric: str) -> tuple[str, str]:
+    """The level file named metric in one run (by either's name) and the one it meets in the other, as
+    compare_runs pairs them."""
+    fa, fb = level_files(base), level_files(alt)
+    for m, n in _pair_tracks(fa, fb).items():
+        if metric in (m, n):
+            return m, n
+    raise runs.RunRequestError(f"No {metric!r} level file that both runs have, or whose track one run revises: "
+                               f"{base['run_id']} has {sorted(fa)}, {alt['run_id']} has {sorted(fb)}")
+
+
+def _place_values(q: dict) -> dict[tuple[str | None, str], float]:
+    """A place's levels by (track, quantity); the track is None for a level over the whole run."""
+    out = {(None, k[:-3]): v for k, v in q.items() if k.endswith("_db") and v is not None}
+    for t, levels in (q.get("by_track") or {}).items():
+        out.update({(t, k[:-3]): v for k, v in levels.items() if v is not None})
+    return out
+
+
+def _compare_places(base: list[dict], alt: list[dict]) -> tuple[list[dict], dict[str, str], dict]:
+    """The change at each place both runs name, the tracks paired, and what only one run has."""
+    pa, pb = ({q["name"]: _place_values(q) for q in side} for side in (base, alt))
+    ka, kb = (list(dict.fromkeys(k for values in side.values() for k in values)) for side in (pa, pb))
+    tracks = _pair_tracks([t for t, _ in ka if t], [t for t, _ in kb if t])
+    same = {(t, k): (tracks.get(t, t), k) for t, k in ka if (tracks.get(t, t), k) in kb}
+    rows = []
+    for name in (n for n in pa if n in pb):
+        row = {"name": name}
+        for (t, k), other in same.items():
+            va, vb = pa[name].get((t, k)), pb[name].get(other)
+            if va is not None and vb is not None:
+                into = row if t is None else row.setdefault("by_track", {}).setdefault(t, {})
+                into[k] = {"base": va, "alternative": vb, "change": _r(vb - va, 1)}
+        rows.append(row)
+    label = lambda keys: [k if t is None else f"{k} of {t}" for t, k in keys]  # noqa: E731
+    left = {"places": _unpaired(pa, pb, {n: n for n in pa if n in pb}),
+            "place_levels": _unpaired(label(ka), label(kb), dict(zip(label(same), label(same.values()))))}
+    return rows, tracks, {k: v for k, v in left.items() if v}
+
+
 def compare_runs(base_id: str, alt_id: str, levels_db: list[float] | None = None, points: list[dict] | None = None,
                  floor_db: float | None = None, metrics: list[str] | None = None) -> dict:
     a, b = runs.load_run(base_id), runs.load_run(alt_id)
-    if a["frame"] != b["frame"]:
+    if not same_frame(a, b):
         raise runs.RunRequestError(
             "The two runs are in different frames, so the same x/y are different places on the ground: "
             f"base {a['frame']}, alternative {b['frame']}. Rerun with the same --origin and --frame_bearing.")
     fa, fb = level_files(a), level_files(b)
-    common = [m for m in fa if m in fb and (not metrics or m in metrics)]
-    if not common:
+    pairs = _pair_tracks(fa, fb)
+    left = _unpaired(fa, fb, pairs)
+    if metrics:  # only what was asked for, by either run's name
+        pairs = {m: n for m, n in pairs.items() if m in metrics or n in metrics}
+        left = {k: asked for k, v in left.items() if (asked := [m for m in v if m in metrics])}
+        neither = [m for m in metrics if m not in fa and m not in fb]
+        left.update({"in_neither": neither} if neither else {})
+    if not pairs:
         raise runs.RunRequestError(f"No level file in common: base has {sorted(fa)}, alternative has {sorted(fb)}")
     levels_db = levels_db or [55, 60, 65, 70, 75, 80, 85]
     out = {"base": base_id, "alternative": alt_id, "frame": a["frame"],
            "difference_convention": "alternative minus base, dB (negative = quieter)", "metrics": {}}
+    not_compared = {"level_files": left} if left else {}
+    warnings = []
     profiled = [bool({"wind", "atmosphere"} & set((r["request"].get("options") or {}))) for r in (a, b)]
     if profiled[0] != profiled[1]:
-        out["warning"] = ("one run has an atmospheric profile (--wind or --atmosphere) and the other uniform air. "
-                          "--wind also lapses the temperature dry-adiabatically and carries the humidity up, which "
-                          "refracts sound upward even in calm air, so this difference mixes the wind with the profile. "
-                          "To isolate the wind, compare with the same profile at 0 kt.")
-    for m in common:
-        la, lb = read_levels(fa[m]), read_levels(fb[m])
+        warnings.append("one run has an atmospheric profile (--wind or --atmosphere) and the other uniform air. "
+                        "--wind also lapses the temperature dry-adiabatically and carries the humidity up, which "
+                        "refracts sound upward even in calm air, so this difference mixes the wind with the profile. "
+                        "To isolate the wind, compare with the same profile at 0 kt.")
+    for m, n in pairs.items():
+        la, lb = read_levels(fa[m]), read_levels(fb[n])
         same = la.kind == lb.kind and la.x.shape == lb.x.shape and np.allclose(la.x, lb.x) and np.allclose(la.y, lb.y)
         if not same:
             out["metrics"][m] = "the runs' observers differ; compare on one grid or one observer file"
@@ -416,19 +509,26 @@ def compare_runs(base_id: str, alt_id: str, levels_db: list[float] | None = None
             r["points"] = pts
         out["metrics"][m] = r
     pa, pb = (a.get("places") or {}).get("levels"), (b.get("places") or {}).get("levels")
+    tracks = {}
     if pa and pb:
-        by_name = {q["name"]: q for q in pb}
-        rows = []
-        for q in pa:
-            o = by_name.get(q["name"])
-            if not o:
-                continue
-            row = {"name": q["name"]}
-            for k in q:
-                if k.endswith("_db") and o.get(k) is not None and q.get(k) is not None:
-                    row[k.replace("_db", "")] = {"base": q[k], "alternative": o[k], "change": _r(o[k] - q[k], 1)}
-            rows.append(row)
+        rows, tracks, missing = _compare_places(pa, pb)
         out["places"] = {"levels": rows, "note": "each place evaluated at its own position in both runs"}
+        not_compared.update(missing)
+    errors = {side: e for side, r in (("base", a), ("alternative", b)) if (e := (r.get("places") or {}).get("error"))}
+    if errors:
+        out.setdefault("places", {"levels": []})["errors"] = errors
+    renamed = {m: n for m, n in {**pairs, **tracks}.items() if m != n}
+    if renamed:
+        out["paired"] = [{"base": m, "alternative": n} for m, n in renamed.items()]
+        out["paired_note"] = ("a track whose name the other's extends by the number a reused name gets (lo, lo-2) is taken as "
+                              "its revision, and compared under the base's name")
+    if not_compared:
+        out["not_compared"] = not_compared
+        warnings.append("not compared, because one run lacks them: " + "; ".join(
+            f"{what.replace('_', ' ')} {side.replace('_', ' ')}: {', '.join(names)}"
+            for what, sides in not_compared.items() for side, names in sides.items()))
+    if warnings:
+        out["warning"] = " ".join(w[0].upper() + w[1:].rstrip(".") + "." for w in warnings)
     ca, cb = contours(a), contours(b)
     if ca and cb:
         bl = {(c["metric"], c["level_db"]): c["area_km2"] for c in ca}

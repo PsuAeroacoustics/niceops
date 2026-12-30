@@ -221,6 +221,9 @@ def population_exposure(run_id: str, population_file: str, levels_db: list[float
     path = runs.resolve_input(population_file)
     pop = read_population(path, population_field)
     record = runs.load_run(run_id)
+    if compare_run_id is not None:
+        alternative = runs.load_run(compare_run_id)
+        metric, other = results.paired_metric(record, alternative, metric)
     files = results.level_files(record)
     if metric not in files:
         raise runs.RunRequestError(f"run {run_id} has no {metric!r} level file; it has {sorted(files)}")
@@ -259,7 +262,7 @@ def population_exposure(run_id: str, population_file: str, levels_db: list[float
     if compare_run_id is None:
         return out
 
-    zb, lvb, _ = _levels_for(compare_run_id, metric, u)
+    zb, lvb, _ = _levels_for(compare_run_id, other, u)
     th = sorted(change_thresholds_db or [1, 3, 5])
     fl = floor_db if floor_db is not None else levels_db[0]
     both = covered & (np.isfinite(zb) | np.isneginf(zb))
@@ -267,7 +270,7 @@ def population_exposure(run_id: str, population_file: str, levels_db: list[float
     with np.errstate(invalid="ignore"):
         d = np.where(region, zb - z, np.nan)
     out["comparison"] = {
-        "alternative_run_id": compare_run_id,
+        "alternative_run_id": compare_run_id, "alternative_metric": other,
         "difference_convention": "alternative minus base (this run), dB; negative = quieter",
         "region": f"people where either run is at or above {fl} dB at their position",
         "people_in_region": round(float(u.people[region].sum())),
@@ -276,7 +279,7 @@ def population_exposure(run_id: str, population_file: str, levels_db: list[float
         "people_louder_by_at_least_db": {str(t): round(float(u.people[region & (d >= t)].sum())) for t in th},
         "people_within_1_db": round(float(u.people[region & (np.abs(d) < 1)].sum())),
     }
-    if record["frame"] != runs.load_run(compare_run_id)["frame"]:
+    if not frame.same_frame(record, alternative):
         out["comparison"]["note"] = ("the runs are in different frames; each person was placed in each run's own frame "
                                      "from their latitude and longitude, so the comparison still holds")
     return out

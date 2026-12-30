@@ -35,37 +35,64 @@ double speed_at(const PeSetup& s, double z)
     return s.c[i] + (z - s.z[i]) / (s.z[i + 1] - s.z[i]) * (s.c[i + 1] - s.c[i]);
 }
 
-// In-place radix-2 transform, x_j <- sum_n x_n exp(+2 pi i n j / N); N a power of 2.
-void inverse_fft(std::vector<complex>& x)
+// The real part of sum_n a_n exp(2 pi i n j / N), j = 0 to N - 1, for a spectrum given at
+// 0 < n < N / 2 (n = 0 and the rest taken as nothing), N a power of 2.  A real sequence of N is
+// N / 2 complex numbers, its even samples and i times its odd ones, whose spectrum is formed
+// from a's, so the transform is of half the length.
+class RealTransform
 {
-    const std::size_t n = x.size();
-    for (std::size_t i = 1, j = 0; i < n; i++)
+public:
+    explicit RealTransform(std::size_t size) : half_(size / 2), twiddle_(size / 2)
     {
-        std::size_t bit = n >> 1;
-        for (; j & bit; bit >>= 1)
-            j ^= bit;
-        j ^= bit;
-        if (i < j)
-            std::swap(x[i], x[j]);
+        for (std::size_t k = 0; k < twiddle_.size(); k++)
+            twiddle_[k] = std::polar(1.0, 2.0 * pi * static_cast<double>(k) / static_cast<double>(size));
     }
-    for (std::size_t len = 2; len <= n; len <<= 1)
+
+    // `spectrum` holds a_0 to a_(N/2 - 1).
+    void run(const std::vector<complex>& spectrum)
     {
-        const double angle = 2.0 * pi / static_cast<double>(len);
-        const complex w_len(std::cos(angle), std::sin(angle));
-        for (std::size_t i = 0; i < n; i += len)
+        const std::size_t n = half_.size();
+        half_[0] = complex(0.0);
+        for (std::size_t k = 1; k < n; k++)
         {
-            complex w(1.0, 0.0);
-            for (std::size_t k = 0; k < len / 2; k++)
-            {
-                const complex u = x[i + k];
-                const complex v = x[i + k + len / 2] * w;
-                x[i + k] = u + v;
-                x[i + k + len / 2] = u - v;
-                w *= w_len;
-            }
+            // The real sequence's own spectrum at k and at k + N / 2: half a_k and
+            // half the conjugate of its mirror.
+            const complex here = 0.5 * spectrum[k], mirror = 0.5 * std::conj(spectrum[n - k]);
+            const complex odd = mul(here - mirror, twiddle_[k]);
+            half_[k] = here + mirror + complex(-odd.imag(), odd.real());
+        }
+        // Radix 2 in place, its twiddles exp(2 pi i k / len) from the one table.
+        for (std::size_t i = 1, j = 0; i < n; i++)
+        {
+            std::size_t bit = n >> 1;
+            for (; j & bit; bit >>= 1)
+                j ^= bit;
+            j ^= bit;
+            if (i < j)
+                std::swap(half_[i], half_[j]);
+        }
+        for (std::size_t len = 2; len <= n; len <<= 1)
+        {
+            const std::size_t stride = 2 * n / len;
+            for (std::size_t i = 0; i < n; i += len)
+                for (std::size_t k = 0; k < len / 2; k++)
+                {
+                    const complex u = half_[i + k];
+                    const complex v = mul(half_[i + k + len / 2], twiddle_[k * stride]);
+                    half_[i + k] = u + v;
+                    half_[i + k + len / 2] = u - v;
+                }
         }
     }
-}
+
+    double operator[](std::size_t j) const
+    {
+        return j % 2 == 0 ? half_[j / 2].real() : half_[j / 2].imag();
+    }
+
+private:
+    std::vector<complex> half_, twiddle_;
+};
 
 // Screens for one march: the spectrum's amplitudes once, a fresh draw of
 // phases per screen.
@@ -74,13 +101,11 @@ class ScreenSource
 public:
     ScreenSource(double k, double gamma_t, double outer_scale, double thickness, double dz,
             std::size_t count, unsigned long long seed)
-        : count_(count), rng_(seed)
+        : count_(count), rng_(seed), transform_(transform_size(count))
     {
         // Twice the column, so the screen's period does not tie its top to its
         // bottom.
-        std::size_t size = 1;
-        while (size < 2 * count)
-            size <<= 1;
+        const std::size_t size = transform_size(count);
         const double dkappa = 2.0 * pi / (static_cast<double>(size) * dz);
         const double c2 = 0.25 * gamma_t;
         const double kappa0 = 1.0 / outer_scale;
@@ -97,27 +122,35 @@ public:
             // signs of kappa_z.
             amplitude_[n] = 2.0 * std::sqrt(spectrum * dkappa);
         }
-        buffer_.resize(size);
+        spectrum_.assign(size / 2, complex(0.0));
     }
 
     const std::vector<double>& next()
     {
         std::uniform_real_distribution<double> phase(0.0, 2.0 * pi);
-        std::fill(buffer_.begin(), buffer_.end(), complex(0.0));
         for (std::size_t n = 1; n < amplitude_.size(); n++)
-            buffer_[n] = std::polar(amplitude_[n], phase(rng_));
-        inverse_fft(buffer_);
+            spectrum_[n] = std::polar(amplitude_[n], phase(rng_));
+        transform_.run(spectrum_);
         screen_.resize(count_);
         for (std::size_t j = 0; j < count_; j++)
-            screen_[j] = buffer_[j].real();
+            screen_[j] = transform_[j];
         return screen_;
     }
 
 private:
+    static std::size_t transform_size(std::size_t count)
+    {
+        std::size_t size = 1;
+        while (size < 2 * count)
+            size <<= 1;
+        return size;
+    }
+
     std::size_t count_;
     std::mt19937_64 rng_;
     std::vector<double> amplitude_;
-    std::vector<complex> buffer_;
+    std::vector<complex> spectrum_;
+    RealTransform transform_;
     std::vector<double> screen_;
 };
 

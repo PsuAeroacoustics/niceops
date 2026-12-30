@@ -88,6 +88,40 @@ TEST_CASE("hover in calm air needs the closed-form hover power", "[flight_checks
     CHECK(r.samples[5].vortex_ring_metric == Catch::Approx(0.975 / 0.525));
 }
 
+TEST_CASE("the tail rotor's power is its closed form, in a duct and at speed", "[flight_checks]")
+{
+    // Thrust Q / arm, 1.15 T v_i / sqrt(2) in a duct, whose wake does not contract, and a profile
+    // power that grows with the edgewise speed while v_i falls.
+    auto v = light_single();
+    const double omega = v.tip_speed / v.radius, arm = v.radius + v.tail_radius + 0.3;
+    const double area = pi * v.tail_radius * v.tail_radius;
+    const auto expected = [&](double main, double speed, bool ducted) {
+        const double T = main / (omega * arm), vh = std::sqrt(T / (2.0 * v.density * area)), x = speed / vh;
+        // Glauert's edgewise inflow: (v_i / v_h)^4 + x^2 (v_i / v_h)^2 = 1.
+        const double inflow = std::sqrt(0.5 * (std::sqrt(x * x * x * x + 4.0) - x * x)) * vh;
+        const double mu = speed / v.tail_tip_speed;
+        const double alpha
+                = 6.0 * T / (v.density * area * v.tail_tip_speed * v.tail_tip_speed * v.tail_solidity) / 5.73;
+        const double cd = 0.0081 - 0.0216 * alpha + 0.400 * alpha * alpha;
+        return 1.15 * T * inflow / (ducted ? std::sqrt(2.0) : 1.0)
+                + v.tail_solidity * cd / 8.0 * v.density * area * std::pow(v.tail_tip_speed, 3) * (1.0 + 4.65 * mu * mu);
+    };
+    const CheckWind calm {"calm air", 0.0, 0.0};
+    for (const double speed : {0.0, 60.0 * 0.514444})
+        for (const bool ducted : {false, true})
+        {
+            INFO("speed " << speed << " m/s, ducted " << ducted);
+            v.tail_ducted = ducted;
+            const auto s = check_flight(constant(speed, 0.0, 4.0), v, calm).samples[5];
+            CHECK(s.tail_rotor_power == Catch::Approx(expected(s.main_rotor_power, speed, ducted)).epsilon(1e-9));
+        }
+    // The duct's saving is not lost in the rest of the hover power.
+    v.tail_ducted = false;
+    const double open = check_flight(constant(0.0, 0.0, 4.0), v, calm).hover_power;
+    v.tail_ducted = true;
+    CHECK(check_flight(constant(0.0, 0.0, 4.0), v, calm).hover_power < open * 0.99);
+}
+
 TEST_CASE("negative power goes into the rotor's kinetic energy", "[flight_checks]")
 {
     // A steady autorotative descent: no tail rotor or accessories, so the surplus is the main rotor's alone,

@@ -465,7 +465,7 @@ RefractedRay direct_ray(const EffectiveSoundSpeed& air, const Vec3& source,
     path.direction = Vec3(horizontal * hx, horizontal * hy, std::sin(ray.direct.launch));
     path.range = ray.direct.spreading_range;
     path.path_length = ray.direct.path_length;
-    path.source_height = source.z;
+    path.source_height = std::max(source.z, 0.0);
     path.ground_distance = r;
     ray.travel_time = ray.direct.travel_time;
     ray.shadow_depth = ray.direct.shadow_depth;
@@ -482,12 +482,16 @@ void finish_ground(RefractedRay& ray, GroundGeometry ground, double microphone_h
     // Straight rays give back the real h and d.
     RayPath& path = ray.path;
     const DirectEigenray& direct = ray.direct;
-    if (ground == GroundGeometry::point && ray.source_z > 0.0)
+    if (ground == GroundGeometry::point)
     {
         // Reflected off the plane z = 0 to the microphone microphone_height
-        // above it, where the ground models put it.
+        // above it, where the ground models put it.  A source on the ground is
+        // taken a millimeter over it, where the ray is within a hair of its
+        // limit: left with a straight ray's grazing angle, an aircraft at its
+        // touchdown lost up to 12 dB downwind in one step.
+        const double source_z = std::max(ray.source_z, 1e-3);
         const auto reflected = direct.lit
-                ? reflected_eigenray(ray.profile, ray.source_z, microphone_height, ray.horizontal)
+                ? reflected_eigenray(ray.profile, source_z, microphone_height, ray.horizontal)
                 : ReflectedEigenray {};
         const double grazing = reflected.exists ? reflected.grazing : 0.0;
         const double length = reflected.exists ? reflected.path_length : direct.path_length;
@@ -625,9 +629,9 @@ struct ShadowTransition::Tables
     std::vector<double> max_power_db; // 10 lg max_power_ratio
     // [band][i]: K at azimuth i * plate_azimuth_step; empty for a point receiver.
     std::vector<std::vector<double>> plate_offset;
-    // --shadow_model resolved's series: [band][(j * cramped_root_nodes + k) *
+    // The cramped bands' series: [band][(j * cramped_root_nodes + k) *
     // cramped_xi_nodes_ + i], NaN until column j is built, and once flags
-    // [band * s_nodes_ + j].  Empty without it.
+    // [band * s_nodes_ + j].
     std::vector<std::vector<float>> cramped;
     std::unique_ptr<std::once_flag[]> cramped_built;
 };
@@ -651,6 +655,16 @@ ShadowTransition::ShadowTransition(const std::vector<double>& frequencies,
         throw std::invalid_argument("ShadowTransition: a plate needs its ground model");
     if (admittance.size() != frequencies.size())
         throw std::invalid_argument("ShadowTransition: one admittance per band");
+    // Room for the cramped bands' series, NaN until a column is built
+    // (cramped_column).
+    Tables& t = *tables_;
+    cramped_xi_nodes_ = static_cast<std::size_t>(std::lround((xi_max - xi_ray) / cramped_xi_step)) + 1;
+    const std::size_t end = std::min(last_band_, frequencies_.size());
+    t.cramped.assign(frequencies_.size(), {});
+    for (std::size_t band = first_band_; band < end; band++)
+        t.cramped[band].assign(s_nodes_ * cramped_root_nodes * cramped_xi_nodes_,
+                std::numeric_limits<float>::quiet_NaN());
+    t.cramped_built = std::make_unique<std::once_flag[]>(frequencies_.size() * s_nodes_);
 }
 
 const ShadowTransition::Tables& ShadowTransition::tables() const
@@ -760,9 +774,14 @@ void ShadowTransition::build(Tables& t) const
     if (plate_ == nullptr)
         return;
     // K: the plate over bare ground at its top, 2 degrees up, a kilometer out.
+    // The ground is smooth and the air still, as in V and as the plate's level
+    // is: a run's turbulence in the bare term alone would leave its loss in K.
     t.plate_offset.assign(frequencies_.size(), std::vector<double>(plate_azimuths, 0.0));
     GroundModel bare = *ground_;
     bare.receiver_height = receiver_height_;
+    bare.turbulence = 0.0;
+    bare.gamma_t = 0.0;
+    bare.roughness = 0.0;
     const double elevation = 2.0 * pi / 180.0;
     const double h = 1000.0 * std::sin(elevation), d = 1000.0 * std::cos(elevation);
     std::vector<double> bare_db(frequencies_.size(), 0.0), plate_db(frequencies_.size(), 0.0);
@@ -984,6 +1003,13 @@ bool ShadowTransition::apply(const RefractedRay& ray, const ShadowAttenuation& a
     if (ray.horizontal - r_s < xi_ray * s_lo * s_lo * c0 / (pi * f_lo) && !(ray.shadow_depth > 0.0))
         return false;
     const LinearProfile one_boundary {c0, -a_one};
+    // How far the path sees one gradient, as the cramped bands' series takes it:
+    // whole where its two boundaries agree within a tenth, not at all from a
+    // fifth apart.  Over a log law the parabolic equation hardly prefers the
+    // series, and it scored worse against flights
+    // (docs/internals/refraction.md).
+    const double apart = fallback ? std::numeric_limits<double>::infinity() : std::max(r_l / r_s, r_s / r_l);
+    const double one_gradient = std::clamp((1.2 - apart) / 0.1, 0.0, 1.0);
     // With scattering, the pair's own terms once: its slant range's spreading
     // against the ray's, and the scattered level's range and height.
     PairTerms pair;
@@ -993,6 +1019,8 @@ bool ShadowTransition::apply(const RefractedRay& ray, const ShadowAttenuation& a
         pair.spreading_db = 20.0 * std::log10(slant / ray.path.range);
         scattering_.pair_logs(slant, ray.source_z, pair.log_range, pair.log_height);
     }
+    // The same spreading for a cramped band's field, formed when first asked for.
+    double ray_spreading_db = std::numeric_limits<double>::quiet_NaN();
     for (std::size_t band = first_band; band < last_band; band++)
     {
         const double f = frequencies_[band];
@@ -1006,42 +1034,56 @@ bool ShadowTransition::apply(const RefractedRay& ray, const ShadowAttenuation& a
             depth = std::max(ray.horizontal - boundary, 0.0);
         }
         const LinearProfile equivalent = between || fallback ? LinearProfile {c0, -a} : one_boundary;
-        const double creeping = depth > 0.0
-                ? std::min(attenuation.rate(band, equivalent) * depth, floor)
-                : 0.0;
+        // Formed only where it is used: the table takes most bands whole.
+        const auto creeping = [&] {
+            return depth > 0.0 ? std::min(attenuation.rate(band, equivalent) * depth, floor) : 0.0;
+        };
         ground_weight[band] = 1.0;
-        loss[band] = creeping;
         const double s = std::cbrt(pi * f / a);
-        if (s < s_min)
-            continue;
         const double xi = (ray.horizontal - boundary) * pi * f / (s * s * c0); // F = 2 s^2 / k0
-        if (xi <= xi_ray)
+        if (s < s_min || xi <= xi_ray)
+        {
+            loss[band] = creeping();
             continue;
+        }
         // A boundary nearer the source than the ray model's own reach, -xi_ray
         // diffraction lengths, leaves no lit zone for the table to hand over
         // from: the source is then a few l up at most, under the 5 l the table's
-        // collapse over source height was checked down to.  Such a band keeps
-        // the ray model up to its boundary and blends to the table over the
-        // diffraction length past it.  A source 10 m up under a weak upwind
-        // gradient has it at every band to 500 Hz, and there V put the whole
-        // path 2-5 dB under the parabolic equation, which matched straight
-        // rays.  Keeping the ray model into the shadow as well was worse deep
-        // in it (50-160 Hz 5.7 dB rms against the PE on the day-286 matrix,
-        // against 5.1 this way) and through 200-630 Hz near it (4.0 against
-        // 2.4); so was the ray model with only V's fall past the boundary.  A
-        // 30 m source in a linear lapse comes out 0.1 dB rms worse at
-        // 200-630 Hz (the old lit side was 1.3 dB low, the old shadow right).
+        // collapse over source height was checked down to.  Such a band takes the
+        // residue series at the source's own height instead, lit side and shadow
+        // alike (cramped_level), as far as its path sees one gradient.
         const bool cramped = boundary * pi * f / (s * s * c0) < -xi_ray;
-        if (cramped && xi <= 0.0)
-            continue;
+        const Place place = s_place(s);
+        double series_share = 0.0, series_loss = 0.0;
+        if (cramped && one_gradient > 0.0)
+        {
+            const double field = cramped_level(band, xi, s, ray.source_z * pi * f / (s * c0 / 2.0));
+            if (std::isfinite(field))
+            {
+                if (std::isnan(ray_spreading_db))
+                    ray_spreading_db = 20.0 * std::log10(
+                            std::hypot(ray.horizontal, ray.source_z - ray.receiver_z) / ray.path.range);
+                const double v = finish_level(tab, band, field - ray_spreading_db, place, floor, plate_azimuth, pair);
+                series_share = one_gradient;
+                series_loss = -std::min(v, tab.max_power_db[band]);
+                if (series_share >= 1.0)
+                {
+                    ground_weight[band] = 0.0;
+                    loss[band] = series_loss;
+                    continue;
+                }
+            }
+        }
+        // Otherwise, and where the series is not trusted (close to the source), a
+        // cramped band keeps the ray model up to its boundary and blends to the
+        // table over the diffraction length past it, without the creeping-wave
+        // loss, which is valid only deep in the shadow.
+        double v = cramped && xi <= 0.0 ? std::numeric_limits<double>::quiet_NaN() : level_at(tab, band, xi, place);
         const double blend_from = cramped ? 0.0 : xi_ray;
         const double blend_to = cramped ? 1.0 : xi_modal;
-        const Place place = s_place(s);
-        double v = level_at(tab, band, xi, place);
         if (std::isnan(v))
-            continue;
-        v = finish_level(tab, band, v, place, floor, plate_azimuth, pair);
-        if (xi >= blend_to)
+            loss[band] = creeping();
+        else if (v = finish_level(tab, band, v, place, floor, plate_azimuth, pair); xi >= blend_to)
         {
             ground_weight[band] = 0.0;
             loss[band] = -v;
@@ -1050,10 +1092,12 @@ bool ShadowTransition::apply(const RefractedRay& ray, const ShadowAttenuation& a
         {
             const double t = (xi - blend_from) / (blend_to - blend_from);
             ground_weight[band] = 1.0 - t;
-            // A cramped band blends from the ray model at its boundary, where
-            // the creeping-wave loss, valid only deep in the shadow, has no
-            // place yet.
-            loss[band] = (1.0 - t) * (cramped ? 0.0 : creeping) - t * v;
+            loss[band] = (1.0 - t) * (cramped ? 0.0 : creeping()) - t * v;
+        }
+        if (series_share > 0.0)
+        {
+            ground_weight[band] *= 1.0 - series_share;
+            loss[band] = (1.0 - series_share) * loss[band] + series_share * series_loss;
         }
     }
     return true;
@@ -1069,17 +1113,6 @@ void ShadowTransition::set_cramped_ground(CrampedGround mode, const GroundModel*
     }
     if (mode == CrampedGround::straight && ground_ == nullptr)
         throw std::invalid_argument("ShadowTransition: a straight cramped ground term needs the ground model");
-    if (mode != CrampedGround::series || empty() || !tables_->cramped.empty())
-        return;
-    // Room for every band V covers, NaN until a column is built (cramped_column).
-    Tables& t = *tables_;
-    cramped_xi_nodes_ = static_cast<std::size_t>(std::lround((xi_max - xi_ray) / cramped_xi_step)) + 1;
-    const std::size_t end = std::min(last_band_, frequencies_.size());
-    t.cramped.assign(frequencies_.size(), {});
-    for (std::size_t band = first_band_; band < end; band++)
-        t.cramped[band].assign(s_nodes_ * cramped_root_nodes * cramped_xi_nodes_,
-                std::numeric_limits<float>::quiet_NaN());
-    t.cramped_built = std::make_unique<std::once_flag[]>(frequencies_.size() * s_nodes_);
 }
 
 const float* ShadowTransition::cramped_column(std::size_t band, std::size_t j) const
@@ -1256,7 +1289,7 @@ bool ShadowTransition::apply_resolved(const RefractedRay& ray, const ResolvedBan
             // floor below the table's boundary level and at best to the
             // table's largest, which the peak search's bound allows for.
             const double v
-                    = finish_level(tab, band, field + pair.spreading_db, s_place(s), floor, plate_azimuth, pair);
+                    = finish_level(tab, band, field - pair.spreading_db, s_place(s), floor, plate_azimuth, pair);
             ground_weight[band] = 0.0;
             loss[band] = -std::min(v, tab.max_power_db[band]);
             continue;

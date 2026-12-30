@@ -20,20 +20,18 @@ The spheres keep the measured, Doppler-shifted spectra; NICEOPS applies no frequ
 
 | Database | Spheres stored | Of them measured | Speed range stored (approx.) | Notes |
 | --- | --- | --- | --- | --- |
-| B407_fixed_load_factor | 179 | not recorded in the file | 0-135 kt | **The reference and most validated** **[doc]**. Hover synthesized from the slowest level pass and corrected with measured hovers at 0.5-3 deg and 18-25 deg below the horizon: treat 3-17.5 deg and under the aircraft as interpolation **[doc MANUAL: Shipped databases]**. |
-| AS350_fixed_load_factor | 141 | 96 (3 synthesized hover, 42 extended path angle) | 0-114 kt | B407 recipe, no hover correction **[doc]**. |
-| Be206L3_fixed_load_factor | 171 | 110 per FIDELITY; not recorded in the file | 0-118 kt | B407 recipe, no hover correction **[doc]**. |
-| EC130_fixed_load_factor | 173 | 112 per FIDELITY; not recorded | 0-132 kt | as above |
-| RO-44_fixed_load_factor | 126 | 83 per FIDELITY; not recorded | 0-110 kt | as above (Robinson R44) |
-| RO-66_fixed_load_factor | 155 | 88 per FIDELITY; not recorded | 0-130 kt | as above (Robinson R66) |
-| S-76D_fixed_load_factor | 141 | 70 (3 synthesized hover, 68 extended path angle) | 0-155 kt | 2019 Coyle Field test: level 45-155 kt, descents to -10.7 deg, climbs +11 to +22 deg. Its approaches' flare and climb-out lie between these conditions **[doc MANUAL: Shipped databases]**. |
-| S-76D_load_factors | 1128 | 560 | 0-155 kt | Broadband, discrete load factors; the demo and golden case. |
+| B407_fixed_load_factor | 176 | 117 (3 synthesized hover, 56 extended path angle) | 0-135 kt | **The reference and most validated** **[doc]**. Hover corrected by measured hovers at 0.5-3 deg and 18-25 deg below the horizon: treat 3-17.5 deg and under the aircraft as interpolation **[doc MANUAL: Shipped databases]**. |
+| AS350_fixed_load_factor | 142 | 97 (3, 42) | 0-114 kt | B407 recipe, hover synthesized and unchecked **[doc]**. |
+| Be206L3_fixed_load_factor | 166 | 107 (3, 56) | 0-118 kt | B407 recipe, hover corrected at 19-30 deg **[doc]**. |
+| EC130_fixed_load_factor | 163 | 104 (3, 56) | 0-132 kt | the same, at 20-24 deg |
+| RO-44_fixed_load_factor | 122 | 81 (3, 38) | 0-110 kt | the same, at 32-88 deg (Robinson R44) |
+| RO-66_fixed_load_factor | 154 | 89 (3, 62) | 0-130 kt | the same, at 25-85 and 1-3 deg (Robinson R66) |
+| S-76D_fixed_load_factor | 157 | 72 (3, 82) | 0-155 kt | 2019 Coyle Field test: level 45-155 kt, descents to -9.1 deg, climbs +16 to +20 deg. Hover synthesized and unchecked. Its approaches' flare and climb-out lie between these conditions **[doc MANUAL: Shipped databases]**. |
+| S-76D_load_factors | 1256 | 576 (24, 656) | 0-155 kt | Broadband, discrete load factors; the demo and golden case. |
 
 Every database stores path angles from -24 to +35 deg, but measured path angles are far narrower
-(the S-76D's: descents to -10.7 deg, climbs to +22 deg): the rest are PANAM's extensions **[impl;
-doc]**. Sphere counts and ranges come from the files **[impl]**, the measured counts for files that
-do not record them from FIDELITY's "Spheres" column, which matches the measured count wherever both
-exist (AS350 96, S-76D 70) **[inference]**. `describe_database` gives every stored condition.
+(the S-76D's: descents to -9.1 deg, climbs to +20 deg): the rest are PANAM's extensions **[impl;
+doc]**. Sphere counts, ranges and origins come from the files **[impl]**. `describe_database` gives every stored condition.
 "Approx. speed" is advance ratio times tip speed, which ignores the rotor disk's tilt and the speed
 reference **[impl]**. The measured path-angle range of the B407 and the others is not in the
 files **[SME?]**.
@@ -77,6 +75,11 @@ The 2017 databases record `speed_reference = ground` **[impl]**: the flight cond
 the ground velocity, so a wind changes nothing unless `--speed_reference air` with a wind is
 given, which then mixes references against a ground-built database
 **[doc MANUAL: Speed reference]**. On a 15 kt day the air reference moves mu by 5-10 % **[doc]**.
+
+`flight_path_angle_reference` (in `list_data`; absent means `geometric`) says whether the spheres are
+filed at the effective path angle, to the tip-path plane, or at the angle to the horizontal. Runs look
+states up at the effective angle by default; leave `--no-qsam` off, above all on an `effective`
+database **[doc MANUAL: Path angle reference]**.
 
 ## The nose
 

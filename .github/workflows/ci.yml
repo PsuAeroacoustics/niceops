@@ -1,33 +1,13 @@
 name: Build and Test
 
-# A change that compiles nothing and tests nothing does not start a run.  The
-# same patterns are in .github/ci_select.py, which also narrows a run that does
-# start (a commit that changes the manual and one tool runs that tool's tests).
+# Every push starts a run, whose first job lists what changed since the last
+# commit CI passed (.github/ci_changed.py) and from that which of the others
+# are needed (.github/ci_select.py --jobs).  Documentation needs none of them:
+# its run takes seconds, and is started so that the branch's head never shows
+# a pass its last library change did not have.
 on:
   push:
-    paths-ignore:
-      - 'docs/**'
-      - '**.md'
-      - 'reports/**'
-      - 'research_notes/**'
-      - 'LICENSE'
-      - '*batch.sh'
-      - 'tools/*.py'
-      - 'tests/*.py'
-      - '.claude/**'
-      - '.gitignore'
   pull_request:
-    paths-ignore:
-      - 'docs/**'
-      - '**.md'
-      - 'reports/**'
-      - 'research_notes/**'
-      - 'LICENSE'
-      - '*batch.sh'
-      - 'tools/*.py'
-      - 'tests/*.py'
-      - '.claude/**'
-      - '.gitignore'
   # By hand, from the Actions tab: every test is built and run; `full` adds the
   # extended ones.
   workflow_dispatch:
@@ -52,18 +32,57 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
 
+permissions:
+  contents: read
+  actions: read     # the branch's last successful run
+
 env:
   BUILD_TYPE: Release
   CCACHE_DIR: ${{ github.workspace }}/.ccache
   CCACHE_MAXSIZE: 500M
 
 jobs:
-  build:
+  changes:
     # Skip the duplicate: same-repo PRs are already covered by their push run.
     if: >-
       github.event_name == 'push'
       || github.event_name == 'workflow_dispatch'
       || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    name: what changed
+    outputs:
+      files: ${{ steps.list.outputs.files }}
+      build: ${{ steps.list.outputs.build }}
+      python: ${{ steps.list.outputs.python }}
+      gpu: ${{ steps.list.outputs.gpu }}
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Check the selection and the documentation
+      run: |
+        python3 tests/test_ci_select.py
+        cmake -P tests/check_docs.cmake
+
+    - name: List what changed
+      id: list
+      env:
+        GH_TOKEN: ${{ github.token }}
+        EVENT: ${{ github.event_name }}
+        REPOSITORY: ${{ github.repository }}
+        SHA: ${{ github.sha }}
+        BRANCH: ${{ github.ref_name }}
+        PR_BASE: ${{ github.event.pull_request.base.sha }}
+      run: |
+        python3 .github/ci_changed.py > changed.txt
+        cat changed.txt
+        end=$(uuidgen)
+        { echo "files<<$end"; cat changed.txt; echo "$end"; } >> "$GITHUB_OUTPUT"
+        python3 .github/ci_select.py --jobs changed.txt | tee -a "$GITHUB_OUTPUT"
+
+  build:
+    needs: changes
+    if: needs.changes.outputs.build == 'true'
     runs-on: ubuntu-latest
 
     # One configuration, with plotting.  A second job without plotting used to run the whole suite
@@ -103,38 +122,24 @@ jobs:
       run: >-
         c++ --version | head -1 && c++ -Q --help=target | grep -E -- '-march=|-mfma ' ;
         cmake --version | head -1 ;
-        cmake -S . -B build -DCMAKE_BUILD_TYPE=$BUILD_TYPE -DNICEOPS_ASSERTS=ON
+        cmake -S . -B build -DCMAKE_BUILD_TYPE=$BUILD_TYPE -DNICEOPS_ASSERTS=ON -DNICEOPS_WARNINGS=ON
         -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_C_COMPILER_LAUNCHER=ccache
 
     - name: Choose the tests
-      # What changed since the last run of this branch (the push's `before`; a
-      # new branch is compared with master, a fork's PR with its base), and from
-      # that the tests and targets (.github/ci_select.py).  Anything it cannot
-      # place -- the library, the build, this workflow -- runs everything.
+      # From what changed, the tests and targets (.github/ci_select.py).
+      # Anything it cannot place -- the library, the build, this workflow --
+      # runs everything.
       id: select
       env:
-        GH_TOKEN: ${{ github.token }}
-        EVENT: ${{ github.event_name }}
-        BEFORE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        CHANGED: ${{ needs.changes.outputs.files }}
       run: |
-        zero=0000000000000000000000000000000000000000
-        if [ "$EVENT" = workflow_dispatch ]; then
-          echo ALL > changed.txt
-        else
-          base=$BEFORE
-          if [ -z "$base" ] || [ "$base" = "$zero" ]; then base=master; fi
-          if ! gh api "repos/${{ github.repository }}/compare/$base...${{ github.sha }}" \
-                 --jq '.files[].filename' > changed.txt \
-             || [ "$(wc -l < changed.txt)" -ge 300 ] || [ ! -s changed.txt ]; then
-            echo ALL > changed.txt
-          fi
-        fi
-        echo "--- changed:"; cat changed.txt
+        printf '%s\n' "$CHANGED" > changed.txt
         python3 .github/ci_select.py changed.txt build selected.txt | tee -a "$GITHUB_OUTPUT"
 
     - name: Build
       # A subset builds only the targets its tests (and their fixtures' setups)
-      # run: each binary's link-time optimization is most of a warm build.
+      # run, and the binaries changed, tests or none: each binary's link-time
+      # optimization is most of a warm build.
       if: steps.select.outputs.mode != 'none'
       env:
         TARGETS: ${{ steps.select.outputs.targets }}
@@ -176,6 +181,7 @@ jobs:
         LABEL_FILTER: ${{ inputs.full && ' ' || '-LE extended' }}
       run: |
         if [ "${{ steps.select.outputs.mode }}" = subset ]; then
+          [ -s selected.txt ] || { echo "no test runs what changed: it was built"; exit 0; }
           ctest --test-dir build -C $BUILD_TYPE --output-on-failure -j$(nproc) $LABEL_FILTER \
                 --tests-from-file selected.txt --no-tests=ignore
         else
@@ -218,3 +224,89 @@ jobs:
         name: log
         path: log/
         if-no-files-found: ignore
+
+  python:
+    # The Python tools' tests, and the MCP server's, which run niceops itself.
+    needs: changes
+    if: needs.changes.outputs.python == 'true'
+    runs-on: ubuntu-latest
+    name: Python tools and MCP server
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Install dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y libnetcdf-dev python3-dev python3-venv ccache
+        python3 -m venv .venv
+        .venv/bin/pip install -e "mcp[test,ui]"
+
+    - name: The tools' tests
+      run: .venv/bin/python tests/test_fidelity_tools.py
+
+    - name: Restore the compiler cache
+      uses: actions/cache/restore@v4
+      with:
+        path: .ccache
+        key: ccache-${{ runner.os }}-${{ github.sha }}
+        restore-keys: ccache-${{ runner.os }}-
+
+    - name: Build what the server runs
+      # Configured as the build job is, so that its compiler cache serves.
+      run: |
+        cmake -S . -B build -DCMAKE_BUILD_TYPE=$BUILD_TYPE -DNICEOPS_ASSERTS=ON -DNICEOPS_WARNINGS=ON \
+              -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_C_COMPILER_LAUNCHER=ccache
+        cmake --build build -j$(nproc) --target niceops niceops_procedure niceops_route golden_compare
+
+    - name: The server's tests
+      run: .venv/bin/python -m pytest mcp/tests
+
+  gpu:
+    # The Metal backend, which no Linux runner compiles, on a change to it or to
+    # the CPU code its kernels restate.
+    needs: changes
+    if: needs.changes.outputs.gpu == 'true'
+    runs-on: macos-latest
+    name: GPU backend (macOS)
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Install dependencies
+      run: brew install netcdf ccache
+
+    - name: Restore the compiler cache
+      uses: actions/cache/restore@v4
+      with:
+        path: .ccache
+        key: ccache-${{ runner.os }}-${{ github.sha }}
+        restore-keys: ccache-${{ runner.os }}-
+
+    - name: Build
+      run: |
+        cmake -S . -B build -DCMAKE_BUILD_TYPE=$BUILD_TYPE -DNICEOPS_ASSERTS=ON -DNICEOPS_PLOTTING=OFF \
+              -DNICEOPS_LTO=OFF -DNICEOPS_GPU=METAL \
+              -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_C_COMPILER_LAUNCHER=ccache
+        cmake --build build -j$(sysctl -n hw.ncpu) --target niceops_unit_tests niceops niceops_point_field \
+              niceops_fdtd_field niceops_urban_table golden_compare
+
+    - name: Save the compiler cache
+      uses: actions/cache/save@v4
+      with:
+        path: .ccache
+        key: ccache-${{ runner.os }}-${{ github.sha }}
+
+    - name: Hold the GPU to the CPU
+      # Where the runner has no Metal device every [gpu] case is skipped, which
+      # Catch2 reports as status 4: the backend was compiled, and the tests that
+      # run it cannot be.
+      run: |
+        status=0
+        build/niceops_unit_tests "[gpu]" || status=$?
+        if [ $status = 4 ]; then
+          echo "::warning::no Metal device on this runner: the backend was compiled but not run"
+          exit 0
+        fi
+        [ $status = 0 ] || exit $status
+        ctest --test-dir build --output-on-failure -j$(sysctl -n hw.ncpu) -R gpu

@@ -45,6 +45,11 @@ spline twice for the load factor is ([FIDELITY](../FIDELITY.md#trajectory-smooth
   (default 10 ft). `fit_path` scales it by the sample count, because `within_tolerance` bounds
   the *summed* squared residual, so it means the same thing at any sample rate. The solver
   spends the whole budget rather than merely staying inside it.
+- **Each axis has its own λ, so turning the frame changes a curved path's fit**, by up to 0.18 dB in a
+  decelerating turn. One λ for x and y on their shared distance removes it to 1e-7, and was tried: it
+  moves the default result of every position-only track (the `metrics_file_area` run's mean SEL by 0.004 dB
+  and its maximum by 0.025 dB) and comes no closer to the demo's inertial footprint (99th percentile
+  0.27 dB for 0.29, median 0.049 for 0.046), so it was left out.
 - **Zero is wrong for both kinds of input**, which is why it is not the default. Interpolating
   exactly amplifies the coordinates' 1e-8 degree rounding by 1/step² (2500x on the 0.02 s demo
   track), so measured positions turn into rounding noise. Sparse waypoints are a statement of
@@ -72,6 +77,8 @@ does not ([FIDELITY](../FIDELITY.md#trajectory-smoothing)).
 - For positions at 0.5 s spacing or finer with a nonzero `--path_smoothing`, the fit is made
   over the track extended by 10 s each way along a local quadratic through the last 3 s, so the
   natural condition lands on the extension. Only the part over the data is kept.
+- An end needs five samples in its 3 s. At eight, spacings from 0.43 to 0.5 s were left natural
+  (`a 2 Hz track's ends are freed`).
 - Sparse waypoints and `--path_smoothing 0` are unchanged, bit for bit, on purpose: a quadratic
   through a few waypoints is a guess, and the exact interpolant has no bias to remove.
 - The AC path does no smoothing, so the goldens did not move. The effect on the dense demo
@@ -169,8 +176,13 @@ left of travel; converted at the `--units` seam). The equations are in
   atan(cross-track / R): with 2R the 90° course change at a fix left a 2 km leg 98 m off at its
   end. Legs overfly (no fly-by anticipation): turning short would put the aircraft off the fix
   the next leg starts from. A leg ends when the fix is behind (`direct_to`, within 2 V h) or its
-  square line is crossed (`track_to`); misses beyond 30 m, altitudes beyond 3 m and more than 1.5
-  circles are refused, not flown into a plausible track.
+  square line is crossed (`track_to`); misses beyond 30 m, altitudes beyond 3 m, speeds
+  beyond 1 kt of `to_speed` and more than 1.5 circles are refused, not flown into a plausible track.
+- **An RF leg's sweep is followed step to step**: the bearing from the center gives it only to within
+  whole turns, and the turn nearest the last step's is taken. Unwrapped by a fixed threshold instead,
+  an arc past 270° never ends. A fix at the arc's start is refused, within 30 m behind (a tenth of a
+  small radius): the leg before overflies its fix by up to a step, and a repeated fix would otherwise
+  be flown as a full circle.
 - **A fix leg can change speed on the way** (`to_speed`, `rate`), guided as the leg is. A speed
   segment flies straight on, so a deceleration between legs drifts off the course and eats the
   distance the next leg needs to descend; `niceops_route` (route.md) flies all its speed changes
@@ -235,6 +247,11 @@ records (metric) and computes the non-dimensional flight parameters:
   plane, asin(v·n̂/|v|), with n̂ the load-factor direction). `--qsam` (on by default) selects
   `fpa_e`.
 
+`fpa_e` and the load factor take an AC track's acceleration columns state by state, unsmoothed.
+**Tried and left out: averaging them over 1–2 s.** It changes no approach score by way of the path angle;
+what it changes is the one-sided load-factor law's share of the noise
+([FIDELITY](../FIDELITY.md#noise-in-the-tracks-acceleration)).
+
 `adapt()` resamples onto a uniform dt grid, smoothing via `src/smoothing_spline.hpp` and taking
 velocity and load factor from the spline's own derivatives. It takes either a smoothing
 parameter or a `tolerance` bounding how far the smoothed path may sit from the measured one. Its
@@ -268,6 +285,9 @@ than leave `State`'s default. The CTests `static_hold_dnl_needs_a_clock` and
   turns from the heading to the velocity on a smoothstep weight, the horizontal angle the short
   way round, so there is no step. A hard switch at 5 kt stepped the level by 2.2–4.4 dB for a
   nose rotated 30–90 degrees.
+- **The weight is taken at the ground speed** (`nose_speed`), or the air velocity's where that is
+  slower. At the air velocity's alone, a hold in 8 kt of wind pointed into the wind whatever its
+  heading (`wind does not turn a hover's nose off its heading`).
 - The AC format's column 9 (`State::heading`, compass; a WGS84 track's `heading` column, NaN without
   one) is turned into the local frame by `--frame_bearing` (or east under a settled geodetic frame)
   whenever the run knows one. Only otherwise is it turned by an offset inferred from the track's

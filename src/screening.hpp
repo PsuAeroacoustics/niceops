@@ -139,7 +139,7 @@ void cnossos_screen_loss(const Screen& screen, const std::vector<double>& band_c
 struct KnifeEdge
 {
     double d1 = 0.0;      // along the line of sight, the source to the aperture plane
-    double d2 = 0.0;      // and the microphone to it
+    double d2 = 0.0;      // and the microphone to it; negative where the plane is beyond that end
     double height = 0.0;  // the edge above the line of sight, perpendicular to it (> 0)
     double delta = 0.0;   // the path difference through the edge, d1 and d2 to it less d1 + d2 (> 0)
 };

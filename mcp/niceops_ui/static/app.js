@@ -210,7 +210,27 @@ async function loadScenario(name) {
   state.scenarioPlaces = name ? await api(`/api/scenarios/${encodeURIComponent(name)}/places`) : null;
   render();
 }
-// Place markers, labeled with the run's level (or change) where the run has one.
+// A run of several tracks gives its SEL per track: at a place under by_track, in the level files as sel:<track>_LAE.
+// The levels (or changes) at a place for the metric shown, SEL where it has none: [[track, value]], the track null
+// for a level over the whole run. A metric of one track gives that track's; "sel" of several tracks, every track's.
+function placeValues(p, metric, key) {
+  const [, kind, track] = /^([^:]+)(?::(.*?)(?:_LAE)?)?$/.exec(metric);
+  const byTrack = p.by_track || {};
+  for (const k of [key(kind), key("sel")]) {
+    const all = Object.entries(byTrack).map(([t, levels]) => [t, levels[k]]).filter(([, v]) => v != null);
+    const one = all.filter(([t]) => t === track);
+    if (one.length) return one;
+    if (p[k] != null) return [[null, p[k]]];
+    if (all.length) return all;
+  }
+  return [];
+}
+const trackOf = (metric) => metric.replace(/^sel:(.*?)(_LAE)?$/, "$1");
+const placeName = (p, track) => esc(track === null ? p.name : `${p.name}, ${track}`);
+const placeError = (p, cols) => `<tr><td>${esc(p.name)}</td><td colspan="${cols}">${esc(p.error)}</td></tr>`;
+
+// Place markers, labeled with the run's levels (or changes) where the run has them: values[name].levels as
+// placeValues gives them, each named by its track where there are several.
 function drawPlaces(values, kind) {
   const feats = (state.scenarioPlaces && state.scenarioPlaces.features) || [];
   const pts = new Map(feats.map((f) => [f.properties.name, { lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0], kind: f.properties.kind }]));
@@ -219,8 +239,11 @@ function drawPlaces(values, kind) {
   for (const [name, p] of pts) {
     const v = values && values[name];
     let label = esc(name);
-    if (v && v.value !== undefined && v.value !== null)
-      label += kind === "change" ? ` <span class="lv ${changeClass(v.value)}">${signed(v.value)} dB</span>` : ` <span class="lv">${fmt(v.value)} dB</span>`;
+    const levels = (v && v.levels) || [];
+    for (const [track, x] of levels) {
+      if (levels.length > 1) label += `<br>${esc(track)}`;
+      label += kind === "change" ? ` <span class="lv ${changeClass(x)}">${signed(x)} dB</span>` : ` <span class="lv">${fmt(x)} dB</span>`;
+    }
     L.circleMarker([p.lat, p.lon], { radius: p.kind === "airport" ? 7 : 5, color: "#111", weight: 1,
       fillColor: p.kind === "airport" ? "#2f5fb3" : "#fff", fillOpacity: 1 })
       .bindTooltip(label, { permanent: true, direction: "right", className: "place-label", offset: [6, 0] }).addTo(group);
@@ -310,7 +333,7 @@ async function renderSingle(id, seq) {
   let bounds = null;
   if (r.has_grid) {
     try {
-      const gj = await api(`/api/runs/${id}/footprint?metric=${metric}`);
+      const gj = await api(`/api/runs/${id}/footprint?metric=${encodeURIComponent(metric)}`);
       if (seq !== state.renderSeq) return;
       const edges = gj.meta.edges || [];
       const lo = edges[0], hi = edges[edges.length - 1], span = Math.max(1, hi - lo);
@@ -326,7 +349,7 @@ async function renderSingle(id, seq) {
     mapMessage("This run was evaluated at named places only, so it has no footprint to draw. Its levels are on the place labels and in the table below.");
   }
   const values = {};
-  for (const p of ov.places || []) values[p.name] = { value: p[`${metric}_db`] ?? p.sel_db, lat: p.lat, lon: p.lon };
+  for (const p of ov.places || []) values[p.name] = { levels: placeValues(p, metric, (k) => `${k}_db`), lat: p.lat, lon: p.lon };
   const pl = drawPlaces(values, "level");
   await drawTrack(id, "#00b7c7", false);
   await drawFixes(id);
@@ -349,11 +372,19 @@ function singleHtml(ov, metric) {
       `<div class="kpi"><b>${fmt(lv.areas_km2[L], 1)} km²</b><span>${metric.toUpperCase()} ≥ ${L} dB</span></div>`).join("") + `</div>`;
   }
   const pl = ov.places || [];
+  if (ov.places_error) h += `<div class="watch">${esc(ov.places_error)}</div>`;
   if (pl.length) {
-    const cols = Object.keys(pl[0]).filter((k) => k.endsWith("_db"));
+    // A row for the levels over the whole run and one for each track's, where the place has them.
+    const isLevel = (k) => k.endsWith("_db");
+    const rows = pl.flatMap((p) => {
+      const sets = [[null, p], ...Object.entries(p.by_track || {})].filter(([, x]) => Object.keys(x).some(isLevel));
+      return (sets.length ? sets : [[null, p]]).map(([track, levels]) => ({ p, track, levels }));
+    });
+    const cols = [...new Set(rows.flatMap((r) => Object.keys(r.levels).filter(isLevel)))];
     h += `<table><tr><th>Place</th>${cols.map((c) => `<th>${c.replace("_db", "").toUpperCase()}, dB</th>`).join("")}</tr>` +
-      pl.map((p) => `<tr><td>${esc(p.name)}</td>${cols.map((c) => `<td>${fmt(p[c])}</td>`).join("")}</tr>`).join("") + `</table>`;
-  } else {
+      rows.map(({ p, track, levels }) => (p.error && track === null ? placeError(p, cols.length)
+        : `<tr><td>${placeName(p, track)}</td>${cols.map((c) => `<td>${fmt(levels[c])}</td>`).join("")}</tr>`)).join("") + `</table>`;
+  } else if (!ov.places_error) {
     h += `<p class="hint">No named places in this run. Ask the assistant to include the site's places.</p>`;
   }
   const watch = [];
@@ -381,7 +412,7 @@ async function renderCompare(base, alt, seq) {
   let bounds = null;
   if (ra.has_grid && rb.has_grid && !err) {
     try {
-      const gj = await api(`/api/difference?base=${base}&alt=${alt}&metric=${metric}`);
+      const gj = await api(`/api/difference?base=${base}&alt=${alt}&metric=${encodeURIComponent(metric)}`);
       if (seq !== state.renderSeq) return;
       const edges = gj.meta.edges;
       const dl = addLayer(L.geoJSON(gj, { style: (f) => ({ weight: 0.3, color: "#000", opacity: 0.2,
@@ -390,7 +421,9 @@ async function renderCompare(base, alt, seq) {
       if (dl.getLayers().length) bounds = dl.getBounds();
       const label = (i) => (i === 0 ? `below ${edges[1]}` : i === edges.length - 2 ? `above ${edges[i]}` : `${edges[i]} to ${edges[i + 1]}`);
       $("#legend").style.display = "";
-      $("#legend").innerHTML = `<b>${metric.toUpperCase()} change, dB</b><br>blue quieter, red louder<br>` +
+      const other = gj.meta.alternative_metric;
+      $("#legend").innerHTML = `<b>${metric.toUpperCase()} change, dB</b><br>` +
+        (other !== metric ? `${esc(trackOf(other))} minus ${esc(trackOf(metric))}<br>` : "") + `blue quieter, red louder<br>` +
         DIFF_COLORS.map((c, i) => `<i style="background:${c}"></i>${label(i)}`).reverse().join("<br>");
     } catch (e) { mapMessage(`No difference map: ${esc(e.message)}`); }
   } else if (!err) {
@@ -398,8 +431,7 @@ async function renderCompare(base, alt, seq) {
   }
   const values = {};
   for (const p of ((cmp || {}).places || {}).levels || []) {
-    const c = p[metric] || p.sel;
-    if (c) values[p.name] = { value: c.change };
+    values[p.name] = { levels: placeValues(p, metric, (k) => k).map(([track, x]) => [track, x.change]) };
   }
   drawPlaces(values, "change");
   await drawTrack(base, "#00b7c7", true);
@@ -416,16 +448,22 @@ function compareHtml(c, metric, ra, rb) {
   const m = (c.metrics || {})[metric];
   let h = `<p class="hint">${esc(rb.name)} (solid magenta) minus ${esc(ra.name)} (dashed cyan). Negative is quieter.</p>`;
   if (c.warning) h += `<div class="watch">${esc(c.warning)}</div>`;
+  const pairs = new Set((c.paired || []).map((p) => `${trackOf(p.alternative)} minus ${trackOf(p.base)}`));  // a level file and a place's track
+  if (pairs.size) h += `<div class="watch">Compared as one track and its revision: ${esc([...pairs].join("; "))}</div>`;
   if (m && typeof m === "object" && m.energy_mean_db) {
     h += `<div class="kpis"><div class="kpi"><b class="${changeClass(m.energy_mean_db.change)}">${signed(m.energy_mean_db.change)} dB</b><span>energy-mean change</span></div>
       <div class="kpi"><b>${Math.round(100 * m.share_of_region_quieter_by_1db_or_more)}%</b><span>quieter by ≥ 1 dB</span></div>
       <div class="kpi"><b>${Math.round(100 * m.share_of_region_louder_by_1db_or_more)}%</b><span>louder by ≥ 1 dB</span></div></div>`;
   }
   const pl = (c.places || {}).levels || [];
+  for (const [side, e] of Object.entries((c.places || {}).errors || {}))
+    h += `<div class="watch">${esc(side === "base" ? ra.name : rb.name)}: ${esc(e)}</div>`;
   if (pl.length) {
     h += `<table><tr><th>Place</th><th>${esc(ra.name)}</th><th>${esc(rb.name)}</th><th>Change, dB</th></tr>` + pl.map((p) => {
-      const x = p[metric] || p.sel || {};
-      return `<tr><td>${esc(p.name)}</td><td>${fmt(x.base)}</td><td>${fmt(x.alternative)}</td><td class="${changeClass(x.change)}">${signed(x.change)}</td></tr>`;
+      if (p.error) return placeError(p, 3);
+      const found = placeValues(p, metric.split(":")[0], (k) => k);  // every track's, whichever the map shows
+      return (found.length ? found : [[null, {}]]).map(([track, x]) =>
+        `<tr><td>${placeName(p, track)}</td><td>${fmt(x.base)}</td><td>${fmt(x.alternative)}</td><td class="${changeClass(x.change)}">${signed(x.change)}</td></tr>`).join("");
     }).join("") + `</table>`;
   }
   if (m && m.area_at_or_above_km2) {
@@ -712,9 +750,10 @@ $("#check-btn").onclick = async () => {
   if (!proc) return;
   $("#editor-status").textContent = "Flying and checking…";
   const req = ed.request || {};
+  const only = (v) => (Array.isArray(v) && v.length === 1 ? v[0] : typeof v === "string" ? v : null);
   try {
     const r = await api("/api/procedure/check", { method: "POST", body: JSON.stringify({ procedure: proc,
-      vehicle: typeof req.vehicle === "string" ? req.vehicle : null, database: typeof req.database === "string" ? req.database : null,
+      vehicle: only(req.vehicle), database: only(req.database),
       wind: $("#ed-wind").value.trim() || null }) });
     $("#ed-check").hidden = false;
     $("#ed-check").textContent = (r.output || []).join("\n");

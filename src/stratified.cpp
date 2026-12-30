@@ -629,6 +629,36 @@ double resolved_pass(const Path& path, double z_s, double z_r, double c_rs, doub
     return result;
 }
 
+// Whether the fastest air below the source is at the ground, as far as the wave
+// can tell: at the ground itself, or at a level so close over it that the last
+// ray gathers under one radian of vertical phase between the two at 1 kHz, the
+// middle of an A-weighted spectrum.  A sounding whose lowest meter is a tenth of
+// a meter per second out puts it there, and the shadow over it is still the
+// ground-grazing one.  Taken at its word, such a level left the shadow with no
+// boundary, so no transition: 14 dB rms from the parabolic equation where the
+// boundary gives 7.  A level further up, or much faster, turns rays of its own.
+bool fastest_at_ground(const Path& path, double z_s)
+{
+    const Layers& L = path.L;
+    const double c_ground = L.at(0.0), fastest = path.fastest(0.0, z_s);
+    if (!(fastest > c_ground))
+        return true;
+    if (L.at(z_s) >= fastest)
+        return false;
+    constexpr double frequency = 1000.0;
+    const double p = 1.0 / fastest;
+    double z = 0.0, c = c_ground, phase = 0.0;
+    for (std::size_t k = 0; k < L.levels && L.z[k] < z_s && c < fastest && phase < 1.0; k++)
+    {
+        if (!(L.z[k] > z))
+            continue;
+        phase += 2.0 * pi * frequency * p * vertical_phase(p, z, c, L.z[k], L.c[k]);
+        z = L.z[k];
+        c = L.c[k];
+    }
+    return phase < 1.0;
+}
+
 Families families(const Path& path, double z_s, double z_r, bool reflected)
 {
     constexpr double inset = 1e-12;
@@ -878,6 +908,25 @@ void LayeredSoundSpeed::along(double hx, double hy, double* out) const
         out[k] = sound_speed_[k] + hx * wind_x_[k] + hy * wind_y_[k];
 }
 
+namespace {
+
+// Where a ray tube's spreading range is held, about spherical spreading's: at
+// most max_focusing_gain_db louder and max_defocusing_loss_db quieter.
+struct TubeLimits
+{
+    double least, most;
+
+    explicit TubeLimits(double chord)
+        : least(chord * std::pow(10.0, -max_focusing_gain_db / 20.0)),
+          most(chord * std::pow(10.0, max_defocusing_loss_db / 20.0))
+    {
+    }
+    // A NaN tube comes out as `least`, as the focusing cap alone took it.
+    double hold(double range) const { return std::min(most, std::max(least, range)); }
+};
+
+} // namespace
+
 DirectEigenray layered_direct_eigenray(const Layers& layers, double z_s, double z_r, double r,
         double guess)
 {
@@ -888,7 +937,7 @@ DirectEigenray layered_direct_eigenray(const Layers& layers, double z_s, double 
     const Jumps jumps(layers, z_s, z_r);
     const double p_guess = std::cos(guess) / c_s;
     const double chord = std::hypot(r, z_s - z_r);
-    const double focus_floor = chord * std::pow(10.0, -max_focusing_gain_db / 20.0);
+    const TubeLimits tube_limits(chord);
 
     DirectEigenray out;
     // A ground-grazing shadow: the fastest air below the source is at the
@@ -919,7 +968,7 @@ DirectEigenray layered_direct_eigenray(const Layers& layers, double z_s, double 
     // 6.5 dB over its range, plus the whole ground term -- 12 dB over free
     // field at 63 Hz where the parabolic equation gives 4.
     const bool aloft = path.fastest_above(z_s) > path.fastest(z_r, z_s);
-    if (fams.count > 0 && !(path.fastest(0.0, z_s) > layers.at(0.0)))
+    if (fams.count > 0 && fastest_at_ground(path, z_s))
     {
         const Family& limit = fams.list[fams.limiting];
         out.boundary = trace_p<false>(path, z_s, z_r, fams.limiting_p, limit.arm, false).dx;
@@ -948,8 +997,7 @@ DirectEigenray layered_direct_eigenray(const Layers& layers, double z_s, double 
         out.arrival = family.arm.second ? rising : -rising;
         out.path_length = full.ds;
         out.travel_time = full.dt;
-        out.spreading_range
-                = std::max(focus_floor, tube_range(range, family, p, c_s, r, out.arrival));
+        out.spreading_range = tube_limits.hold(tube_range(range, family, p, c_s, r, out.arrival));
         return out;
     }
 
@@ -964,7 +1012,15 @@ DirectEigenray layered_direct_eigenray(const Layers& layers, double z_s, double 
     const double p_limit = fams.limiting_p;
     const auto full = trace_p<true>(path, z_s, z_r, p_limit, family.arm, false);
     out.launch = launch_of(p_limit, c_s, false);
+    // Where the limiting ray turns at the ground (a ground-grazing shadow) what
+    // comes further arrives along it.  Where it turns at faster air above the
+    // ground -- a source in an inversion's top or a jet -- it goes on down past
+    // the receiver and meets the ground at its own invariant's angle, as the
+    // last lit ray does.  Taken as grazing there, the ground term sat in its
+    // null and the level fell 30 dB at the shadow's edge.
     out.arrival = 0.0;
+    if (!std::isfinite(out.boundary) && p_limit * path.fastest(0.0, z_r) < 1.0)
+        out.arrival = -std::asin(sine(p_limit, c_r));
     // The tube a little inside the limit, carried out in proportion to range.
     const double inside_theta = out.launch + (family.rising ? -1e-4 : 1e-4);
     const double p_inside = std::clamp(std::cos(inside_theta) / c_s, family.p_lo, family.p_hi);
@@ -979,7 +1035,7 @@ DirectEigenray layered_direct_eigenray(const Layers& layers, double z_s, double 
     const double carried = std::isfinite(tube) && tube > 0.0 && reach > 0.0
             ? tube * r / reach
             : r / std::cos(out.launch);
-    out.spreading_range = std::max(focus_floor, carried);
+    out.spreading_range = tube_limits.hold(carried);
     out.path_length = full.ds + out.shadow_depth;
     out.travel_time = full.dt + out.shadow_depth / layers.at(0.0);
     return out;
@@ -1046,7 +1102,7 @@ std::vector<Arrival> layered_arrivals(const Layers& layers, double z_s, double z
     const double c_r = layers.at(z_r);
     const double c_0 = layers.at(0.0);
     const double chord = std::hypot(r, z_s - z_r);
-    const double focus_floor = chord * std::pow(10.0, -max_focusing_gain_db / 20.0);
+    const TubeLimits tube_limits(chord);
     // A ray going down past the receiver meets the ground only if nothing below
     // the receiver turns it first.
     const double c_0r = path.fastest(0.0, z_r);
@@ -1087,7 +1143,7 @@ std::vector<Arrival> layered_arrivals(const Layers& layers, double z_s, double z
             a.path_length += m * hops.ds;
             a.travel_time += m * hops.dt;
         }
-        a.spreading_range = std::max(focus_floor, tube_range(range, whole, p, c_s, r, a.arrival));
+        a.spreading_range = tube_limits.hold(tube_range(range, whole, p, c_s, r, a.arrival));
         out.push_back(a);
     };
 
@@ -1331,14 +1387,6 @@ double evanescent_integral(const Layers& L, double p, double za, double zb)
         c0 = c1;
     }
     return total + piece(z0, c0, zb, L.at(zb));
-}
-
-// Ai(x)^2 for real x >= 0.
-double airy_squared(double x)
-{
-    std::complex<double> ai, ai_prime;
-    airy(std::complex<double>(x, 0.0), ai, ai_prime);
-    return ai.real() * ai.real();
 }
 
 constexpr double airy_zero_squared = 0.355028053887817239 * 0.355028053887817239; // Ai(0)^2
@@ -2043,12 +2091,14 @@ void layered_finish_ground(const LayeredSoundSpeed& air, RefractedRay& ray, Grou
                     : ReflectedEigenray {};
             grazing = reflected.exists ? reflected.grazing : 0.0;
             length = reflected.exists ? reflected.path_length : direct.path_length;
-            if (!reflected.exists && direct.lit && direct.arrival < 0.0)
+            if (!reflected.exists && direct.arrival < 0.0)
             {
                 // The reflected solve takes its families to be monotonic, so it
                 // misses its ray wherever the direct one is not (a source at a
                 // local maximum of the sound speed), and grazing 0 put the pair in
-                // the ground's null.  The partner of a ray arriving from above
+                // the ground's null.  Past every ray's reach there is no reflected
+                // ray to solve for, and the limiting ray, if it is one that
+                // meets the ground, stands for it.  The partner of a ray arriving from above
                 // meets the ground at its own invariant's angle, as the arrivals'
                 // do, if nothing below the receiver turns it first.
                 const Path through {layers};
@@ -2211,9 +2261,10 @@ StridedLayeredRays::StridedLayeredRays(const LayeredSoundSpeed& air, const Effec
 }
 
 void StridedLayeredRays::begin_observer(const Vec3& receiver, const EffectiveSoundSpeed::Moments& at_receiver,
-        bool linear_past_shadow)
+        bool linear_past_shadow, double ground)
 {
     receiver_ = receiver;
+    ground_ = ground;
     at_receiver_ = at_receiver;
     linear_past_shadow_ = linear_past_shadow;
     for (Anchor& a : anchors_)
@@ -2229,8 +2280,9 @@ void StridedLayeredRays::block_of(std::size_t it, std::size_t& a, std::size_t& b
 
 RefractedRay StridedLayeredRays::solve(std::size_t it, LayeredSolution* memo)
 {
-    return layered_direct_ray(air_, linear_, sources_[it], moments_[it], receiver_, at_receiver_, scratch_,
-            linear_past_shadow_, waves_, memo);
+    const Vec3 from = source(it);
+    return layered_direct_ray(air_, linear_, from, standing(it) ? moments_[it] : linear_.moments(from.z),
+            receiver_, at_receiver_, scratch_, linear_past_shadow_, waves_, memo);
 }
 
 StridedLayeredRays::Anchor& StridedLayeredRays::formed(std::size_t anchor)
@@ -2258,7 +2310,7 @@ RefractedRay StridedLayeredRays::ray(std::size_t it)
         const Anchor& a = formed(ia);
         const Anchor& b = formed(ib);
         LayeredSolution between;
-        if (interpolate_layered(a.solution, b.solution, t, layered_chord(sources_[it], receiver_), between))
+        if (interpolate_layered(a.solution, b.solution, t, layered_chord(source(it), receiver_), between))
             return solve(it, &between);
     }
     return solve(it, nullptr);
@@ -2297,7 +2349,7 @@ void StridedLayeredRays::finish(std::size_t it, RefractedRay& ray, GroundGeometr
                         finish_anchor(*x, copy);
                     }
                 LayeredSolution between;
-                if (interpolate_ground(a.solution, b.solution, t, layered_chord(sources_[it], receiver_), between))
+                if (interpolate_ground(a.solution, b.solution, t, layered_chord(source(it), receiver_), between))
                 {
                     layered_finish_ground(air_, ray, ground, microphone_height, scratch_, &between);
                     return;
@@ -2426,7 +2478,7 @@ double layered_shadow_boundary(const Layers& layers, double z_s, double z_r)
     const Path path {layers, z_s, z_r};
     const auto fams = families(path, z_s, z_r, false);
     // As layered_direct_eigenray: the fastest air below the source is at the ground.
-    if (!(fams.count > 0) || path.fastest(0.0, z_s) > layers.at(0.0))
+    if (!(fams.count > 0) || !fastest_at_ground(path, z_s))
         return inf;
     const Family& limit = fams.list[fams.limiting];
     const double boundary = trace_p<false>(path, z_s, z_r, fams.limiting_p, limit.arm, false).dx;

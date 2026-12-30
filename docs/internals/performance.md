@@ -42,8 +42,29 @@ off B407's (30 ms and 20 ms), byte for byte, at the price of two more threads in
 peak higher by the file's size (547 to 614 MB, and 188 to 268 MB). Not worth it.
 
 The real fix is in the database builder (panam): the same data in one group with
-`(condition, channel)` arrays would load in a fraction of the time. Do not go looking for it in
-`sphere_database.cpp`.
+`(condition, channel)` arrays would load in a fraction of the time. For a file of many conditions
+like these, do not go looking for it in `sphere_database.cpp`.
+
+**One lookup per group is dear there.** Reading `condition_origin`, a group attribute, makes netCDF
+read each group's attributes: 0.7 of the 8.9 G instructions (about 0.05 s) of an
+`S-76D_load_factors.nod` load, and nothing measurable on `B407_fixed_load_factor.nod`. A file
+cannot be trusted to have none without looking, so skipping it needs panam to record at the root
+whether any group carries one.
+
+**A spectral or a tone database is another matter**: few conditions, so netCDF is a small part, and
+the time is our own.
+
+- `B407_fixed_load_factor.nod`, profiled: HDF5 6%, the suspect-cell screen 43% (a median over the
+  bands of every cell and condition), the ground table 26%. The screen now skips the median where
+  most bands lie within the margin of the largest, which proves none can stand out, and the ground
+  table is filled as it is read ([below](#the-spectral-and-ground-paths)): 4.22 to 3.01 G
+  instructions for the load and a one-point run.
+- A tone database's load is `fit_tone_modes`: 2.1 s for a measured hexacopter's. The normal
+  equations depend only on which cells hold the tone, so each such set is factored once (the last
+  40 are kept while loading, 32 MB at degree 14), and a fit stops at the condition where no degree
+  can be accepted any more: 57.9 to 19.5 G instructions for that file, nearly all from the stop,
+  and 72 to 126 MB at the peak. On a prediction whose tones share their cells the factors are what
+  saves. The residual logged for a rejected fit is therefore only a lower bound ("over 15 %").
 
 ## Several databases in one run
 
@@ -75,6 +96,19 @@ held. Holding one database and reloading on every change would load A twice in
 `-d A -d B -d A` (0.6 s each for the S-76D). There is no least-recently-used cap: with the
 retained sizes above, a run would need hundreds of distinct databases before the held ones
 rivaled one load's peak.
+
+## Several trajectories on one database
+
+A run over several `-t` or `--operations` rows keeps, for each database that more than one of them
+names, what depends on the setup and not on the track (`RunCache`, `src/niceops.cpp`): the ground
+tables, each blend's packed spectra, and the peak search's direction bounds. Each is keyed by
+everything it depends on, so every trajectory's levels are those of a run of its own, to the byte
+(`trajectories of one run on one database are each its own run's, to the byte`). It saves a fixed
+cost of about 1 G instructions a track: 19% of a 30-operation run at 121 observers, 2.5% of an
+8-operation run at 961, and next to nothing on a full grid. Between trajectories it is trimmed to
+8 tables (about 10 MB each) and 256 MB of packed spectra a database (1.3 MB a blend on B407), and
+dropped whole when all databases' together pass 512 MB; a database's goes with the last trajectory
+that names it.
 
 ## The hot path
 
@@ -227,8 +261,10 @@ which is commented out in `process_trajectory`.
 WGS84 track that needs resampling (and for `adapt()`); it never coarsens a track, and an AC
 track is used as sampled. Every shipped track is sampled at 0.02 s, so using the 0.5 s default as
 the weight overstated every level by exactly `10*log10(0.5/0.02) = 13.98 dB`.
-`process_trajectory` derives the step with `uniform_sample_interval()` and logs it, warning if
-the sampling is not uniform. If you re-enable `adapt()`, it resamples to `-s` and the derived
+`process_trajectory` derives the steps with `SampleSteps::from_times()` and logs them: the mean, times
+each state's own share of it, which is exactly 1 on an even track, so that one is unchanged to the
+bit. The mean for every state, as it was, is off wherever the rate changes (−5 to +2 dB on a track half
+at 0.02 s and half at 0.1 s). A gap of over 1 s and twice the mean step is warned about. If you re-enable `adapt()`, it resamples to `-s` and the derived
 step follows automatically.
 
 **Skipping states the window cannot use: the windowed peak search.**
@@ -326,11 +362,69 @@ database, 94.3 M evaluations, 14 threads; the broadband demo case, measured on `
 **By default both receivers interpolate per-trajectory tables** instead of evaluating the model
 at every observer and state: the point receiver its whole ground correction over source
 elevation and log range (`GroundTable`), the plate receiver its reflection coefficients. The
-tables are built exactly at their nodes in well under 0.1 s. Their accuracy is in
+tables are exact at their nodes. Their accuracy is in
 [FIDELITY](../FIDELITY.md#ground-and-plate-tables). The interpolated values never exceed the
 model's bounds, so the peak search and `--db_cutoff` stay exact; the plate is bounded by
 `PlateReceiver::gain_bounds`, and `plate_windowed_is_exact` checks that skipped states change
 nothing. `--exact_ground` evaluates the model directly.
+
+**The point receiver's table is filled as it is read.** A node is evaluated the first time a lookup
+wants a cell it bounds; a run's geometry reaches 13 to 20% of them. A lookup tests one flag, of its
+cell (acquire, paired with the release that follows its four nodes), and nodes are written under
+one of 64 locks. A node's value does not depend on who asked first, so runs are identical at any
+thread count; `a GroundTable filled by many threads at once is the one a single thread fills`
+checks it, and a ThreadSanitizer build of eight threads filling one table is silent (with the flags
+relaxed it reports the race). It took a sixth off a 33-microphone run.
+
+**Empty bands are the rule, not the exception, in a spectral evaluation.** Gating leaves a band of
+some weighted entry empty in 94 to 99% of the evaluations on the B407, Be206L3, AS350, EC130 and
+S-76D fixed-load-factor databases (71% on RO-66, 58% on RO-44), 2 to 7 bands of 28 at a time.
+Blending every band plainly and then doing those again one at a time was the largest avoidable cost
+of a spectral run. `eval_spectrum` now goes over a packed blend once, two bands at a time, taking
+the plain sums or the masked ones (`weighted_sum`, `weighted_sum_present`) pair by pair. The packed
+and unpacked paths go through the same two functions: when the unpacked one kept a scalar form, GCC
+fused its multiply-adds differently and the two parted by a last bit. A `fixed_load_factor` database's fourth slot never has a weight, and
+is not read.
+
+**One `exp` or `log10` a band is worth pairing** (`util/lanes_math.hpp`), though a single one is
+not (see [Rejected](#rejected)): a spectrum's 28 bands are independent, so two lanes of a rational
+form halve what libm's scalar calls cost. `power_of_level` serves the A-weighted sum
+(`weighted_level`, 10 to 15% of a spectral run) and `level_of_power` the ground correction where
+band levels are kept (EPNL, band histories: 6% of an EPNL run's instructions, 1% of its cycles).
+Both are within 2 ulp of libm and leave what they do
+not cover to it (NaN, infinities, extremes). The direction bounds carry a factor 1 + 1e-9 for
+rounding, so the windowed search stays exact.
+
+**Sums of complex terms run side by side.** A tone's rotating modes (`mode_sum`, up to 289 terms) and
+the plate's sub-bands (`PlateReceiver::evaluate`) were each one chain of additions waiting on the
+last. In two lanes, and four sums at once for the modes, a tone run fell by a third and a plate run
+by 4%.
+
+Together, on the demo track at `-j 1`, before and after (LTO, asserts on, Apple Clang, M4 Pro;
+instructions retired, cycles and user time, the least of two alternating runs on a shared machine;
+grids by `--gridstep`, databases fixed-load-factor, with the default ground unless said):
+
+| case | instructions, G | cycles, G | user, s |
+| --- | ---: | ---: | ---: |
+| broadband demo, full grid | 82.5 → 82.3 | 14.5 → 14.1 | 4.75 → 4.95 |
+| B407, full grid | 504 → 349 | 91.5 → 61.9 | 28.7 → 21.6 |
+| B407, 492 ft | 19.5 → 13.9 | 4.15 → 2.91 | 1.33 → 0.93 |
+| B407, 492 ft, no ground | 16.6 → 11.9 | 3.39 → 2.38 | 1.05 → 0.74 |
+| AS350, 492 ft | 17.1 → 12.8 | 3.63 → 2.59 | 1.29 → 0.90 |
+| RO-66, 492 ft | 15.8 → 12.6 | 3.35 → 2.63 | 1.17 → 0.91 |
+| B407, one point (the load) | 4.22 → 3.01 | 1.37 → 0.98 | 0.41 → 0.28 |
+| B407, 33 microphones | 5.19 → 3.80 | 1.54 → 1.14 | 0.44 → 0.32 |
+| B407, 492 ft, flush plate | 36.9 → 30.4 | 7.62 → 6.19 | 2.44 → 2.16 |
+| B407, 984 ft, EPNL | 11.3 → 8.39 | 2.63 → 1.98 | 0.94 → 0.70 |
+| B407, 492 ft, stratified | 86.5 → 80.7 | 20.0 → 18.7 | 6.65 → 6.47 |
+| B407 with two rotors' tones, 1312 ft | 118 → 55.4 | 19.4 → 10.5 | 6.06 → 3.35 |
+| measured hexacopter's tones, one point | 57.9 → 19.5 | 9.24 → 3.32 | 3.48 → 1.24 |
+| 30 operations, B407, 984 ft | 158 → 90.5 | 33.8 → 16.6 | 11.9 → 5.84 |
+| 8 operations, B407, 328 ft | 233 → 156 | 44.2 → 27.9 | 14.8 → 8.86 |
+
+The full-grid pair is one run each. The broadband demo, the loads and the 33-microphone run are
+byte-identical; elsewhere up to 4% of the values move, by at most 2.8e-14 dB.
+User times follow the clock the shared machine allowed; compare the instructions and cycles.
 
 **The exact path was profiled, not guessed at.** Two rounds of intuition (cache layout, then
 `pow`) bought 14% between them; `sample` on a running process then showed the real costs, and
@@ -440,13 +534,25 @@ kept about 13% of pairs and the sweep took 0.63–0.79 times direct enumeration;
 cutoff is a conservative crossover for these synthetic distributions; it does not affect which
 pairs contribute or their summation order.
 
+The sum over the pairs in reach forms their terms 256 at a time, without a branch (both forms of the
+sinc, and zero past its cutoff, chosen by value) so that they vectorize, and then adds them in
+order. Under the cone, whose coherency is the same in every band, the pairs in reach are first moved
+to the front of their arrays and read without an index. On the demo approach (every eighth state, seven
+microphones, `--no-gpu -j 1`) that took the run from 235.8 to 205.9 billion instructions, 17.8 to
+13.6 s of CPU, its SELs the same to the last digit. Two rules keep the sum's bits what
+the variance's all-pairs loop gives, which `[source_coherence]` tests: each weighted term is a
+statement of its own before it is added, or GCC fuses the two in one loop and not in the other
+(no pragma stops it); and nothing is moved when the variance is asked for, since it takes every
+pair.
+
 ## Measured and rejected optimizations
 
 ### Rejected
 
 The numbers are here so they are not re-derived.
 
-- **Hand-rolled `acos`, `atan` and `log10`.** They are a third of the loop, which makes them
+- **Hand-rolled `acos`, `atan` and `log10`**, one call at a time (independent calls in pairs are
+  worth it: `util/lanes_math.hpp`). They are a third of the loop, which makes them
   look like the obvious target, but this platform's libm does `acos` in 2.3 ns, `atan` in 2.0
   and `log10` in 1.9: around 8 cycles each, table-driven. A polynomial accurate enough to hold
   the golden (about 1e-12 rad, so the level moves by less than 1e-10 dB) needs a square root and

@@ -34,8 +34,9 @@
 //     Two parallel edges that share a face -- a flat
 //     roof between its two edges, a wall between two corners -- take the
 //     uniform form of double_wedge.hpp, in the plane normal to them, at
-//     k sin(beta), and spread along them as the ray does.  Any other pair,
-//     or a shared face with both ends above its plane, takes the cascade of
+//     k sin(beta), and spread along them as the ray does; with both ends
+//     above the face's plane, of each end's mirror below it.  Any other pair,
+//     or a step's with both ends above its line, takes the cascade of
 //     two coefficients: the first wedge's wave reaches the second curved
 //     about the first edge across it and about the source along it, so the
 //     second edge's distance parameter is s2 s3 / (s2 + s3) and its
@@ -267,7 +268,7 @@ struct WedgeTerm
     double sin_beta = 1.0;
     double distance = 0.0;
     bool grazing = false;
-    EdgeEnds ends;
+    EdgeEnds ends {}; // initialized so that a term braced without it draws no warning
 };
 
 // A ray diffracted over a shared face: the face and the two ends in the plane
@@ -446,9 +447,10 @@ struct PointRay
     // never the floor, whose partners are traced -- by the facade whose reflection
     // coefficient it takes (no_facade: a rigid one), or no_surface.  Every
     // ray arriving there has a partner reflected at the end itself, of one
-    // length, so the ray carries (1 + R) for it; halved where the ray's wedge
-    // at that end has the surface as a face (`*_on_face`), whose coefficient
-    // holds its reflection already.
+    // length, so the ray carries (1 + R) for it; halved where its leg at that
+    // end runs along the surface (`*_on_face`): from an edge whose wedge has
+    // it as a face, its coefficient holds the face's reflection already; over
+    // a gap in the surface, as over a roof's notch, the leg has no partner.
     static constexpr std::size_t no_surface = no_facade - 1;
     std::size_t source_surface = no_surface;
     std::size_t microphone_surface = no_surface;
@@ -562,18 +564,21 @@ struct FloorModel
 // on the other end, for a run that pairs it with many (a moving source): its
 // image tree.  `partners` are the edges near every end it will be paired
 // with -- edges_near over their points, at options.radius -- and its images
-// keep those and its own near edges (`candidates`) that cross their beams.  A
-// pair then keeps the ones near it, which are the lists the pair's own tree
-// would have; a pair whose edges an end was not traced with is refused.
+// keep those and its own near edges (`candidates`) that cross their beams.
+// `partner_walls` are the facades near them (facades_near), in which its
+// images reflect as in its own near ones, so that a ray's walls do not depend
+// on which end is the source.  A pair then keeps the edges and the images near
+// it, which are the ones the pair's own trees would have; a pair whose edges or
+// walls an end was not traced with is refused.
 // Built and used with the same options.
 class PathEnd
 {
 public:
-    // Throws std::invalid_argument where `partners` is not ascending without
-    // repeats, and where the point lies on an edge (Buildings::support), where
+    // Throws std::invalid_argument where `partners` or `partner_walls` is not
+    // ascending without repeats, and where the point lies on an edge (Buildings::support), where
     // no one surface's reflection stands for it.
     PathEnd(const Buildings& buildings, const Vec3& point, bool source, const PointPathOptions& options,
-            const std::vector<std::size_t>& partners);
+            const std::vector<std::size_t>& partners, const std::vector<std::size_t>& partner_walls = {});
 
     const Vec3& point() const
     {
@@ -589,10 +594,23 @@ public:
     {
         return candidates_;
     }
+    // The facades within options.radius of the point, and those its tree
+    // reflects in, ascending.
+    const std::vector<std::size_t>& walls() const
+    {
+        return walls_;
+    }
+    const std::vector<std::size_t>& tree_walls() const
+    {
+        return tree_walls_;
+    }
     const ImageTree& tree() const
     {
         return tree_;
     }
+    // Per image of the tree, whether the pair with `partner` has it: whether
+    // each of its walls is near one of the two.
+    std::vector<char> images_with(const PathEnd& partner) const;
     // How an image, or its mirror in the floor, stands about one of its edges,
     // which does not depend on the partner: its parameter along the edge's
     // line and its distance off it, which place keller's point; the stretch
@@ -610,8 +628,23 @@ public:
         bool visible = true;
         bool lit = false;
     };
-    // Per image, [2 k + floor] for the image's k-th edge, floor 1 the mirror.
-    const std::vector<std::vector<View>>& views() const
+    // An image's views of its edges.  Among buildings most are hidden, and a
+    // view is most of what an end holds: only the visible are kept, and any
+    // other reads as one that is neither visible nor lit, its place unsaid.
+    struct Views
+    {
+        static constexpr std::uint32_t hidden = static_cast<std::uint32_t>(-1);
+        std::vector<std::uint32_t> at; // [2 k + floor] for the k-th edge, floor 1 the mirror
+        std::vector<View> seen;
+
+        const View& operator()(std::size_t k, int floor) const
+        {
+            static const View none {0.0, 0.0, 0.0, 0.0, false, false};
+            const std::uint32_t i = at[2 * k + static_cast<std::size_t>(floor)];
+            return i == hidden ? none : seen[i];
+        }
+    };
+    const std::vector<Views>& views() const
     {
         return views_;
     }
@@ -630,6 +663,11 @@ public:
     std::size_t surface() const
     {
         return surface_;
+    }
+    // Whether the end lies on a surface and p in that surface's plane.
+    bool in_surface_plane(const Vec3& p) const
+    {
+        return on_surface() && std::abs((p - point_).dot(surface_normal_)) <= Buildings::contact;
     }
     const PointPathOptions& options() const
     {
@@ -680,13 +718,16 @@ private:
     Vec3 point_;
     bool source_ = false;
     std::size_t surface_ = PointRay::no_surface;
+    Vec3 surface_normal_;
     std::vector<Slope> slopes_;
     std::vector<Bounce> bounces_;
     PointPathOptions options_;
     std::vector<std::size_t> near_;
     std::vector<std::size_t> candidates_;
+    std::vector<std::size_t> walls_;
+    std::vector<std::size_t> tree_walls_;
     ImageTree tree_;
-    std::vector<std::vector<View>> views_;
+    std::vector<Views> views_;
 };
 
 class PointSourceField
@@ -700,7 +741,7 @@ public:
     // The same field from two ends traced beforehand, the same to the bit;
     // throws std::invalid_argument where the ends are not a source and a
     // microphone traced with these options, or one was not traced with the
-    // edges near the other.
+    // edges and the walls near the other.
     PointSourceField(const Buildings& buildings, const PathEnd& source, const PathEnd& microphone,
             const PointPathOptions& options = {});
 
@@ -755,11 +796,11 @@ private:
         const std::vector<PointImage>& images;
         const std::vector<std::vector<std::size_t>>& edges;
         const std::vector<std::vector<std::uint32_t>>& at;
-        const std::vector<std::vector<PathEnd::View>>& views;
+        const std::vector<PathEnd::Views>& views;
         // The view of the image's kept edge `kept`, from the floor or not.
         const PathEnd::View& view(std::size_t image, std::size_t kept, int floor) const
         {
-            return views[image][2 * at[image][kept] + floor];
+            return views[image](at[image][kept], floor);
         }
     };
     // Both constructors' work once the ends are traced: the rays, a row's
@@ -768,6 +809,7 @@ private:
             const PointPathOptions& options);
     void trace(const Buildings& buildings, const PathEnd& source, const PathEnd& microphone,
             const PointPathOptions& options);
+    void drop_doubled_at_bends(const Buildings& buildings);
     // PointPathOptions::tilted_step_split: the foot fields' rays for each
     // tilted pair among `pairs` the microphone stands past (TiltedStepSplit).
     void split_tilted_steps(const Buildings& buildings, const PathEnd& source,

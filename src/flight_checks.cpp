@@ -143,6 +143,17 @@ RotorcraftPerformance read_performance(const std::string& vehicle_file)
     return p;
 }
 
+std::vector<std::string> missing_overspeed_keys(const RotorcraftPerformance& v)
+{
+    std::vector<std::string> missing;
+    const std::pair<double, const char*> keys[] = {{v.solidity, "Main Rotor.solidity"}, {v.drag_area, "Vehicle.drag"},
+            {v.rotor_inertia, "Main Rotor.inertia"}, {v.max_rotor_speed, "Main Rotor.maximum rotor speed"}};
+    for (const auto& [value, key] : keys)
+        if (!std::isfinite(value))
+            missing.emplace_back(key);
+    return missing;
+}
+
 double induced_velocity_ratio(double X, double Z)
 {
     // The positive roots of g(x) = x^2 (X^2 + (Z + x)^2) - 1: one when Z >= 0, one or three when

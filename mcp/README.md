@@ -66,8 +66,8 @@ claude mcp add niceops --env NICEOPS_MCP_KNOWLEDGE=expert -- /path/to/NICEOPS/mc
 | --- | --- |
 | `list_data`, `describe_database`, `get_scenario` | The databases (with their condition ranges and how many spheres were measured), vehicles, tracks, atmospheres, arrays; one database's stored conditions; a planning scenario's site sheet, places and briefs. |
 | `list_options` | The `niceops` options, from its own `--help`. |
-| `create_procedure` | Flies a procedure with `niceops_procedure` and checks it against a database; `end_at` moves it to end at a given point. |
-| `write_input_file` | Writes an operations file, observer file, atmosphere or track into the run workspace. |
+| `create_procedure` | Flies a procedure with `niceops_procedure` and checks it against a database; `end_at` moves it to end at a given point. A name already used gets a number: files that runs refer to are never replaced. |
+| `write_input_file` | Writes an operations file, observer file, atmosphere or track into the run workspace, under a new name where the one given is taken. |
 | `run_analysis` | Runs `niceops`; returns its exit status, physics line, warnings and refusals verbatim, the summary and the files written. `estimate_only` gives the run-time estimate without running; `grid_fit` sizes the grid to the track and grows it until a contour closes. |
 | `get_results`, `compare_runs`, `plot` | Levels and areas, contour areas, levels at named places, flight-state and provenance summaries; two runs compared on the same observers; footprint, difference and profile figures. |
 | `population_exposure` | People at or above each level in a grid run, from Census blocks (GeoJSON polygons, area-weighted) or points (CSV or GeoJSON); with a second run, people quieter or louder by 1, 3 and 5 dB. |
@@ -97,7 +97,8 @@ A local web page where a planner talks to the agent on the left and sees its run
 footprints and difference maps on an OpenStreetMap basemap with the scenario's places, flight
 profiles (height, speed, path angle, load factor), and the list of runs. The planner can also act
 directly: check two runs to compare them and map their difference, or edit a run's procedure and
-fly it again (it is flown to end at the same point, with the same database, air, grid and outputs).
+fly it again (it is flown to end at the same point, with the same database, air, frame, grid,
+named places and outputs).
 Those actions reach the agent as notes at the start of the planner's next message.
 
 ```sh

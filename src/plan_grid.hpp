@@ -23,7 +23,7 @@ public:
     PlanGrid() = default;
 
     // `boxes` holds each item's x min, x max, y min, y max; cells are `cell`
-    // metres square.
+    // metres square, or larger where items lie far apart.
     PlanGrid(const std::vector<double>& boxes, double cell)
         : cell_(cell)
     {
@@ -39,24 +39,31 @@ public:
             y0_ = std::min(y0_, boxes[4 * i + 2]);
             y1 = std::max(y1, boxes[4 * i + 3]);
         }
+        // At most 64 cells an item, and never held below 4096: one item far
+        // from the rest must not set the memory.
+        const double most = std::max(4096.0, 64.0 * static_cast<double>(n));
+        while ((x1 - x0_ + 3.0 * cell_) / cell_ * ((y1 - y0_ + 3.0 * cell_) / cell_) > most)
+            cell_ *= 1.25;
         x0_ -= cell_;
         y0_ -= cell_;
         nx_ = static_cast<std::size_t>((x1 - x0_) / cell_) + 2;
         ny_ = static_cast<std::size_t>((y1 - y0_) / cell_) + 2;
-        std::vector<std::vector<std::uint32_t>> cells(nx_ * ny_);
-        for (std::size_t i = 0; i < n; i++)
-        {
+        // Counted, then filled in the items' order.
+        const auto each_cell = [&](std::size_t i, auto at) {
             const Cells c = item_cells(boxes[4 * i], boxes[4 * i + 1], boxes[4 * i + 2], boxes[4 * i + 3]);
-            for (std::size_t a = c.ia; a <= c.ib; a++)
-                for (std::size_t b = c.ja; b <= c.jb; b++)
-                    cells[b * nx_ + a].push_back(static_cast<std::uint32_t>(i));
-        }
-        start_.push_back(0);
-        for (const auto& c : cells)
-        {
-            items_.insert(items_.end(), c.begin(), c.end());
-            start_.push_back(static_cast<std::uint32_t>(items_.size()));
-        }
+            for (std::size_t b = c.ja; b <= c.jb; b++)
+                for (std::size_t a = c.ia; a <= c.ib; a++)
+                    at(b * nx_ + a);
+        };
+        start_.assign(nx_ * ny_ + 1, 0);
+        for (std::size_t i = 0; i < n; i++)
+            each_cell(i, [&](std::size_t c) { start_[c + 1]++; });
+        for (std::size_t c = 0; c < nx_ * ny_; c++)
+            start_[c + 1] += start_[c];
+        items_.resize(start_.back());
+        std::vector<std::uint32_t> next(start_.begin(), start_.end() - 1);
+        for (std::size_t i = 0; i < n; i++)
+            each_cell(i, [&](std::size_t c) { items_[next[c]++] = static_cast<std::uint32_t>(i); });
     }
 
     // The cells the line (x, y) + t (dx, dy), 0 <= t <= t_max, crosses, in

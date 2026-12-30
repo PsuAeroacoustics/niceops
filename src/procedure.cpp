@@ -73,6 +73,13 @@ void refuse_unknown_keys(const nlohmann::json& object, const std::string& where,
     }
 }
 
+// Past 90 degrees the path would run backward under a heading that points ahead.
+void check_path_angle(const ProcedureSegment& s, const std::string& where, const std::string& type)
+{
+    if (!(std::fabs(s.path_angle) < 90.0 * deg_to_rad))
+        input_error(where, " (", type, "): angle_deg must be between -90 and 90 degrees.");
+}
+
 } // namespace
 
 Procedure niceops::read_procedure(const std::string& path)
@@ -195,6 +202,7 @@ Procedure niceops::read_procedure(const nlohmann::json& doc, const std::string& 
                 input_error(w, " (", type, ") needs duration_s or until_alt, one of them.");
             if (s.path_angle == 0.0)
                 input_error(w, " (", type, ") needs a path angle other than zero; use level.");
+            check_path_angle(s, w, type);
         }
         else if (type == "speed")
         {
@@ -205,6 +213,7 @@ Procedure niceops::read_procedure(const nlohmann::json& doc, const std::string& 
             s.path_angle = std::isnan(angle) ? 0.0 : angle;
             if (!(s.target_speed >= 0.0))
                 input_error(w, " (speed): to_speed must not be negative.");
+            check_path_angle(s, w, type);
         }
         else if (type == "turn")
         {
@@ -218,8 +227,7 @@ Procedure niceops::read_procedure(const nlohmann::json& doc, const std::string& 
             // A climbing or descending turn: the path angle is flown as a speed segment's is, signed.
             const double angle = read_quantity(item, w, "angle", angles, false);
             s.path_angle = std::isnan(angle) ? 0.0 : angle;
-            if (!(std::fabs(s.path_angle) < 90.0 * deg_to_rad))
-                input_error(w, " (turn): angle_deg must be between -90 and 90 degrees.");
+            check_path_angle(s, w, type);
         }
         else if (type == "hover")
         {
@@ -350,6 +358,26 @@ std::vector<ProcedureState> niceops::fly(const Procedure& p)
             return 0.0;
         return std::clamp(std::atan2(s.fix_altitude - z, std::max(to_go, 1.0)), -0.5, 0.5);
     };
+    // What a fix leg must have made by its fix: its altitude and its speed.
+    double leg_start_speed = speed;
+    const auto check_at_fix = [&](const ProcedureSegment& s, const std::string& w) {
+        if (!std::isnan(s.fix_altitude) && std::fabs(z - s.fix_altitude) > 3.0)
+            input_error(w, " reaches its fix at ", z, " m, not its alt of ", s.fix_altitude, " m: the descent or climb "
+                    "is too steep to fly at limits.pull_g. Start it from farther out.");
+        if (!std::isnan(s.target_speed) && std::fabs(speed - s.target_speed) > 1.0 * knot)
+        {
+            const double rate = std::isnan(s.acceleration) ? p.acceleration : s.acceleration;
+            const std::string message = detail::format_message(w, " reaches its fix at ", speed / knot,
+                    " kt, not its to_speed of ", s.target_speed / knot, " kt: the leg is too short to change speed at ", rate / knot,
+                    " kt/s. Give it a higher rate, a to_speed it can reach, or start the change on an earlier leg.");
+            error(message);
+            const auto distance_to = [&](double v) {
+                return std::fabs(v * v - leg_start_speed * leg_start_speed) / (2.0 * rate);
+            };
+            const double enough = s.target_speed + (speed > s.target_speed ? knot : -knot);
+            throw SpeedMissed(message, 1.0 - distance_to(enough) / std::max(distance_to(speed), 1.0));
+        }
+    };
     write();
     std::size_t index = 0;
     // Where the previous segment's fix was, if it flew to one: a track_to leg starts there.
@@ -365,6 +393,7 @@ std::vector<ProcedureState> niceops::fly(const Procedure& p)
         const std::string w = "Procedure segment " + std::to_string(index);
         const std::size_t before = states.size();
         const double start_t = t;
+        leg_start_speed = speed;
         // A safety net: no segment flies longer than this.
         const double limit = 4.0 * 3600.0;
         switch (s.kind)
@@ -490,9 +519,7 @@ std::vector<ProcedureState> niceops::fly(const Procedure& p)
             if (miss > 30.0)
                 input_error(w, " (track_to) passes its fix ", miss, " m off the leg: the leg is too short to intercept "
                         "at ", s.bank * rad_to_deg, " degrees of bank. Turn onto it first, or bank more.");
-            if (!std::isnan(s.fix_altitude) && std::fabs(z - s.fix_altitude) > 3.0)
-                input_error(w, " reaches its fix at ", z, " m, not its alt of ", s.fix_altitude, " m: the descent or climb "
-                        "is too steep to fly at limits.pull_g. Start it from farther out.");
+            check_at_fix(s, w);
             last_fix_east = to.x;
             last_fix_north = to.y;
             break;
@@ -518,16 +545,25 @@ std::vector<ProcedureState> niceops::fly(const Procedure& p)
             double sweep = sense * std::remainder(end_bearing - start_bearing, 2.0 * pi);
             if (sweep < 0.0)
                 sweep += 2.0 * pi;
+            // A fix the aircraft is on, or has just passed, is no arc: a step's overshoot would make it a full
+            // circle.  Behind it by more (30 m, or a tenth of a small radius), that circle is asked for.
+            const double behind = (2.0 * pi - sweep) * radius;
+            if ((last_fix && std::hypot(to.x - last_fix_east, to.y - last_fix_north) < 1.0) || sweep * radius < 1.0
+                    || behind < std::min(30.0, 0.1 * radius))
+                input_error(w, " (arc_to) has no arc: its fix is where the arc starts, or just behind it. Give the "
+                        "fix at the arc's end.");
             const double tangent = start_bearing + sense * 0.5 * pi;
             if (std::fabs(std::remainder(tangent - course, 2.0 * pi)) > 10.0 * deg_to_rad)
                 input_error(w, " (arc_to) starts on a course ", std::remainder(course - tangent, 2.0 * pi) * rad_to_deg,
                         " degrees off its arc's tangent: an RF leg joins its arc tangent to the leg before it.");
+            // Swept so far, signed: a step back is not a turn flown.
+            double swept = 0.0;
             while (true)
             {
                 const double bearing = std::atan2(east - c.x, north - c.y);
-                double swept = sense * std::remainder(bearing - start_bearing, 2.0 * pi);
-                if (swept < -0.5 * pi)
-                    swept += 2.0 * pi;
+                // The bearing gives it to within whole turns: the one nearest the last step's.
+                const double within_turn = sense * std::remainder(bearing - start_bearing, 2.0 * pi);
+                swept = within_turn + 2.0 * pi * std::round((swept - within_turn) / (2.0 * pi));
                 const double to_go = (sweep - swept) * radius;
                 if (to_go <= 0.0)
                     break;
@@ -554,9 +590,7 @@ std::vector<ProcedureState> niceops::fly(const Procedure& p)
             if (miss > 30.0)
                 input_error(w, " (arc_to) ends ", miss, " m from its fix: the arc is not flyable at ", s.bank * rad_to_deg,
                         " degrees of bank.");
-            if (!std::isnan(s.fix_altitude) && std::fabs(z - s.fix_altitude) > 3.0)
-                input_error(w, " reaches its fix at ", z, " m, not its alt of ", s.fix_altitude, " m: the descent or climb "
-                        "is too steep to fly at limits.pull_g. Start it from farther out.");
+            check_at_fix(s, w);
             last_fix_east = to.x;
             last_fix_north = to.y;
             break;
@@ -613,14 +647,19 @@ std::string niceops::procedure_track_text(const std::vector<ProcedureState>& sta
 std::vector<ProcedureState> niceops::read_procedure_track(const std::string& path)
 {
     LabeledCsv csv;
+    CsvReport report;
     try
     {
-        csv = read_labeled_csv(path);
+        csv = read_labeled_csv(path, &report);
     }
     catch (const std::exception& problem)
     {
         input_error("Track ", path, ": ", problem.what());
     }
+    if (report.dropped > 0)
+        input_error("Track ", path, ": line ", report.first_dropped_line, " is not a row of numbers",
+                report.dropped > 1 ? " (and " + std::to_string(report.dropped - 1) + " more are not)" : std::string(),
+                ". A text line is only allowed above the first row of data.");
     const auto need = [&](const char* name) {
         const auto k = csv.column({name});
         if (k == LabeledCsv::npos)
@@ -640,9 +679,19 @@ std::vector<ProcedureState> niceops::read_procedure_track(const std::string& pat
     for (std::size_t i = 0; i < csv.rows.size(); i++)
     {
         const auto& r = csv.rows[i];
+        if (r.size() > csv.header.size())
+            input_error("Track ", path, ", state ", i + 1, ": ", r.size(), " values under a header of ", csv.header.size(),
+                    " columns (a comma inside a number?).");
+        // An empty last cell is dropped, so an unread last column may be missing, but then in every row: one wider
+        // than the rest has a comma inside a number, with its last cell empty.
+        if (r.size() != csv.rows.front().size() || r.size() <= std::max({t, lat, lon, alt, e, n, u}))
+            input_error("Track ", path, ", state ", i + 1, ": ", r.size(), " values, ",
+                    r.size() != csv.rows.front().size() ? "not the first state's " + std::to_string(csv.rows.front().size())
+                                                        : "too few for the columns read",
+                    " (a value missing, or a comma inside a number?).");
         for (const std::size_t k : {t, lat, lon, alt, e, n, u})
-            if (k >= r.size() || !std::isfinite(r[k]))
-                input_error("Track ", path, ", state ", i + 1, ": a value is missing or not finite.");
+            if (!std::isfinite(r[k]))
+                input_error("Track ", path, ", state ", i + 1, ": a value is not finite.");
         if (!states.empty() && !(r[t] > states.back().t))
             input_error("Track ", path, ", state ", i + 1, ": time ", r[t], " does not increase.");
         ProcedureState s;

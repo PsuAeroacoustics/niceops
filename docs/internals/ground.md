@@ -150,7 +150,8 @@ change to panam first.
 
 ### The ground table (`GroundTable`)
 
-By default the point receiver interpolates a per-trajectory table instead of evaluating the model
+By default the point receiver interpolates a table (one trajectory's, or shared by those of a run on
+one database) instead of evaluating the model
 at every observer and state; `--exact_ground` bypasses it.
 
 - **Nodes in s = √(h_s/r) and ln r**, r = hypot(h_s, d): 641 angle nodes and 40 per decade by
@@ -160,8 +161,10 @@ at every observer and state; `--exact_ground` bypasses it.
 - **The interpolant is a convex combination of exact values**, so `ground_gain_bounds()` bounds it
   as it bounds the model, and the peak search and `--db_cutoff` stay exact.
 - **Why it exists:** the model costs about 20 ns per band and the observer loop reaches it 94
-  million times on the demo case, where it was 5.5 of 7.1 s. A lookup is four reads per band. The
-  tables are built in well under 0.1 s.
+  million times on the demo case, where it was 5.5 of 7.1 s. A lookup is four reads per band.
+- **Nodes are evaluated as lookups first want them**, from any thread, since a run reaches 13 to 20%
+  of them ([performance.md](performance.md#the-spectral-and-ground-paths)). A table therefore keeps
+  its ground, admittance and bands.
 - **The table holds one receiver height.** A path with its own receiver height (terrain, below)
   evaluates the model exactly.
 

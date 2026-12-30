@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <complex>
 #include <cstdio>
 #include <fstream>
 #include <map>
@@ -171,8 +172,10 @@ TEST_CASE("grating rays leave on the incident cone in their orders' shares", "[f
     reliefs[wall] = &relief;
     PointPathOptions options;
     options.reliefs = &reliefs;
-    const PathEnd source(city, s, true, options, edges_near(city, {m}, options.radius));
-    const PathEnd microphone(city, m, false, options, edges_near(city, {s}, options.radius));
+    const PathEnd source(city, s, true, options, edges_near(city, {m}, options.radius),
+            facades_near(city, {m}, options.radius));
+    const PathEnd microphone(city, m, false, options, edges_near(city, {s}, options.radius),
+            facades_near(city, {s}, options.radius));
     GratingInput input;
     input.reliefs = &reliefs;
     input.bands = {1000.0};
@@ -299,8 +302,8 @@ TEST_CASE("grating rays: their reach, the hybrid's, and the floor's phase", "[fa
             reliefs[f] = &relief;
     const std::vector<double> rho(city.facades().size(), 1.0);
     auto rays = [&](const PointPathOptions& o, const GratingInput& in) {
-        const PathEnd source(city, s, true, o, edges_near(city, {m}, o.radius));
-        const PathEnd microphone(city, m, false, o, edges_near(city, {s}, o.radius));
+        const PathEnd source(city, s, true, o, edges_near(city, {m}, o.radius), facades_near(city, {m}, o.radius));
+        const PathEnd microphone(city, m, false, o, edges_near(city, {s}, o.radius), facades_near(city, {s}, o.radius));
         std::vector<GratingRay> out;
         grating_rays(city, source, microphone, in, out);
         return out;
@@ -340,6 +343,70 @@ TEST_CASE("grating rays: their reach, the hybrid's, and the floor's phase", "[fa
     {
         REQUIRE(phased[i].energy == Catch::Approx(rigid[i].energy).epsilon(1e-12));
         const int bounces = (phased[i].source_floor ? 1 : 0) + (phased[i].microphone_floor ? 1 : 0);
-        REQUIRE(phased[i].phase == Catch::Approx(0.5 * pi * bounces).margin(1e-12));
+        REQUIRE(phased[i].phase - rigid[i].phase == Catch::Approx(0.5 * pi * bounces).margin(1e-12));
     }
+}
+
+// A near source's ray off a relief and its floor partner meet the wall at
+// different points along it, and each carries the grating's own phase at its
+// point.  Against the wall's field summed directly: the grating's phase
+// 2 pi m x / period along the wall, on the wave from the source by each strip
+// to the microphone or to its image in the floor.
+TEST_CASE("a grating ray and its floor partner differ by the wall's own phase", "[facade_relief]")
+{
+    const Buildings city({box(0.0, -60.0, 1.0, 60.0, 30.0)});
+    const Vec3 s(-5.0, -4.0, 6.0), m(-7.0, 5.0, 3.0);
+    const std::size_t wall = facing(city, s, 0.0);
+    const double period = 1.0, band = 500.0, k = 2.0 * pi * band / 343.2;
+    const FacadeRelief relief = FacadeRelief::read(write_relief("niceops_relief_e.csv", period,
+            {{-1, 0.3}, {0, 0.4}, {1, 0.3}}));
+    std::vector<const FacadeRelief*> reliefs(city.facades().size(), nullptr);
+    reliefs[wall] = &relief;
+    PointPathOptions options;
+    options.reliefs = &reliefs;
+    const PathEnd source(city, s, true, options, edges_near(city, {m}, options.radius));
+    const PathEnd microphone(city, m, false, options, edges_near(city, {s}, options.radius));
+    GratingInput input;
+    input.reliefs = &reliefs;
+    input.bands = {band};
+    const std::vector<double> rho(city.facades().size(), 1.0);
+    input.reflection = &rho;
+    std::vector<GratingRay> rays;
+    grating_rays(city, source, microphone, input, rays);
+    const Facade& f = city.facades()[wall];
+    const double length = std::hypot(f.x1 - f.x0, f.y1 - f.y0);
+    // Over the height the field is stationary where the path rises evenly, so
+    // each strip's path is straight in the vertical plane unfolded there; the
+    // sum fades out toward the wall's ends.
+    auto field = [&](const Vec3& to, int order) {
+        std::complex<double> sum(0.0, 0.0);
+        const int steps = 400000;
+        for (int i = 0; i < steps; i++)
+        {
+            const double x = (i + 0.5) / steps * length, u = 2.0 * x / length - 1.0;
+            const double px = f.x0 + (f.x1 - f.x0) * x / length, py = f.y0 + (f.y1 - f.y0) * x / length;
+            const double across = std::hypot(px - s.x, py - s.y) + std::hypot(px - to.x, py - to.y);
+            sum += std::pow(std::cos(0.5 * pi * u), 2)
+                    * std::polar(1.0, k * std::hypot(across, to.z - s.z) + 2.0 * pi * order * x / period);
+        }
+        return sum;
+    };
+    int compared = 0;
+    double largest = 0.0; // of the difference the grating's phase makes
+    for (const GratingRay& direct : rays)
+        for (const GratingRay& partner : rays)
+        {
+            if (direct.source_floor || direct.microphone_floor || partner.source_floor || !partner.microphone_floor
+                    || partner.group != direct.group)
+                continue;
+            const double here = partner.phase - direct.phase + k * (partner.length - direct.length);
+            const double wanted = std::arg(field(Vec3(m.x, m.y, -m.z), direct.order)
+                    * std::conj(field(m, direct.order)));
+            INFO("order " << direct.order);
+            REQUIRE(std::abs(std::arg(std::polar(1.0, here - wanted))) < 0.04);
+            largest = std::max(largest, std::abs(partner.phase - direct.phase));
+            compared++;
+        }
+    REQUIRE(compared == 2);
+    REQUIRE(largest > 0.3);
 }

@@ -133,8 +133,14 @@ struct Edge
     // neighbour's wall -- goes on as its image there, its whole line
     // mirrored, and between two such planes for ever (infinity).  The ends a
     // ray takes (EdgeEnds) are its line's, and only a true end has rays past
-    // it.
+    // it.  An edge goes on as the next piece where the two bend by 16 degrees
+    // at most (pieces exactly in line are one edge already), so that a curved
+    // front or a round tower drawn in pieces is one edge, closed on itself
+    // round the tower.
     double beyond[2] = {0.0, 0.0};
+    // Where the run bends at this piece's far end, the way it goes on there
+    // (the next piece's direction); zero elsewhere.
+    Vec3 onward;
 
     // The angle of `v` about the edge, from face0 through the air, in
     // [0, 2 pi): the wedge's own angle (wedge.hpp).
@@ -180,6 +186,17 @@ inline bool past_true_end(const Edge& e, double t)
     return (t < 0.0 && e.beyond[0] == 0.0) || (t > e.length && e.beyond[1] == 0.0);
 }
 
+// Whether a path diffracted at t, past the far end of a piece whose run bends
+// there, is least at the end itself: this piece's line would take it on, and
+// the next piece's back, so that neither has a point of its own for it and the
+// join stands in.  `slope(q)` is the path's gradient at a point q of the edge.
+template <typename Slope>
+bool least_at_bend(const Edge& e, double t, const Slope& slope)
+{
+    return t > e.length && e.onward.dot(e.onward) > 0.0
+            && slope(e.start + e.length * e.direction).dot(e.onward) >= 0.0;
+}
+
 class Buildings
 {
 public:
@@ -197,7 +214,10 @@ public:
     // terraced houses in OpenStreetMap do -- stand against each other there:
     // the lower one's facade, roof edge and corners on that side are inside
     // the taller (or as tall) neighbour and are dropped, and the taller one's
-    // keep only what stands above the lower roof.  A side shared only in part
+    // keep only what stands above the lower roof.  The two are one solid, so
+    // a corner or a ridge they make together diffracts although neither has it
+    // alone, and edges that run on in line from one to the other are one edge.
+    // Vertices within `contact` of each other are one.  A side shared only in part
     // -- a T-junction, or walls staggered along one line -- is first split at
     // the other building's vertices on it (footprints() then has them), so
     // that its shared part is shared exactly; a building touching a side at
@@ -305,10 +325,42 @@ public:
     {
         return &bounds_[4 * building];
     }
-    // A building's edges: [edge_begin(b), edge_begin(b + 1)) of edges().
-    std::size_t edge_begin(std::size_t building) const
+    // A building's edges, ascending: an edge that runs on along the next
+    // building, or a corner or ridge two make together, is each one's.
+    const std::vector<std::uint32_t>& edges_of(std::size_t building) const
     {
-        return edge_begin_[building];
+        return edges_of_[building];
+    }
+    // The building an edge stands on at t along it (Edge::building is only its
+    // first).
+    std::size_t building_at(std::size_t edge, double t) const;
+    // The straight run of pieces an edge is one of (continue_edges): its first
+    // piece and its last, the edge itself where nothing cut it.  What is asked of an
+    // edge as a whole -- whether two are one, or meet at a corner -- is asked
+    // of its run.
+    struct Run
+    {
+        std::size_t first = 0, last = 0;
+    };
+    const Run& edge_run(std::size_t edge) const
+    {
+        return edge_runs_[edge];
+    }
+    // Whether two edges are pieces of one run next to each other where it
+    // bends, and whether any run does.
+    bool at_one_bend(std::size_t a, std::size_t b) const
+    {
+        return bend_after_[a] == b || bend_after_[b] == a;
+    }
+    bool bent() const
+    {
+        return bent_;
+    }
+    // An edge's run's two ends.
+    std::array<Vec3, 2> run_ends(std::size_t edge) const
+    {
+        const Edge& last = edges_[edge_runs_[edge].last];
+        return {edges_[edge_runs_[edge].first].start, last.start + last.length * last.direction};
     }
 
     // The tallest roof.
@@ -383,9 +435,12 @@ public:
     static constexpr long roof_level = -1, roof_none = -2;
     long roof_surface(std::size_t building, double x, double y) const;
 
-    // Whether `p` lies strictly inside a building's solid: inside a footprint
-    // and between the floor and its roof, by `contact` or more.
+    // Whether `p` lies strictly inside the buildings' solid: under a roof, by
+    // `contact` or more, and inside a footprint or on a side it shares with a
+    // building as high there; on the floor counts.
     bool buried(const Vec3& p) const;
+    // The building whose solid holds `p`, as `buried`, or size() for none.
+    std::size_t solid_at(const Vec3& p) const;
     // buried(p) for p on edge `edge`, testing only the other buildings whose
     // boxes reach the edge's: an edge's own building holds none of its points
     // strictly inside.  Most edges have none to test.
@@ -464,14 +519,37 @@ public:
 
 private:
     bool strictly_inside(std::size_t building, double x, double y) const;
+    // Whether the solid is all round (x, y) at the height z, this building's or
+    // its neighbors' across the sides they share: a point of a party wall is no
+    // opening between two buildings.  The caller has z under this one's roof.
+    bool within(std::size_t building, double x, double y, double z) const;
     // buried(p) for one building.
     bool buried_in(std::size_t building, const Vec3& p) const;
+    // The building an edge stands on up to `to` along it.
+    struct Owner
+    {
+        double to;
+        std::size_t building;
+    };
+    // The edges by the runs they make end to end, each piece of the same wedge
+    // on the line of the one before it, `bend` (rad) the most the two may
+    // differ.
+    std::vector<std::vector<std::size_t>> edge_runs(double bend) const;
+    // Makes one edge of each run on one straight line -- a side a vertex or a
+    // junction cut, the eaves of touching houses as high as each other -- so
+    // that the edges, and what the rays make of them, are the solid's and not
+    // its pieces'.
+    void join_edges(std::vector<std::vector<Owner>>& owners);
     // Sets each edge's beyond.
     void continue_edges();
 
     struct FrontTable;
 
     std::vector<Footprint> footprints_;
+    // Per building, the one across each of its sides, in its rings' order;
+    // empty where none shares any.
+    static constexpr std::uint32_t no_party = static_cast<std::uint32_t>(-1);
+    std::vector<std::vector<std::uint32_t>> party_;
     std::vector<std::vector<Footprint>> convex_pieces_;
     std::vector<Facade> facades_;
     std::vector<FacadeFrame> frames_;
@@ -490,7 +568,11 @@ private:
     std::vector<std::size_t> prism_begin_;
     std::shared_ptr<FrontTable> front_;
     std::vector<Edge> edges_;
-    std::vector<std::size_t> edge_begin_;
+    std::vector<std::vector<Owner>> owners_; // per edge, in order along it
+    std::vector<std::vector<std::uint32_t>> edges_of_;
+    std::vector<Run> edge_runs_;
+    std::vector<std::size_t> bend_after_; // the piece past an edge's far end where its run bends, or none
+    bool bent_ = false;
     // Per building: x min, x max, y min, y max.
     std::vector<double> bounds_;
     double max_top_ = 0.0;

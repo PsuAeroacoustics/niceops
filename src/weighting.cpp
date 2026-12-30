@@ -3,6 +3,8 @@
 #include <cmath>
 #include <limits>
 
+#include "util/lanes_math.hpp"
+
 using namespace niceops; // NOLINT(google-build-using-namespace) -- matches the rest of src/
 
 namespace niceops {
@@ -74,39 +76,47 @@ std::vector<double> a_weighting_gains(const std::vector<double>& frequencies, Ba
     return weighting_gains(frequencies, limits, a_weighting);
 }
 
-double weighted_level(const double* band_levels, const std::vector<double>& gains)
+namespace {
+
+// 10 lg of the sum over bands of gain(band) 10^(level / 10), over the bands whose
+// gains[band] is not 0: a band outside the limits is not read, whatever it holds.
+// Two bands at a time (power_of_level): this runs over some 28 bands at every
+// evaluation, and exp was a fifth of a spectral run.
+template <typename Gain>
+inline double weighted_level_of(const double* band_levels, const std::vector<double>& gains, Gain&& gain)
 {
-    // exp(x * ln10/10) rather than pow(10, x/10).  They are the same number to
-    // within rounding, but pow() is a general two-argument routine that has to
-    // handle a variable base; this runs 26 times per evaluation and ~94M
-    // evaluations per run, so the difference is not academic.
-    constexpr double ln10_over_10 = 0.23025850929940456840; // ln(10)/10
-    double total = 0.0;
-    for (std::size_t band = 0; band < gains.size(); band++)
+    Lanes sums = both(0.0);
+    const std::size_t n = gains.size();
+    std::size_t band = 0;
+    while (band < n)
     {
         if (gains[band] == 0.0)
+        {
+            band++;
             continue;
-        total += gains[band] * std::exp(band_levels[band] * ln10_over_10);
+        }
+        const bool pair = band + 1 < n && gains[band + 1] != 0.0;
+        sums += Lanes {gain(band), pair ? gain(band + 1) : 0.0}
+                * power_of_level(Lanes {band_levels[band], pair ? band_levels[band + 1] : 0.0});
+        band += 2;
     }
+    const double total = sums[0] + sums[1];
     if (total <= 0.0)
         return -std::numeric_limits<double>::infinity();
     return 10.0 * std::log10(total);
 }
 
+} // namespace
+
+double weighted_level(const double* band_levels, const std::vector<double>& gains)
+{
+    return weighted_level_of(band_levels, gains, [&](std::size_t band) { return gains[band]; });
+}
+
 double weighted_level(const double* band_levels, const std::vector<double>& gains,
         const double* ratios)
 {
-    constexpr double ln10_over_10 = 0.23025850929940456840; // ln(10)/10
-    double total = 0.0;
-    for (std::size_t band = 0; band < gains.size(); band++)
-    {
-        if (gains[band] == 0.0)
-            continue;
-        total += gains[band] * ratios[band] * std::exp(band_levels[band] * ln10_over_10);
-    }
-    if (total <= 0.0)
-        return -std::numeric_limits<double>::infinity();
-    return 10.0 * std::log10(total);
+    return weighted_level_of(band_levels, gains, [&](std::size_t band) { return gains[band] * ratios[band]; });
 }
 
 std::size_t bands_in_range(const std::vector<double>& frequencies, BandLimits limits)

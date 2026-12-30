@@ -76,31 +76,9 @@ inline std::array<std::size_t, 2> peak_range(const std::vector<double>& levels,
             [](std::size_t) { return false; });
 }
 
-// Each sample's share of reception time, as a multiple of the emission step.
-// Sound emitted at t reaches the observer at t + r(t)/c, so an emission step T
-// arrives spread over T (1 + (dr/dt)/c): compressed while the source closes,
-// stretched while it recedes.  The level history is sampled in emission time;
-// the exposure a microphone records accumulates in reception time, so without
-// this an approaching source -- all an approach-point observer ever sees -- is
-// over-counted by 1 / (1 - M_r).  `range_at(i)` is the source-observer range at
-// sample i and `c` the sound speed, in consistent units.
-template <typename RangeAt>
-inline double reception_factor(std::size_t i, std::size_t count, double T, double c,
-        RangeAt&& range_at)
-{
-    if (count < 2 || !(c > 0.0) || !(T > 0.0))
-        return 1.0;
-    const std::size_t lo = i > 0 ? i - 1 : i;
-    const std::size_t hi = i + 1 < count ? i + 1 : i;
-    const double drdt = (range_at(hi) - range_at(lo)) / (static_cast<double>(hi - lo) * T);
-    // A helicopter is subsonic, so this stays positive; the floor only keeps a
-    // corrupt track from producing a negative exposure.
-    return std::max(1.0 + drdt / c, 1e-3);
-}
-
 // Mean spacing of a monotonically increasing time series, and how far the worst
-// interval strays from it (relative).  The SEL integral weights every sample by
-// this, so it must come from the data rather than from an assumed step.
+// interval strays from it (relative).  The SEL integral weights its samples from
+// this (SampleSteps), so it must come from the data, not from an assumed step.
 inline double uniform_sample_interval(const std::vector<double>& times, double* relative_spread = nullptr)
 {
     if (times.size() < 2)
@@ -121,6 +99,82 @@ inline double uniform_sample_interval(const std::vector<double>& times, double* 
         *relative_spread = worst;
     }
     return mean;
+}
+
+// The emission time each sample of a history stands for: the mean step, times
+// the sample's own share of it.  Evenly spaced samples each have a share of
+// exactly 1, and a plain step converts to that.  Unevenly spaced ones stand for
+// half the span between their neighbors (an end sample for its one interval, as
+// evenly spaced ends stand for a whole step): weighting every sample by the mean
+// instead moves a level by 10 lg(own/mean) wherever the sampling rate changes.
+class SampleSteps
+{
+public:
+    SampleSteps(double step) // NOLINT(google-explicit-constructor): a step is evenly spaced samples
+        : mean_(step)
+    {
+    }
+
+    // From the samples' times.  A spread within `even` (relative) is round-off
+    // in the times, and the samples are taken as evenly spaced.
+    static SampleSteps from_times(const std::vector<double>& times, double even = 1e-6)
+    {
+        double spread = 0.0;
+        SampleSteps steps(uniform_sample_interval(times, &spread));
+        if (!(spread > even))
+            return steps;
+        steps.shares_.resize(times.size());
+        for (std::size_t i = 0; i < times.size(); i++)
+        {
+            const std::size_t lo = i > 0 ? i - 1 : i;
+            const std::size_t hi = i + 1 < times.size() ? i + 1 : i;
+            steps.shares_[i] = (times[hi] - times[lo]) / (static_cast<double>(hi - lo) * steps.mean_);
+        }
+        return steps;
+    }
+
+    double mean() const
+    {
+        return mean_;
+    }
+    bool even() const
+    {
+        return shares_.empty();
+    }
+    double share(std::size_t i) const
+    {
+        return shares_.empty() ? 1.0 : shares_[i];
+    }
+
+private:
+    double mean_;
+    std::vector<double> shares_;
+};
+
+// Each sample's share of reception time, as a multiple of the mean emission step.
+// Sound emitted at t reaches the observer at t + r(t)/c, so an emission step T
+// arrives spread over T (1 + (dr/dt)/c): compressed while the source closes,
+// stretched while it recedes.  The level history is sampled in emission time;
+// the exposure a microphone records accumulates in reception time, so without
+// this an approaching source -- all an approach-point observer ever sees -- is
+// over-counted by 1 / (1 - M_r).  `range_at(i)` is the source-observer range at
+// sample i and `c` the sound speed, in consistent units.  With unevenly spaced
+// samples the first term is the sample's own share of the step; the second needs
+// no such care, being the change in r/c between the neighbors whatever their
+// spacing.
+template <typename RangeAt>
+inline double reception_factor(std::size_t i, std::size_t count, const SampleSteps& steps, double c,
+        RangeAt&& range_at)
+{
+    const double T = steps.mean();
+    if (count < 2 || !(c > 0.0) || !(T > 0.0))
+        return steps.share(i);
+    const std::size_t lo = i > 0 ? i - 1 : i;
+    const std::size_t hi = i + 1 < count ? i + 1 : i;
+    const double drdt = (range_at(hi) - range_at(lo)) / (static_cast<double>(hi - lo) * T);
+    // A helicopter is subsonic, so this stays positive; the floor only keeps a
+    // corrupt track from producing a negative exposure.
+    return std::max(steps.share(i) + drdt / c, 1e-3);
 }
 
 // A level with an ambient level mixed in, both in dB, as the sum of their
@@ -152,37 +206,37 @@ inline double sel_over_window(std::size_t first, std::size_t last, double T, Lev
     return 10.0 * std::log10(T * sum);
 }
 
-// SEL of a level history sampled every T in emission time.  `ranges`, when
+// SEL of a level history sampled every `steps` in emission time.  `ranges`, when
 // given (same length, same units as c), integrates in reception time; empty,
-// every sample counts T.
-inline double sound_exposure_level(const std::vector<double>& levels, double T,
+// every sample counts its own step.
+inline double sound_exposure_level(const std::vector<double>& levels, const SampleSteps& steps,
         const std::vector<double>& ranges = {}, double c = 0.0)
 {
     auto index = peak_range(levels);
     const bool reception = ranges.size() == levels.size() && c > 0.0;
     return sel_over_window(
-            index[0], index[1], T, [&levels](std::size_t i) { return levels[i]; },
+            index[0], index[1], steps.mean(), [&levels](std::size_t i) { return levels[i]; },
             [&](std::size_t i) {
-                return reception ? reception_factor(i, ranges.size(), T, c,
+                return reception ? reception_factor(i, ranges.size(), steps, c,
                                            [&ranges](std::size_t k) { return ranges[k]; })
-                                 : 1.0;
+                                 : steps.share(i);
             });
 }
 
 // The same integral over the whole history, rather than the event's 10 dB-down
 // window (--full_history).  Every sample counts, dips included.
-inline double full_sound_exposure_level(const std::vector<double>& levels, double T,
+inline double full_sound_exposure_level(const std::vector<double>& levels, const SampleSteps& steps,
         const std::vector<double>& ranges = {}, double c = 0.0)
 {
     if (levels.empty())
         return -std::numeric_limits<double>::infinity();
     const bool reception = ranges.size() == levels.size() && c > 0.0;
     return sel_over_window(
-            0, levels.size() - 1, T, [&levels](std::size_t i) { return levels[i]; },
+            0, levels.size() - 1, steps.mean(), [&levels](std::size_t i) { return levels[i]; },
             [&](std::size_t i) {
-                return reception ? reception_factor(i, ranges.size(), T, c,
+                return reception ? reception_factor(i, ranges.size(), steps, c,
                                            [&ranges](std::size_t k) { return ranges[k]; })
-                                 : 1.0;
+                                 : steps.share(i);
             });
 }
 
@@ -191,7 +245,7 @@ inline double full_sound_exposure_level(const std::vector<double>& levels, doubl
 // and its share of reception time, zero outside the window and for a
 // non-finite level.  Those are what --coverage_file and --provenance_file
 // share out, so they come from the same pass as the SEL they share.
-inline double sound_exposure_level_by_sample(const std::vector<double>& levels, double T,
+inline double sound_exposure_level_by_sample(const std::vector<double>& levels, const SampleSteps& steps,
         const std::vector<double>& ranges, double c, bool full, std::vector<double>& sample_exposure)
 {
     sample_exposure.assign(levels.size(), 0.0);
@@ -203,14 +257,14 @@ inline double sound_exposure_level_by_sample(const std::vector<double>& levels, 
     for (std::size_t i = window[0]; i <= window[1]; i++)
     {
         const double energy = std::pow(10.0, 0.1 * levels[i])
-                * (reception ? reception_factor(i, ranges.size(), T, c,
+                * (reception ? reception_factor(i, ranges.size(), steps, c,
                                        [&ranges](std::size_t k) { return ranges[k]; })
-                             : 1.0);
+                             : steps.share(i));
         sum += energy;
         if (std::isfinite(levels[i]))
-            sample_exposure[i] = energy * T;
+            sample_exposure[i] = energy * steps.mean();
     }
-    return 10.0 * std::log10(T * sum);
+    return 10.0 * std::log10(steps.mean() * sum);
 }
 
 // The day-evening-night metrics (-D, --lden_file, --cnel_file).  Each is the
@@ -461,28 +515,28 @@ inline double schedule_penalty(double utcsec, double utc_offset_hours, DayMetric
 //
 // `scratch` holds the penalized copy; it is a parameter so a caller looping over
 // observers can reuse one buffer instead of allocating per observer.
-inline double penalized_exposure_level(const std::vector<double>& levels, double T,
+inline double penalized_exposure_level(const std::vector<double>& levels, const SampleSteps& steps,
         const std::vector<double>& penalty_db, std::vector<double>& scratch,
         const std::vector<double>& ranges = {}, double c = 0.0, bool full = false)
 {
     scratch.resize(levels.size());
     for (std::size_t i = 0; i < levels.size(); i++)
         scratch[i] = levels[i] + penalty_db[i];
-    return full ? full_sound_exposure_level(scratch, T, ranges, c)
-                : sound_exposure_level(scratch, T, ranges, c);
+    return full ? full_sound_exposure_level(scratch, steps, ranges, c)
+                : sound_exposure_level(scratch, steps, ranges, c);
 }
 
 // Day-night level of one operation: the sound exposure level with a 10 dB
 // penalty applied to every sample taken at night, as the D original computes it
 // (penalized_exposure_level with DNL's schedule, from night flags).
-inline double day_night_level(const std::vector<double>& levels, double T,
+inline double day_night_level(const std::vector<double>& levels, const SampleSteps& steps,
         const std::vector<char>& night, std::vector<double>& scratch,
         const std::vector<double>& ranges = {}, double c = 0.0, bool full = false)
 {
     std::vector<double> penalty(levels.size());
     for (std::size_t i = 0; i < levels.size(); i++)
         penalty[i] = night[i] ? 10.0 : 0.0;
-    return penalized_exposure_level(levels, T, penalty, scratch, ranges, c, full);
+    return penalized_exposure_level(levels, steps, penalty, scratch, ranges, c, full);
 }
 
 } // namespace niceops

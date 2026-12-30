@@ -8,12 +8,13 @@ subscription is used.
 
 Each message is one `claude -p` call; the first fixes the session id and later ones resume it.
 The CLI's stream is translated into the UI's events (text, thinking, tool calls, tool results with
-figures, runs) and logged like any other session.
+figures, runs, route searches) and logged like any other session.
 """
 
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import os
 import sys
@@ -22,11 +23,12 @@ from pathlib import Path
 
 from niceops_mcp import config
 
-from .agent import UI_PREAMBLE, AgentSession, _summarize
+from .agent import UI_PREAMBLE, AgentSession
 from .providers import DEFAULT_EFFORT, DEFAULT_MODEL
 from .bridge import NiceopsBridge, ToolOutcome
 
 PREFIX = "mcp__niceops__"
+STOP_GRACE_S = 5.0  # what the CLI gets to end by itself, its copy of the server with it, before it is killed
 
 
 class _Label:
@@ -67,6 +69,7 @@ class ClaudeCodeSession(AgentSession):
             await self.emit({"type": "error", "text": "The assistant is still working on the last message."})
             return
         self.busy = True
+        proc = None
         try:
             content = text
             if self.pending_notes:
@@ -95,8 +98,28 @@ class ClaudeCodeSession(AgentSession):
         except Exception as e:  # report, keep the session usable
             await self.emit({"type": "error", "text": f"{type(e).__name__}: {e}"})
         finally:
-            self.busy = False
-            await self.emit({"type": "done"})
+            try:
+                if proc is not None:
+                    await self._stop(proc)
+            finally:
+                self.busy = False
+                await self.emit({"type": "done"})
+
+    @staticmethod
+    async def _stop(proc: asyncio.subprocess.Process) -> None:
+        """End and reap a CLI the exchange left running (cancelled, or its stream could not be read)."""
+        if proc.returncode is not None:
+            return
+        try:
+            with contextlib.suppress(ProcessLookupError):
+                proc.terminate()
+            with contextlib.suppress(asyncio.TimeoutError):
+                await asyncio.wait_for(proc.wait(), STOP_GRACE_S)
+        finally:
+            if proc.returncode is None:
+                with contextlib.suppress(ProcessLookupError):
+                    proc.kill()
+                await proc.wait()
 
     async def _handle(self, ev: dict, names: dict[str, str]) -> None:
         kind = ev.get("type")
@@ -133,12 +156,5 @@ class ClaudeCodeSession(AgentSession):
             elif part.get("type") == "image":
                 src = part.get("source", {})
                 images.append((src.get("media_type", "image/png"), src.get("data", "")))
-        outcome = ToolOutcome("\n".join(texts), images, bool(block.get("is_error")))
-        data = outcome.data()
-        run_id = data.get("run_id") if isinstance(data, dict) else None
-        await self.emit({"type": "tool_result", "id": block.get("tool_use_id"), "name": name,
-                         "is_error": outcome.is_error, "summary": _summarize(name, data, outcome),
-                         "images": [d for _, d in images], "run_id": run_id})
-        if name == "run_analysis" and run_id:
-            self.runs.append(run_id)
-            await self.emit({"type": "run", "run_id": run_id, "status": data.get("status")})
+        await self._emit_result(block.get("tool_use_id"), name,
+                                ToolOutcome("\n".join(texts), images, bool(block.get("is_error"))))
