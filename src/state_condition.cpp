@@ -161,9 +161,9 @@ void check_path_angle_reference(const Database& database, const std::string& dat
 std::optional<dimensional_data> database_vehicle(const Database& database, const std::string& name)
 {
     // A database records its vehicle when it records the air density (panam
-    // writes it with the rotor and the weight); the shipped databases do not,
-    // and keep the default vehicle file.  One that records it must record the
-    // rest, finite: a NaN there is a corrupt record, not a missing one.
+    // writes it with the rotor and the weight, as in every shipped database); one
+    // that does not keeps the default vehicle file.  One that records it must
+    // record the rest, finite: a NaN there is a corrupt record, not a missing one.
     if (!database.air_density_recorded())
         return std::nullopt;
     const double radius = database.rotor_radius(), tip_speed = database.tip_speed(),

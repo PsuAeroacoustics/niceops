@@ -86,8 +86,8 @@ The developer expects these mistakes most **[expert]**:
 - **Being off the database without knowing it.** A condition outside a database's range is clamped to
   its edge; one inside may still be far from any measured condition (extended path angles, a
   synthesized hover). Read the run's `source_envelope` field, the procedure check and the provenance.
-  Five shipped databases (B407, Be206L3, EC130, RO-44, RO-66) do not record which spheres were
-  measured, so their extended and synthesized shares are unknown **[fact]**.
+  Every shipped database records which spheres were measured (`condition_origin`); one that does not
+  leaves its extended and synthesized shares unknown **[fact]**.
 - **Unflyable or artificial tracks.** Use `create_procedure`; check its profile.
 - **The wrong model for the question.**
 - **Poor tradeoffs between run time and accuracy** (`judgment-and-cost`).
