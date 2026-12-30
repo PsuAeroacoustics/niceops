@@ -36,10 +36,11 @@ scattered (φ, θ) channels of dBA level and EAA excess-attenuation factor.
   `S-76D_load_factors.nod`, the demo's, has such holes, so correcting it here would move the demo
   golden for one file; a rebuild without holes removes it.
 - **A sphere that is empty in a direction hands its weight on, all of it**, so a state sitting on it
-  takes the others' level: EC130's 39 m/s level run at 150 m gives 81.6 dB at −0.51° and 96.2 at −0.52°, as
-  one simplex or the next supplies the rest. Filling the holes is the builder's work (PANAM); here
-  the run warns (`warn_of_empty_directions`, over the observers within 10 dB of the loudest, which
-  keeps quiet about the demo's few holes at its grid's edge).
+  takes the others' level, which can step by 15 dB within 0.01° of path angle where one simplex or
+  the next supplies the rest ([HISTORY](../HISTORY.md#the-shipped-databases-rebuilt)). Filling the
+  holes is the builder's work (PANAM); here the run warns (`warn_of_empty_directions`, over the
+  observers within 10 dB of the loudest, which keeps quiet about the demo's few holes at its grid's
+  edge).
 
 **The loader's guards:**
 

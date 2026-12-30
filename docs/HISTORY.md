@@ -1215,7 +1215,7 @@ goldens regenerated with them.
 - **Faulty spheres are gone.** A sphere is now built from the steady stretch the array heard, and
   refused where more than 25% of it lies over 30° from any sample. Left out for that: RO-66 234534
   and 237713, and S-76D 176127, 177222 and 177234. Left out for other faults: B407 285236 (its track
-  is 66 ft below the microphones) and EC130 298268 (its track contradicts the sound). Fourteen runs
+  is 66 ft below the microphones) and EC130 298268 (its track contradicts the sound). Thirteen runs
   came in, and nineteen moved to another stretch.
 - **Runs flown in a deliberate slip are left out**, a condition the database's axes do not describe:
   EC130 298260, 298261, 298266, 298267, 299314, 299315 and 299316, and AS350 291278 and 291279.

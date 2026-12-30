@@ -2794,7 +2794,7 @@ with the shipped database:
   and at most 0.01 on the others.
 - **At low elevation the approaches are over-predicted.** Mean / rms at 5–10° of elevation: AS350
   +1.75 / 2.27 dB, B407 +0.85 / 1.70, Be206L3 +1.37 / 2.21, RO-44 +0.94 / 1.60, RO-66 +2.24 / 2.78.
-  Above 20° the means are +0.02 to +0.58. At 0–5° the RO-44 (45 mic-runs) reads −0.15 / 1.43, and
+  Above 20° the means are +0.02 to +0.59. At 0–5° the RO-44 (45 mic-runs) reads −0.15 / 1.43, and
   with `--refraction stratified` −2.19 / 3.28. On its windy day the validation study's B407 mean at
   5–10° is +4.8 dB with straight rays. The altitude test's AS350 SD1 is low at Salton Sea, by 1.81
   dB at 5–10° and 1.90 at 10–15°.
@@ -2814,15 +2814,16 @@ with the shipped database:
   in a deliberate slip, which the database leaves out: they read +1.99 / 2.91 dB, and the other 13
   −0.18 / 2.46.
 - **Runs flown in a deliberate slip are not in the databases** (seven of the EC130's descents, two
-  of the AS350's). Their spheres stood apart from their neighbors: without them the EC130's are
-  predicted by each other to 1.17 dB rms, against 1.40 with them, and its 13 approaches without slip
-  go from 2.56 to 2.46 dB rms.
+  of the AS350's). Five of the EC130's stood 2 to 3.9 dB rms from what their neighbors predict; its
+  spheres predict each other to 1.17 dB rms, against 1.40 with the slip runs among them. Most of that
+  is the slip runs' own error: the spheres that stay go from 1.22 to 1.19. Its 13 approaches without
+  slip go from 2.56 to 2.46 dB rms, and its ten in a slip from 2.89 to 2.91.
 - **RO-44 and RO-66** are scored with the ground at each microphone's own height; two lists of
   Eglin's board heights disagree by up to 11.7 ft.
 - **Days shared with the database.** No approach scored here is in a database, but some were flown
-  on a day that gave spheres, so the aircraft, its weight and the air were the same: the AS350's
-  (day 291), the RO-44's (day 229), and the B407's (day 286, which gave 26 of the 118 source runs,
-  20 of them descents).
+  on a day that gave spheres, so the aircraft, its weight and the air were the same. Spheres from the
+  approaches' days, of all the database's: AS350 32 of 97, B407 26 of 118 (20 of them descents),
+  Be206L3 15 of 110, EC130 14 of 104, RO-44 36 of 83, RO-66 10 of 89 and S-76D 5 of 74.
 - **The B407** is also scored on day 286 in [Source
   options](#source-options-blend-and-load-factor-law).
 - **Coverage.** On the demo grid, the B407 database's levels come 6.4% from unmeasured cells at the
@@ -2874,9 +2875,9 @@ score. The AS350's and S-76D's hovers cannot be checked, and stay synthesized.
 
 | | Be206L3 | EC130 | RO-44 | RO-66 |
 | --- | --- | --- | --- | --- |
-| All microphones, rms | 1.43 → 1.50 | 2.72 → 2.71 | 1.14 → 1.18 | 1.47 → 1.50 |
+| All microphones, rms | 1.43 → 1.50 | 2.67 → 2.66 | 1.14 → 1.18 | 1.47 → 1.50 |
 | Change | +0.04 to +0.09 | −0.02 to −0.00 | +0.01 to +0.07 | +0.02 to +0.05 |
-| With `--refraction stratified` | 1.42 → 1.48 | 2.68 → 2.67 | 1.48 → 1.48 | 1.25 → 1.28 |
+| With `--refraction stratified` | 1.42 → 1.48 | 2.64 → 2.63 | 1.48 → 1.48 | 1.25 → 1.28 |
 | Under 12° of elevation and 45 kt, mean / rms | +2.2 / 2.9 → +2.5 / 3.2 (38 mic-runs) | +1.4 / 6.2 → +1.5 / 6.1 (12) | +0.4 / 1.6 → +0.6 / 1.7 (118) | +2.4 / 2.8 → +2.7 / 3.0 (37) |
 | Under 30 kt, mean / rms | +2.4 / 3.1 → +3.0 / 3.6 (51) | −5.6 / 8.0 → −5.2 / 7.6 (5) | +0.3 / 1.5 → +0.7 / 1.6 (77) | +1.7 / 2.5 → +2.5 / 2.9 (27) |
 

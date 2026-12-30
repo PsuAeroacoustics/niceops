@@ -843,8 +843,8 @@ the sphere each observer reads. `--nose` chooses it:
   the nose changes; μ, the path angles and C<sub>T</sub> still come from the velocity.
 
 The default is what the database's root attribute `azimuth_reference` records: `heading` gives
-`heading`, and `track` or nothing gives `velocity` (of the shipped databases only the AS350's
-record it, as `track`); any other value is refused. An explicit
+`heading`, and `track` or nothing gives `velocity` (every shipped database
+records `track`); any other value is refused. An explicit
 `--nose` wins, with a warning when the file records the other; `--export_sphere` carries the
 attribute on. **The frame must be known; it is never inferred**: with no frame (an AC track
 without `--frame_bearing`, and no `--origin`) `--nose heading` is refused. A track with no heading
