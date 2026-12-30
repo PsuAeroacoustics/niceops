@@ -98,9 +98,8 @@ accuracy is worth its cost is still to be recorded **[SME?]**.
   **[doc MANUAL: Errors and refusals]**.
 - **"states ... take less than half their source from measured spheres"**: those states read
   spheres the database builder extended to other path angles or synthesized as a hover; their
-  levels are extrapolated. Only databases that record `condition_origin` can raise it (S-76D,
-  AS350); B407, Be206L3, EC130, RO-44 and RO-66 do not record it, so their synthesized hover and
-  extended path angles count as measured **[impl]**.
+  levels are extrapolated. Only databases that record `condition_origin` can raise it; every
+  shipped one does **[impl]**.
 - **Clamped on an axis**: the state lay outside the database's range on that axis and took its
   edge **[doc MANUAL: Choosing spheres]**.
 - **"The broadband EAA factor was built at ... and this run's air differs"**: the broadband path

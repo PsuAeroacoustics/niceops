@@ -608,7 +608,7 @@ set_tests_properties(provenance_run provenance_windowed PROPERTIES FIXTURES_SETU
 add_test(NAME provenance_leaves_sel_alone COMMAND golden_compare integrated/provenance_sel.csv integrated/provenance_windowed.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 add_test(NAME provenance_shares_held_states COMMAND ${CMAKE_COMMAND} -E cat integrated/provenance.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(provenance_leaves_sel_alone provenance_shares_held_states PROPERTIES FIXTURES_REQUIRED provenance_runs)
-set_tests_properties(provenance_shares_held_states PROPERTIES PASS_REGULAR_EXPRESSION "exposure_db,share_mu_clamped,.*\n-4921\\.[0-9]+,-4921\\.[0-9]+,62\\.583[0-9]*,0,0,0,0\\.0955[0-9]*,0,31,0\\.485")
+set_tests_properties(provenance_shares_held_states PROPERTIES PASS_REGULAR_EXPRESSION "exposure_db,share_mu_clamped,.*\n-4921\\.[0-9]+,-4921\\.[0-9]+,61\\.853[0-9]*,0,0,0,0\\.0965[0-9]*,0,31,0\\.408")
 # --provenance_spheres: every sphere's share, whose largest is the CSV's top sphere.
 add_test(NAME provenance_spheres_match COMMAND check_sphere_energy integrated/provenance_spheres.nc integrated/provenance.csv 0.3048 WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(provenance_spheres_match PROPERTIES FIXTURES_REQUIRED provenance_runs PASS_REGULAR_EXPRESSION "check_sphere_energy: [1-9][0-9]* of [0-9]+ observers match")
@@ -622,12 +622,12 @@ set_tests_properties(provenance_spheres_need_the_file PROPERTIES PASS_REGULAR_EX
 add_test(NAME provenance_refuses_ambient COMMAND niceops -a 40 --provenance_file integrated/provenance_ambient.csv -o integrated/provenance_ambient_sel.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(provenance_refuses_ambient PROPERTIES PASS_REGULAR_EXPRESSION "does not combine with -a")
 # condition_origin: AS350_fixed_load_factor records which spheres panam extended or synthesized,
-# and an AW139 approach flown on it leaves its measured conditions; B407_fixed_load_factor records
-# nothing, so every sphere is measured and the same track is silent.
+# and an AW139 approach flown on it leaves its measured conditions; the synthetic database records
+# nothing, so no sphere is counted as extended and the same track draws no such warning.
 add_test(NAME source_origin_warns COMMAND niceops -d databases/AS350_fixed_load_factor.nod -v databases/S-76D.json --accept_vehicle_mismatch -t tracks/AW139/192217AC.csv --humidity 70 --gridstep 2000 -L warn -o integrated/source_origin_warns.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
-set_tests_properties(source_origin_warns PROPERTIES PASS_REGULAR_EXPRESSION "1529 of 5801 states \\(t = 76\\.54 to 109\\.72 s\\) take less than half their source from measured spheres")
-add_test(NAME source_origin_absent_is_measured COMMAND niceops -d databases/B407_fixed_load_factor.nod -v databases/B407.json -t tracks/AW139/192217AC.csv --humidity 70 --gridstep 2000 -L warn -o integrated/source_origin_absent.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
-set_tests_properties(source_origin_absent_is_measured PROPERTIES FAIL_REGULAR_EXPRESSION "less than half their source from measured spheres")
+set_tests_properties(source_origin_warns PROPERTIES PASS_REGULAR_EXPRESSION "1526 of 5801 states \\(t = 76\\.54 to 109\\.62 s\\) take less than half their source from measured spheres")
+add_test(NAME source_origin_absent_is_measured COMMAND niceops -d integrated/synthetic.nod -v databases/B407.json -t tracks/AW139/192217AC.csv --humidity 70 --gridstep 2000 -L warn -o integrated/source_origin_absent.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(source_origin_absent_is_measured PROPERTIES FIXTURES_REQUIRED synthetic_databases FAIL_REGULAR_EXPRESSION "less than half their source from measured spheres")
 add_test(NAME provenance_refuses_two_databases COMMAND niceops -t tracks/S-76D/197421AC.csv -t tracks/S-76D/197421AC.csv -d databases/S-76D_load_factors.nod -d databases/S-76D_fixed_load_factor.nod -o integrated/provenance_two.csv --provenance_file integrated/provenance_two_list.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(provenance_refuses_two_databases PROPERTIES PASS_REGULAR_EXPRESSION "run it once per database")
 # The database cache: each distinct database loads once, however its trajectories are interleaved
@@ -726,7 +726,8 @@ set_tests_properties(default_name_is_the_track PROPERTIES FIXTURES_REQUIRED defa
 add_test(NAME power_files_need_two_names COMMAND niceops -t tracks/S-76D/197421AC.csv -t tracks/S-76D/197421AC.csv --powerfile integrated/power.csv -o integrated/power_a.csv -o integrated/power_b.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(power_files_need_two_names PROPERTIES PASS_REGULAR_EXPRESSION "would write the same history or --powerfile name")
 # An unevenly sampled track: the demo thinned to a fifth of its states past t = 70 s gives the demo's
-# levels, windowed and marched alike; 3 s without a state are warned about.
+# levels, windowed and marched alike; 3 s without a state are warned about.  The levels are compared over
+# the whole history: at a noisy crossing of 10 dB down, one sample more or less moves the window's end.
 add_test(NAME uneven_track_thin COMMAND ${CMAKE_COMMAND} -DIN=tracks/S-76D/197421AC.csv -DOUT=integrated/uneven_track.csv -DFROM=3500 -DEVERY=5 -DGAP_FROM=0 -DGAP_TO=0 -P tests/thin_track.cmake WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 add_test(NAME uneven_track_gap COMMAND ${CMAKE_COMMAND} -DIN=tracks/S-76D/197421AC.csv -DOUT=integrated/gap_track.csv -DFROM=9000 -DEVERY=1 -DGAP_FROM=3000 -DGAP_TO=3149 -P tests/thin_track.cmake WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(uneven_track_thin uneven_track_gap PROPERTIES FIXTURES_SETUP uneven_tracks)
@@ -735,9 +736,12 @@ add_test(NAME uneven_track_marched COMMAND niceops -t integrated/uneven_track.cs
 add_test(NAME uneven_track_gap_is_reported COMMAND niceops -t integrated/gap_track.csv --no-spectral --no-ground_effect ${DEMO_COARSE} -L warn -o integrated/uneven_gap.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(uneven_track_windowed uneven_track_marched PROPERTIES FIXTURES_REQUIRED uneven_tracks FIXTURES_SETUP uneven_runs)
 set_tests_properties(uneven_track_gap_is_reported PROPERTIES FIXTURES_REQUIRED uneven_tracks PASS_REGULAR_EXPRESSION "has no states for 3\\.0[0-9]* s from t = ")
-add_test(NAME uneven_track_is_the_even_one COMMAND golden_compare integrated/uneven_windowed.csv integrated/demo_coarse.csv 0.1 WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+add_test(NAME uneven_track_full COMMAND niceops -t integrated/uneven_track.csv --no-spectral --no-ground_effect ${DEMO_COARSE} --full_history -L warn -o integrated/uneven_full.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+add_test(NAME even_track_full COMMAND niceops --no-spectral --no-ground_effect ${DEMO_COARSE} --full_history -L warn -o integrated/even_full.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(uneven_track_full even_track_full PROPERTIES FIXTURES_REQUIRED uneven_tracks FIXTURES_SETUP uneven_runs)
+add_test(NAME uneven_track_is_the_even_one COMMAND golden_compare integrated/uneven_full.csv integrated/even_full.csv 0.05 WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 add_test(NAME uneven_track_windowed_is_exact COMMAND golden_compare integrated/uneven_windowed.csv integrated/uneven_marched.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
-set_tests_properties(uneven_track_is_the_even_one uneven_track_windowed_is_exact PROPERTIES FIXTURES_REQUIRED "uneven_runs;demo_coarse_run")
+set_tests_properties(uneven_track_is_the_even_one uneven_track_windowed_is_exact PROPERTIES FIXTURES_REQUIRED uneven_runs)
 # An observer file whose header names the other length unit, either way round, and one that agrees.
 add_test(NAME observers_in_meters_refused COMMAND niceops --no-spectral --no-ground_effect -b tests/data/observers_in_meters.csv -L warn -o integrated/observers_in_meters_refused.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(observers_in_meters_refused PROPERTIES PASS_REGULAR_EXPRESSION "column 2, 'x_m', in m, and this run reads lengths in ft")
@@ -772,12 +776,12 @@ set_tests_properties(coverage_on_poles coverage_aloft PROPERTIES FIXTURES_SETUP 
 set_tests_properties(coverage_is_the_microphones PROPERTIES FIXTURES_REQUIRED coverage_heights)
 # Source data the run leans on without its saying so: a loudest state whose own sphere is empty toward
 # the microphone, and a database that does not record which of its spheres were measured.
-add_test(NAME empty_sphere_is_reported COMMAND niceops --units m -d databases/EC130_fixed_load_factor.nod -v databases/EC130.json --humidity 50 -t tests/data/level_run_empty_sphere.csv --origin 40 -77 -b tests/data/observer_at_origin.csv -L warn -o integrated/empty_sphere.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
-set_tests_properties(empty_sphere_is_reported PROPERTIES PASS_REGULAR_EXPRESSION "At 1 of the 1 observers within 10 dB of the loudest, the spheres nearest.*near sphere 57 ")
-add_test(NAME unrecorded_origins_are_reported COMMAND niceops --no-spectral --no-ground_effect -d databases/RO-44_fixed_load_factor.nod -v databases/RO-44.json --accept_vehicle_mismatch -t tracks/S-76D/197426AC.csv --gridstep 2000 -L warn -o integrated/unrecorded_origins.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
-set_tests_properties(unrecorded_origins_are_reported PROPERTIES PASS_REGULAR_EXPRESSION "take more than half their source from spheres at the ends of the database.s flight path angle range.*does not record its spheres. origins")
-add_test(NAME unrecorded_origins_are_not_shares COMMAND ${CMAKE_COMMAND} -E cat integrated/provenance.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
-set_tests_properties(unrecorded_origins_are_not_shares PROPERTIES FIXTURES_REQUIRED provenance_runs PASS_REGULAR_EXPRESSION "62\\.583[^\n]*,nan,nan\n")
+add_test(NAME empty_sphere_is_reported COMMAND niceops --units m -d integrated/synthetic_hole.nod -v databases/B407.json --humidity 50 -t tests/data/level_run_empty_sphere.csv --origin 40 -77 -b tests/data/observer_at_origin.csv -L warn -o integrated/empty_sphere.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(empty_sphere_is_reported PROPERTIES FIXTURES_REQUIRED synthetic_databases PASS_REGULAR_EXPRESSION "At 1 of the 1 observers within 10 dB of the loudest, the spheres nearest.*near sphere 4 ")
+add_test(NAME unrecorded_origins_are_reported COMMAND niceops --no-spectral --no-ground_effect -d integrated/synthetic.nod -v databases/B407.json -t tracks/S-76D/197426AC.csv --gridstep 2000 -L warn -o integrated/unrecorded_origins.csv --provenance_file integrated/unrecorded_origins_provenance.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(unrecorded_origins_are_reported PROPERTIES FIXTURES_REQUIRED synthetic_databases FIXTURES_SETUP unrecorded_origins_run PASS_REGULAR_EXPRESSION "take more than half their source from spheres at the ends of the database.s flight path angle range.*does not record its spheres. origins")
+add_test(NAME unrecorded_origins_are_not_shares COMMAND ${CMAKE_COMMAND} -E cat integrated/unrecorded_origins_provenance.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(unrecorded_origins_are_not_shares PROPERTIES FIXTURES_REQUIRED unrecorded_origins_run PASS_REGULAR_EXPRESSION "share_synthesized_hover\n[^\n]*,nan,nan\n")
 # Ground options the chosen model does not read, and values no ground has.
 add_test(NAME ground_refuses_gamma_t COMMAND niceops ${B407_COARSE} --gamma_t 1e-5 -L warn -o integrated/ground_refuses_gamma_t.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(ground_refuses_gamma_t PROPERTIES PASS_REGULAR_EXPRESSION "--gamma_t is the strength --turbulence_model harmonoise reads")
@@ -855,7 +859,7 @@ set_tests_properties(raster_run PROPERTIES FIXTURES_SETUP raster_runs FIXTURES_R
 add_test(NAME raster_matches_grids COMMAND check_raster integrated/raster.nc 0.3048 --latlon integrated/raster_sel_latlon.csv sel=integrated/raster_sel.csv lday=integrated/raster_lday.csv lnight=integrated/raster_lnight.csv lamax=integrated/raster_lamax.csv time_above=integrated/raster_ta.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(raster_matches_grids PROPERTIES FIXTURES_REQUIRED raster_runs PASS_REGULAR_EXPRESSION "check_raster: 5 fields match")
 add_test(NAME metrics_file_area COMMAND ${CMAKE_COMMAND} -E cat integrated/raster_metrics.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
-set_tests_properties(metrics_file_area PROPERTIES FIXTURES_REQUIRED raster_runs PASS_REGULAR_EXPRESSION "^demo_geodetic_noclock,77\\.4162[0-9]+,86\\.3598[0-9]+,0\\.68571[0-9]+,4895271[0-9]\\.[0-9]+\n?$")
+set_tests_properties(metrics_file_area PROPERTIES FIXTURES_REQUIRED raster_runs PASS_REGULAR_EXPRESSION "^demo_geodetic_noclock,77\\.3540[0-9]+,86\\.3834[0-9]+,0\\.68571[0-9]+,4734402[0-9]\\.[0-9]+\n?$")
 add_test(NAME raster_without_frame COMMAND niceops --gridstep 1640 -o integrated/raster_noframe_sel.csv --raster_file integrated/raster_noframe.nc WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(raster_without_frame PROPERTIES FIXTURES_SETUP raster_runs)
 add_test(NAME raster_without_frame_is_local COMMAND check_raster integrated/raster_noframe.nc 0.3048 --no-latlon sel=integrated/raster_noframe_sel.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
@@ -919,8 +923,8 @@ add_test(NAME procedure_check_agrees_with_niceops COMMAND niceops -t integrated/
 set_tests_properties(procedure_check_agrees_with_niceops PROPERTIES FIXTURES_REQUIRED procedure_envelope PASS_REGULAR_EXPRESSION "advance ratio 87, flight-path angle 0, thrust coefficient 0 of 301 states.*35 of 301 states exceed 1\\.3 g")
 add_test(NAME procedure_check_refuses_wrong_vehicle COMMAND niceops_procedure tests/data/procedure_envelope.json -o integrated/procedure_envelope_s76.csv --check databases/B407_fixed_load_factor.nod --vehicle databases/S-76D.json WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(procedure_check_refuses_wrong_vehicle PROPERTIES PASS_REGULAR_EXPRESSION "Vehicle main rotor tip speed disagrees: databases/S-76D.json gives 220 m/s.*so the run is refused")
-add_test(NAME procedure_check_needs_vehicle COMMAND niceops_procedure tests/data/procedure_envelope.json -o integrated/procedure_envelope_nov.csv --check databases/B407_fixed_load_factor.nod WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
-set_tests_properties(procedure_check_needs_vehicle PROPERTIES PASS_REGULAR_EXPRESSION "No vehicle file was given.*records no vehicle at its root: give one")
+add_test(NAME procedure_check_needs_vehicle COMMAND niceops_procedure tests/data/procedure_envelope.json -o integrated/procedure_envelope_nov.csv --check integrated/synthetic.nod WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(procedure_check_needs_vehicle PROPERTIES FIXTURES_REQUIRED synthetic_databases PASS_REGULAR_EXPRESSION "No vehicle file was given.*records no vehicle at its root: give one")
 # niceops_procedure --flight_check: the shipped approach passes, checked in calm air and a 10 kt tailwind on
 # its final course (180 after its 30-degree turn); a 60-degree descent at 15 kt sinks at 0.6 v_h and is refused
 # for the vortex ring state, with no track written.
@@ -972,8 +976,8 @@ add_test(NAME root_vehicle_operations_run COMMAND niceops -d integrated/root_veh
 set_tests_properties(root_vehicle_operations_run PROPERTIES FIXTURES_REQUIRED root_vehicle_databases FIXTURES_SETUP root_vehicle_ops_run)
 add_test(NAME root_vehicle_operations_is_the_run COMMAND ${CMAKE_COMMAND} -E compare_files integrated/root_vehicle_ops.csv integrated/root_vehicle.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(root_vehicle_operations_is_the_run PROPERTIES FIXTURES_REQUIRED "root_vehicle_ops_run;root_vehicle_runs")
-add_test(NAME operations_need_a_vehicle COMMAND niceops -d databases/S-76D_load_factors.nod --operations tests/data/operations/count1.csv ${ROOT_VEHICLE_RUN} -o integrated/never.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
-set_tests_properties(operations_need_a_vehicle PROPERTIES PASS_REGULAR_EXPRESSION "records no vehicle at its root: give one")
+add_test(NAME operations_need_a_vehicle COMMAND niceops -d integrated/synthetic.nod --operations tests/data/operations/count1.csv ${ROOT_VEHICLE_RUN} -o integrated/never.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(operations_need_a_vehicle PROPERTIES FIXTURES_REQUIRED synthetic_databases PASS_REGULAR_EXPRESSION "records no vehicle at its root: give one")
 add_test(NAME root_vehicle_procedure_check COMMAND niceops_procedure tests/data/procedure_envelope.json -o integrated/procedure_root_vehicle.csv --check integrated/root_vehicle.nod WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(root_vehicle_procedure_check PROPERTIES FIXTURES_REQUIRED root_vehicle_databases PASS_REGULAR_EXPRESSION "of 301 states")
 add_test(NAME procedure_check_needs_a_positive_load_factor COMMAND niceops_procedure tests/data/procedure_envelope.json -o integrated/procedure_envelope_zero.csv --check databases/B407_fixed_load_factor.nod --vehicle databases/B407.json --max_load_factor 0 WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
@@ -1044,7 +1048,7 @@ add_test(NAME lafmax_is_not_the_peak COMMAND golden_compare integrated/metrics_l
 set_tests_properties(lden_by_day_is_dnl cnel_by_day_is_dnl cnel_at_22h30_is_dnl lden_at_23h30_is_dnl csel_at_1khz_is_sel lden_at_22h30_is_not_dnl dnl_full_history_is_not_windowed csel_is_not_sel lafmax_is_not_the_peak PROPERTIES FIXTURES_REQUIRED metrics_runs)
 # --operations.  The fixtures in tests/data/operations/ name their files relative to that folder.
 # A count of 1 is the -t run bit for bit (on the coarse grid; the full one is regression_golden's).
-add_test(NAME operations_count_one_run COMMAND niceops --no-spectral --no-ground_effect -d databases/S-76D_load_factors.nod -v databases/S-76D.json --operations tests/data/operations/count1.csv ${DEMO_COARSE} -o integrated/ops_count1.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+add_test(NAME operations_count_one_run COMMAND niceops --no-spectral --no-ground_effect -d databases/S-76D_load_factors.nod --operations tests/data/operations/count1.csv ${DEMO_COARSE} -o integrated/ops_count1.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(operations_count_one_run PROPERTIES FIXTURES_SETUP ops_count1_run)
 add_test(NAME operations_count_one_is_bit_identical COMMAND ${CMAKE_COMMAND} -E compare_files integrated/ops_count1.csv integrated/demo_coarse.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(operations_count_one_is_bit_identical PROPERTIES FIXTURES_REQUIRED "ops_count1_run;demo_coarse_run")
@@ -1165,7 +1169,7 @@ add_test(NAME operations_laeq_with_periods COMMAND niceops --operations ${OPS_DI
 set_tests_properties(operations_laeq_with_periods PROPERTIES PASS_REGULAR_EXPRESSION "--laeq_file is the level over a clock window, and tests/data/operations/period_day\\.csv gives day, evening and night counts")
 # Lateral subtracks.  An offset of 0 (here under a unit token that agrees with
 # --units) changes nothing, on an AC track and on a geodetic one.
-add_test(NAME operations_offset_zero_run COMMAND niceops --no-spectral --no-ground_effect -d databases/S-76D_load_factors.nod -v databases/S-76D.json --operations ${OPS_DIR}/offset_zero.csv ${DEMO_COARSE} -o integrated/ops_offset_zero.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+add_test(NAME operations_offset_zero_run COMMAND niceops --no-spectral --no-ground_effect -d databases/S-76D_load_factors.nod --operations ${OPS_DIR}/offset_zero.csv ${DEMO_COARSE} -o integrated/ops_offset_zero.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(operations_offset_zero_run PROPERTIES FIXTURES_SETUP ops_offset_zero_run)
 add_test(NAME operations_offset_zero_is_bit_identical COMMAND ${CMAKE_COMMAND} -E compare_files integrated/ops_offset_zero.csv integrated/demo_coarse.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(operations_offset_zero_is_bit_identical PROPERTIES FIXTURES_REQUIRED "ops_offset_zero_run;demo_coarse_run")
@@ -2143,9 +2147,10 @@ add_test(NAME docs_render_on_github COMMAND ${CMAKE_COMMAND} -P tests/check_docs
 # form (make_synthetic_database), so that no rebuild of a shipped database moves them.
 add_test(NAME synthetic_database COMMAND make_synthetic_database integrated/synthetic.nod WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 add_test(NAME synthetic_database_lossless COMMAND make_synthetic_database integrated/synthetic_lossless.nod --lossless 1 WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+add_test(NAME synthetic_database_hole COMMAND make_synthetic_database integrated/synthetic_hole.nod --hole 1 WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 add_test(NAME synthetic_database_rotors COMMAND make_synthetic_database integrated/synthetic_rotors.nod --rotors 1 WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 add_test(NAME synthetic_database_effective COMMAND make_synthetic_database integrated/synthetic_effective.nod --path_angle effective WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
-set_tests_properties(synthetic_database synthetic_database_lossless synthetic_database_rotors synthetic_database_effective PROPERTIES FIXTURES_SETUP synthetic_databases)
+set_tests_properties(synthetic_database synthetic_database_lossless synthetic_database_hole synthetic_database_rotors synthetic_database_effective PROPERTIES FIXTURES_SETUP synthetic_databases)
 # A database whose spheres are filed at the effective flight path angle: its levels are what the same spheres
 # give unmarked, the manifest says so, and --no-qsam, which reads the other angle, warns, in niceops_procedure
 # --check too. On a database that does not say, --no-qsam is silent.
@@ -2829,7 +2834,8 @@ set_tests_properties(terrain_steep_ground_model_table_is_quiet PROPERTIES FIXTUR
 # the plate in the plane's frame (0.014 dB at worst; FIDELITY, Propagation tables).  A point
 # receiver reads between rows at its own height above the plane, where the ground's fringes in
 # receiver height are finer than any practical row spacing above a few hundred hertz, so its check
-# runs from 20 to 250 Hz over rows every half foot (0.17 dB at worst).
+# runs from 20 to 250 Hz over rows every half foot (0.18 dB at worst), over the whole history: where a
+# second peak lies at 10 dB down, the event's window turns a hundredth of a decibel into 0.3 dB.
 set(TERRAIN_LOW_TABLE_ROWS 0)
 foreach(tenths RANGE 5 220 5)
   math(EXPR feet "${tenths} / 10")
@@ -2840,9 +2846,9 @@ add_test(NAME terrain_low_table_build COMMAND niceops_propagation_table --method
     --source_heights ${TERRAIN_TABLE_SOURCES} --receiver_heights ${TERRAIN_LOW_TABLE_ROWS} --max_range 15000 --step 20 -o tables/ground_model_terrain_low_test.nc
     WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(terrain_low_table_build PROPERTIES FIXTURES_SETUP terrain_low_table_file)
-add_test(NAME terrain_hills_low_table_point COMMAND niceops ${TERRAIN_DEMO} ${TERRAIN_HILLS} --ground_effect --impedance_model variable_porosity --flow_resistance 200 --band_limits 20 250 --propagation_table tables/ground_model_terrain_low_test.nc --gridstep 492 -o integrated/terrain_hills_low_table_point.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+add_test(NAME terrain_hills_low_table_point COMMAND niceops ${TERRAIN_DEMO} ${TERRAIN_HILLS} --ground_effect --impedance_model variable_porosity --flow_resistance 200 --band_limits 20 250 --propagation_table tables/ground_model_terrain_low_test.nc --gridstep 492 --full_history -o integrated/terrain_hills_low_table_point.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(terrain_hills_low_table_point PROPERTIES FIXTURES_REQUIRED "terrain_file;terrain_low_table_file" FIXTURES_SETUP terrain_hills_low_runs FAIL_REGULAR_EXPRESSION "outside the table's receiver heights")
-add_test(NAME terrain_hills_low_point_reference COMMAND niceops ${TERRAIN_DEMO} ${TERRAIN_HILLS} --ground_effect --impedance_model variable_porosity --flow_resistance 200 --band_limits 20 250 --exact_ground --gridstep 492 -o integrated/terrain_hills_low_point_reference.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+add_test(NAME terrain_hills_low_point_reference COMMAND niceops ${TERRAIN_DEMO} ${TERRAIN_HILLS} --ground_effect --impedance_model variable_porosity --flow_resistance 200 --band_limits 20 250 --exact_ground --gridstep 492 --full_history -o integrated/terrain_hills_low_point_reference.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(terrain_hills_low_point_reference PROPERTIES FIXTURES_REQUIRED terrain_file FIXTURES_SETUP terrain_hills_low_runs)
 add_test(NAME terrain_hills_table_point_is_the_ground_model COMMAND golden_compare integrated/terrain_hills_low_table_point.csv integrated/terrain_hills_low_point_reference.csv 0.2 WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(terrain_hills_table_point_is_the_ground_model PROPERTIES FIXTURES_REQUIRED terrain_hills_low_runs)

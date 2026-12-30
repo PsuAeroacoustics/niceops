@@ -51,12 +51,11 @@ scattered (φ, θ) channels of dBA level and EAA excess-attenuation factor.
   layout, the first three in full. None of the shipped databases trips it; `B407_M3`'s 934
   zero channels are written zeros, not unreached cells.
 - **`condition_origin` is read per group** (`Database::origin`, `origin_weights`): panam's
-  `measured`, `extended_flight_path_angle` or `synthesized_hover`. Absent is measured (and not reported as such: `records_origins`), so the
-  shipped databases that predate it, the goldens' among them, run as before; any other value is
-  refused. The run's warning counts states whose blend puts less than half its weight on measured
+  `measured`, `extended_flight_path_angle` or `synthesized_hover`. Absent is measured (and not reported as such: `records_origins`), so a
+  database that predates it runs as before; any other value is
+  refused. Every shipped database records it. The run's warning counts states whose blend puts less than half its weight on measured
   spheres, other than states on the synthesized hover itself (weight 0.99 or more), which a
-  hovering trajectory is meant to use. Where a database records none (B407, Be206L3, EC130, RO-44
-  and RO-66 as shipped), `likely_origins` guesses for that warning alone: three spheres or more sharing an
+  hovering trajectory is meant to use. Where a database records none, `likely_origins` guesses for that warning alone: three spheres or more sharing an
   end of the path-angle range exactly, and more than twice as many as share any inner angle, or an
   advance ratio of 0; of a database computed on a grid of angles it guesses nothing. The threshold is a majority, not fitted. On the 2019 S-76D
   build (58 measured spheres, 62 extended, 3 synthesized hovers) it warns on 21 of the 31
@@ -520,25 +519,41 @@ Abatement flight test by panam (`noise_abatement_2017.build_all`, then
     azimuthal order fades toward the nadir as cos^m.
   - Nothing measures 3–17 degrees or the region under the aircraft, so the hover there is an
     interpolation. The low ring is the noisier of the two (5 dB held-out rms against 2.8).
-- **AS350, Be206L3, EC130, RO-44 and RO-66** take the B407's flight recipe and its
-  de-Dopplerized hover source, but no hover correction: their hover is the slowest level pass
-  averaged fore to aft, and it reads low
-  ([FIDELITY](../FIDELITY.md#the-databases-hovers)). The source runs are AS350 289151, Be206L3 277103,
-  EC130 298295, RO-44 229395, RO-66 234520). No approach card is in any of them, because each
-  aircraft's approaches are its validation set.
-- **Whose hovers could be corrected.** Every 2017 aircraft flew the B407's hover card.
-  - Be206L3 (day 279) and RO-66 (day 231) have tracks and recordings. Corrected hovers were built
-    from them (harness `hover/README.md`) and not adopted: they cut the hover's held-out rms by a
-    third to a half, but the approaches' last seconds, already loud, blend the hover in and get
-    worse.
-  - EC130 (day 297) has both too, but its correction has not been built.
-  - RO-44 (day 230) has tracks and no recordings, AS350 (day 292) recordings and no tracks.
-  - The Be206L3's tracked heading drifts by up to 185 degrees over the card, smoothly and also on
-    the ground, so the card's own headings were used; the levels alone do not settle it.
+- **AS350, Be206L3, EC130, RO-44 and RO-66** take the B407's flight recipe and its de-Dopplerized
+  hover source. The source runs are AS350 289151, Be206L3 277103, EC130 298295, RO-44 229395 and
+  RO-66 234520. No approach card is in any of them, because each aircraft's approaches are its
+  validation set.
+- **Whose hovers are corrected.** Every 2017 aircraft flew the B407's hover card. The harness fits
+  each correction in PANAM's own levels, with no NICEOPS run inside it (`hover/README.md`,
+  `hover/refit_hovers.py`), and `spheres/measured_hovers.py` applies them; `hover_correction` at the
+  root says which.
+  - Out of ground effect: Be206L3 (day 279, Fourier order 2 in azimuth), EC130 (day 297, order 4),
+    RO-44 (day 230) and RO-66 (day 231), one offset per band each. The B407's (day 283) is an older
+    fit through NICEOPS.
+  - In ground effect: the B407 and RO-66 only. At grazing the levels follow the microphone, not the
+    azimuth from the nose, alike on two aircraft at each site: that ring measures the ground there
+    more than the source. The other three have fits that are kept and not applied, so their
+    correction fades to none from 17.5 to 3 degrees.
+  - They make the approaches slightly worse (up to 0.06 dB rms) and are shipped for the static
+    operations they describe ([FIDELITY](../FIDELITY.md#the-databases-hovers)). Do not judge a hover
+    by the approaches.
+  - **A correction is measured minus synthesized, so it belongs to one hover source.** Rebuild the
+    source and the fit has to be made again; the harness refuses another run's, and warns when the
+    same run's levels changed. The B407's records no source to check against.
+  - AS350 (day 292) has recordings and no tracks, and the S-76D neither.
+  - The tracked headings of the Be206L3 and EC130 drift from the card's, by up to 185 and 24
+    degrees, smoothly and also on the ground, so the card's own headings are used. The EC130's
+    microphones 2 and 3 are left out of two runs that overloaded them.
+  - The tracks' heights read 9 ft (EC130), 15 ft (RO-44) and about 30 ft (RO-66) low on the ground,
+    and are shifted.
   - RO-66's day has no station file: its flight card lists 75.4 F and 88.6% humidity. PANAM's
     fallback of 20% puts 11–15 dB too much at 4–5 kHz.
-  - At grazing (the 0.5–3 degree ring) the levels at Amedee follow the microphone, not the azimuth
-    from the nose, alike on two aircraft: that ring measures the ground there more than the source.
+- **The spheres are filed at the effective path angle**, in axes tilted with the mean acceleration
+  of the stretch each is built from ([THEORY 2.1](../THEORY.md)). PANAM's
+  `flight_path_angle_reference='geometric'` gives the former spheres to the bit. AAM and NORAH2
+  products need geometric spheres.
+- **S-76D 176125 is built and left out** (`excluded_spheres`): its path angle changes by 4.5 degrees
+  within its window, which no one label mends.
 - **Sphere builds need each site's frame bearing.** The harness's stratified rays must use the
   track frame's own +x bearing, not one bearing for every aircraft: the Eglin layout, where
   RO-44 and RO-66 flew, runs along 140°. Predictions are unaffected by this, since they fit

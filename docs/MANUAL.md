@@ -528,22 +528,34 @@ use, such as a band count that is not the database's, is refused when the databa
 | Files in `databases/` | Contents |
 | --- | --- |
 | `AS350_`, `B407_`, `Be206L3_`, `EC130_`, `RO-44_`, `RO-66_fixed_load_factor.nod` | **Spectral**, 10 Hz–10 kHz, built by panam from the 2017 Noise Abatement flight test. The current, validated databases. |
-| `S-76D_fixed_load_factor.nod` | **Spectral**, built by panam from the 2019 Noise Abatement flight test at Coyle Field: level flight at 45–155 kt, descents to −10.7° and climbs at +11° to +22°. Its approaches' flare and climb-out lie between these conditions, and a run there warns ([Choosing spheres](#choosing-spheres-blending-and---blend)). |
+| `S-76D_fixed_load_factor.nod` | **Spectral**, built by panam from the 2019 Noise Abatement flight test at Coyle Field: level flight at 45–155 kt, descents to −9.1° and climbs at +16° to +20°. A steeper descent flies on spheres extended from these. Its approaches' flare and climb-out lie between these conditions, and a run there warns ([Choosing spheres](#choosing-spheres-blending-and---blend)). |
 | `S-76D_load_factors.nod` | Broadband, with discrete load factors, from the same spheres. The demo database, which the goldens use. |
 | `AS350.json`, `AW139.json`, `B205.json`, `B407.json`, `Be206L3.json`, `EC130.json`, `RO-44.json`, `RO-66.json`, `S-76D.json` | Vehicle files. |
 
-Of the 2017 databases, **B407 is the reference** and the most validated; its spheres are
-depropagated along curved rays through each run's own atmosphere. Its hover is synthesized from
-the slowest level pass and corrected by hovers measured 0.5–3° and 18–25° below the horizon, so
-treat the hover from 3° to 17.5° and under the aircraft as an interpolation. The other five take
-the B407's recipe without a hover correction, and where that could be checked (Be206L3, EC130, RO-66)
-their hovers read about 1 to 5 dB low 20° or more below the horizon
-([FIDELITY](FIDELITY.md#the-databases-hovers)): treat a static operation with them as a low estimate.
-No approach was used to build any of them: the
-approaches are the validation set ([FIDELITY](FIDELITY.md#shipped-databases-approach-scores-per-aircraft)).
-Each file records its build at the root (`speed_reference`, `flight_path_angle_reference` where
-the spheres are filed at the effective angle, the build atmosphere, `hover_source`)
-and `DOPPLER_SHIFT_REMOVED` and `coverage` per group. The spheres keep the measured,
+Of the 2017 databases, **B407 is the reference** and the most validated. All six are built alike:
+the spheres are depropagated along curved rays through each run's own atmosphere, and the hover is
+synthesized from the slowest level pass, then, on all but the AS350, corrected by hovers of the same
+aircraft measured out of ground effect.
+
+| Database | Hover measured, below the horizon | Treat as an extrapolation |
+| --- | --- | --- |
+| B407 | 18–25°, and 0.5–3° in ground effect | 3–17.5°, and under the aircraft |
+| Be206L3 | 19–30° | shallower than 19°, most of all near the horizon, and under the aircraft |
+| EC130 | 20–24° | shallower than 20°, and under the aircraft |
+| RO-44 | 32–88° | shallower than 32° |
+| RO-66 | 25–85°, and 1–3° in ground effect | 3–25° |
+| AS350, S-76D | none | the whole hover: a low estimate, by 3 to 5 dB on the other aircraft |
+
+([FIDELITY](FIDELITY.md#the-databases-hovers).) No approach was used to build any of them: the
+approaches are the validation set
+([FIDELITY](FIDELITY.md#shipped-databases-approach-scores-per-aircraft)). All eight files are filed
+at the effective path angle, so read them with the default `--qsam` ([Path angle
+reference](#path-angle-reference)).
+
+Each file records its build at the root (`speed_reference`, `flight_path_angle_reference`, the
+build atmosphere, `hover_source`, `hover_correction` where measured hovers corrected it, the source
+spheres) and its whole vehicle, so a run without `-v` flies the database's own aircraft;
+and `DOPPLER_SHIFT_REMOVED`, `coverage` and `condition_origin` per group. The spheres keep the measured,
 Doppler-shifted spectra, and NICEOPS applies no frequency shift. The rebuilds are in
 [HISTORY](HISTORY.md#the-2017-noise-abatement-databases).
 

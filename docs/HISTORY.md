@@ -1206,3 +1206,41 @@ cells are within 0.5 dB, and the peak levels differ by 0.07 dB.
   flight was gaining or losing speed stood 3° of path angle off for each kt/s. NICEOPS's own numbers do
   not change, and `--no-qsam` warns on a database filed at the effective angle. What the rebuilt
   databases change is in [FIDELITY](FIDELITY.md#shipped-databases-approach-scores-per-aircraft).
+
+### The shipped databases rebuilt
+
+All seven aircraft's databases were rebuilt by PANAM from the flight tests' recordings, and 26
+goldens regenerated with them.
+
+- **Faulty spheres are gone.** A sphere is now built from the steady stretch the array heard, and
+  refused where more than 25% of it lies over 30° from any sample. Left out for that: RO-66 234534
+  and 237713, and S-76D 176127, 177222 and 177234. Left out for other faults: B407 285236 (its track
+  is 66 ft below the microphones) and EC130 298268 (its track contradicts the sound). Fourteen runs
+  came in, and nineteen moved to another stretch.
+- **The spheres are filed at the effective path angle**, in axes tilted with the flight's own mean
+  acceleration, as NICEOPS looks a state up. They had been filed at the angle to the horizontal. The
+  median sphere moves by 0.14° (AS350) to 0.53° (S-76D), and the largest by 2.9°. `--no-qsam` now
+  reads these databases at the wrong angle, and warns.
+- **Four more hovers are corrected by measured ones**: the Be206L3's, EC130's, RO-44's and RO-66's,
+  as the B407's was. Out of ground effect they had read 3 to 4 dB low. A static operation, and an
+  approach's last seconds, come out louder.
+- **The EC130's 15 dB step is gone.** Under the track at 76 kt and 150 m, SEL at −0.5° and −0.6° of
+  path angle was 81.1 and 96.3 dB. It is 82.1 and 82.3.
+- **Every sphere's origin and every vehicle is recorded** (`condition_origin`, `air_density_kg_m3`).
+  A run without `-v` therefore flies the database's own vehicle in the air it was built in, where
+  all but the S-76D's were refused for the default file's mismatch. The demo's levels move by at
+  most 0.0039 dB from this alone.
+- **The S-76D's steepest measured descent is −9.1°**, where it was −10.7°: the two steepest came
+  from stretches mostly not heard. Its largest step between path angles half a degree apart is 2.6
+  dB (3.8 before), and 38 turns not in the build score 1.61 dB rms (2.07 before), but five climbs
+  +1.3 dB in the median (−0.3 before) and the approaches 3.24 dB rms (3.19).
+- **Coverage is stricter**: a cell counts as measured only within 20° of a sample, so
+  `--coverage_file` reports more from unmeasured cells (B407 on the demo grid: 6.4% at the median
+  observer, 1.0% before).
+- **The approach scores**, median / rms in dB with station air, one NICEOPS build: AS350 +0.70 /
+  1.49 to +0.70 / 1.48, B407 +0.33 / 1.28 to +0.23 / 1.14, Be206L3 +0.23 / 1.50 to +0.20 / 1.50,
+  EC130 +0.68 / 2.71 to +0.82 / 2.71, RO-44 +0.19 / 1.17 to +0.31 / 1.18, RO-66 +0.91 / 1.70 to
+  +0.67 / 1.50, S-76D +1.78 / 3.19 to +1.77 / 3.24.
+- **What moved.** The demo's SEL by 0.36 dB rms and 2.7 dB at most, its LAmax by up to 4.9 dB. The
+  B407's goldens by 2.8 dB at most, at one 52 dB corner of a grid under a duct, and by 1.5 dB behind
+  the terrain ridge; the urban ones by at most 0.3 dB.

@@ -141,6 +141,12 @@ The goldens that move when a shipped database is rebuilt are `197421_LAE.csv` an
 (`B407_fixed_load_factor.nod`). The `synthetic_*` ones read no shipped database, and
 `state_197421.csv` is the track's and the vehicle's.
 
+A test that needs a database with something missing (no `condition_origin`, no vehicle, a sphere
+with no levels below the rotor) takes one from `make_synthetic_database`, never a shipped file that
+happens to lack it: a rebuild supplies what was missing. Two tests quote levels from a shipped
+database outside the goldens and move with it: `provenance_shares_held_states` (B407) and
+`metrics_file_area` (S-76D).
+
 Notes on each:
 
 - **`state_197421.csv`** is captured from the D reference implementation. The C++ port matched it

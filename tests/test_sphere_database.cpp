@@ -600,6 +600,18 @@ TEST_CASE("a database that records its whole vehicle supplies it", "[sphere_data
     put("main_rotor_radius_meters", 5.334);
     put("main_rotor_tip_speed_meters_per_sec", 230.7);
     put("vehicle_weight_newtons", 22064.9625);
+    {
+        // The shipped database records its density, and the sphere carries it: take it away.
+        int ncid = 0, var = 0;
+        REQUIRE(nc_open(path.c_str(), NC_WRITE, &ncid) == NC_NOERR);
+        if (nc_inq_varid(ncid, "air_density_kg_m3", &var) == NC_NOERR)
+        {
+            REQUIRE(nc_redef(ncid) == NC_NOERR);
+            REQUIRE(nc_rename_var(ncid, var, "no_density") == NC_NOERR);
+            REQUIRE(nc_enddef(ncid) == NC_NOERR);
+        }
+        REQUIRE(nc_close(ncid) == NC_NOERR);
+    }
     // Without the density, no vehicle: the default vehicle file stands, and an
     // operations row with none (an empty file) is refused.
     REQUIRE(!database_vehicle(Database(path), path));

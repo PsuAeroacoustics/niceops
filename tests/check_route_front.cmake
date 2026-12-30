@@ -1,5 +1,5 @@
-# niceops_route's noise-time front: the best route sits at the approach angle's range end, so the
-# sensitivity stage widens that range and finds quieter routes there.  They are not routes the problem
+# niceops_route's noise-time front: the approach angle's range ends short of the quietest one, so the
+# best route sits at that end, and the sensitivity stage widens the range and finds quieter routes there.  They are not routes the problem
 # allows: the front's searched points are none of them quieter than the best route, nor over the time limit.
 # Nor does any point of the front beat a searched one (no later, no louder, and better in one) or, within the
 # time limit, the best route; the limits' own rows stay, marked where one is beaten.  With CLUSTERS the search

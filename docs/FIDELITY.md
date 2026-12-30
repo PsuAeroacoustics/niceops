@@ -2777,38 +2777,53 @@ intervals come from a bootstrap that resamples whole runs.
 NICEOPS minus the measured 10 dB-down SEL over each aircraft's approaches, station atmosphere,
 with the shipped database:
 
-| Database | Spheres | Approaches | Median / rms |
-| --- | --- | --- | --- |
-| AS350 | 96 | day 291, 1328 mic-runs | +0.70 / 1.49 dB |
-| Be206L3 | 110 | day 279, 906 mic-runs | +0.24 / 1.50 |
-| EC130 | 112 | day 298, 1025 mic-runs | +0.70 / 2.70 |
-| RO-44 | 83 | day 229, 585 mic-runs | +0.04 / 1.16 |
-| RO-66 | 88 | day 236, 876 mic-runs | +0.87 / 1.56 |
-| S-76D | 70 | 2019, days 197–198, 826 mic-runs | +1.61 / 2.71 |
+| Database | Spheres | Approaches | Median / rms | With `--refraction stratified` |
+| --- | --- | --- | --- | --- |
+| AS350 | 99 | day 291, 1328 mic-runs | +0.70 / 1.48 dB | +0.75 / 1.44 dB |
+| B407 | 118 | day 286, 1112 mic-runs | +0.23 / 1.14 | +0.39 / 1.23 |
+| Be206L3 | 110 | day 279, 906 mic-runs | +0.20 / 1.50 | +0.17 / 1.48 |
+| EC130 | 111 | day 298, 1025 mic-runs | +0.82 / 2.71 | +0.72 / 2.67 |
+| RO-44 | 83 | day 229, 585 mic-runs | +0.31 / 1.18 | +0.24 / 1.48 |
+| RO-66 | 89 | day 236, 876 mic-runs | +0.67 / 1.50 | +0.60 / 1.28 |
+| S-76D | 74 | 2019, days 197–198, 830 mic-runs | +1.77 / 3.24 | +1.56 / 2.97 |
 
-- **At low elevation most aircraft are over-predicted, and the RO-44 is not.** Mean / rms: the AS350
-  is +1.59 / 2.29 dB at 5–10° of elevation, and carries a +0.6 dB bias overhead. The RO-44 is
-  −1.46 / 1.94 dB at 0–5° (45 mic-runs) and +0.24 / 1.23 at 5–10° (118); with the ground fitted at
-  Eglin the means are −2.07 and −0.33, and `--terrain` raises 0–5° by 1.0 dB, so part of that
-  deficit is the site's. The validation study's own runs, with straight rays, have means at 5–10° of
-  +1.0 dB for the B407 (+4.8 on its windy day), +1.4 for the Be206L3, +2.0 for the AS350 and +1.4
-  for the RO-66. The altitude test's AS350 SD1 is low at Salton Sea, by 1.81 dB at 5–10° and 1.90
-  at 10–15°.
+- **Every other table that reads a shipped database was scored with the files these replaced**,
+  unless it says otherwise: the refraction and source-option tables, and [the
+  S-76D's](#the-s-76d-at-coyle-field-2019). On the approaches above, with one build, the new files
+  change the rms by −0.20 dB on the RO-66, −0.14 on the B407, +0.05 on the S-76D and at most 0.01 on
+  the others.
+- **At low elevation the approaches are over-predicted.** Mean / rms at 5–10° of elevation: AS350
+  +1.76 / 2.29 dB, B407 +0.85 / 1.70, Be206L3 +1.37 / 2.21, RO-44 +0.94 / 1.60, RO-66 +2.24 / 2.78.
+  Above 20° the means are +0.02 to +0.58. At 0–5° the RO-44 (45 mic-runs) reads −0.15 / 1.43, and
+  with `--refraction stratified` −2.19 / 3.28. On its windy day the validation study's B407 mean at
+  5–10° is +4.8 dB with straight rays. The altitude test's AS350 SD1 is low at Salton Sea, by 1.81
+  dB at 5–10° and 1.90 at 10–15°.
+- **Filing the spheres at the effective path angle makes them agree with each other better.** Each
+  measured sphere's A-weighted level under the aircraft (|φ| ≤ 60°, θ 30–150°), predicted by
+  blending the others at its condition, is off by 1.35 dB rms over 601 spheres, against 1.41 with
+  the same runs filed at the geometric angle; the S-76D's by 1.92 against 2.24. Most of its flights
+  gained or lost some speed: its median sphere moves by 0.53° of path angle, the others' by
+  0.14–0.34°. The gain is the angle's: tilting the spheres' axes as well changes nothing the S-76D's
+  flights can resolve (0.1 dB), and rests on the definition.
+- **The largest change of SEL over half a degree of path angle**, on steady passes at 150 m with
+  seven observers within 300 m, every 5 kt from −12° to +8°, is 2.6 dB for the S-76D (110 kt, −6.5
+  to −6°), 2.5 for the EC130 (70 kt, −7 to −6.5°), 2.2 for the RO-44, 2.0 for the B407 and Be206L3,
+  1.9 for the AS350 and 1.8 for the RO-66.
 - **EC130.** The day-298 approaches have no ambient run, so their measured SEL carries the
   background and cannot be filtered on SNR. Read its rms, not its median.
-- **RO-44 and RO-66** were scored with the ground at z = 0. At each microphone's own height their
-  rms goes to 1.17 and 1.68 dB ([below](#refraction-against-flight-data)).
+- **RO-44 and RO-66** are scored with the ground at each microphone's own height; two lists of
+  Eglin's board heights disagree by up to 11.7 ft.
 - **Days shared with the database.** No approach scored here is in a database, but some were flown
   on a day that gave spheres, so the aircraft, its weight and the air were the same: the AS350's
   (day 291), the RO-44's (day 229), and the B407's (day 286, which gave 26 of the 118 source runs,
   20 of them descents).
-- **The B407** is scored on day 286 in
-  [Source options](#source-options-blend-and-load-factor-law). Its hover's two measured rings
-  score 2.8 dB held-out rms (18–25° below the horizon) and 5 dB (0.5–3°, in
-  ground effect). Nothing measures 3–17° or the region under the aircraft.
-- **Coverage.** On the demo grid, the B407 database's levels come 0.94% from unmeasured cells at
-  the median observer and 31% at the 95th percentile. The builder's SNR gate drops the
-  5–10 kHz bands in about half the measured cells, 0.4% of the lower hemisphere's energy.
+- **The B407** is also scored on day 286 in [Source
+  options](#source-options-blend-and-load-factor-law).
+- **Coverage.** On the demo grid, the B407 database's levels come 6.4% from unmeasured cells at the
+  median observer and 58% at the 95th percentile. A cell counts as measured only within 20° of a
+  sample; by the looser rule of the files these replaced the shares were 1.0% and 31%. The builder's
+  SNR gate drops the 5–10 kHz bands in about half the measured cells, 0.4% of the lower hemisphere's
+  energy.
 
 How these scores compare with earlier builds of the same databases is in
 [HISTORY](HISTORY.md#the-2017-noise-abatement-databases).
@@ -2816,53 +2831,70 @@ How these scores compare with earlier builds of the same databases is in
 ### The databases' hovers
 
 The 2017 aircraft flew hovers over the center of a 500 ft half circle of 13 ground boards, at four
-headings. Their recordings, depropagated by PANAM as the flight spheres are, against each
-database's hover sphere in the same directions: hover minus measured, A-weighted over
-50 Hz–5 kHz, mean / rms in dB.
+headings. Their recordings, depropagated by PANAM as the flight spheres are, against each database's
+hover sphere in the same directions: hover minus measured, A-weighted over 50 Hz–5 kHz, mean / rms
+in dB.
 
 | Database | Below the horizon | Runs | Hover from the slowest level pass | Corrected by the measured hovers | The same, each heading left out |
 | --- | --- | --- | --- | --- | --- |
-| B407 | 15–30° | 8 | −4.6 / 5.6 | **−0.3 / 2.9** | — / 2.8 per band |
-| Be206L3 | 19–30° | 8 | **−3.8 / 5.0** | 0.0 / 2.5 | +0.7 / 3.3 |
-| RO-66 | 25–85° | 10 | **−3.9 / 4.6** | +0.1 / 2.4 | +0.4 / 2.6 |
-| EC130 | 20–22° | 4 | **−1.3 / 3.7** | not built | |
-| Be206L3, in ground effect | 2–3° | 8 | **+1.4 / 6.4** | +1.7 / 6.5 (this ring left alone) | +0.4 / 6.2 (if fitted) |
-| RO-66, in ground effect | 1–3° | 8 | **−1.0 / 4.3** | −0.3 / 3.8 | 0.0 / 4.0 |
+| B407 | 15–30° | 8 | −4.6 / 5.6 | **−0.3 / 3.0** | — / 2.8 per band |
+| Be206L3 | 19–30° | 8 | −3.8 / 5.0 | **+0.1 / 2.5** | +0.7 / 3.3 |
+| EC130 | 20–24° | 8 | −2.7 / 4.3 | **−0.2 / 1.8** | −0.2 / 2.3 |
+| RO-44 | 32–88° | 7 | −3.0 / 3.4 | **0.0 / 1.6** | +0.1 / 1.7 |
+| RO-66 | 25–85° | 10 | −3.9 / 4.6 | **+0.1 / 2.4** | +0.4 / 2.6 |
+| B407, in ground effect | 0.5–3° | 7 | +2.3 / 5.5 | **+0.7 / 5.3** | — / 5 per band |
+| RO-66, in ground effect | 1–3° | 8 | −1.0 / 4.3 | **−0.3 / 3.8** | 0.0 / 4.0 |
+| Be206L3, in ground effect | 2–3° | 8 | +1.4 / 6.4 | **+1.7 / 6.5** (this ring not fitted) | +0.4 / 6.2 (if fitted) |
+| EC130, in ground effect | 1–2° | 8 | −0.3 / 2.7 | **−0.2 / 2.7** (not fitted) | +0.3 / 3.0 (if fitted) |
+| RO-44, in ground effect | 1–3° | 8 | +0.2 / 5.2 | **+0.4 / 5.2** (not fitted) | −0.1 / 4.5 (if fitted) |
 
 Bold is what is shipped. The corrected column is scored on the hovers that made the correction; the
 last column is the fair test, though each fit's Fourier order (0 to 4) was picked by that same
-score. The EC130's row is a smaller, separate check (4 of the 13
-microphones on each run, and a different depropagation): by it the Be206L3 reads −2.6 / 3.7. The
-AS350's and RO-44's hovers cannot be checked.
+score. The AS350's and S-76D's hovers cannot be checked, and stay synthesized.
 
-- **The synthesized hovers are quiet in the middle bands**, by 2–7 dB from 315 to 1600 Hz on the
-  Be206L3 and RO-66, and by about 7 dB from 315 to 1250 Hz on the B407. RO-66's error
-  is −3.1 dB at 30–40° below the horizon and −4.7 at 60–90°.
-- **Flown through NICEOPS** as trajectories (SEL, station or card air), the same hovers out of ground
-  effect read −3.9 / 5.0 dB with the shipped Be206L3 (104 mic-runs) and −3.4 / 3.9 with the shipped
-  RO-66 (130). The corrected files read −0.2 / 2.2 and 0.0 / 2.0, on the hovers that made them.
-- **The Be206L3's azimuths** come from the flight card's headings, because the recorded heading
-  drifts away from them. The recorded heading gives 2.8–2.9 dB held-out rms by heading where the card's
-  gives 3.3, but is the worse of the two between repeated cards, so its azimuth pattern is
-  uncertain. Its level is not.
+- **The synthesized hovers are quiet in the middle bands**: by 1–6 dB from 315 to 1600 Hz on the
+  Be206L3, RO-44 and RO-66, 2–6 dB from 200 Hz to 1.25 kHz on the EC130 (which is also 2–4 dB loud
+  at 2.5–5 kHz), and about 7 dB from 315 to 1250 Hz on the B407. The RO-44's and RO-66's error does
+  not turn with azimuth, and varies by under 2 dB from 30° below the horizon to under the aircraft.
+  The EC130's hover is loudest behind and to port, which a level pass averaged fore to aft cannot
+  give.
+- **Flown through NICEOPS** as trajectories (SEL, station or card air), the hovers out of ground
+  effect read, synthesized and then as shipped, on the hovers that made the corrections: Be206L3
+  −3.9 / 5.0 dB to −0.2 / 2.2 (104 mic-runs), EC130 −1.8 / 3.6 to 0.0 / 1.5 (100), RO-44 −2.2 / 2.6
+  to +0.3 / 1.4 (85), RO-66 −3.3 / 3.9 to +0.1 / 2.0 (130). The B407 reads −0.2 / 2.9 (104).
+- **The approaches pay a little for it.** An approach's last seconds blend the hover with the 38–45
+  kt spheres, and the Be206L3 and RO-66 were too loud there before. Same runs and station air, with
+  the synthesized and then the shipped hover (interval of the change over runs, 95%):
+
+| | Be206L3 | EC130 | RO-44 | RO-66 |
+| --- | --- | --- | --- | --- |
+| All microphones, rms | 1.43 → 1.50 | 2.72 → 2.71 | 1.14 → 1.18 | 1.47 → 1.50 |
+| Change | +0.04 to +0.09 | −0.02 to −0.00 | +0.01 to +0.07 | +0.02 to +0.05 |
+| With `--refraction stratified` | 1.42 → 1.48 | 2.68 → 2.67 | 1.48 → 1.48 | 1.25 → 1.28 |
+| Under 12° of elevation and 45 kt, mean / rms | +2.2 / 2.9 → +2.5 / 3.2 (38 mic-runs) | +1.4 / 6.2 → +1.5 / 6.1 (12) | +0.4 / 1.6 → +0.6 / 1.7 (118) | +2.4 / 2.8 → +2.7 / 3.0 (37) |
+| Under 30 kt, mean / rms | +2.4 / 3.1 → +3.0 / 3.6 (51) | −5.6 / 8.0 → −5.2 / 7.6 (5) | +0.3 / 1.5 → +0.7 / 1.6 (77) | +1.7 / 2.5 → +2.5 / 2.9 (27) |
+
+  Speeds are the ground speed at the closest approach to the microphone. So a hover at its measured
+  level does not remove the low-elevation excess of slow approaches; it adds to it. The measured
+  hovers are shipped all the same: the synthesized ones were 3–4 dB low for a static operation, and
+  the excess is not the hover's. No database holds a decelerating or flaring condition, which may be
+  what is missing.
+- **The ring in ground effect is mostly the ground.** The B407's and Be206L3's levels there carry
+  one pattern by microphone, whatever the heading: 3–9 dB over the mean to the north and south, 3–9
+  dB under it to the west (400–1250 Hz; correlation 0.94 between the two aircraft). At the other
+  site the RO-44's and RO-66's patterns correlate at 0.93. It bounds what a correction fitted there
+  can say about the source at the horizon, so it is fitted only on the B407 and RO-66. On the EC130
+  it does not improve the A-weighted level of a heading left out; on the RO-44 it does, but makes
+  the refracted approaches worse (1.49 to 1.59 dB rms, before the spheres were filed at the
+  effective angle).
+- **Headings.** The Be206L3's and EC130's azimuths come from the flight card's headings, because the
+  recorded heading drifts from them, by up to 185° and 24°. On the Be206L3 the recorded heading
+  gives 2.8–2.9 dB held-out rms by heading where the card's gives 3.3, but is the worse of the two
+  between repeated cards, so its azimuth pattern is uncertain. Its level is not.
 - **RO-66's weather** is its flight card's (75.4 °F, 88.6% humidity) with an assumed pressure. From
   70% to 95% its error moves by 0.02 dB in A-weighted level and by about 1 dB at 5 kHz.
-- **The corrected Be206L3 and RO-66 are not shipped, because the approaches get worse.** Same
-  runs and station air, median / rms: Be206L3 +0.16 / 1.47 to +0.17 / 1.53, RO-66 +0.81 / 1.55 to
-  +0.82 / 1.58; over runs, the rises in rms are 0.04–0.09 and 0.02–0.05 dB (95%). An approach's last
-  seconds blend the hover with the 38–45 kt spheres, and were too loud before:
-
-| Microphones (mean / rms) | Be206L3, shipped → corrected | RO-66, shipped → corrected |
-| --- | --- | --- |
-| Under 12° of elevation and 45 kt | +2.2 / 3.0 → +2.6 / 3.4 (28 mic-runs) | +2.7 / 3.2 → +3.0 / 3.4 (31) |
-| Under 30 kt, any elevation | +2.6 / 3.2 → +3.1 / 3.6 (23) | +1.5 / 2.3 → +2.4 / 2.8 (21) |
-
-  So a hover at its measured level does not remove the low-elevation excess of slow approaches; it
-  adds to it. No database holds a decelerating or flaring condition, which may be what is missing.
-- **The ring in ground effect is mostly the ground.** The B407's and Be206L3's levels there carry one
-  pattern by microphone, whatever the heading: 3–9 dB over the mean to the north and south, 3–9 dB
-  under it to the west (400–1250 Hz; correlation 0.94 between the two aircraft). It bounds what a
-  correction fitted there can say about the source at the horizon.
+- **The RO-44's were not still hovers**: 530–640 ft up, up to 350 ft off the center, drifting at
+  medians of 2–7 kt. One more, at a median of 11 kt, is left out.
 
 ### An error budget
 
@@ -3757,8 +3789,8 @@ range-dependent source fit would confound descent state drift with path loss.
     mansard's), the cascade is 3-4 dB rms off the exact field.
   - The FDTD's staircase makes it no reference for a sloped roof at cells of 1.5 mm or
     coarser at EDGE's scale.
-- **Source coverage.** At low elevation most aircraft are over-predicted and the RO-44 is
-  under-predicted ([approach scores](#shipped-databases-approach-scores-per-aircraft)); the B407
-  hover between 3° and 17° below the horizon, and under the aircraft, is an interpolation. The
-  hovers of the others are synthesized, and read [1–4 dB low](#the-databases-hovers) where they were
-  checked.
+- **Source coverage.** At low elevation most aircraft are over-predicted ([approach
+  scores](#shipped-databases-approach-scores-per-aircraft)). Every 2017 hover but the AS350's is
+  [corrected by measured hovers](#the-databases-hovers), but between the measured rings, and below
+  the higher one where it was heard only at 18–30° (B407, Be206L3, EC130), it is an extrapolation.
+  The AS350's and S-76D's hovers are synthesized and unchecked.
