@@ -4,7 +4,7 @@
 # is in none of the lists fails, so a new one is classified when it is added.
 # cmake -DNICEOPS=<program> -DOUT=<folder> -P tests/check_file_options.cmake, from
 # the source root.
-set(inputs trajectoryfile operations database vehicle observer atmosphere rotor_history ground_classes
+set(inputs trajectoryfile operations database vehicle observer atmosphere rotor_history attitude ground_classes
   plate_table propagation_table urban_table buildings roofs facade_scattering_spectrum facade_relief terrain)
 set(outputs output state dnlfile lden_file cnel_file lday_file levening_file lnight_file laeq_file lamax_file
   nax_file ta_file csel_file provenance_file provenance_spheres coverage_file powerfile epnl_file band_frames
@@ -50,7 +50,7 @@ foreach(input IN LISTS inputs)
   set(log "${OUT}/log")
 endforeach()
 # So is the manifest, which even a refused run writes.
-foreach(input buildings facade_relief rotor_history)
+foreach(input buildings facade_relief rotor_history attitude)
   expect_refusal("--manifest would overwrite the ${input} " --${input} "${victim}" --manifest "${victim}")
 endforeach()
 set(also_provenance_spheres --provenance_file "${OUT}/provenance.csv")

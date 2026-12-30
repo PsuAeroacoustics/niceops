@@ -137,7 +137,7 @@ is a physical quantity, given here in meters with its value in feet.
 | `--min_load_factor` | With `two_sided`, the smallest load factor, g, the law is taken to. Default 0.5; at most 1. Refused without `two_sided`. |
 | `--speed_reference` | `ground` or `air`: which velocity sets μ, the path angle and the `velocity` nose. Default: what the database records, ground if nothing ([Speed reference](#speed-reference)). |
 | `--condition_density` | `vehicle` or `atmosphere`: which air density C<sub>T</sub> (or a multirotor database's axes) is formed with, the vehicle file's or the run's air at each state's height. Default: `vehicle` for a helicopter database, `atmosphere` for a multirotor one ([The density in C<sub>T</sub>](#the-density-in-ct)). |
-| `--rotor_azimuth`, `--rotor_history`, `--sync_group`, `--tone_coherence`, `--tone_ground`, `--tone_near_field`, `--tone_blend`, `--tone_interpolation` | A format 2 database's rotor tones: each rotor's azimuth, or its logged azimuth and speed over time, coherent groups declared for the run, coherent or energy sums, the ground per tone or per band, the spheres' near-field term, how tones blend between operating conditions, and how they are read between a sphere's grid nodes ([Pure-tone sources](#pure-tone-sources-format-2)). |
+| `--rotor_azimuth`, `--rotor_history`, `--attitude`, `--sync_group`, `--tone_coherence`, `--tone_ground`, `--tone_near_field`, `--tone_blend`, `--tone_interpolation` | A format 2 database's rotor tones: each rotor's azimuth, or its logged azimuth and speed over time, coherent groups declared for the run, coherent or energy sums, the ground per tone or per band, the spheres' near-field term, how tones blend between operating conditions, and how they are read between a sphere's grid nodes ([Pure-tone sources](#pure-tone-sources-format-2)). |
 | `--nose` | `velocity`, `ground_velocity` or `heading`. Default: what the database's `azimuth_reference` records, `velocity` if nothing ([The sphere's nose](#the-spheres-nose)). |
 | `--accept_vehicle_mismatch` | Warn, rather than refuse, when the vehicle file disagrees with the database by more than 2 percent ([Vehicle file](#vehicle-file)). |
 | `--source_radius` | The source's own size, in `--units`. Inside the database's sphere radius, spreading and absorption run on down to it, and below it the level is held. Default: the sphere radius, so an observer inside the sphere hears the sphere's level. For a source much smaller than its sphere, such as a multirotor on a 100 ft sphere passing a few meters from a microphone. Refused at or below 0, or beyond the sphere radius. |
@@ -658,7 +658,7 @@ one aircraft: read the added level of a steep turn as an estimate
 
 ### Pure-tone sources (format 2)
 
-A database of format 2 (`database_version = 2`) may carry pure-tone sources beside its spheres:
+A database of format 2 or 3 (`database_version`) may carry pure-tone sources beside its spheres:
 one subgroup per source (a rotor) in every condition group, named in the root attribute
 `sources`, each holding its hub position, shaft rate, sync group and shaft-order tones, with
 their amplitude and phase over the sphere grid.
@@ -689,15 +689,33 @@ data, filled from the neighboring cells: give a quiet direction a low finite lev
 in energy, each rotor on its own whatever its sync group, with the tone's own frequency, ground
 and speed scaling. A source gives it at every condition or at none.
 
+A source may store the directivity its grid was evaluated from, as panam's fitted sources do:
+`directivity_real` and `directivity_imag` (tone, coefficient), complex peak pressure in Pa at the
+sphere radius as orthonormal spherical harmonics to the variable's `degree` attribute (16 at
+most), polar angle from the down axis and azimuth from the nose toward starboard. Under
+`--tone_interpolation modes` its phased tones are then read from it as stored, exact between the
+grid's nodes whatever their degree, in place of a fit to the grid. The grid must be that
+directivity evaluated: a database whose two differ by more than 0.1 % rms over the directions the
+grid holds is refused, as is one storing a directivity where a condition's grid holds nothing. A
+source gives it at every condition or at none.
+
+A source whose group attribute `frame` is `body` is in the airframe's axes: its grid, its stored
+directivity and its hub turn with the vehicle's attitude, given by `--attitude`. The default,
+`sphere`, is the database's sphere frame, which follows the flight. Body axes need format 3
+(`database_version = 3`), which a NICEOPS that does not know them refuses. A run without
+`--attitude` reads a body-axes source in the sphere frame, as if the airframe were level along its
+nose, and warns.
+
 | Option | What it does |
 | --- | --- |
 | `--rotor_azimuth tag=deg,...` | Sets each named rotor's azimuth, in degrees in its own sense of rotation: the synchrophasing angle. Repeatable. Default: the azimuth each rotor's phases were locked to (the `azimuth` the database records for it), which reproduces the phasing it was predicted with; without one, the stored phases as they are. |
+| `--attitude FILE` | Reads the database's sources in body axes (`frame = body`) in the airframe's attitude over time: a CSV of `time` (s, the trajectory's), `heading` (compass degrees), `pitch` (degrees, nose up) and `roll` (degrees, right side down), the aerospace yaw, pitch and roll. Needs the frame's bearing (`--frame_bearing`, or a WGS84 track). Every state must lie within it. Refused for a database with no source in body axes. Between samples each angle is interpolated linearly, the heading and the roll the short way round. |
 | `--rotor_history FILE` | Replays rotors from a log: a CSV of `time` (s, the trajectory's) and, for each rotor, `<tag>_azimuth` (degrees in its own sense of rotation, wrapped or not) and `<tag>_rate` (rad/s, either sign). The named rotors add coherently with each other (in energy under `--tone_coherence energy`), each at its logged azimuth and at its logged shaft rate's frequencies at every state: free-running rotors heard with the interference they had. Every state must lie within the log; a rotor cannot be both replayed and set by `--rotor_azimuth` or grouped by `--sync_group`. Samples must be close enough that each step turns less than half a turn more or less than the rate says. Only rotors whose phases are tied to their azimuth can be replayed. |
 | `--sync_group tag,tag,...` | Adds the named rotors coherently, replacing their database groups, at their mean shaft rate (logged). Repeatable, one group each. Only rotors whose phases are tied to their azimuth can join one. |
 | `--tone_coherence coherent\|energy` | `energy` adds every rotor in energy, each keeping its own ground interference: the level with no synchrophasing. Default `coherent`. |
 | `--tone_ground frequency\|band` | `frequency` (default) reflects each tone at its own frequency where the path allows; `band` applies the band model's correction to free-field tones. |
 | `--tone_blend database\|complex\|energy\|db` | How a tone's operating conditions blend. `database` (default): a tone whose phase is locked to its rotor blends as complex amplitudes, unless the database says its conditions' phases are on independent references (`tone_phase_across_conditions = independent`); a tone without a usable phase, and the incoherent part, in mean-square pressure. `complex`, `energy` or `db` (levels in dB) forces one blend for every tone; `complex` on conditions whose phases are not on one reference interferes them falsely. |
-| `--tone_interpolation modes\|grid` | How a tone is read between the sphere's grid nodes. `modes` (default) fits each tone whose conditions blend as complex amplitudes with rotating modes (spherical harmonics about the shaft) when the database loads, and reads it from them. A tone the fit cannot reproduce to 5 % rms at the nodes (measured per-rotor tones, typically) keeps the grid. `grid` interpolates every tone's level bilinearly in dB and its phase unwound by the rotor-alone mode. The log gives each tone's degree and fit. |
+| `--tone_interpolation modes\|grid` | How a tone is read between the sphere's grid nodes. `modes` (default) reads each tone whose conditions blend as complex amplitudes from rotating modes (spherical harmonics about the shaft): the directivity the source stores, where it stores one, else modes fitted to the grid when the database loads. A tone the fit cannot reproduce to 5 % rms at the nodes (measured per-rotor tones, typically) keeps the grid. `grid` interpolates every tone's level bilinearly in dB and its phase unwound by the rotor-alone mode. The log gives each tone's degree and fit. |
 | `--tone_near_field on\|off` | `on` (default) adds each tone's first-order near-field term to its far-field sphere at each arrival's range; `off` keeps the far field alone. |
 
 **Wind.** With a wind profile (`--atmosphere` with wind columns, or `--wind`), each tone's
@@ -726,14 +744,15 @@ is slower than the same run without tones. The near field is corrected to first 
 Refused, naming why: `--no-spectral`, `--db_cutoff`, `--buildings` and `--gpu`,
 `--export_sphere` and `--export_aam` (which would leave the tones out), a sync group whose rotors
 turn at different rates, a `--sync_group`, `--rotor_azimuth` or `--rotor_history` naming a rotor
-the database does not carry, and a `--sync_group` or `--rotor_history` rotor whose phases are not
-tied to its azimuth.
+the database does not carry, a `--sync_group` or `--rotor_history` rotor whose phases are not
+tied to its azimuth, and a `--rotor_history` or `--attitude` in a run over different trajectories
+(each is one flight's log).
 
 The loader refuses a source missing from any condition, a tone that is not a whole shaft order of
 its source's shaft rate, a rotor whose sense of rotation changes between conditions, a source
 without `phase_reference` (`rotor_azimuth`, `relative` or `none`), tones beside bands with no
-`band_content`, and a format above 2. A shaft-order tone's phase turns around its rotor's shaft,
-and it is interpolated with that turn taken out, which lets a coarse grid resolve far higher
+`band_content`, a source in body axes in format 2, and a format above 3. A shaft-order tone's phase
+turns around its rotor's shaft, and it is interpolated with that turn taken out, which lets a coarse grid resolve far higher
 orders. A tone whose phase still steps more than 90° between neighboring grid cells within 20 dB
 of its peak is reported: the grid does not resolve it, and it is summed in energy.
 
@@ -1731,7 +1750,7 @@ others:
 - the command line, and the options given on it or in a `--config` file (the rest are the
   build's defaults);
 - every input (the option and operations files, trajectories, databases, vehicle, observer, atmosphere, terrain,
-  table, building, roof, relief and rotor history files)
+  table, building, roof, relief and rotor history and attitude files)
   and every output, figures included, each with its size and SHA-256, which `shasum -a 256`
   reproduces; the log file is named only, since runs append to it;
 - each database's root attributes and scalar variables, which record how it was built;
