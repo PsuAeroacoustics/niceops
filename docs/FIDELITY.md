@@ -3056,6 +3056,52 @@ share. The error grows with 20 lg n by 0.78 dB per dB [0.25, 1.34] when speed an
 fitted with it, and by 0.24 [−0.30, +0.78] when the day is too, which is no evidence against the law.
 Nothing tests it at a higher load factor, or on another aircraft.
 
+### Noise in the track's acceleration
+
+The effective path angle and the load factor are formed at every state from the track's own
+acceleration columns, unsmoothed. Against the same track with its acceleration averaged over 1 s, the
+effective angle has these rms differences (states above 20 kt; an average over 2 s adds 0.03–0.05°):
+
+| Tracks | Median | Largest | Load factor, median sd |
+| --- | --- | --- | --- |
+| Shipped, 84 | 0.50° | 1.65° | 0.019 |
+| 2017 AS350, 38 | 0.87° | 1.52° | 0.048 |
+| 2017 RO-66, 37 | 1.11° | 1.62° | 0.062 |
+| 2017 Be206L3, 35 | 0.88° | 1.45° | 0.031 |
+| 2017 RO-44, 40 | 1.10° | 1.25° | 0.046 |
+| 2017 EC130, 43 | 1.11° | 16.6° | 0.038 |
+
+The EC130's largest is one run (298265) whose recorded velocities are at fault, changing by up to
+83 g; its next is 1.63°. At the median track the angle's mean moves by 0.02° or less (0.08° or less on
+the shipped tracks), and the smoothed columns give the angle of the velocities' own rate of change to
+0.02° rms.
+
+The approaches scored with the shipped databases, smoothed less recorded, SEL rms over every
+microphone with the runs resampled for the 95% interval (`station_plate`):
+
+| Aircraft | rms, recorded | Averaged over 2 s | The same, no load-factor law |
+| --- | --- | --- | --- |
+| AS350 | 1.48 dB | −0.073 [−0.091, −0.054] | 0.000 [−0.014, +0.013] |
+| Be206L3 | 1.47 | −0.009 [−0.020, +0.004] | |
+| EC130 | 2.71 | +0.001 [−0.003, +0.005] | |
+| RO-44 | 1.15 | −0.022 [−0.037, −0.007] | −0.014 [−0.029, +0.001] |
+| RO-66 | 1.55 | −0.057 [−0.070, −0.041] | +0.002 [−0.009, +0.016] |
+| S-76D | 3.19 | −0.030 [−0.041, −0.020] | |
+
+- **The path angle's noise costs nothing measurable.** Without the load-factor law
+  (`--max_load_factor 1`) the smoothing changes no aircraft's score.
+- **What there is comes from the one-sided load-factor law**, which adds level above 1 g and takes
+  none off below, and so turns noise in the load factor into level: 0.01–0.15 dB of median SEL. The
+  smoothing lowers the databases that already over-predict. Along refracted rays the RO-44,
+  which does not over-predict, gets 0.018 dB worse [0.001, 0.035].
+
+The acceleration is therefore used as recorded. A WGS84 track has the opposite fault. Ten tracks fed back
+as positions alone, with the default `--path_smoothing`, give an angle within 0.1° rms
+of its own 1 s average but 0.8–2.5° rms from the recorded one, because the fit leaves out real changes of
+speed; at 1 ft of smoothing the four tried are within 0.8°. Positions from an inertial solution are
+smoother than a plain GPS's, so this is no case for a smaller default
+([Trajectory smoothing](#trajectory-smoothing)).
+
 ### Scaling the source with the air's density
 
 A sphere's level is used as it is in thinner or denser air than it was measured in. Adding

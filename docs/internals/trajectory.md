@@ -247,6 +247,11 @@ records (metric) and computes the non-dimensional flight parameters:
   plane, asin(v·n̂/|v|), with n̂ the load-factor direction). `--qsam` (on by default) selects
   `fpa_e`.
 
+`fpa_e` and the load factor take an AC track's acceleration columns state by state, unsmoothed.
+**Tried and left out: averaging them over 1–2 s.** It changes no approach score by way of the path angle;
+what it changes is the one-sided load-factor law's share of the noise
+([FIDELITY](../FIDELITY.md#noise-in-the-tracks-acceleration)).
+
 `adapt()` resamples onto a uniform dt grid, smoothing via `src/smoothing_spline.hpp` and taking
 velocity and load factor from the spline's own derivatives. It takes either a smoothing
 parameter or a `tolerance` bounding how far the smoothed path may sit from the measured one. Its
