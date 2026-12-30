@@ -547,7 +547,8 @@ SmoothingSpline SmoothingSpline::within_tolerance_extended(const std::vector<dou
             v.push_back(y[i]);
         }
         // Too few points, or all of them bunched near the end, leave it natural.
-        if (u.size() < 8 || std::fabs(u.back()) < 0.5)
+        // Under eight was too many to ask: a 0.5 s track has seven in 3 s.
+        if (u.size() < 5 || std::fabs(u.back()) < 0.5)
             return;
         double q[3];
         if (!fit_quadratic(u, v, q))

@@ -122,6 +122,8 @@ int main(int argc, char** argv)
     double z_top = profile.top();
     for (const Pair& p : pairs)
         z_top = std::max(z_top, std::max(p.z_s, p.z_r));
+    if (const auto problem = profile_falls_short(profile, z_top, unit, "the paths of " + paths_file + " reach"); !problem.empty())
+        warn(problem);
     z_top += 2.0 * EffectiveSoundSpeed::min_fit_span;
     const EffectiveSoundSpeed linear(profile, frame_bearing, 0.0, z_top);
     // Straight rays (uniform air) take the surface's speed, as niceops does.

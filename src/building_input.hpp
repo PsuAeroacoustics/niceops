@@ -13,15 +13,19 @@
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
 #include "buildings.hpp"
+#include "footprint_cleanup.hpp"
 #include "geodetic.hpp"
 #include "geojson_buildings.hpp"
 #include "propagation_table.hpp"
 #include "util/constants.hpp"
 #include "util/csv.hpp"
+#include "util/logger.hpp"
+#include "util/unit_label.hpp"
 
 namespace niceops {
 
@@ -43,7 +47,7 @@ inline std::size_t length_column(const LabeledCsv& csv, const std::string& file,
         declared = "ft";
     if (declared.empty() && csv.column_matches(c, {m.c_str()}))
         declared = "m";
-    if (length && !declared.empty() && declared != units)
+    if (length && !declared.empty() && !names_unit(declared, units == "m" ? meters : feet))
         throw std::runtime_error(file + ": column '" + csv.header[c] + "' is in " + declared + ", and --units is "
                 + units);
     return c;
@@ -71,6 +75,13 @@ inline LabeledCsv read_numeric_rows(const std::string& file, const std::string& 
                         + " is not a finite number");
     }
     return csv;
+}
+
+// Refuses an option's value that is not a positive, finite number.
+inline void require_positive(const std::string& option, double value)
+{
+    if (!(value > 0.0) || !std::isfinite(value))
+        throw std::runtime_error(option + " must be positive and finite; given " + exact_text(value));
 }
 
 // A scattering coefficient band by band, as tools/profile_scattering.py
@@ -176,8 +187,7 @@ inline std::string misplaced_point(const Buildings& city, const std::vector<std:
 {
     if (!(p.z >= 0.0))
         return "stands below the floor";
-    const std::size_t b = city.inside(p.x, p.y);
-    if (b < city.size() && p.z < roof_height(city.footprints()[b], p.x, p.y) - Buildings::contact)
+    if (const std::size_t b = city.solid_at(p); b < city.size())
         return "stands inside building " + ids[b];
     const Buildings::Support on = city.support(p);
     if (on.kind == Buildings::Support::Kind::edge)
@@ -218,11 +228,107 @@ inline void read_roofs(const std::string& file, const BuildingInputOptions& o, B
             f.roof.push_back({0.0, 0.0, f.top});
 }
 
+// Makes the footprints as read one solid's (footprint_cleanup.hpp): neighbors'
+// walls brought together and each wall into line, then the outlines left
+// out that their building's parts stand for (`part`, or none), and buildings
+// wholly within another, and the lower of any two that overlap cut round the
+// higher: a tower on a block, in maps one outline inside the other.  Warns of
+// each, and of overlaps it has to leave.
+inline void settle_district(const std::string& file, const std::vector<char>& part, BuildingInput& in)
+{
+    const auto named = [&](std::vector<std::size_t> which) {
+        std::string out;
+        for (std::size_t i = 0; i < std::min<std::size_t>(which.size(), 5); i++)
+            out += (i == 0 ? "" : ", ") + in.ids[which[i]];
+        return which.size() > 5 ? out + " and " + std::to_string(which.size() - 5) + " more" : out;
+    };
+    const TidyCounts tidy = tidy_footprints(in.footprints);
+    if (tidy.welded + tidy.straightened > 0)
+        std::cerr << file << ": " << tidy.welded << " vertices moved onto a neighboring building's outline, up to "
+                  << weld_tolerance * 100.0 << " cm; " << tidy.straightened << " onto their wall's line, up to "
+                  << line_tolerance * 100.0 << " cm." << std::endl;
+
+    std::vector<char> out(in.footprints.size(), 0);
+    const std::vector<std::size_t> outlines = outlines_of_parts(in.footprints, part);
+    for (const std::size_t b : outlines)
+        out[b] = 1;
+    if (!outlines.empty())
+        std::cerr << file << ": " << outlines.size() << " outlines left out for the building parts that cover them ("
+                  << named(outlines) << ")." << std::endl;
+    const Overlaps over = overlapping_footprints(in.footprints);
+    std::vector<std::size_t> inside;
+    std::string first;
+    for (const auto& [a, b] : over.within)
+        if (!out[a] && !out[b])
+        {
+            if (inside.empty())
+                first = "building " + in.ids[a] + " in building " + in.ids[b];
+            inside.push_back(a);
+            out[a] = 1;
+        }
+    if (!inside.empty())
+        warn(file, ": ", inside.size(),
+                inside.size() == 1 ? " building stands wholly inside another no lower, and is left out ("
+                                   : " buildings stand wholly inside others no lower, and are left out (",
+                first, inside.size() > 1 ? ", ...)" : ")");
+    // A building left out is under another, which the rest are cut round.
+    std::vector<std::pair<std::size_t, std::size_t>> crossing;
+    for (const auto& pair : over.crossing)
+        if (!out[pair.first] && !out[pair.second])
+            crossing.push_back(pair);
+    const auto pairs = [&](const std::vector<std::pair<std::size_t, std::size_t>>& which, const char* between) {
+        std::string text;
+        for (std::size_t i = 0; i < std::min<std::size_t>(which.size(), 5); i++)
+            text += (i == 0 ? "building " : ", ") + in.ids[which[i].first] + between + in.ids[which[i].second];
+        return which.size() > 5 ? text + " and " + std::to_string(which.size() - 5) + " more" : text;
+    };
+    const Cuts cuts = cut_overlaps(in.footprints, crossing);
+    if (!cuts.cut.empty())
+        warn(file, ": buildings overlap, and the lower of each two is cut round the higher: ",
+                pairs(cuts.cut, " round "));
+    if (!cuts.left.empty())
+        warn(file, ": buildings overlap and cannot be told apart, so that the walls of each inside the other count as "
+                   "well (levels near them may be some decibels off): ",
+                pairs(cuts.left, " with "), ". Cut one's outline along the other's, or leave one out");
+
+    // Each list as the footprints now are, less those left out.
+    std::vector<std::size_t> kept;
+    std::size_t n = 0;
+    for (std::size_t i = 0; i < cuts.from.size(); i++)
+        if (!out[cuts.from[i]])
+        {
+            kept.push_back(cuts.from[i]);
+            if (n != i)
+                in.footprints[n] = std::move(in.footprints[i]);
+            n++;
+        }
+    in.footprints.resize(n);
+    const auto follow = [&](auto& list) {
+        std::remove_reference_t<decltype(list)> was = std::move(list);
+        list.clear();
+        for (const std::size_t b : kept)
+            list.push_back(was[b]);
+    };
+    follow(in.absorption);
+    follow(in.scattering);
+    follow(in.ids);
+    follow(in.relief);
+    if (const std::vector<std::size_t> round = round_footprints(in.footprints); !round.empty())
+        warn(file, ": ", round.size(), round.size() == 1 ? " building is round (" : " buildings are round (",
+                named(round), "), and in the model sound bends round one drawn in small sides too little: levels near "
+                "the ground behind it are far too low. Draw it with eight sides.");
+    constexpr double far = 5000.0;
+    if (const std::vector<std::size_t> alone = isolated_footprints(in.footprints, far); !alone.empty())
+        warn(file, ": ", alone.size(), alone.size() == 1 ? " building stands" : " buildings stand", " over ",
+                far / 1000.0, " km from any other (", named(alone), "): check the coordinates");
+}
+
 // A GeoJSON file (.geojson or .json) of WGS84 footprints, projected into the
 // run's frame, or a CSV with one row per footprint vertex: building (an id,
 // a building's rows consecutive, its vertices in order around it), x, y, top
 // and optionally absorption, scattering and relief (a whole number); then
 // `o.roofs`'s planes (read_roofs), which a GeoJSON district does not take.
+// Both are then settled into one solid (settle_district).
 inline BuildingInput read_buildings(const std::string& file, const BuildingInputOptions& o)
 {
     BuildingInput in;
@@ -230,6 +336,7 @@ inline BuildingInput read_buildings(const std::string& file, const BuildingInput
     auto& building_absorption = in.absorption;
     auto& building_scattering = in.scattering;
     auto& ids = in.ids;
+    std::vector<char> part;
     const std::string extension = std::filesystem::path(file).extension().string();
     if (extension == ".geojson" || extension == ".json")
     {
@@ -254,6 +361,7 @@ inline BuildingInput read_buildings(const std::string& file, const BuildingInput
             building_absorption.push_back(alpha);
             building_scattering.push_back(scatter);
             in.relief.push_back(-1);
+            part.push_back(building.part);
             ids.push_back(building.id);
         }
         std::cerr << file << ": " << report.footprints << " footprints from " << report.features
@@ -325,6 +433,8 @@ inline BuildingInput read_buildings(const std::string& file, const BuildingInput
                     + " is GeoJSON");
         read_roofs(o.roofs, o, in);
     }
+    part.resize(footprints.size(), 0);
+    settle_district(file, part, in);
     return in;
 }
 

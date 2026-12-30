@@ -20,17 +20,32 @@ requires, whatever its label, so the file splits a shared fixture: its extended 
 `<fixture>_extended` instead. A new test is on CI unless listed there; a new comparison must still
 name the fixture of every run it reads.
 
-CI also runs only what a change can affect. A push that changes only documentation, reports,
-research notes, Python tools or batch scripts starts no run (`paths-ignore` in
-`.github/workflows/ci.yml`). Otherwise `.github/ci_select.py` reads what changed since the
-branch's last run: a change to the library, the build, the tests' scripts or data, or the workflow
-runs everything; a change to one binary's own source (`src/niceops.cpp`, `tools/<name>.cpp`,
-`tests/check_*.cpp`, the Catch2 sources) runs the tests that call that binary and those reading
-what they write, and builds only the targets they need; a golden runs the tests that name it. It
-finds a test's binaries in its command, so a test that reached a binary some other way (through a
-file another program wrote, say) needs a fixture to be found. A few mutation-guarded tests are extended where a kept test
-exercises the same code (the file says which); they still run in the whole suite, which is the one to
-run before a merge.
+CI also runs only what a change can affect. Every push starts a run, whose first job lists what
+changed since the branch's last *successful* run (`.github/ci_changed.py`), or since the branch left
+master where it has none. Not since the push before: that push's run may have failed, or been
+canceled by the next, and an untested change to the library would then sit under a passing head. For
+the same reason a push of documentation alone starts a run, of seconds, unless something before it is
+still to be tested. From that list `.github/ci_select.py --jobs` chooses the jobs:
+
+- **build and test**, on Linux, for anything but documentation, reports, research notes, batch
+  scripts and Python. `ci_select.py` then narrows it: a change to the library, the build, the
+  tests' scripts or data, or the workflow runs everything; a change to one binary's own source
+  (`src/niceops_main.cpp`, `tools/<name>.cpp`, `tests/check_*.cpp`, the Catch2 sources) builds that
+  binary, whether or not a test runs it, and runs the tests that call it and those reading what they
+  write; a golden runs the tests that name it. It finds a test's binaries in its command, so a test
+  that reached a binary some other way (through a file another program wrote, say) needs a fixture to
+  be found.
+- **Python tools**, for the Python in `tools/` and `tests/`: `tests/test_fidelity_tools.py`.
+- **GPU backend (macOS)**, for `src/gpu` and the CPU code its kernels restate: the Metal build, the
+  `[gpu]` cases and `ctest -R gpu`. On a runner without a Metal device it only compiles, and warns.
+
+`tests/test_ci_select.py` holds the two scripts to this and runs in the first job, with
+`tests/check_docs.cmake`. `.github/workflows/sanitizers.yml` runs the unit tests under ASan and UBSan
+weekly, or by hand.
+
+A few mutation-guarded tests are extended where a kept test exercises the same code
+(`tests/extended.cmake` says which); they still run in the whole suite, which is the one to run before
+a merge.
 
 `ctest -N` lists the tests; this file gives no count, because it goes stale. Every CTest runs
 with the **source root** as its working directory. Most of them run `niceops` and compare its
@@ -72,6 +87,10 @@ experimental source-workflow scripts in `tools/`: emission-clock alignment, guar
 patching, separation of heading offsets, absolute held-out scoring, correction extent,
 condition-bin bounds, frame alignment and common prediction coverage. It is not a CTest.
 
+`docs_render_on_github` (`tests/check_docs.cmake`) searches the documentation for what GitHub shows
+as an error or as itself: `\operatorname` in math (write `\mathrm`) and a line break left as a
+literal `\n`.
+
 ## Golden files
 
 | File | Made by | Compared by (tolerance) | Producing run | Regenerate |
@@ -102,6 +121,9 @@ condition-bin bounds, frame alignment and common prediction coverage. It is not 
 | `urban_buildings_plate.csv` | C++ build | `urban_buildings_plate_golden` (1e-6 dB abs.) | `urban_buildings_plate` | copy the run's output |
 | `urban_buildings_diffuse.csv` | C++ build | `urban_buildings_diffuse_golden` (1e-6 dB abs.) | `urban_buildings_diffuse` | copy the run's output |
 | `buildings_scattering.csv` | C++ build | `buildings_scattering_golden` (1e-6 dB abs.) | `buildings_scattering_run` (`--buildings --facade_scattering 0.3 --no-gpu`) | copy `integrated/buildings_scattering.csv` |
+| `synthetic_{hover,hover_measured}{,_phase_lower,_phase_upper}.csv` | C++ build | `synthetic_<name>_golden` (1e-6 dB abs.) | `synthetic_hover_run`, `synthetic_hover_measured_run` | copy `integrated/synthetic_<name>.csv` |
+| `synthetic_hover_{relief,lossless,turbulence,capped}.csv` | C++ build | `synthetic_<name>_golden` (1e-6 dB abs.) | `synthetic_<name>_run` | copy `integrated/synthetic_<name>.csv` |
+| `synthetic_{tones,multirotor}.csv` | C++ build | `synthetic_<name>_golden` (1e-6 dB abs.) | `synthetic_<name>_run` | copy `integrated/synthetic_<name>.csv` |
 
 All files are in `golden/`; each producing run writes `integrated/<name>.csv` unless the table
 says otherwise. To regenerate a C++ golden, run its comparison with the build that carries the
@@ -112,6 +134,17 @@ skill (`.claude/skills/regenerate-goldens/SKILL.md`), which builds the D origina
 worktree and covers the three traps that otherwise make the result unusable: the wrong
 `niceops.d` revision, D's 6-significant-figure default output, and hardcoded `/usr/local`
 paths.
+
+The goldens that move when a shipped database is rebuilt are `197421_LAE.csv` and `metrics_*`
+(`S-76D_load_factors.nod`), and `stratified_*`, `terrain_*`, `urban_*` and `buildings_scattering.csv`
+(`B407_fixed_load_factor.nod`). The `synthetic_*` ones read no shipped database, and
+`state_197421.csv` is the track's and the vehicle's.
+
+A test that needs a database with something missing (no `condition_origin`, no vehicle, a sphere
+with no levels below the rotor) takes one from `make_synthetic_database`, never a shipped file that
+happens to lack it: a rebuild supplies what was missing. Two tests quote levels from a shipped
+database outside the goldens and move with it: `provenance_shares_held_states` (B407) and
+`metrics_file_area` (S-76D).
 
 Notes on each:
 
@@ -207,6 +240,8 @@ Notes on each:
 - **`urban_buildings{,_plate,_diffuse}.csv`** moved again when UTD's edges took their ends (up to
   0.06 dB), and when the plane-wave tables took the roofs, which keeps a corner's end wave the
   foot prefilter had dropped (0.001 dB; 0.005 for the diffuse one, with the roofs scattering).
+  The diffuse one moved once more when walls out of the diffuse reach reflected whole (0.0034 dB
+  at one microphone).
   The moves are in [HISTORY](../HISTORY.md#changes-that-affect-results).
 - **`buildings_scattering.csv`** was made by the build that added `--facade_scattering` under
   `--buildings`: the test district's seven microphones in a trajectory run, every wall scattering
@@ -216,9 +251,22 @@ Notes on each:
   the point model's rays under it: it was regenerated with each deliberate change to those rays
   (reflections at a twice-diffracted ray's ends and between its edges, three roof edges, a floor
   bounce between two edges, UTD's edge ends, a shared face's aperture at its limit, a flat face's
-  twice-diffracted ray through its plane). Beside it,
+  twice-diffracted ray through its plane, walls near either end). Beside it,
   `buildings_scattering_out_of_reach_is_specular` holds a district out of every microphone's
   `--diffuse_radius` to the specular run.
+
+- **`synthetic_*.csv`** are runs over databases that `make_synthetic_database` writes in closed form
+  (`tests/make_synthetic_database.cpp`), so they hold values where most option tests compare the
+  program with itself. The hovers are 80 ft over two blocks, one microphone of the five on a roof
+  (the one the launch off a roof reaches) and one in a shadow. `capped` is a strength no air has: it
+  puts the shadow's scattered energy at its cap, open ground's level. `synthetic_tones.csv` has the
+  tones' near field and the ground per tone, in a turn; `synthetic_multirotor.csv` the multirotor
+  axes.
+- **`tests/data/tones_expected_*.csv`** are not goldens: `tests/data/tones_expected.py` (NumPy and
+  SciPy) sums the same rotors' closed forms itself, from the emission geometry up, and the
+  `tones_sum_*` tests hold the A-weighted history to it within 0.005 dB, in level flight, in a
+  descending turn through a wind and under a logged azimuth. Run it again only when the synthetic
+  database's closed forms change.
 
 ## `self_test`
 
@@ -241,6 +289,7 @@ CTests are defined in `CMakeLists.txt`.
 
 | Test | Where | Mutant it kills |
 | --- | --- | --- |
+| `a run driven in process keeps what its trajectories share, to the bit` | `test_run_library.cpp` | a kept ground table not grown for a farther track; a reused direction-bound row 30 dB low |
 | `an exported sphere reloads as the sphere it was, cell for cell` | `test_sphere_database.cpp` | dBA and EAA swapped in the export; the load-factor correction dropped |
 | `an AAM export lays out its axes and amplitudes as the format says` | `test_sphere_database.cpp` | the AAM export's readback (written with the test above) |
 | `a dBA cell far from the rest of its sphere is reported, and dropped when asked` | `test_sphere_database.cpp` | `--mask_suspect_cells` leaving `sphere_max_` at the masked spike (its `cull_range` check) |
@@ -258,6 +307,7 @@ CTests are defined in `CMakeLists.txt`.
 | `CompassToLocal turns east/north into the frame whose +x runs along a compass bearing` | `test_atmosphere_profile.cpp` | swapped `atan2` arguments in the table's bearing (the `east_north` inverse), which passed everything while tables had one bearing |
 | `every simplex has an empty circumsphere, in two to four dimensions` | `test_delaunay.cpp` | a triangulation defect seen through the public API: whatever simplex a query lands in, no input point is inside its circumsphere |
 | `in_sphere agrees with an exact integer oracle, in one to five dimensions` | `test_predicates.cpp` | a wrong in-sphere predicate. The oracle is 128-bit Bareiss on lattice points, ties included; it needs no sign convention, because the simplex's centroid is always inside |
+| `a cramped band takes the series only as far as its path sees one gradient`; `a ray tube that spreads without limit is held to 10 dB under its chord's` | `test_shadow_transition.cpp` | the series under every gradient, or its spreading with the sign turned; the tube's defocusing limit dropped. No golden saw the first two |
 | `a calm floor thinner than a wavelength leaves the shadow boundary where it was`; `the resolution limit leaves every resolved turning alone`; `a thick flat floor is followed as far as the highest band resolves it`; `a path shorter than the turning region keeps its rays`; `a run's resolution frequency reaches every path's layers`; with the CTests `stratified_calm_floor_plate_is_floorless` and `stratified_calm_floor_plate_200hz_golden` | `test_stratified.cpp`; CTest | `resolved_pass` removed; its cap at k h² or back at 2 k h²; its frequency fixed at 10 kHz; the turning region stopped at the path's ends; the horizontal launch capped; the band dropped in `path_layers`, the `LayeredSoundSpeed` constructor or `process_trajectory` |
 | `a source near or on the ground is where it is, as a receiver there is` | `test_pe.cpp` | `place_ground_source` adjusting the series' quadratic term after the source vectors are filled from it, as the code once did: its steep margin of 0.07 dB fails at 0.08 |
 | the generated table in `tests/test_pnl.cpp` (values from panam through `tools/pnl_reference.py`) | `test_pnl.cpp` | the band-24 extrapolation on a slope; step 3(b) at a zero slope ("zero or negative"); the 500 Hz range; the band-sharing five-record mean truncated at the record's end; the duration constant's −13 taken at every step or none, rather than at 0.5 s only; either half of the tone masking |
@@ -292,6 +342,9 @@ CTests are defined in `CMakeLists.txt`.
 | `a point of an edge proved hidden is hidden` | `test_edge_visibility.cpp` | the buildings grown by 5 cm rather than shrunk by `visible_stretch`'s margin (209,070 points seen yet proved hidden). A margin of zero passes: no sampled path grazes a corner closely enough |
 | `pruning the diffracted paths loses no ray` | `test_point_paths.cpp` | each visible stretch pulled in by 0.5 m at both ends (466 rays of 628 on one case); the buildings grown by 5 cm |
 | `urban_buildings_diffuse_golden` | CTest | the run's first-order reflections written at rho rather than rho (1 - s) |
+| `urban_buildings_out_of_reach_is_specular` | CTest | the table's paths and rows taking rho (1 - s) at a scattering wall beyond the microphone's diffuse radius |
+| `the GPU keeps what is left of two rays that cancel` | `test_gpu.cpp` | sets of a few rays left to the pair sum (`few_rays`) |
+| `a rough floor's bounces are a grating ray's too` | `test_urban_point.cpp` | a grating ray's floor bounce without the ground's roughness factor |
 | `rays that leave together deviate together` | `test_source_coherence.cpp` | the interval's groups never linked (every pair alone); the rotor's delay with its sense reversed on the rays; the one-turn shift of a pair whose azimuth difference wraps left out |
 | `rays leaving apart lose their coherence as frequency times angle grows` | `test_source_coherence.cpp` | every pair's mean coherency 1 (the coherent sum) under `--ray_coherence measured` |
 | `within the cone rays add with their phases and beyond it in energy` | `test_source_coherence.cpp` | the pair sum not told it is the cone (every pair coherent) |
@@ -307,6 +360,15 @@ CTests are defined in `CMakeLists.txt`.
 | `the GPU's cone and energy sums are the CPU's`; `the GPU's cone sum is not below zero` | `test_gpu.cpp` | a cone set packed as coherent; `band_pair_sum` without its clamp at zero (three rays whose cone sum is 3 - 2 - 2) |
 | `buildings_measured_interval_brackets` | CTest (`tests/check_interval.cmake`) | an interval collapsed onto the level, or its ends swapped |
 | `the phase interval's ends are the gamma distribution's quantiles` | `test_source_coherence.cpp` | the gamma cdf's series taken past a shape of 1e4, where its 1000 terms stop short of the mean |
+| `synthetic_hover_{,measured_}phase_{lower,upper}_golden`; `two rays' phase interval holds the percent it names` | CTest; `test_urban_point.cpp` | the interval's percent taken one-sided; a pair's variance weighted by g and not g^2 |
+| `synthetic_hover_golden`; `a specular ray off a roof leaves toward the source's image in the roof` | CTest; `test_point_paths.cpp` | a ray off a roof launched toward the image in z = 0 (0.9 dB) |
+| `synthetic_hover_relief_golden` | CTest | the roughness exponent among buildings; a relief's share without the elevation's cosine; the hybrid's grating rays reflecting on the way to the microphone; the grating's floor taken at another sub-band's admittance |
+| `synthetic_hover_lossless_golden`; `synthetic_hover_capped_golden` | CTest | a lossless sphere's levels absorbed from its surface under `--buildings`; the turbulence cap without the microphone's own reflection |
+| `halfway between two conditions a tone read from its modes is halfway between their amplitudes`; `tones_sum_*` | `test_sphere_database.cpp`; CTest | the modes read from the first of the blended spheres alone |
+| `synthetic_tones_golden`; `synthetic_multirotor_golden` | CTest | a tone's absorption linear between bands; the near-field term doubled, or without the load-factor correction; the bounce at the state's height and not the emission's |
+| `the contour file's areas are the region less its holes, in each unit` | `test_contour.cpp` | the written area ignoring holes; the conversion to square miles |
+| `--above lapse cools the air above a measured column ...`; `--fill none ...`; the pressures all below ground | `test_atmosphere_builder.cpp` | the lapse's sign; a linear fill held in one wind component; the pressure carried the wrong way from below the ground |
+| `the tail rotor's power is its closed form, in a duct and at speed` | `test_flight_checks.cpp` | a ducted tail rotor taken as an open one; a tail rotor always in hover |
 
 **A mutation check that restores a file with `mv` leaves it older than the objects built from the
 mutant, and make then considers it up to date.** `touch` it, or `cp` it back.

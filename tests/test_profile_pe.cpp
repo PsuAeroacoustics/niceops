@@ -465,6 +465,48 @@ TEST_CASE("a dip split between footprints is still a dip", "[profile_pe][point_p
     }
 }
 
+// A row of houses with party walls is the row of long blocks it adds up to:
+// its walls' ends are the terrace's, not each house's, whether the plan line
+// crosses a house in the middle, along a party wall, or through a vertex in
+// line.  Judged house by house a terrace of 8 m fronts had no profile 60 m from
+// the source, and kept cascades 9.4 dB rms off the boundary-element solution
+// where the profile is 0.6 (FIDELITY, "Over a row of roofs").
+TEST_CASE("a row of terraced houses is the row of blocks they add up to", "[profile_pe][point_paths]")
+{
+    std::vector<Footprint> blocks, houses;
+    for (double x : {0.0, 22.0})
+    {
+        blocks.push_back(box(x, -200, x + 10, 200, 9));
+        const std::vector<double> walls {-200, -100, -36, -28, -20, -12, -4, 4, 12, 20, 28, 36, 100, 200};
+        for (std::size_t i = 0; i + 1 < walls.size(); i++)
+        {
+            Footprint f = box(x, walls[i], x + 10, walls[i + 1], 9);
+            // A vertex in line in the middle of each front.
+            const double y = 0.5 * (walls[i] + walls[i + 1]);
+            f.x.insert(f.x.begin() + 2, x + 10);
+            f.y.insert(f.y.begin() + 2, y);
+            houses.push_back(f);
+        }
+    }
+    const Buildings whole(blocks), terrace(houses);
+    // Down the middle of the houses, along a party wall, and across them.
+    for (const auto& [ys, ym] : {std::pair(0.0, 0.0), std::pair(1.3, 1.3), std::pair(4.0, 4.0), std::pair(-9.0, 14.0)})
+        for (double z : {1.5, 8.0})
+        {
+            const Vec3 s(-60.0, ys, 12.0), m(48.0, ym, z);
+            for (double f : {125.0, 500.0})
+            {
+                const double k = 2.0 * pi * f / 343.2;
+                const PointLevel a = point_level(whole, s, m, k, true), b = point_level(terrace, s, m, k, true);
+                INFO(f << " Hz, from y = " << ys << " to " << ym << ", z = " << z);
+                REQUIRE(a.profiles == 4);
+                REQUIRE(b.profiles == 4);
+                REQUIRE(b.share == Catch::Approx(a.share));
+                CHECK(std::abs(a.level - b.level) < 0.01);
+            }
+        }
+}
+
 // Touching blocks that step up, down, or stand proud in the middle, as one
 // block or as a run of two, are no dip, and keep their cascades: the point field is the one without the
 // profile, to the bit.

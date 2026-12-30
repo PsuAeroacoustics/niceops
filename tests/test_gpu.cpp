@@ -591,6 +591,49 @@ TEST_CASE("the GPU's cone sum is not below zero", "[gpu]")
         REQUIRE(e == 0.0);
 }
 
+// Two rays that cancel -- a source and a microphone low over porous ground --
+// keep their level on the GPU: summed pair by pair in float it bottoms out
+// 70 dB under either ray's, and can be nothing at all.
+TEST_CASE("the GPU keeps what is left of two rays that cancel", "[gpu]")
+{
+    gpu::Device& device = device_or_skip();
+    const double c = 343.2;
+    const std::vector<double> bands {1000.0, 4000.0, 16000.0};
+    GroundModel ground;
+    ground.flow_resistance = 200.0;
+    FloorModel floor(1.0);
+    floor.admittance = ground_impedance(ground, sub_band_middles(bands, c), c);
+    Footprint far;
+    far.x = {5000.0, 5010.0, 5010.0, 5000.0};
+    far.y = {0.0, 0.0, 10.0, 10.0};
+    far.top = 5.0;
+    const Buildings city({far});
+    const std::vector<double> reflection(city.facades().size() * bands.size(), 1.0);
+    double deepest = 0.0;
+    for (double range : {40.0, 100.0, 400.0, 1000.0})
+        for (double height : {0.0, 0.3, 1.0})
+        {
+            const PointSourceField field(city, Vec3(0.0, 0.0, 1e-4), Vec3(range, 0.0, height), PointPathOptions {});
+            std::vector<double> cpu(bands.size());
+            field.band_levels(reflection, floor, bands, c, cpu.data(), {});
+            gpu::PointRaySet set;
+            gpu::pack_point_rays(field, reflection, floor, bands, c, set, {});
+            gpu::BandEnergies energies(device);
+            energies.add(set);
+            energies.submit();
+            const std::vector<double>& energy = energies.wait();
+            for (std::size_t b = 0; b < bands.size(); b++)
+            {
+                const double level = band_level(bands[b], sub_bands(bands[b], c), &energy[3 * b]);
+                INFO(range << " m, " << height << " m high, " << bands[b] << " Hz: " << level << " against " << cpu[b]);
+                REQUIRE(std::abs(level - cpu[b]) < 0.02);
+                deepest = std::min(deepest, cpu[b] + 20.0 * std::log10(range));
+            }
+        }
+    // Re free field: the scenes reach where the pair sum fails.
+    REQUIRE(deepest < -65.0);
+}
+
 // A stream of sets in batches of two, two batches in flight, gives each set
 // the energies one batch of them all does, and every set back once.
 TEST_CASE("the GPU's stream gives every set its own energies", "[gpu]")

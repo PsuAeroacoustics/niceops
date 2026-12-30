@@ -4,6 +4,136 @@ How NICEOPS got to its current form, and why old results differ from new ones. F
 tool does now, see the [README](../README.md) and the [manual](MANUAL.md); for how accurate it
 is, see [FIDELITY](FIDELITY.md).
 
+## Routes that miss a fix's speed are ranked by how far (December 2026)
+
+`niceops_route` gave every candidate that missed a `to_speed` one flat rank. It now refuses about half of them
+from the design, before flying, and ranks all of them by how far they miss, so a search may visit other
+candidates than before; the scores of the routes it finds are unchanged
+([internals](internals/route.md#things-to-preserve)). A negative added time in `pareto_added_time` was
+accepted, and is refused. A row of the points file with more cells than its header ("1,200" for 1200) was
+read without the extra ones, and is refused.
+
+## Published routes keep to the ranges; the front keeps to the limits (December 2026)
+
+`niceops_route` rounded each finalist to publishable values, and stepped them along that grid, without
+regard to the problem's ranges, corridor or `monotone`, and called the result feasible: a route on the 9°
+end of its approach angle was published at 9.5° or 10°. A published route now keeps to them, and is
+0.2 to 0.5 dB louder for it on the test problem. The Pareto front, and the routes its polishes started from, took in
+candidates the sensitivity stage had found under relaxed limits; they are now only the study's own. With
+allowed fixes searched all at once (`by_sequence` false), a free fix could take an allowed fix that was
+not its nearest, depending on the order they were given in. The points file's numbers were read up to
+the first character that was not part of one ("72.25W" as +72.25); such a cell is now refused.
+
+## A leg to a fix must make its speed (December 2026)
+
+A `direct_to`, `track_to` or `arc_to` leg whose `to_speed` could not be reached by its fix ended at
+whatever speed it had, with no message; `niceops_procedure` now refuses it beyond 1 kt, as it did a
+missed `alt`. `niceops_route` ranks such a candidate as unflyable. No procedure in the repository is
+affected, but some routes found earlier are: they named a speed the aircraft did not fly
+([internals](internals/route.md#things-to-preserve)). Their levels were those of the speeds flown. An
+`arc_to` past 270° never ended, and now flies; one to the fix it starts at is refused by name. `--track`
+dropped rows that were not numbers and checked the rest, and now refuses them, as it does rows wider than
+the header or not as wide as each other. `niceops_route` without a baseline no longer needs the middle of its ranges to be
+flyable.
+
+## Two-angle finals start partway down (December 2026)
+
+`niceops_route` starts a two-angle final's lower angle at 0.7 of its range rather than at the approach
+angle, so the steep approach with a shallower braking is near the start. On brief 1 both straight-final
+runs now find that family (published 62.05 and 61.91 dB, where one run had settled on a one-angle
+9.5° final at 62.84), and the curved final publishes 61.48 dB rather than 61.89; the seeds' spread is
+unchanged ([internals](internals/route.md#measured)).
+
+## Routes keep 15 s to the ground while descending (December 2026)
+
+`niceops_route` now holds every descending state's height over its sink rate to at least 15 s by
+default (`limits.min_time_to_ground`; 0 gives the old, unlimited search), so a pilot has time to react
+to a sink. On brief 1's curved final the best route had left 14 s, late in the braking; with the
+limit it is 0.06 dB louder ([internals](internals/route.md#measured)).
+
+## Allowed fixes searched by sequence; late descent left off the final (December 2026)
+
+With allowed fixes, `niceops_route` searched once over all of them, each candidate's fixes snapped to
+the nearest allowed ones, and then polished every sequence; it now searches each sequence from its own
+start and shares the budget by successive halving (`search.by_sequence`), which on the allowed-fix KJPX
+brief found routes 0.2-0.6 dB quieter, with the seeds agreeing within 0.12 dB rather than 1.3
+([internals](internals/route.md#measured)). `"by_sequence": false` gives the old search.
+
+`late_descent` also held altitude on the final's guided leg, from the final approach fix to the start
+of braking, so a final shallower than 0.9 of the path-angle limit flew level and then dived; after a
+curved final the braking leg's descent was reckoned from the intercept fix. The final now keeps its own
+angle. The brief 1 study's routes fly as before: on each, the run the late descent allowed the final's
+leg was longer than the leg, so it held nothing.
+
+## The route search's default method is MADS (December 2026)
+
+`niceops_route` searched with CMA-ES unless `search.method` said otherwise; it now searches with mesh
+adaptive direct search. Over five seeds on KJPX brief 1 the median best route came 0.24 dB above the
+quietest found, against 0.57 dB for CMA-ES, because MADS evaluates routes on the range ends and limits
+the best routes lie on ([internals](internals/route.md#optimizers)). A problem with no `method` now
+finds different routes; `"method": "cmaes"` gives the old search.
+
+## Stored rotor directivities, their exact near field, and body axes (November 2026)
+
+A source that stores the directivity its grid was evaluated from (panam's fitted rotors) is now read from it as stored,
+at its own degree, in place of modes fitted to the grid; panam's fitted hexacopter databases store degree 11, where the
+fit had stopped at 4 (0.6–0.9 % rms at the nodes), and a hover's held-out segments moved by 0.011 dB rms, up to 1 dB in
+the nulls. Every tone read from its modes now takes its near-field term from them, exactly, in place of the grid's
+differences, which were zero for a tone only the modes resolve. A source may be in the airframe's axes (`frame =
+body`), read in the attitude `--attitude` gives; without it nothing changes. Such a database is format 3, which a
+NICEOPS without body axes refuses. Where a condition lacks a tone its neighbors hold, the near-field term and its cap
+are now renormalized over those that hold it, as the level is; they had been their weight of it, too small.
+
+## Tones between grid nodes from rotating modes (November 2026)
+
+A format 2 database's tones were read between the grid's nodes by bilinear interpolation, the level in dB and the phase
+unwound by the rotor-alone mode, and a tone whose phase that left unresolved was summed in energy. A tone with a phase
+is now fitted with rotating modes (spherical harmonics about the shaft) when the database loads, and read from them
+where it blends its conditions as complex amplitudes; tones the modes resolve keep their phase. On PSU-WOPWOP spheres at
+10° the level between nodes went from 0.78 to 0.03 dB rms (median), and multi-mode tones that had been summed in energy
+are coherent again ([FIDELITY](FIDELITY.md#a-tone-between-grid-nodes)). At a node, and for a tone the fit cannot
+reproduce, nothing changes; `--tone_interpolation grid` restores the old reading.
+
+## A tone's conditions blend as complex amplitudes (November 2026)
+
+A format 2 database's tones were blended between operating conditions in dB. A tone whose phase is locked to its
+rotor now blends as complex amplitudes, and one without a usable phase, like the incoherent part, in mean-square
+pressure; between conditions whose tones differ by tens of dB the dB blend had fallen 6–14 dB short
+([FIDELITY](FIDELITY.md#blending-a-tones-conditions)). A database may say its conditions' phases are on independent
+references (`tone_phase_across_conditions = independent`), and `--tone_blend db` restores the dB blend. A state at a
+condition's node predicts the same; one between conditions moves wherever its conditions' tones differ.
+
+## Multirotor axes that vary only by noise (November 2026)
+
+A multirotor database blended over every axis whose conditions differed at all, each normalized
+by that span. A measured build's level flight differs in z by noise (3.6e-5 to 0.0055) and its
+single weight in M<sub>h</sub> by 0.4 %, so a hover drifting a few cm/s, or a state at a slightly
+different M<sub>h</sub>, was far outside those axes, clamped, and read one condition whole: a
+hover the 10 mph sphere. Such an axis (x or z spanning 0.02 or less, M<sub>h</sub> 0.005 or less) is
+now constant unless that would merge two conditions. Helicopter databases, and multirotor ones
+whose axes vary beyond the tolerances, predict the same; the measured hexacopter tone database's
+predictions move: see [FIDELITY](FIDELITY.md#multirotor-axes-that-vary-only-by-noise).
+
+## A hover's flight path angle (November 2026)
+
+Below 3 kt of air speed the flight path angles are drawn to zero (a smoothstep on their sines,
+zero at 1 kt), where they were the velocity's at any speed above zero. A hovering track's drift
+had read the database's climbs and descents; see
+[Departures from D](#a-hovers-drift-has-no-flight-path-angle). A track whose air speed stays above
+3 kt predicts the same; one with any state slower through the air (a hover, slow vertical flight,
+or slow flight in a tailwind) may not.
+
+## The flyover's near-field comparison in matched frames (November 2026)
+
+FIDELITY's near-field table for the PSU-WOPWOP flyover was made with one untapered FFT of each
+2 s window of PSU-WOPWOP's pressure. Near overhead such a window crosses the rotor's axial null,
+and the truncated tones leaked across every band 40-55 dB above the tones themselves. That read as
+NICEOPS's null being 35-40 dB too deep below 150 m (−29.7 / −27.7 dB) and −3.6 / −3.2 dB at
+150-250 m.
+
+Taken in NICEOPS's own 0.5 s Hann frames, the same runs give −3.4 / −2.4 dB and +0.00 / +0.33 dB.
+No code changed.
+
 ## AAM export: every third-octave set is BB (November 2026)
 
 `--export_aam` wrote two kinds of third-octave database as AAM's narrowband type (`NB` 1), so
@@ -264,9 +394,10 @@ reference figures were drawn at 65–100. That affects figures only; the goldens
 ## Departures from D
 
 Port fidelity is the rule: a D behavior is changed only when a measured case shows it is wrong,
-not when a reading suggests it looks wrong. Three changes have met that bar.
-`golden/state_197421.csv` is trajectory state, which none of them touches, so it is still
-D-derived; `golden/197421_LAE.csv` now comes from the C++ build. D can no longer produce it, and
+not when a reading suggests it looks wrong. Six changes have met that bar.
+`golden/state_197421.csv` is trajectory state. The fourth departure changes the path angles
+written there, but only below 3 kt of air speed, which the demo track never reaches (14 m/s and
+faster), so the golden is still D-derived; `golden/197421_LAE.csv` now comes from the C++ build. D can no longer produce it, and
 regenerating it from D would only restore the departures.
 [`internals/testing.md`](internals/testing.md#golden-files) gives the provenance of each golden.
 
@@ -305,6 +436,36 @@ level, and diverged at r = 0. Spreading is now capped at the sphere's surface (`
 was regenerated a second time, from the build that carries the change: 27 of its 14,400 cells
 moved, by at most 2.0 dB in SEL. They are exactly the observers within about 45 m of the track,
 whose closest approach to a source state is inside the 30.48 m sphere.
+
+### A hover's drift has no flight path angle
+
+D took both flight path angles from the velocity at any speed above zero. A hover drifts, and the
+angle of a few cm/s of drift is noise: the PSU hexacopter's hovers read the database's climbs and
+descents, and in a resampled track whose velocity had been written as zero the angle flipped
+between +87° and −87° on 1e-4 m/s. The angles' sines are now scaled by a smoothstep in the air
+speed, zero at or below 1 kt and whole from 3 kt (THEORY §2.1). The measured case is in
+[FIDELITY](FIDELITY.md#a-hovers-drift-and-the-flight-path-angle). The goldens are unchanged:
+the demo track never flies under 14 m/s.
+
+### Past the last theta node
+
+A database whose theta axis stops short of 0° or 180° used to read a direction past the end by
+extrapolating through the cell that joins the last node to the first (`periodic_bilinear_interp`),
+with weights outside [0, 1]. Where a corner was empty the remaining weights could sum to nearly nothing.
+B407 cut to 20–160° gave +inf SEL at 19 of 441 observers of the demo track, over 3 dB of error at 50 more,
+and a windowed search that disagreed with the marched one at 28, with exit status 0. The end node is held now:
+no infinities, the two searches agree, and the cut database is within 1.5 dB of the whole one. Every
+shipped database runs from 0° to 180° and is unchanged to the bit.
+
+### `--trim` on a track flown toward −x
+
+D's `watts_trim` looks for the start of the crop as the last state before x first exceeds the given
+one, which on a track flown toward −x is its first state: nothing was cropped at the start, without a
+word, and the levels were those of the whole track (3.3 and 16 dB SEL too high in two mirrored
+approaches). The start is now where the track crosses x in its own direction, a start the track begins
+past warns, and a constant speed no longer lets round-off pick the slowest state: speeds within 0.01%
+tie, and the lowest point then ends the crop. Every shipped track, all flown toward +x, is cropped as
+before.
 
 ## Changes that affect results
 
@@ -760,7 +921,7 @@ The RO-44 and RO-66 rows are after the frame-bearing rebuild below.
   no valid samples, one had a window longer than its recording, and the track check refused
   291260, which passes 1.2 ft from a board.
 - **RO-66 reads worse, because the September file was right for the wrong reason.** Its
-  near-silent cells had hidden the low-elevation over-prediction every aircraft shows. The
+  near-silent cells had hidden its over-prediction at low elevation. The
   rebuild raised RO-66's predictions by 0.2 dB under the track and 1.3 dB at 1,200–2,000 ft off
   it, where the aircraft is heard abeam, while the cells both files measured moved by +0.05 dB
   at the median.
@@ -791,3 +952,311 @@ three settings are reachable from the C++ build; the contour levels are the defa
 was feet then (−6000 ft). Matched that way, the two runs land on the same 124 × 124 grid at the
 default 25 m step and agree cell for cell: the largest difference anywhere is **1.05 dB**, 99% of
 cells are within 0.5 dB, and the peak levels differ by 0.07 dB.
+
+## Review fixes, December 2026
+
+- **Round-off on the spectral path.** Exponentials, logarithms and the sums over bands, sub-bands and
+  rotating modes are taken in pairs. Levels move by at most 2.8e-14 dB (a last bit), in up to 4% of
+  the values; the broadband path is unchanged to the byte.
+- **Turbulent PE tables** (`niceops_propagation_table --gamma_t`): the phase screens come from a
+  transform of half the length, from the same random phases. Levels moved by at most 2.6e-10 dB in
+  the tables compared. Still tables are unchanged to the bit.
+- **The logged residual of a tone's rejected rotating-mode fit** is where the fit stopped ("over
+  15 %"), no longer the worst over all conditions. Which tones are fitted, and every level, are the
+  same.
+- **Unevenly sampled tracks.** Each state's exposure was weighted by the track's mean step; it is
+  now weighted by the state's own interval. A track half at 0.02 s and half at 0.1 s was −5.0 to +2.2 dB
+  off the evenly sampled one, and is now within 0.1 dB. An evenly sampled track, every shipped one among
+  them, is unchanged to the bit; the 2017 tracks, whose dropouts reach 0.14 s, should move by
+  0.1 dB or less (estimated from their steps, not rerun).
+- **`--db_cutoff`.** The states it skips now hold the `-a` ambient instead of silence, so an observer that never
+  reaches the cutoff reads the ambient's exposure instead of `-inf`. A day metric of a flight across a
+  period's edge keeps the states its penalty brings into the window (DNL was up to 0.13 dB low). Period
+  levels (up to 3.7 dB low) and times and numbers above a threshold under the skipped levels are refused.
+- **Totals of a run with a skipped trajectory** no longer hold what the trajectory had added before it failed.
+- **`--coverage_file`** looks from the microphone, not from its observer's point on the ground: with a
+  microphone at 25 m, a source at 60 m and 60 m aside, a share of 0.50 becomes 0.
+- **`--condition_density atmosphere` with a `fixed_load_factor` database** no longer scales the
+  load factor by the density ratio: at 75 kPa it added 1.2 dB to every state.
+- **`--provenance_file`** writes NaN, not 0, for the shares from extended and synthesized spheres of a
+  database that does not record them.
+- **Exported spheres** (`--export_sphere`, `--export_aam`) leave an empty cell at the floor above the
+  reference load; it was raised off it by the load-factor correction and read back as a level near −998 dB.
+- **`-t` without `-o`** writes `integrated/<track>_LAE.csv`; it used to write the demo's
+  `integrated/197421_LAE.csv`.
+- **A broken row above the first good row is refused.** A line above the data that held a number but
+  did not parse (a cell left blank, a typo) was taken for header text and dropped without a word, so a
+  track started late, an observer or a building's first vertex vanished, and an `--atmosphere` file lost
+  its ground level. A track with its first 20 of 61 rows blank in the heading column read 62.99 dB SEL
+  at one observer in place of 81.70. Files that read whole are unchanged.
+- **A declared unit is read wherever it stands in a header.** `Altitude (metres)` under `--units ft`,
+  `(MSL ft)` under `--units m`, `(km)` and `(kft)` passed the unit check and were read in `--units`
+  (up to 26 dB off); they are refused, as are a static hold's `x`, `y` and `z` in another unit.
+- **A WGS84 track's velocity columns are held to its positions.** Nothing checked them, and a file in
+  m/s or kt under `--units ft`, or with `vUp` positive down or in ft/min, ran with exit status 0 (on the
+  demo track 2.5 to 3.7 dB rms off). Such files are refused, smaller disagreements and coarsely rounded
+  columns warn, and columns named like a velocity that are not read are named. Files that agree with
+  their positions are unchanged.
+- **Wind no longer turns a hovering aircraft's nose.** Under an air speed reference
+  (`--speed_reference air` or a database that records it) the nose left the heading by the airspeed,
+  which in a hover is the wind: from 8 kt of wind up a static hold's `heading` had no effect. A B407
+  hold at 40 m heading 180 with the wind from north moves by up to 3.4 dB at 200 m in 4 kt of wind and
+  1.1 dB in 8 kt. Calm air, a ground reference and states above 8 kt over the ground are unchanged.
+- **The ends of a WGS84 track sampled every 0.43 to 0.5 s are freed** from the smoothing spline's zero
+  end curvature, as finer tracks' are and as was documented. A quick stop at 0.12 g given as positions
+  every 0.45 s was up to 1.2 dB off the same path at 10 Hz near its end; it is now within 0.05 dB, and
+  within 0.16 dB at 0.5 s (1.0 before).
+- **`--trim` crops a track flown toward −x** ([Departures from D](#--trim-on-a-track-flown-toward-x)), and
+  its messages are in `--units`.
+- **A ground layer that is not passive only in bands the run leaves out runs.** The database's 10 and
+  12.5 Hz bands, below the default `--band_limits`, refused layers that are sound from 20 Hz up.
+- **`niceops_propagation_table` refuses a source or receiver above its profile's top**, as `niceops`
+  does. It held the last level's temperature and wind there without a word.
+- **The open ground is level at each observer's own z**, as over `--terrain` and among
+  `--buildings`; it was the plane z = 0, while the microphone stood at its own height. The ground
+  model, plates, propagation and urban tables, tones and the refracted rays' heights all take it.
+  Grids stand at z = 0 and do not move. Observer files away from it do: a track 60 m up and its
+  1.2 m microphones, all lifted by 30 m, had moved by up to 1.7 dB at 1.5 km and flush plates by up
+  to 2.3 dB, and now do not. Amedee's array, surveyed within
+  2 ft of z = 0, moved the B407's scores by at most 0.02 dB rms. Eglin's, whose boards stand mostly
+  5–7 ft below it, moved a good deal: the R44's approaches went from 1.77 to 1.50 dB rms and the
+  R66's from 1.36 to 1.45 through the measured profiles, and from 1.16 to 1.17 and 1.54 to 1.68 on
+  straight rays ([FIDELITY](FIDELITY.md#refraction-against-flight-data)).
+- **`--refraction stratified`: a shadow behind a source in the fastest air keeps its ground term
+  at the last ray's angle.** It was taken at grazing, in the ground's null: levels fell 30–50 dB
+  past the last ray where the parabolic equation falls by a few
+  ([FIDELITY](FIDELITY.md#shadow-transition-calibration)). Day 286's PE matrix went from
+  4.8 / 7.5 / 9.2 to 4.2 / 5.1 / 4.8 dB rms (50–160, 200–630 and 800–2,000 Hz). The
+  `stratified_duct_*` goldens rose by at most 0.013 dB.
+- **Over one gradient, a band whose shadow boundary is within two diffraction lengths of the source
+  takes the residue series at the source's height**, as `--shadow_model resolved` did: every such
+  band under `--refraction linear`, and under `stratified` those whose layered and linear
+  boundaries agree. It kept the ray model to the boundary, up to 5 dB off on a linear gradient. Low
+  sources upwind move by a few dB below 500 Hz. On the demo track in `example_windy.csv` the
+  `linear` footprint moves by at most 0.03 dB, and by up to 0.37 dB with the bands stopped at
+  200 Hz; flight scores under `linear` move by at most 0.005 dB rms. Log laws keep the old rule:
+  given the series too, they gained little against the parabolic equation and lost against flights
+  ([FIDELITY](FIDELITY.md#shadow-transition-calibration)).
+- **The cramped bands' series is taken relative to the ray's own spreading**, which was subtracted
+  where it should have been added, in `--shadow_model resolved`: a tube 3 dB
+  tighter than spherical put the band 6 dB off. R44 approaches under `resolved` went from 1.38 to
+  1.36 dB rms (1.69 to 1.57 at 5–10°); day 284's and 286's moved by at most 0.03 dB. On a uniform
+  gradient the two spreadings are nearly the same, and nothing moves.
+- **`--refraction stratified`: a ray tube spreads by at most 10 dB more than its chord.** Only
+  focusing had a limit; rays skimming a level where the gradient jumps came out 20–50 dB down,
+  which the parabolic equation does not follow. Day 286's PE matrix went from 4.2 / 5.1 / 4.8 to
+  4.0 / 5.0 / 4.8 dB rms; no flight score moves. The goldens rose by at most 0.15 dB
+  (`stratified_duct_*`), 0.05 (`stratified_windy_point*`) and 0.03
+  (`stratified_calm_floor_plate_200hz`).
+- **`--refraction stratified`: fast air too close over the ground for the wave to resolve no
+  longer takes the shadow's boundary away.** A noisy lowest meter put the shadow 20–40 dB down in
+  one step. On crosswind bearings a log law's lowest levels can be such air:
+  `stratified_windy_point*` moved by at most 0.006 dB and `stratified_calm_floor_plate_200hz` by
+  0.025. No flight score or case of the PE matrices moves.
+- **A plate's offset from bare ground, in refraction shadows and through `--propagation_table`,
+  is taken in still air.** The run's turbulence and roughness stood in the bare term alone: plates
+  upwind lost up to 2.6 dB with `--turbulence 4e-4`, and plates through a table were up to 1.3 dB
+  off with a table built to match, 3 dB where only one of the two had it. Still runs do not move.
+- **`--stability` takes TA Luft's exponents**: 0.37 (II), 0.28 (III/1), 0.22 (III/2) and 0.20 (IV);
+  it had 0.35, 0.22, 0.20 and 0.15. Upwind of a 150 m source, 900 m out, levels were up to 4.5 dB
+  too high for III/1, 3.9 for IV, 1.2 for II and 1.0 for III/2; downwind of a 30 m source they were
+  up to 6.9 dB off. Day 284's score with class II went from 2.22 to 2.38 dB rms and with class IV
+  from 1.57 to 1.70, the changes above included (neutral: 1.62 to 1.64): slightly worse. The
+  exponents are kept as the cited standard's.
+- **`niceops_route`'s best route and front.** The best route is now taken from every route scored at the points
+  within the study's limits, the noise-time front's polishes among them, and the front drops searched routes
+  that another of its rows beats. On the front test problem the best route went from 77.60 to 77.32 dB, the
+  second finalist from 79.81 to 77.71 dB, and the front from 8 searched rows to 6. Earlier studies' fronts,
+  most of all those searched on clusters, hold such rows, by up to 1.7 dB. Studies without a baseline and
+  without clusters are unchanged. `pareto.csv` has a last column, `beaten`.
+- **`niceops_route` on a metric of `above`** ranks by the percent of the weight, not the weight. Where the
+  weight above the threshold passed a million, infeasible routes had led the search. Its `cmaes` and `cmaes_mads`
+  searches can find other routes at any size; the other methods, under a million, the same ones.
+- **`niceops_route` refuses a vehicle file** without the keys of the overspeed check, which it had left out without
+  a word, and warns of routes outside the source database or past the takeoff power. A route listed at a range's end
+  only because the route itself set that end is now under `held_by_route`, and is not relaxed.
+- **`niceops_procedure` refuses a path angle of 90° or more** on `climb`, `descent` and `speed`, as on
+  `turn`. It had flown them backward.
+- **Buildings that touch are one solid.** A corner or a ridge that two buildings sharing a side make
+  together did not diffract, a side cut by a vertex in line or a neighbor lost or doubled rays at
+  the cut, and shared vertices had to agree to their last digits. The same blocks cut on a diagonal
+  were up to 30 dB (3.7 dB rms) quieter than whole, and cut across or lengthwise up to 6.5 dB off;
+  they now agree to 0.07 dB ([FIDELITY](FIDELITY.md#the-same-blocks-cut-up)).
+- **A ray in the very plane of two touching buildings' party wall** ran through them, and one
+  between a source and a microphone both at z = 0 ran under any building, with two floor bounces too
+  many at each corner. Both now give the field a hair off the plane, 5 to 40 dB lower by band behind
+  one block. A microphone or source standing in a party wall, below both roofs, is refused.
+- **A microphone or a source exactly in the plane of a wall** it does not lie on, as on a grid aligned
+  with the buildings, had some of the rays of either side of that plane, not one side's: up to 2 dB
+  off both in a band behind one block, 8 behind two of unequal height. In `--buildings` and
+  `niceops_point_field` an end within 10 µm of the plane now has the field on the wall's air side. Four of EDGE's microphones, in line with a
+  wall between two houses, moved by up to 7.5 dB in a band with this and the party walls above; over
+  EDGE's 13 full-wave runs the UTD rays go from 1.55 to 1.17 dB rms off and the edge source from 1.24
+  to 1.14 ([FIDELITY](FIDELITY.md#edges-scale-models-against-the-fdtd)). No golden moved.
+- **Walls near either end reflect.** Among buildings, each ray's walls were those within
+  `--path_radius` (`--radius` in `niceops_point_field`) of the end on their side of an edge, not of
+  either as documented. Exchanging a source and a microphone 150 to 290 m apart moved the level by up
+  to 17 dB, and a wall with a relief lost its grating rays, 0.2 to 0.9 dB of SEL, once the aircraft
+  was 150 m away. A wall seen only over a lower building, or through a narrow gap, could be missed
+  as well. The demo district moves by up to 0.001 dB, and by 0.09 dB at one of seven microphones with
+  scattering walls (`golden/buildings_scattering.csv`). Among a thousand houses a run takes a third
+  more arithmetic. DigiCity's microphone 7 keeps its score (−4.1 dB mean, 5.2 rms), EDGE's change in
+  the second decimal, and in a suburb of gable houses exchanging the ends of a pair near the ground
+  is good to 0.002 dB rms where it was 0.6
+  ([FIDELITY](FIDELITY.md#the-point-source-model-in-a-run)).
+- **An L with a notch half its size** could have the notch taken for solid by the path search's
+  pruning proof, depending on the last digit of its coordinates: up to 8.5 dB at a microphone near it.
+  **A gable's end wall above a lower neighbor** could lose half its length the same way (up to
+  2.8 dB in front of it), and **a flat roof between a gable's eave and its ridge** put edges with the
+  wrong building (up to 1.5 dB).
+- **Districts are tidied as they are read.** Neighbors' outlines within 2 cm of each other are brought
+  together and vertices within 5 cm of their wall's line onto it; as the model took them, a map's
+  rounding let sound between touching houses and diffracted it at every vertex, 1.3 to 2.2 dB rms and
+  up to 35 dB off in a band. A building wholly inside another is left out, and so is a GeoJSON
+  outline that its `building:part` features cover; both used to double walls and edges (3 to 6 dB rms).
+  Of two that overlap otherwise, the lower is cut round the higher. The shipped districts,
+  DigiCity's and EDGE's among them, are read as they were, but for one vertex of DigiCity's that
+  lies in line.
+- **Levels among buildings are the same with source and microphone exchanged.** Four causes were
+  left: the search for a ray over two or three edges could start where they cross and find nothing
+  (up to 4 dB beside an L); an end on a wall under a roof's edge, or on the riser of a step, was taken
+  before the edge or past it by round-off (up to 9 dB); a step's notch was judged in a section that
+  depended on the end (up to 3 dB); and a leg along a party wall was judged at one point between the
+  walls it crosses, not between the neighbors behind the wall (up to 1.2 dB). Behind a curved front
+  0.4 dB can remain.
+- **A curved front's roof edge is one edge.** Pieces that bend by up to 16 degrees go on one as the
+  next; each had two ends of its own, and at 125 and 250 Hz the ground behind a crescent was 3.5 to
+  11 dB rms off the full-wave field, where it is 0.3 to 4.2 now. A plane-wave table behind a front
+  in pieces of 1.9 degrees had microphones that heard nothing. A round building in many sides, whose
+  shadow is still too deep, draws a warning.
+- **An `absorption` or `scattering` in GeoJSON that is not a number** (`"90%"`) is refused. It was
+  taken as not given, a hard wall.
+- **One building far from the rest** took memory with the square of its distance (2 GB at 100 km);
+  the district's grid is now bounded, and a building over 5 km from any other draws a warning.
+- **Terraces given house by house take the row's profile field** in `--buildings` and
+  `niceops_point_field`. The profile's margin was measured to each house's own party wall, so a
+  terrace of touching footprints, as OpenStreetMap has them, silently kept the cascades: behind
+  three rows of 8 m houses 9.4 dB rms too loud against boundary elements, 17 dB at worst, and 0.4-1.4 dB
+  of SEL in a run at observers behind rows off to the side of the track (none under it). It is now the
+  row of long blocks. Runs over such terraces take longer, as they do over long blocks. No golden moved.
+- **`--edge_source` with a microphone in the plane of a block's side wall.** The second-order
+  integral stepped over a peak there, and behind a 30 x 10 m block the field in line with its side
+  was 20 dB low at 63 Hz and 26 dB at 125 Hz. It is now within 0.5 dB of the full-wave reference, and
+  of its neighbors. Points more than about 10 µrad off every wall's plane keep their levels. No
+  golden moved.
+- **Microphones and sources on a wall or a roof with another beside it.** The image of such an end
+  in a wall square to its own surface lies on that surface's face, and a leg over a gap in the
+  surface's plane grazes it; both now take the end's half factor, in the point-source model and in
+  the plane-wave tables (`--urban_table`). Before, their rays were dropped or took the whole
+  factor: exchanging the ends in an L's court moved a band by up to 7 dB, an L's roof across its notch
+  was 4.9 dB rms off the full-wave solution where it is 2.7, a wall in line with another across a
+  passage 5.7 where it is 3.5 (at six reflections; at the default two, 6.0 where it is 6.3, two
+  errors no longer canceling), and a table's band was up to 14.6 dB off the microphone 10 µm from
+  the wall. Ends off every surface, and on an isolated wall or roof, are unchanged. No golden moved.
+- **Corners that turn by less than 45°.** With both ends in front of a wall and near 2β off the line of
+  one that turns by β at its corner, or 45° above a roof's plane, the shared face's mirrored field ran
+  into a pole of the mirror's own coefficient and the level rose without limit. In `niceops --buildings`
+  a suburb whose outlines were 5 cm out of line gained 4.0 and 5.3 dB of SEL at two of 24 observers. The
+  coefficient is now the end's own; right-angled blocks move by about 0.01 dB rms. No golden moved
+  beyond its tolerance.
+- **`--edge_source` and an edge's length.** A partner's part of an edge that should have been the whole
+  of it, or nothing, stopped one sample short where the sampling rounded past the edge's end, as it did
+  for one length in seven, and a band moved by up to 3.4 dB when the district was turned or mirrored. It
+  is now the whole edge. No golden moved.
+- **Walls a little out of square.** The shared-face form was kept to edges parallel within 0.0026°
+  (1.4 mm in 30 m), and behind a block out of square by more than that a band stepped by up to 1.1 dB
+  (0.21 rms) to the cascade's. It now takes edges within 0.5° of parallel, and the step is gone
+  (0.005 dB rms). No golden moved.
+- **Walls and roof edges given in pieces.** A vertex in the middle of a straight wall, or a house in
+  two halves, made pairs of the pieces of one edge and brought back triple diffractions at its
+  corners, and a point field moved by up to 2.5 dB in a band. Pieces in line are now one edge. No
+  golden moved.
+- **What is tried between two edges** in `--buildings` and `niceops_point_field`, the walls a ray may
+  reflect in there and a triple diffraction's middle edge, no longer depends on the axes or on buildings
+  elsewhere in the district. Levels in dense districts move by about 0.03 dB rms, and by up to 2.9 dB at
+  single microphones. No golden moved.
+- **Reflections that a building blocks** (`--urban_table`, tables of buildings). The table's file
+  held only the facades that reflect, so the run took a first-order reflection wherever none of
+  those stood in its way. Tables now hold the other walls that can block one (format version 2).
+  Over a dense town (120 flat-roofed blocks, streets 35 ft wide, 24 microphones) the demo approach's
+  SELs fall by up to 0.45 dB, 0.16 dB rms. Tables of ideal canyons do not change.
+- **Gable ends in a table** (`--roofs` with `niceops_urban_table`). The file kept a sloped wall's
+  highest point only, so the run reflected in a gable's end up to its ridge all along, and nothing
+  stood in for the ridge. Among rows of gabled houses, their gable ends to the street, the two
+  changes together move 25 microphones' SELs by up to 0.57 dB (0.26 dB rms) and LAmax by up to 0.77
+  dB. Older tables are still read, as they were, with a warning.
+- **Scattering walls out of reach.** `niceops_urban_table --facade_scattering` took ρ(1 − s) at
+  every wall, where one beyond `--diffuse_radius` of the microphone has no patches to return the
+  rest, so each reflection there lost 10 lg(1 − s), 1.5 dB at s = 0.3; it now reflects its whole ρ,
+  as in the point-source model. `golden/urban_buildings_diffuse.csv` moves at one of its seven
+  microphones, by 0.0034 dB. In both models the same walls lost that share on the paths that light
+  the patches: `niceops_point_field --scattering 0.5` in a dense town, with a diffuse radius of 60
+  ft, moves shadowed microphones by up to 0.65 dB, and those with a clear sight of the source by
+  nothing.
+- **Grating rays near their wall** (`--facade_relief`, `--relief`). A grating ray and its floor
+  partner meet the relief at different points along it when the source is near, and the order's own
+  phase there, 2πmx/Λ, was left out of their sum. Bands move by about 0.3 dB rms at 500 Hz for a
+  loudspeaker in a street, 0.8 at worst, and by nothing much for an aircraft; and the ground's
+  `--roughness`, which every other floor bounce took, now takes a grating ray's down too.
+- **The full-wave tool takes a district's absorption** (`niceops_fdtd_field`). It marched rigid
+  walls whatever the buildings' `absorption` column said, unless `--wall_absorption` was given, so
+  its levels differed from `niceops_point_field`'s with the same file by up to 1 dB in front of a
+  wall and 2-7 dB in a canyon. A run whose district has no such column does not move.
+- **Rays that cancel on the GPU** (`niceops_point_field`). Two to eight rays are now always
+  integrated across the band, where the GPU took most such sets by pairs and lost what was left of
+  rays that cancel by 50 dB and more: a source and a microphone low over porous ground came out as
+  noise or as −300 dB at high frequency. The demo district's levels move by 0.006 dB at most.
+- **An aircraft on the ground, or below an observer's, keeps its ground reflection's curve**
+  (`--refraction`). At a height of exactly zero, and below, the ground took a straight ray's grazing
+  angle: one step from a centimeter up to the ground was 6 dB at 150 m and 12.6 dB at 900 m downwind on
+  `example_windy.csv`. States at or under an observer's ground are now taken as on it, within 0.1 dB of
+  the levels a centimeter up. Tracks that stay above every observer's ground are unchanged.
+- **A database says which path angle its spheres are filed at** (`flight_path_angle_reference`), and
+  PANAM can now file them at the effective angle, in axes tilted with the load factor, as NICEOPS has
+  always read them. It had filed every sphere at the geometric angle in level axes, so a sphere whose
+  flight was gaining or losing speed stood 3° of path angle off for each kt/s. NICEOPS's own numbers do
+  not change, and `--no-qsam` warns on a database filed at the effective angle. What the rebuilt
+  databases change is in [FIDELITY](FIDELITY.md#shipped-databases-approach-scores-per-aircraft).
+
+### The shipped databases rebuilt
+
+All seven aircraft's databases were rebuilt by PANAM from the flight tests' recordings, and 26
+goldens regenerated with them.
+
+- **Faulty spheres are gone.** A sphere is now built from the steady stretch the array heard, and
+  refused where more than 25% of it lies over 30° from any sample. Left out for that: RO-66 234534
+  and 237713, and S-76D 176127, 177222 and 177234. Left out for other faults: B407 285236 (its track
+  is 66 ft below the microphones) and EC130 298268 (its track contradicts the sound). Thirteen runs
+  came in, and eighteen moved to another stretch.
+- **Runs flown in a deliberate slip are left out**, a condition the database's axes do not describe:
+  EC130 298260, 298261, 298266, 298267, 299314, 299315 and 299316, and AS350 291278 and 291279.
+- **Runs that were aborted or that the crew noted as bad are left out**, though each held a steady
+  stretch: B407 283101, Be206L3 277100, 277115 and 277118, RO-44 229391 and 230482, and S-76D 176116
+  and 176128.
+- **The spheres are filed at the effective path angle**, in axes tilted with the flight's own mean
+  acceleration, as NICEOPS looks a state up. They had been filed at the angle to the horizontal. The
+  median sphere moves by 0.13° (AS350) to 0.53° (S-76D), and the largest by 2.9°. `--no-qsam` now
+  reads these databases at the wrong angle, and warns.
+- **Four more hovers are corrected by measured ones**: the Be206L3's, EC130's, RO-44's and RO-66's,
+  as the B407's was. Out of ground effect they had read 3 to 4 dB low. A static operation, and an
+  approach's last seconds, come out louder.
+- **The EC130's 15 dB step is gone.** Under the track at 76 kt and 150 m, SEL at −0.5° and −0.6° of
+  path angle was 81.1 and 96.3 dB. It is 82.1 and 82.3.
+- **Every sphere's origin and every vehicle is recorded** (`condition_origin`, `air_density_kg_m3`).
+  A run without `-v` therefore flies the database's own vehicle in the air it was built in, where
+  all but the S-76D's were refused for the default file's mismatch. The demo's levels move by at
+  most 0.0039 dB from this alone.
+- **The S-76D's steepest measured descent is −9.1°**, where it was −10.7°: the two steepest came
+  from stretches mostly not heard. Its largest step between path angles half a degree apart is 2.6
+  dB (3.8 before), and 38 turns not in the build score 1.61 dB rms (2.07 before), but five climbs
+  +1.3 dB in the median (−0.3 before) and the approaches 3.24 dB rms (3.19).
+- **Coverage is stricter**: a cell counts as measured only within 20° of a sample, so
+  `--coverage_file` reports more from unmeasured cells (B407 on the demo grid: 6.4% at the median
+  observer, 1.0% before).
+- **The approach scores**, median / rms in dB with station air, one NICEOPS build: AS350 +0.70 /
+  1.49 to +0.71 / 1.49, B407 +0.33 / 1.28 to +0.23 / 1.14, Be206L3 +0.23 / 1.50 to +0.20 / 1.50,
+  EC130 +0.68 / 2.71 to +0.85 / 2.66, RO-44 +0.19 / 1.17 to +0.32 / 1.18, RO-66 +0.91 / 1.70 to
+  +0.67 / 1.50, S-76D +1.78 / 3.19 to +1.77 / 3.24.
+- **What moved.** The demo's SEL by 0.36 dB rms and 2.7 dB at most, its LAmax by up to 4.9 dB. The
+  B407's goldens by 2.8 dB at most, at one 52 dB corner of a grid under a duct, and by 1.5 dB behind
+  the terrain ridge; the urban ones by at most 0.3 dB.

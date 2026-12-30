@@ -45,6 +45,11 @@ spline twice for the load factor is ([FIDELITY](../FIDELITY.md#trajectory-smooth
   (default 10 ft). `fit_path` scales it by the sample count, because `within_tolerance` bounds
   the *summed* squared residual, so it means the same thing at any sample rate. The solver
   spends the whole budget rather than merely staying inside it.
+- **Each axis has its own λ, so turning the frame changes a curved path's fit**, by up to 0.18 dB in a
+  decelerating turn. One λ for x and y on their shared distance removes it to 1e-7, and was tried: it
+  moves the default result of every position-only track (the `metrics_file_area` run's mean SEL by 0.004 dB
+  and its maximum by 0.025 dB) and comes no closer to the demo's inertial footprint (99th percentile
+  0.27 dB for 0.29, median 0.049 for 0.046), so it was left out.
 - **Zero is wrong for both kinds of input**, which is why it is not the default. Interpolating
   exactly amplifies the coordinates' 1e-8 degree rounding by 1/step² (2500x on the 0.02 s demo
   track), so measured positions turn into rounding noise. Sparse waypoints are a statement of
@@ -72,6 +77,8 @@ does not ([FIDELITY](../FIDELITY.md#trajectory-smoothing)).
 - For positions at 0.5 s spacing or finer with a nonzero `--path_smoothing`, the fit is made
   over the track extended by 10 s each way along a local quadratic through the last 3 s, so the
   natural condition lands on the extension. Only the part over the data is kept.
+- An end needs five samples in its 3 s. At eight, spacings from 0.43 to 0.5 s were left natural
+  (`a 2 Hz track's ends are freed`).
 - Sparse waypoints and `--path_smoothing 0` are unchanged, bit for bit, on purpose: a quadratic
   through a few waypoints is a guess, and the exact interpolant has no bias to remove.
 - The AC path does no smoothing, so the goldens did not move. The effect on the dense demo
@@ -159,6 +166,27 @@ left of travel; converted at the `--units` seam). The equations are in
   previous turn's roll-out as its own (an S-turn ended 44° off), skipped a turn shorter than the
   full-bank roll-out, and left a final turn banked and short. The tests fly an S-turn, a 20° turn
   under the full-bank roll-out, a final turn and a left turn through north to within 1°.
+- **A turn's path angle is flown as a speed segment's**, and the turn rate stays g tan φ / V:
+  in a steady climbing or descending turn the cos γ of the horizontal speed and of the lift's
+  vertical share cancel.
+- **Fix legs steer, they do not plan.** Each step banks for the turn rate that closes the course
+  error in 4 s, at most the segment's bank, and aims the path angle at the fix's altitude over the
+  distance to go (along the leg for `track_to`), within ±0.5 rad, so the pull limit does the
+  smoothing and the retargeting removes the error a turn's arc adds. `track_to` intercepts at
+  atan(cross-track / R): with 2R the 90° course change at a fix left a 2 km leg 98 m off at its
+  end. Legs overfly (no fly-by anticipation): turning short would put the aircraft off the fix
+  the next leg starts from. A leg ends when the fix is behind (`direct_to`, within 2 V h) or its
+  square line is crossed (`track_to`); misses beyond 30 m, altitudes beyond 3 m, speeds
+  beyond 1 kt of `to_speed` and more than 1.5 circles are refused, not flown into a plausible track.
+- **An RF leg's sweep is followed step to step**: the bearing from the center gives it only to within
+  whole turns, and the turn nearest the last step's is taken. Unwrapped by a fixed threshold instead,
+  an arc past 270° never ends. A fix at the arc's start is refused, within 30 m behind (a tenth of a
+  small radius): the leg before overflies its fix by up to a step, and a repeated fix would otherwise
+  be flown as a full circle.
+- **A fix leg can change speed on the way** (`to_speed`, `rate`), guided as the leg is. A speed
+  segment flies straight on, so a deceleration between legs drifts off the course and eats the
+  distance the next leg needs to descend; `niceops_route` (route.md) flies all its speed changes
+  this way.
 - **At rest the path angle and bank are zero**, so a descending deceleration to rest can hover.
 - **Time counts internal steps** (`t = n h`, h dividing `step_s` exactly), so the written states are
   evenly spaced and niceops keeps them rather than resampling.
@@ -171,6 +199,43 @@ left of travel; converted at the `--units` seam). The equations are in
   as niceops does, after the same vehicle check (`check_vehicle`). A copy of either would drift;
   `procedure_check_agrees_with_niceops` pins its counts to niceops's own warnings on the same
   track, and `procedure_check_refuses_wrong_vehicle` the refusal.
+- **`--flight_check` is `src/flight_checks.{hpp,cpp}`**, the same equations as the validation
+  harness's `flight/as_flown.py`; `test_flight_checks.cpp` pins `induced_velocity_ratio` to the
+  harness's values at 1e-9. Things to keep:
+  - The induced velocity's roots are bracketed on a scan and bisected, not found by Newton: near
+    Z = -2 the two lower roots merge and Newton from a fixed start lands on either.
+  - The rotor-speed check integrates surplus energy, clipped at zero, instead of counting seconds
+    of negative power. A fixed duration (3 s was proposed) has no physical basis: the time to the
+    limit is the rotor's energy margin over the deficit, so a heavy rotor and a light one differ by
+    a factor of several, and a stretch of positive power between two negative ones pays back the
+    first.
+  - Transmission losses take |P|: a rotor driving the gearboxes backward loses to them as well, so
+    negative power is absorbed slightly faster, not slower.
+  - It checks the procedure as designed. A pilot holds rotor speed by raising collective, which
+    changes the path flown, so an overspeed was meant to refuse. It warns instead: replaying the 2017
+    test runs through `--track` (harness `flight/replay_checks.py`) refuses 72 of 1658 flown runs for
+    overspeed, the power reading low by up to a quarter of hover power at 60-95 kt. Restore the
+    refusal only with a power model that refuses no flown run. Tried and not adopted (FIDELITY,
+    "Operational checks"):
+    - Doubling the drag (11 left): a factor, not a model.
+    - Raising kappa and the blade drag: rejected when the Robinson minimum-descent rows were taken
+      at 100 % rotor speed. The manuals give them at 90 %, where the model is short at every speed
+      (0.87 and 0.93 of the published sink), so this rejection no longer stands: what remains is
+      which term, since the shortfall grows roughly as V^3. Fitted alone to the six Robinson points
+      (harness `flight/term_fit.py`): kappa 1.61, a profile mu^2 coefficient of 17, blade drag
+      +0.0032 or the drag area doubled. None is a physical size, except perhaps the blade drag for
+      the Robinsons' thick section; none adopted.
+    - A pitching-moment term in the attitude fit: the drag moves by -12 to +25 % only.
+    - Fuselage crossflow drag f + S_x sin^2 alpha_f: fits the attitudes worse than the moment term,
+      with implausible S_x.
+    - Inboard stall in a descent's upflow (a trimmed blade-element prototype): +4 kW on the R44 at
+      80 kt, level or descending alike; profile dissipation weights as r^3.
+- **The blade drag follows the loading** (C_d at a = 6 C_T / (sigma a0), a NACA 0012 polar), the
+  closed form a blade-element integral collapses to below stall. It took the replay from 83 runs to
+  72 and the Robinson minimum-descent sinks from 0.79 and 0.86 of published to 0.87 and 0.93, at
+  no cost.
+  A full blade-element trim would add stall and rpm droop only, near the glide's limits.
+  - The track is not written when a check refuses: a refused procedure must not reach a footprint.
 
 ## Trajectory class
 
@@ -181,6 +246,11 @@ records (metric) and computes the non-dimensional flight parameters:
 - the flight path angles `fpa` (to the horizontal, asin(v_z/|v|)) and `fpa_e` (to the tip-path
   plane, asin(v·n̂/|v|), with n̂ the load-factor direction). `--qsam` (on by default) selects
   `fpa_e`.
+
+`fpa_e` and the load factor take an AC track's acceleration columns state by state, unsmoothed.
+**Tried and left out: averaging them over 1–2 s.** It changes no approach score by way of the path angle;
+what it changes is the one-sided load-factor law's share of the noise
+([FIDELITY](../FIDELITY.md#noise-in-the-tracks-acceleration)).
 
 `adapt()` resamples onto a uniform dt grid, smoothing via `src/smoothing_spline.hpp` and taking
 velocity and load factor from the spline's own derivatives. It takes either a smoothing
@@ -215,6 +285,9 @@ than leave `State`'s default. The CTests `static_hold_dnl_needs_a_clock` and
   turns from the heading to the velocity on a smoothstep weight, the horizontal angle the short
   way round, so there is no step. A hard switch at 5 kt stepped the level by 2.2–4.4 dB for a
   nose rotated 30–90 degrees.
+- **The weight is taken at the ground speed** (`nose_speed`), or the air velocity's where that is
+  slower. At the air velocity's alone, a hold in 8 kt of wind pointed into the wind whatever its
+  heading (`wind does not turn a hover's nose off its heading`).
 - The AC format's column 9 (`State::heading`, compass; a WGS84 track's `heading` column, NaN without
   one) is turned into the local frame by `--frame_bearing` (or east under a settled geodetic frame)
   whenever the run knows one. Only otherwise is it turned by an offset inferred from the track's

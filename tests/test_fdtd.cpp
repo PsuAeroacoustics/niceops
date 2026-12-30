@@ -405,3 +405,47 @@ TEST_CASE("the FDTD marches the same on the GPU", "[fdtd][gpu]")
     for (std::size_t r = 0; r < receivers.size(); r++)
         CHECK(std::abs(gpu_run.band_level(r, 800.0) - cpu.band_level(r, 800.0)) < 1e-3);
 }
+
+// What a grid holds of a solid: nothing of a wall that falls between its
+// cells' centers, a thin one of a wall one cell across or a slab one tall,
+// and the whole of the rest, wherever they stand.
+TEST_CASE("the FDTD's grid says which solids it does not hold", "[fdtd]")
+{
+    auto prism = [](double x0, double y0, double x1, double y1, double bottom, double top) {
+        FdtdSolid b;
+        b.x = {x0, x1, x1, x0};
+        b.y = {y0, y0, y1, y1};
+        b.bottom = bottom;
+        b.top = top;
+        return b;
+    };
+    const Vec3 origin;
+    const double h = 0.2;
+    REQUIRE(fdtd_gridding(prism(1.0, -2.0, 1.4, 2.0, -100.0, 1.0), origin, h) == FdtdGridding::resolved);
+    REQUIRE(fdtd_gridding(prism(-1.4, -2.0, -1.0, 2.0, 0.0, 1.0), origin, h) == FdtdGridding::resolved);
+    REQUIRE(fdtd_gridding(prism(1.0, -2.0, 1.2, 2.0, 0.0, 1.0), origin, h) == FdtdGridding::thin);
+    REQUIRE(fdtd_gridding(prism(1.0, -2.0, 2.0, 2.0, 0.0, 0.2), origin, h) == FdtdGridding::thin);
+    REQUIRE(fdtd_gridding(prism(1.11, -2.0, 1.19, 2.0, 0.0, 1.0), origin, h) == FdtdGridding::missing);
+    REQUIRE(fdtd_gridding(prism(1.0, -2.0, 2.0, 2.0, 0.0, 0.09), origin, h) == FdtdGridding::missing);
+    REQUIRE(fdtd_gridding(prism(1.0, -2.0, 2.0, 2.0, -100.0, -1.0), origin, h) == FdtdGridding::missing);
+    // A wall across a plane of symmetry counts on both sides of it.
+    REQUIRE(fdtd_gridding(prism(0.0, -0.2, 2.0, 0.2, 0.0, 1.0), origin, h) == FdtdGridding::resolved);
+    // A courtyard's hole is air: walls one cell across.
+    FdtdSolid ring = prism(0.0, 0.0, 2.0, 2.0, 0.0, 1.0);
+    ring.holes.push_back({{0.2, 0.2, 1.8, 1.8}, {0.2, 1.8, 1.8, 0.2}});
+    REQUIRE(fdtd_gridding(ring, origin, h) == FdtdGridding::thin);
+}
+
+// The last tenth of a recording is one step at least, so a run of a few steps
+// is not compared with itself.
+TEST_CASE("the FDTD's truncation compares even the shortest recording with less of it", "[fdtd]")
+{
+    FdtdRecording run;
+    run.dt = 1e-4;
+    run.cell = 0.06;
+    run.steps = 4;
+    run.receivers = 1;
+    run.source = {0.1, 0.4, 0.8, 1.0};
+    run.pressure = {0.0f, 0.1f, 0.3f, 0.9f};
+    REQUIRE(std::abs(run.truncation_db(0, 500.0)) > 0.02);
+}

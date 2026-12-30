@@ -112,10 +112,39 @@ const char* to_string(NoseSource source);
 constexpr double heading_nose_speed = 3.0 * knot; // m/s
 constexpr double velocity_nose_speed = 8.0 * knot; // m/s
 
+// A hover's velocity is drift, and its angle to the horizontal is noise: a
+// multirotor drifting a few cm/s, its altitude hold creeping as much, took path
+// angles of 20-90 degrees and read the database's climbs and descents
+// (FIDELITY, "A hover's drift and the flight path angle").  So both path
+// angles' sines are scaled by a smoothstep in the 3-D air speed: 0 at or below
+// drift_path_angle_speed (1 kt), 1 at or above full_path_angle_speed (3 kt).
+// The ramp ends about where measured slow climbs and descents start (the
+// hexacopter's slowest at 2.5-3 kt), so those keep most or all of their angles;
+// and it is continuous, where a hold would step a slow climb's condition by up
+// to 90 degrees from one state to the next.  The same weight
+// shrinks a genuine vertical climb or descent slower than 3 kt toward hover:
+// on the helicopter axes (mu, gamma, C_T) slow vertical flight and drift are
+// not told apart (a multirotor database's axes are, THEORY 2.1).
+constexpr double drift_path_angle_speed = 1.0 * knot; // m/s
+constexpr double full_path_angle_speed = 3.0 * knot;  // m/s
+
+// The smoothstep weight on the path angles' sines at 3-D air speed `speed`,
+// m/s: 0 at or below drift_path_angle_speed, 1 at or above
+// full_path_angle_speed.
+double path_angle_weight(double speed);
+
 // The smoothstep weight the nose gives the velocity at horizontal speed
 // `speed`, m/s: 0 at or below heading_nose_speed, 1 at or above
 // velocity_nose_speed.
 double nose_velocity_weight(double speed);
+
+// The horizontal speed that weight is taken at, m/s: how far the state has left
+// hover.  That is the ground speed: in a hover a velocity through the air is the
+// wind, not where the aircraft points, and followed from 8 kt of wind up it
+// overrode the heading a static hold states.  For the sources that follow the
+// air velocity it is that velocity's speed where it is the slower, since drifting
+// with the wind leaves it no direction.  Without wind the two are one.
+double nose_speed(const State& state, NoseSource source);
 
 // The local frame's angle atan2(y, x) of compass heading h is offset - h; this
 // is that offset, radians.  From `frame_bearing` (degrees, NaN when the run
@@ -132,9 +161,9 @@ std::optional<double> heading_offset(const std::vector<State>& states, double fr
         bool ground = false);
 
 // The direction the sphere's nose takes for a state.  For `velocity` and
-// `ground_velocity`: that velocity above velocity_nose_speed, the heading
-// (horizontal) below heading_nose_speed, and between them the horizontal angle
-// turned from one to the other.  For `heading`: the heading's horizontal
+// `ground_velocity`: that velocity where nose_speed is above velocity_nose_speed,
+// the heading (horizontal) where it is below heading_nose_speed, and between them
+// the horizontal angle turned from one to the other.  For `heading`: the heading's horizontal
 // direction at every speed, carrying the air velocity's climb (vz over the
 // horizontal speed) by nose_velocity_weight, so that a heading along the track
 // gives exactly the direction `velocity` does, climbs and descents included.
@@ -258,8 +287,10 @@ public:
             const GeodeticInput& geodetic = {}, LengthUnit unit = feet);
     // The same with the vehicle already read (database_vehicle, a database's
     // own).
+    // `contents`, where given, is the file's text, read in its place (a tool scoring tracks it
+    // writes); `filename` then only names it, and its extension still picks the format.
     Trajectory(const std::string& filename, const dimensional_data& vehicle_data,
-            const GeodeticInput& geodetic = {}, LengthUnit unit = feet);
+            const GeodeticInput& geodetic = {}, LengthUnit unit = feet, const std::string* contents = nullptr);
 
     // The frame a geodetic file was projected through, or nullopt when the
     // trajectory was already Cartesian.  Lets a run adopt the frame its first
@@ -289,10 +320,11 @@ public:
     // Returns the largest wind speed met, for the log.
     double relative_to_air(const std::function<std::array<double, 2>(double)>& wind);
 
-    // Crop from this x, in METERS.  The caller converts; the command line's
-    // --trim is in the user's units and is converted at the same seam as
-    // everything else.
-    void watts_trim(double xstart_meters);
+    // Crop from where the track, in its own direction of travel, crosses this x
+    // to its lowest or slowest point.  The x is in METERS: the caller converts;
+    // the command line's --trim is in the user's units and is converted at the
+    // same seam as everything else.  `unit` is only what messages are written in.
+    void watts_trim(double xstart_meters, LengthUnit unit = meters);
 
     std::vector<State> states;
     dimensional_data vehicle;

@@ -66,6 +66,19 @@ std::size_t nodes_for(double x_max)
 // costs.
 constexpr std::size_t max_nodes = 4096;
 
+// Sets of no more rays than this take the quadrature whatever it costs, their
+// node counts rounded up to an eighth of an octave: making a rule goes as the
+// square of its nodes, and a run of such sets would want one of every count.
+constexpr std::size_t few_rays = 8;
+
+std::size_t rounded_nodes(std::size_t m)
+{
+    std::size_t step = 1;
+    while (16 * step <= m)
+        step *= 2;
+    return (m + step - 1) / step * step;
+}
+
 // At least one element even for none: a dispatch that runs binds every
 // buffer it names, used or not, and an unallocated one cannot be bound.
 template <typename T>
@@ -106,6 +119,15 @@ void plan_nodes(const std::vector<double>& length, const std::vector<double>& k1
         const std::size_t m = nodes_for(h * (length[n - 1] - length[0]));
         if (m > max_nodes)
             continue;
+        // A few rays always take it: its error is that of the amplitudes
+        // summed, where the pair sum's is that of their energies, so that
+        // rays which cancel by 50 dB and more -- a source and a microphone on
+        // a floor of finite impedance -- come out as noise, or as nothing.
+        if (n >= 2 && n <= few_rays)
+        {
+            nodes[q] = static_cast<uint32_t>(rounded_nodes(m));
+            continue;
+        }
         // The pairs within reach, which the pair sum visits, counted until
         // they outnumber the nodes' work.  A node costs a sincos and a
         // complex multiply-add per ray, a pair a multiply-add and a divide: on

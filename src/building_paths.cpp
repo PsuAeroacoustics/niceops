@@ -5,6 +5,7 @@
 #include <deque>
 #include <limits>
 
+#include "edge_visibility.hpp"
 #include "urban.hpp"
 #include "util/constants.hpp"
 #include "util/parallel.hpp"
@@ -129,6 +130,29 @@ std::vector<std::size_t> facing_facades(const Buildings& buildings, const Vec3& 
     for (std::size_t i = 0; i < facades.size(); i++)
         if (facade_side(facades[i], microphone) > Buildings::contact && facade_distance(facades[i], microphone) <= radius)
             out.push_back(i);
+    return out;
+}
+
+std::vector<Facade> facades_and_ridges(const Buildings& buildings)
+{
+    std::vector<Facade> out = buildings.facades();
+    for (const Edge& e : buildings.edges())
+    {
+        const Vec3 end = e.start + e.length * e.direction;
+        // A ridge is an edge with no wall for a face: it may run over several
+        // touching houses, or along a side two of them share.
+        const double run = std::hypot(e.direction.x, e.direction.y);
+        if (e.vertical || run < 1e-9)
+            continue;
+        const Vec3 across(e.direction.y / run, -e.direction.x / run, 0.0);
+        const Vec3 face1 = std::cos(e.n * pi) * e.face0 + std::sin(e.n * pi) * e.air;
+        if (std::abs(e.face0.dot(across)) < 1e-6 || std::abs(face1.dot(across)) < 1e-6)
+            continue;
+        Facade wall {e.start.x, e.start.y, end.x, end.y, 0.0, std::max(e.start.z, end.z)};
+        wall.top_start = e.start.z;
+        wall.top_end = end.z;
+        out.push_back(wall);
+    }
     return out;
 }
 
@@ -284,15 +308,24 @@ bool trace_off_roof(const Buildings& buildings, const Vec3& start, const Vec3& d
     }
 }
 
-ImageTree image_tree(const Buildings& buildings, const Vec3& point, double radius, std::size_t max_order,
-        std::size_t max_images, bool beams, const std::vector<std::size_t>& candidate_edges, std::size_t edge_order)
+std::vector<std::size_t> facades_near(const Buildings& buildings, const std::vector<Vec3>& points, double radius)
+{
+    std::vector<std::size_t> near;
+    for (std::size_t i = 0; i < buildings.facades().size(); i++)
+        if (std::any_of(points.begin(), points.end(),
+                    [&](const Vec3& p) { return facade_distance(buildings.facades()[i], p) <= radius; }))
+            near.push_back(i);
+    return near;
+}
+
+ImageTree image_tree(const Buildings& buildings, const Vec3& point, const std::vector<std::size_t>& near,
+        std::size_t max_order, std::size_t max_images, bool beams, const std::vector<std::size_t>& candidate_edges,
+        std::size_t edge_order, double fade_reach)
 {
     // The images a ray can reach the point through: breadth first over the
-    // facades within the radius, each a mirror in a facade the current image
-    // stands in front of, and only between facades that can see each other.
-    // Which facades see each other is a prefilter, on a few points of each
-    // face and in the floor's mirror world so that the floor images are
-    // covered too; the exact test is each ray's own.
+    // facades `near`, each a mirror in a facade the current image stands in
+    // front of, unless every path to it is proved blocked (wall_visible); the
+    // exact test is each ray's own.
     ImageTree tree;
     tree.images.push_back({point, {}});
     tree.edges.push_back(candidate_edges);
@@ -303,63 +336,20 @@ ImageTree image_tree(const Buildings& buildings, const Vec3& point, double radiu
     frames.reserve(facades.size());
     for (const Facade& f : facades)
         frames.push_back(frame_of(f));
-    std::vector<std::size_t> near;
-    for (std::size_t i = 0; i < facades.size(); i++)
-        if (facade_distance(facades[i], point) <= radius)
-            near.push_back(i);
     auto side = [&](std::size_t f, const Vec3& p) { return side_of(frames[f], p); };
-    std::vector<std::vector<Vec3>> samples(near.size());
-    for (std::size_t a = 0; a < near.size(); a++)
-    {
-        const Facade& f = facades[near[a]];
-        const Frame& fr = frames[near[a]];
-        // Up the wall from its bottom (a neighbour's roof, where one adjoins
-        // it) and down its image below the floor.
-        for (double along : {0.05, 0.3, 0.5, 0.7, 0.95})
-        {
-            const Vec3 base(fr.x0 + along * fr.length * fr.ax + 1e-3 * fr.nx,
-                    fr.y0 + along * fr.length * fr.ay + 1e-3 * fr.ny, 0.0);
-            const double bottom = facade_bottom(f, base), top = facade_top(f, base);
-            for (double h : {-0.5, -0.05, 0.05, 0.5})
-                samples[a].emplace_back(base.x, base.y,
-                        (h < 0.0 ? -1.0 : 1.0) * (bottom + std::abs(h) * (top - bottom)));
-        }
-    }
-    const Vec3 floor_image(point.x, point.y, -point.z);
-    auto seen_from = [&](const Vec3& p, std::size_t a) {
-        if (side(near[a], p) <= Buildings::contact)
-            return false;
-        for (const auto& q : samples[a])
-            if (!buildings.blocked(p, q, true))
-                return true;
-        return false;
-    };
-    // Whether two of them see each other, found when first asked: most pairs
-    // never are, the beam having ruled them out (0 not yet known, 1 no, 2 yes).
-    std::vector<char> known(near.size() * near.size(), 0);
-    auto sees = [&](std::size_t a, std::size_t b) {
-        if (a > b)
-            std::swap(a, b);
-        char& k = known[a * near.size() + b];
-        if (k == 0)
-        {
-            bool found = false;
-            for (std::size_t i = 0; i < samples[a].size() && !found; i++)
-            {
-                if (side(near[b], samples[a][i]) <= Buildings::contact)
-                    continue;
-                for (std::size_t j = 0; j < samples[b].size() && !found; j++)
-                    found = side(near[a], samples[b][j]) > Buildings::contact
-                            && !buildings.blocked(samples[a][i], samples[b][j], true);
-            }
-            k = found ? 2 : 1;
-        }
-        return k == 2;
+    // Fading, a leg may cut a building's edge as deep as the detour round it
+    // stays within the reach r: over a leg of length l, sqrt(r^2 + 2 r l) / 2
+    // at its middle.
+    const auto slack = [&](const Vec3& from, const Facade& f) {
+        if (!(fade_reach > 0.0))
+            return 0.0;
+        const double plan = std::max(std::hypot(f.x0 - from.x, f.y0 - from.y), std::hypot(f.x1 - from.x, f.y1 - from.y));
+        const double l = std::hypot(plan, std::abs(from.z) + f.top);
+        return 0.5 * std::sqrt(fade_reach * (fade_reach + 2.0 * l));
     };
     // Each image carries its beam: a further mirror counts only in a facade,
     // or the part of one, that lies in it, and that part becomes the next
-    // image's window.  Exact in plan view; heights and occlusion are left to
-    // the prefilter and each ray's own test.
+    // image's window.  Exact in plan view.
     struct Frontier
     {
         PointImage image;
@@ -371,6 +361,10 @@ ImageTree image_tree(const Buildings& buildings, const Vec3& point, double radiu
         double t0 = 0.0, t1 = 1.0;
         if (side(near[b], parent.image.point) <= Buildings::contact
                 || (beams && !clip_to_beam(parent.beam, f.x0, f.y0, f.x1, f.y1, t0, t1)))
+            return false;
+        const Vec3& apex = parent.image.point;
+        if (!wall_visible(buildings, apex, parent.last < near.size() ? near[parent.last] : facades.size(), near[b], t0,
+                    t1, slack(apex, f)))
             return false;
         out.image.point = mirror_point(frames[near[b]], parent.image.point);
         out.image.facades = parent.image.facades;
@@ -392,7 +386,7 @@ ImageTree image_tree(const Buildings& buildings, const Vec3& point, double radiu
     for (std::size_t a = 0; a < near.size(); a++)
     {
         Frontier next;
-        if ((seen_from(point, a) || seen_from(floor_image, a)) && child(root, a, next))
+        if (child(root, a, next))
             queue.push_back(std::move(next));
     }
     while (!queue.empty() && tree.images.size() < max_images)
@@ -403,7 +397,7 @@ ImageTree image_tree(const Buildings& buildings, const Vec3& point, double radiu
             for (std::size_t b = 0; b < near.size(); b++)
             {
                 Frontier next;
-                if (b != f.last && child(f, b, next) && sees(f.last, b))
+                if (b != f.last && child(f, b, next))
                     queue.push_back(std::move(next));
             }
         // The edges a ray could diffract from to reach this image: those
@@ -548,6 +542,25 @@ bool folded_roof_path_open(const Buildings& buildings, const Vec3& from, const V
     return leg(cur, targets[0]) && crossed;
 }
 
+Vec3 surface_normal(const Buildings& buildings, const Buildings::Support& on, const Vec3& p)
+{
+    using Kind = Buildings::Support::Kind;
+    if (on.kind == Kind::facade)
+    {
+        const Frame fr = frame_of(buildings.facades()[on.index]);
+        return Vec3(fr.nx, fr.ny, 0.0);
+    }
+    if (on.kind == Kind::slope)
+    {
+        const Footprint& f = buildings.footprints()[on.index];
+        for (std::size_t i = 0; i < f.roof.size(); i++)
+            if (!f.roof[i].level() && std::abs(f.roof[i].above(p)) <= Buildings::contact
+                    && buildings.on_plane(on.index, i, p.x, p.y))
+                return f.roof[i].normal();
+    }
+    return on.kind == Kind::roof || on.kind == Kind::slope ? Vec3(0.0, 0.0, 1.0) : Vec3(0.0, 0.0, 0.0);
+}
+
 BuildingReceiver::BuildingReceiver(const Buildings& buildings, const Vec3& microphone,
         std::vector<std::size_t> run_facades, const BuildingPathOptions& options)
     : buildings_(&buildings)
@@ -561,21 +574,14 @@ BuildingReceiver::BuildingReceiver(const Buildings& buildings, const Vec3& micro
         surface_ = on.index;
         on_surface_ = true;
         surface_facade_ = on.index;
-        const Frame fr = frame_of(buildings.facades()[on.index]);
-        surface_normal_ = Vec3(fr.nx, fr.ny, 0.0);
+        surface_normal_ = surface_normal(buildings, on, microphone);
     }
     else if (options.roofs && (on.kind == Buildings::Support::Kind::roof || on.kind == Buildings::Support::Kind::slope))
     {
         on_surface_ = true;
         surface_building_ = on.index;
         surface_facade_ = buildings.roof_facade(on.index);
-        surface_normal_ = Vec3(0.0, 0.0, 1.0);
-        const Footprint& f = buildings.footprints()[on.index];
-        if (on.kind == Buildings::Support::Kind::slope)
-            for (std::size_t i = 0; i < f.roof.size(); i++)
-                if (!f.roof[i].level() && std::abs(f.roof[i].above(microphone)) <= Buildings::contact
-                        && buildings.on_plane(on.index, i, microphone.x, microphone.y))
-                    surface_normal_ = f.roof[i].normal();
+        surface_normal_ = surface_normal(buildings, on, microphone);
     }
     if (options.roofs)
     {
@@ -600,7 +606,7 @@ BuildingReceiver::BuildingReceiver(const Buildings& buildings, const Vec3& micro
     }
     edges_ = edges_near(buildings, microphone, options.radius);
     planes_ = orientations_near(buildings, microphone, options.radius);
-    ImageTree tree = image_tree(buildings, microphone, options.radius,
+    ImageTree tree = image_tree(buildings, microphone, facades_near(buildings, {microphone}, options.radius),
             options.diffraction ? options.max_diffracted_order : 0, options.max_images, options.beams, edges_);
     images_ = std::move(tree.images);
     image_edges_ = std::move(tree.edges);
@@ -785,10 +791,13 @@ std::vector<BuildingRay> BuildingReceiver::rays(const Vec3& u_in) const
         // the point is another piece's or its image's.
         const bool outside = t < 0.0 || t > edge.length;
         const bool past = outside && past_true_end(edge, t);
-        if ((outside && !(past && options_.edge_ends)) || (!outside && !in.lit))
+        // Where the run bends there and neither has it, it is the join's.
+        const bool bend = outside && !past
+                && least_at_bend(edge, t, [&](const Vec3& x) { return (x - target).normalized() - u; });
+        if ((outside && !(past && options_.edge_ends) && !bend) || (!past && !in.lit))
             return;
         const Vec3 keller = edge.start + t * edge.direction;
-        const Vec3 q = past ? edge.start + std::clamp(t, 0.0, edge.length) * edge.direction : keller;
+        const Vec3 q = past || bend ? edge.start + std::clamp(t, 0.0, edge.length) * edge.direction : keller;
         // The plane wave's path through x, less the Keller path.
         const double s_keller = (target - keller).norm();
         const auto excess = [&](const Vec3& x) { return -u.dot(x - keller) + (target - x).norm() - s_keller; };
@@ -800,8 +809,8 @@ std::vector<BuildingRay> BuildingReceiver::rays(const Vec3& u_in) const
         const Vec3 out = target - q;
         // A microphone on one of the wedge's faces (a wall it lies
         // on) is at that face's angle exactly, not a hair to either
-        // side of it.
-        const int face = on_surface_ && image.facades.empty() && roof == nullptr ? edge_face(edge, target) : -1;
+        // side of it; so is its image in a mirror square to that surface.
+        const int face = on_surface_ ? edge_face(edge, target) : -1;
         double theta = face == 0 ? 0.0
                 : face == 1        ? edge.n * pi
                                    : edge.angle(out - out.dot(edge.direction) * edge.direction);
@@ -825,6 +834,8 @@ std::vector<BuildingRay> BuildingReceiver::rays(const Vec3& u_in) const
             return;
         BuildingRay ray;
         ray.diffracted = true;
+        ray.on_face = face >= 0
+                || (on_surface_ && std::abs((target - q).dot(surface_normal_)) <= Buildings::contact);
         ray.edge = e;
         ray.angles = wedge_angles(edge.n, theta,
                 in.theta0 <= edge.n * pi ? in.theta0 : in.theta0 - edge.n * pi < 2.0 * pi - in.theta0 ? edge.n * pi : 0.0);
@@ -924,9 +935,7 @@ double BuildingReceiver::surface_factor(const BuildingRay& ray, double r) const
 {
     if (!on_surface_)
         return 1.0;
-    const Vec3 end = ray.floor ? Vec3(microphone_.x, microphone_.y, -microphone_.z) : microphone_;
-    const bool on_face = ray.diffracted && ray.facades.empty() && edge_face(buildings_->edges()[ray.edge], end) >= 0;
-    return on_face ? 0.5 * (1.0 + r) : 1.0 + r;
+    return ray.on_face ? 0.5 * (1.0 + r) : 1.0 + r;
 }
 
 void BuildingReceiver::ratio(const Vec3& u_in, const std::vector<double>& reflection, double floor_reflection,

@@ -1,0 +1,40 @@
+name: Sanitizers
+
+# The unit tests under AddressSanitizer and UndefinedBehaviorSanitizer, weekly
+# (on master, as every scheduled run is) or by hand from the Actions tab: they
+# cost several times the plain tests' time, which no push should pay.
+on:
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sanitize:
+    runs-on: ubuntu-latest
+    name: unit tests under ASan and UBSan
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Install dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y libnetcdf-dev
+
+    - name: Build
+      # No link-time optimization, and no plotting: the embedded interpreter
+      # reports its own leaks.
+      run: |
+        cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo -DNICEOPS_ASSERTS=ON -DNICEOPS_PLOTTING=OFF \
+              -DNICEOPS_LTO=OFF \
+              "-DCMAKE_CXX_FLAGS=-fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer"
+        cmake --build build -j$(nproc) --target niceops_unit_tests
+
+    - name: Test
+      # Leaks are not judged: netCDF and HDF5 keep some of their own to the end.
+      env:
+        ASAN_OPTIONS: detect_leaks=0
+      run: build/niceops_unit_tests "~[extended]"

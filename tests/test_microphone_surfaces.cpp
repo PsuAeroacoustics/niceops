@@ -7,6 +7,8 @@
 #include <complex>
 #include <stdexcept>
 #include <string>
+#include <tuple>
+#include <utility>
 #include <vector>
 
 #include "building_input.hpp"
@@ -124,6 +126,132 @@ TEST_CASE("an end on a roof or a wall is one a hair off it", "[microphone_surfac
     const auto on = levels(city, Vec3(15.0, 10.0, 10.0), low), off = levels(city, Vec3(15.0, 10.0, 10.0 + hair), low);
     for (std::size_t b = 0; b < bands.size(); b++)
         REQUIRE(on[b] == Catch::Approx(off[b]).margin(0.03));
+}
+
+// Beside another wall, a ray to a microphone on a wall may reflect in that one
+// before its last edge.  The microphone's image in a wall square to its own
+// still lies on its own wall's face, which the edge's coefficient has already:
+// the ray takes half the factor, as the bare end's does.  The source, a hair
+// off nothing, is on no wall, so the two ends exchanged must agree, and the
+// microphone a hair off its wall, whose partners are traced, hears the same
+// but for the far corner's backscatter.  Before, 0.6 dB and 6.6 dB apart.
+TEST_CASE("an end on a wall beside another is one a hair off it", "[microphone_surfaces]")
+{
+    // An L: the microphones on the wall y = 4, the wall x = 4 beside it.
+    Footprint l;
+    l.x = {0.0, 11.0, 11.0, 4.0, 4.0, 0.0};
+    l.y = {0.0, 0.0, 4.0, 4.0, 13.0, 13.0};
+    l.top = 6.0;
+    const Buildings city({l});
+    double exchanged = 0.0, off = 0.0;
+    for (const Vec3& source :
+            {Vec3(5.5, -7.0, 1.5), Vec3(13.0, -4.0, 6.5), Vec3(-6.0, -5.0, 2.0), Vec3(-12.0, 16.0, 1.2)})
+        for (const Vec3& on : {Vec3(6.0, 4.0, 2.0), Vec3(8.0, 4.0, 4.0), Vec3(4.0, 7.0, 3.0)})
+        {
+            const Vec3 above = on.x > 4.0 ? Vec3(on.x, on.y + 1e-5, on.z) : Vec3(on.x + 1e-5, on.y, on.z);
+            const auto a = levels(city, source, on), b = levels(city, on, source), h = levels(city, source, above);
+            for (std::size_t i = 0; i < bands.size(); i++)
+            {
+                exchanged = std::max(exchanged, std::abs(a[i] - b[i]));
+                off = std::max(off, std::abs(a[i] - h[i]));
+            }
+        }
+    INFO("exchanged " << exchanged << " dB, a hair off " << off << " dB");
+    CHECK(exchanged < 0.02);
+    CHECK(off < 1.0);
+}
+
+// The ends exchanged, the field is the same, wherever they stand: scenes that
+// were not, each for a reason of its own.
+//  - An L's notch halfway along its front: the search for the double
+//    diffraction over the roof started where the two edges' lines cross, and
+//    found nothing, from one end and not the other (up to 4 dB).
+//  - An end on each of two opposite walls, under their edges: round-off put
+//    each before its edge or not, which chose the aperture's weights and
+//    whether the ratio to it was taken at all (up to 1 dB).
+//  - A microphone on the riser of a step: a turn round its own face by
+//    round-off, it took the aperture where the source there took the cascade
+//    (9 dB).
+//  - A step's notch judged in the section through the first edge's point, past
+//    the end of the riser from one side alone (0.2 to 3 dB).
+TEST_CASE("the ends exchanged hear the same", "[microphone_surfaces]")
+{
+    struct Scene
+    {
+        const char* what;
+        std::vector<Footprint> city;
+        double angle; // all of it turned by this
+        Vec3 a, b;
+    };
+    Footprint notched;
+    notched.x = {0, 16, 16, 8, 8, 0};
+    notched.y = {0, 0, 5, 5, 10, 10};
+    notched.top = 5.8;
+    const std::vector<Scene> scenes {{"a notch halfway", {notched}, 0.0, Vec3(-10, 13, 8), Vec3(17, 5.5, 2)},
+            {"on opposite walls", {box(0, 0, 10, 6, 9)}, 2.0, Vec3(0, 2, 2), Vec3(10, 5, 6)},
+            {"on a riser", {box(0, 0, 9, 9.1, 5), box(9, 0, 17, 6.6, 10.7)}, 0.3, Vec3(17, 3, 4.7), Vec3(9, 7.35, 1.8)},
+            {"past a riser's end", {box(0, 0, 8, 14, 6.5), box(-6, 0, 0, 8, 11.7)}, 0.0, Vec3(39, 24, 5.8),
+                    Vec3(-4.4, 4.5, 11.7)}};
+    const auto turned = [](double x, double y, double angle) {
+        return std::pair(x * std::cos(angle) - y * std::sin(angle), x * std::sin(angle) + y * std::cos(angle));
+    };
+    PointPathOptions cascades;
+    cascades.profile_pe = false;
+    for (const Scene& scene : scenes)
+    {
+        std::vector<Footprint> blocks = scene.city;
+        for (Footprint& f : blocks)
+            for (std::size_t i = 0; i < f.x.size(); i++)
+                std::tie(f.x[i], f.y[i]) = turned(f.x[i], f.y[i], scene.angle);
+        const Buildings city(blocks);
+        const auto [ax, ay] = turned(scene.a.x, scene.a.y, scene.angle);
+        const auto [bx, by] = turned(scene.b.x, scene.b.y, scene.angle);
+        const Vec3 ends[2] = {Vec3(ax, ay, scene.a.z), Vec3(bx, by, scene.b.z)};
+        std::vector<double> out[2];
+        for (int way = 0; way < 2; way++)
+        {
+            const PointSourceField field(city, ends[way], ends[1 - way], cascades);
+            out[way].resize(bands.size());
+            field.band_levels(std::vector<double>(city.facades().size() * bands.size(), 0.9), FloorModel(0.9), bands, c,
+                    out[way].data());
+        }
+        double worst = 0.0;
+        for (std::size_t i = 0; i < bands.size(); i++)
+            worst = std::max(worst, std::abs(out[0][i] - out[1][i]));
+        INFO(scene.what << ": " << worst << " dB");
+        CHECK(worst < 1e-4);
+    }
+}
+
+// A microphone on a roof whose outline is notched, behind the notch: the wave
+// over the first arm crosses the gap in the roof's own plane to it.  That leg
+// has no partner off the roof, the arm's edge does nothing to a wave along its
+// face from in front of it, and the first arm's far edge sheds the half of the
+// wave a hair above the roof hears.  Against the full-wave reference the
+// microphones on the roof were 4.9 dB rms off and are 2.7, those a hair above
+// it 2.3 (FIDELITY).  Before, up to 7.3 dB from a hair above.
+TEST_CASE("an end on a roof across a notch is one a hair above it", "[microphone_surfaces]")
+{
+    Footprint l;
+    l.x = {0.0, 11.0, 11.0, 4.0, 4.0, 0.0};
+    l.y = {0.0, 0.0, 4.0, 4.0, 13.0, 13.0};
+    l.top = 6.0;
+    const Buildings city({l});
+    double off = 0.0, exchanged = 0.0;
+    for (const Vec3& source : {Vec3(-12.0, 16.0, 1.2), Vec3(-8.0, 12.0, 3.0)})
+        for (const Vec3& on : {Vec3(10.0, 2.0, 6.0), Vec3(8.0, 2.0, 6.0), Vec3(10.0, 3.0, 6.0)})
+        {
+            const auto a = levels(city, source, on), b = levels(city, on, source),
+                       h = levels(city, source, Vec3(on.x, on.y, on.z + 1e-5));
+            for (std::size_t i = 0; i < bands.size(); i++)
+            {
+                exchanged = std::max(exchanged, std::abs(a[i] - b[i]));
+                off = std::max(off, std::abs(a[i] - h[i]));
+            }
+        }
+    INFO("exchanged " << exchanged << " dB, a hair above " << off << " dB");
+    CHECK(exchanged < 0.02);
+    CHECK(off < 1.5);
 }
 
 // An absorbing roof reflects at a microphone on it as it does a hair above:

@@ -1,11 +1,16 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <cmath>
+#include <filesystem>
+#include <fstream>
 #include <functional>
 #include <limits>
 #include <vector>
 
+#include <nlohmann/json.hpp>
+
 #include "contour.hpp"
+#include "geodetic.hpp"
 
 using namespace niceops; // NOLINT(google-build-using-namespace) -- ported code reads like the D original
 
@@ -61,6 +66,30 @@ TEST_CASE("a ring of high ground is one polygon with one clockwise hole", "[cont
     REQUIRE(polygons[0].holes.size() == 1);
     CHECK(ring_area(polygons[0].holes[0]) < 0.0);
     CHECK(std::fabs(polygon_area(polygons[0]) - pi * (625.0 - 225.0)) < 0.5);
+}
+
+TEST_CASE("the contour file's areas are the region less its holes, in each unit", "[contour]")
+{
+    // The annulus above, 0 <= -(r - 2000)^2 + 25e4 out to 2500 m and in to 1500 m,
+    // and a level it reaches nowhere.
+    const auto field = sample(3000.0, 25.0, [](double x, double y) {
+        const double r = std::hypot(x, y);
+        return 80.0 - (r - 2000.0) * (r - 2000.0) / 25000.0;
+    });
+    const auto path = (std::filesystem::temp_directory_path() / "niceops_contour_areas.geojson").string();
+    const auto areas = write_contour_geojson(path, field.x, field.y, field.v, {70.0, 90.0}, LocalFrame({39.8, -74.4, 0.0}), "LAE");
+    std::ifstream in(path);
+    const auto file = nlohmann::json::parse(in);
+    REQUIRE(file["features"].size() == 2);
+    const auto& ring = file["features"][0]["properties"];
+    const double expected = pi * (2500.0 * 2500.0 - 1500.0 * 1500.0);
+    REQUIRE(file["features"][0]["geometry"]["coordinates"][0].size() == 2); // the outer ring and its hole
+    CHECK(std::fabs(ring["area_m2"].get<double>() - expected) < 1e-3 * expected);
+    CHECK(ring["area_m2"].get<double>() == areas[0]);
+    CHECK(std::fabs(ring["area_km2"].get<double>() * 1e6 / areas[0] - 1.0) < 1e-12);
+    CHECK(std::fabs(ring["area_sq_mi"].get<double>() * 1609.344 * 1609.344 / areas[0] - 1.0) < 1e-12);
+    CHECK(file["features"][1]["properties"]["area_m2"].get<double>() == 0.0);
+    std::filesystem::remove(path);
 }
 
 TEST_CASE("two peaks give two polygons, and a level above both gives none", "[contour]")

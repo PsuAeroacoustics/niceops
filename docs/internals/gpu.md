@@ -108,6 +108,16 @@ band's middle), then `band_pair_sum` and `band_quadrature` over their problems.
   the rays are fewer than the pairs within reach. The node count is
   `h Δ / 2 + 4 (h Δ)^(1/3) + 6`, Δ the spread of lengths: on the district's problems it is within
   2e-12 dB of every pair summed. A problem past 4096 nodes takes the pairs.
+  - **A set of 2 to 8 rays always takes the integral.** The pair sum adds energies in float, so its
+    error is about 1e-7 of the rays' energies summed, whatever is left of them, where the integral's
+    is that of the amplitudes. Two rays low over porous ground cancel by 60 dB and more at high
+    frequency, and the pairs then gave noise, or a sum below zero and -300 dB
+    (`the GPU keeps what is left of two rays that cancel`). Their node counts are
+    rounded up to an eighth of an octave: a rule of m nodes costs m^2 to make, and with one for every
+    count 2,800 pairs of the demo district took twice as long; so rounded, about 7% longer.
+  - **Larger sets and the cone's and energy sums keep that floor.** The cure would be to return each
+    problem's summed energies too and take the few that cancel again on the host, in double.
+    FIDELITY has the size.
 - **The point model on the GPU streams** (`BandStream`). Workers trace pairs without pause and push
   each pair's packed rays (`pack_point_rays`) onto a bounded queue; one GPU thread takes them a
   batch at a time, keeps two batches in flight and hands each set's energies back. The bound holds
@@ -155,10 +165,12 @@ band's middle), then `band_pair_sum` and `band_quadrature` over their problems.
   PML slab cell, the recording). Otherwise the default marches on the CPU and says so, and
   `--gpu` (`FdtdSetup::gpu_required`) is refused with the reason; `FdtdRecording::gpu` says which
   ran.
-- **CI never builds a GPU backend.** It runs on Linux without the CUDA toolkit or ROCm, where
-  `NICEOPS_GPU=AUTO` is `OFF`. `point_field_gpu_refused` and `buildings_gpu_refused` cover the
-  disabled backend there; everything else here is tested only on a Mac, an NVIDIA machine or an
-  AMD one (`[gpu]`, `point_field_gpu_*`, `buildings_gpu_*`).
+- **CI's main job builds no GPU backend.** It runs on Linux without ROCm, where `NICEOPS_GPU=AUTO` is
+  `OFF`. `point_field_gpu_refused` and `buildings_gpu_refused` cover the disabled backend there;
+  everything else here is tested only on a Mac or a machine with an AMD (or NVIDIA) GPU (`[gpu]`,
+  `point_field_gpu_*`, `buildings_gpu_*`). A macOS job does that for Metal, for a change to `src/gpu` or to the CPU code the kernels restate (`GPU` in
+  `.github/ci_select.py`), and only compiles where its runner has no Metal device: still run them on
+  a Mac, and on an AMD GPU, before a merge.
 
 ## The CUDA backend
 
@@ -197,7 +209,8 @@ the callers rely on, rather than CUDA's habits.
   comparisons that need it together, so configure runs `cmake/probe_cuda_device.cpp`: where no device
   answers, `NICEOPS_GPU_DEVICE` is off and the tests that pass `--gpu` are registered as refusals,
   matching `no GPU device`. Reconfigure after starting a driver.
-- **Not yet measured on a device.** The kernels compile and assemble, and the host code is built and
+- **Not yet run on a device, so taken only by name** (`-DNICEOPS_GPU=CUDA`): the GPU paths are the
+  default wherever a build has a device, and `AUTO` must not make an unverified backend that. The kernels compile and assemble, and the host code is built and
   tested against a missing driver; no kernel has yet run on an NVIDIA GPU, so the `[gpu]` cases and
   the `*_gpu_matches_cpu` comparisons are its first test. Until they pass on a device, treat the
   CUDA results as unverified. The kernels' sources under `prelude_cuda.h` have run on an AMD GPU

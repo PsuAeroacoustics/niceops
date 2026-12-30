@@ -55,7 +55,8 @@ the demo case, 6,551 states by 14,400 observers.
 
 - **Source.** A database of noise spheres around the aircraft, one per operating condition. Each
   state is reduced to the advance ratio μ, the flight path angle γ (to the tip-path plane under
-  `--qsam`, the default, or to the horizontal) and the thrust coefficient C<sub>T</sub>. The
+  `--qsam`, the default, or to the horizontal; drawn to zero below 3 kt, where the velocity is a
+  hover's drift) and the thrust coefficient C<sub>T</sub>. The
   velocity is taken in the database's recorded speed reference (the ground if it records none)
   unless `--speed_reference` overrides it ([Speed reference](#speed-reference)). The condition
   picks the spheres, and the direction to the observer the level on them
@@ -101,7 +102,7 @@ is a physical quantity, given here in meters with its value in feet.
 | `--operations` | A CSV of operations, one row per track flown, with its count and optionally its database, vehicle, clock, lateral offset and air ([An operations file](#an-operations-file)). Replaces `-t`. |
 | `-d`, `--database` | netCDF noise database. Once, or once per trajectory. Default `databases/S-76D_load_factors.nod`. |
 | `-v`, `--vehicle` | JSON vehicle file ([Vehicle file](#vehicle-file)). Once, or once per trajectory. Without it, the database's own vehicle where it records all of it (rotor radius and tip speed, weight and air density, as panam writes them), with the temperature and pressure it was built in but not its humidity (the spectral path then needs `--humidity`); else `databases/S-76D.json`. A recorded vehicle that is not plausible is refused. A multirotor database records no main rotor, so it needs `-v`. |
-| `-o`, `--output` | SEL output file, once per trajectory. Default `integrated/197421_LAE.csv`. With several tracks and one name (or none), each is named after its track. |
+| `-o`, `--output` | SEL output file, once per trajectory. Default `integrated/<track>_LAE.csv`, after the track's file name (`integrated/197421_LAE.csv` for the demo case, run without `-t`). With several tracks and one name, each is named after its track, in the folder of that name. |
 | `-b`, `--observer` | Scattered observer file ([Observers](#observers)); replaces the default grid. |
 | `--grid` | Observer grid bounds: `xmin xmax ymin ymax`; the grid starts at each minimum and stops short of each maximum. Default −1500 … 1475 m in 25 m steps (120 values per axis); −4921.26 … 4839.24 ft. |
 | `--gridstep` | Observer grid spacing. Default 25 m (82.021 ft). |
@@ -116,7 +117,7 @@ is a physical quantity, given here in meters with its value in feet.
 | `--ground_elevation` | Elevation of the local z = 0 on the trajectory's vertical datum. Subtracted from a WGS84 track's altitude. Default 0. |
 | `--path_smoothing` | How far, rms per axis, the path fitted through a WGS84 track may sit from its positions. Default 3.048 m (10 ft). Zero interpolates exactly. |
 | `-s`, `--step` | Resampling step, s (default 0.5), for a WGS84 track whose sampling is uneven or coarser than this. A finer track is never coarsened, and an AC track is used as sampled. Not the SEL integration step. |
-| `--trim` | Crop each trajectory from this x to its lowest or slowest point. Off by default; it changes which part of the flight is integrated. |
+| `--trim` | Crop each trajectory from where it crosses this x, in the direction it is flown, to its lowest or slowest point. Off by default; it changes which part of the flight is integrated. |
 | `--start_utc` | Seconds since UTC midnight at *t* = 0 of a WGS84 track or static operation, for the day-night periods. Required with `-D`, `--lden_file`, `--cnel_file` or a period level when the track has no `utcsec` column (a static operation never has one), unless an operations file dates the row (`local_time`) or gives period counts; ignored when the track has one. Once, or once per trajectory. |
 | `--units` | `ft` (default) or `m`: the length unit of the command line and of every file ([Units](#units)). |
 | `-l`, `--logfile` | Log file. Default `log/niceops.log`. |
@@ -129,14 +130,14 @@ is a physical quantity, given here in meters with its value in feet.
 
 | Option | Meaning |
 | --- | --- |
-| `-q`, `--qsam` / `--no-qsam` | Take the flight path angle relative to the tip-path plane (Q-SAM), rather than to the horizontal. On by default. |
+| `-q`, `--qsam` / `--no-qsam` | Take the flight path angle relative to the tip-path plane (Q-SAM), rather than to the horizontal. On by default ([Path angle reference](#path-angle-reference)). |
 | `--blend` | How a state picks its spheres: `barycentric` (default), `nearest` or `aam` ([Choosing spheres](#choosing-spheres-blending-and---blend)). |
 | `--max_load_factor` | Largest load factor, g, that a `fixed_load_factor` database's load-factor law is taken to. Default 2. Above it the correction is held, and the run counts the states. |
 | `--load_factor_correction` | `one_sided` (default): the law applies above 1 g only. `two_sided`: below 1 g too ([The load-factor law below 1 g](#the-load-factor-law-below-1-g)). |
 | `--min_load_factor` | With `two_sided`, the smallest load factor, g, the law is taken to. Default 0.5; at most 1. Refused without `two_sided`. |
 | `--speed_reference` | `ground` or `air`: which velocity sets μ, the path angle and the `velocity` nose. Default: what the database records, ground if nothing ([Speed reference](#speed-reference)). |
 | `--condition_density` | `vehicle` or `atmosphere`: which air density C<sub>T</sub> (or a multirotor database's axes) is formed with, the vehicle file's or the run's air at each state's height. Default: `vehicle` for a helicopter database, `atmosphere` for a multirotor one ([The density in C<sub>T</sub>](#the-density-in-ct)). |
-| `--rotor_azimuth`, `--rotor_history`, `--sync_group`, `--tone_coherence`, `--tone_ground`, `--tone_near_field` | A format 2 database's rotor tones: each rotor's azimuth, or its logged azimuth and speed over time, coherent groups declared for the run, coherent or energy sums, the ground per tone or per band, and the spheres' near-field term ([Pure-tone sources](#pure-tone-sources-format-2)). |
+| `--rotor_azimuth`, `--rotor_history`, `--attitude`, `--sync_group`, `--tone_coherence`, `--tone_ground`, `--tone_near_field`, `--tone_blend`, `--tone_interpolation` | A format 2 database's rotor tones: each rotor's azimuth, or its logged azimuth and speed over time, coherent groups declared for the run, coherent or energy sums, the ground per tone or per band, the spheres' near-field term, how tones blend between operating conditions, and how they are read between a sphere's grid nodes ([Pure-tone sources](#pure-tone-sources-format-2)). |
 | `--nose` | `velocity`, `ground_velocity` or `heading`. Default: what the database's `azimuth_reference` records, `velocity` if nothing ([The sphere's nose](#the-spheres-nose)). |
 | `--accept_vehicle_mismatch` | Warn, rather than refuse, when the vehicle file disagrees with the database by more than 2 percent ([Vehicle file](#vehicle-file)). |
 | `--source_radius` | The source's own size, in `--units`. Inside the database's sphere radius, spreading and absorption run on down to it, and below it the level is held. Default: the sphere radius, so an observer inside the sphere hears the sphere's level. For a source much smaller than its sphere, such as a multirotor on a 100 ft sphere passing a few meters from a microphone. Refused at or below 0, or beyond the sphere radius. |
@@ -180,7 +181,7 @@ is a physical quantity, given here in meters with its value in feet.
 | `--flow_resistance` | Ground flow resistivity, kPa·s/m². Default 225 (grass). 30 snow, 650 soil, 3000 dirt, 10000 concrete, 50000 asphalt. |
 | `--impedance_model` | `delany_bazley` (default), `miki`, `variable_porosity` or `delany_bazley_layer`. |
 | `--porosity_rate` | `variable_porosity`: the porosity's rate of change with depth, 1/m whatever `--units` says. Default 0. |
-| `--layer_depth` | `delany_bazley_layer`: depth of the hard-backed layer. Default 0.05 m (0.164 ft). |
+| `--layer_depth` | `delany_bazley_layer`: depth of the hard-backed layer. Default 0.05 m (0.164 ft). A thin, soft layer is not physical in the lowest bands and is refused where the run uses them; `--band_limits` can leave them out. |
 | `--roughness` | RMS roughness height of the ground; the coherent reflection falls by exp(−2(kσ cos θ)²). Default 0. |
 | `--turbulence_model` | `chessell` (default, with `--turbulence`) or `harmonoise` (with `--gamma_t`): how turbulence decorrelates the direct and reflected paths. |
 | `--turbulence` | Chessell's turbulence parameter, rad·s/√m, typically 0 to 16e-4. Default 0. |
@@ -205,8 +206,9 @@ is a physical quantity, given here in meters with its value in feet.
 | `--exact_shared_faces` | With `--buildings`: take the integral over a flat roof between its two edges, or down a step between two roofs' edges, at every wavenumber, not only where the cascade of the two edges cannot stand in for it. The reference; much slower. |
 | `--no_profile_pe` | With `--buildings`: over a row of flat-roofed blocks with a street (or a roof lower than both its neighbors), crossed near grazing, the cascades' rays rather than the row's profile marched by a parabolic equation, for comparison, or as a fast mode ([Speed and fast modes](#speed-and-fast-modes)). |
 | `--tilted_step_split` | With `--buildings`: across the line through a ridge or roof edge and the edge of the lower roof it steps down to, split the field's jump either side rather than take it as the rays leave it, which steps where the microphone crosses the line. It removes that seam from maps behind a step, and about doubles those microphones' cost. Not taken under `--ray_coherence energy`, which has no jump to split. Off by default: fitted on one step, and on another worse above the line ([FIDELITY](FIDELITY.md#a-point-source-among-buildings), "Across a step"). |
-| `--path_radius` | With `--buildings`: the horizontal distance from a source or microphone within which buildings' edges and walls enter its rays. Default 150 m (492.13 ft); less is a fast mode, at a cost in dB that depends on the layout ([Speed and fast modes](#speed-and-fast-modes)). |
-| `--gpu`, `--no-gpu` | With `--buildings`: form and sum each state's rays on the GPU (Metal on a Mac; CUDA on an NVIDIA GPU, or HIP on an AMD one, under Linux), the default wherever there is one and the rays add `cone`, `coherent` or `energy` without `--phase_interval`; `measured`, the interval and `--edge_source` are the CPU's. `--gpu` asks for it and is refused where it cannot run; `--no-gpu` keeps the CPU ([On the GPU](#on-the-gpu)). |
+| `--path_radius` | With `--buildings`: the horizontal distance from the source or the microphone within which buildings' edges and walls enter the rays between them. Default 150 m (492.13 ft); less is a fast mode, at a cost in dB that depends on the layout ([Speed and fast modes](#speed-and-fast-modes)). |
+| `--max_edge_reflections`, `--max_twice_reflections` | With `--buildings`: facade reflections on each side of a single diffraction, and of a double one. Default 2 each ([Deep streets](#deep-streets)). |
+| `--gpu`, `--no-gpu` | With `--buildings`: form and sum each state's rays on the GPU (Metal on a Mac, or HIP on an AMD GPU under Linux; CUDA on an NVIDIA one only in a build that names it), the default wherever there is one and the rays add `cone`, `coherent` or `energy` without `--phase_interval`; `measured`, the interval and `--edge_source` are the CPU's. `--gpu` asks for it and is refused where it cannot run; `--no-gpu` keeps the CPU ([On the GPU](#on-the-gpu)). |
 | `--terrain` | A bare-earth elevation grid (netCDF, for example USGS 3DEP) ([Terrain](#terrain)). Needs the run's frame: `--origin` (with `--frame_bearing` for rotated axes; the AC tracks use 210), or a geodetic track. Not with `--refraction`. The three rows below are refused without it. |
 | `--terrain_offset` | Added to every terrain height to put the grid on the trajectory's vertical datum. Default 0. |
 | `--terrain_step` | Spacing of the terrain samples each path's mean ground plane is fitted to. Default the grid's own spacing, at least 5 m. |
@@ -262,16 +264,15 @@ is a physical quantity, given here in meters with its value in feet.
 on the command line (`--grid`, `--gridstep`, `--trim`, `--ground_elevation`, `--receiver_height`,
 `--path_smoothing`, `--terrain_offset`, `--terrain_step`, `--screening_min_height`, `--roughness`,
 `--layer_depth`, `--roughness_length`, `--surface_layer_depth`, `--patch_size`, `--diffuse_radius`,
-`--path_radius` and the anemometer height in `--wind`), every file carrying a length
-(trajectories, observers, `--atmosphere` heights, a CSV `--buildings` and `--roofs`, level output,
-histories),
-and the figure axes.
+`--path_radius`, `--source_radius` and the anemometer height in `--wind`), every file carrying a
+length (trajectories, observers, `--atmosphere` heights, a CSV `--buildings` and `--roofs`, level
+output, histories), and the figure axes.
 
 **`--units` says what your files already are; it does not convert them.** The shipped tracks
 and observer sets are in feet, so running them with `--units m` reads feet as meters and flies
 the aircraft three times too far, which nothing can detect. Where a file names its unit in a
-column header (`alt_ft`, `alt_m`, `z_ft`, `Alt (ft)`), the name is checked against `--units` and
-a disagreement fails the file; a bare `alt` claims nothing and is accepted.
+column header (`alt_ft`, `alt_m`, `z_ft`, `Alt (ft)`; `x_m` or `height (ft)` in an observer
+file), the name is checked against `--units` and a disagreement fails the file; a bare `alt` claims nothing and is accepted.
 
 - **Defaults are physical quantities**, the same ground in either unit: the observer grid is
   −1500 … 1475 m, which reads as −4921.26 … 4839.24 ft. Scaled with the flag, the default grid
@@ -295,12 +296,16 @@ first database) stops it with `Stopping: <why>` and exit status 2.
 time, altitude and velocity must be finite, its column names recognized, and any unit its header
 declares must agree with what is read: lengths in `--units`, speeds in `--units` per second,
 times in seconds (`Alt (ft)` under `--units m`, `Climb Rate (fpm)` and `Time (ms)` are
-refused). A text line after the first row of data is an error (above it, a header). A track whose states
-go below the ground plane, with no `--terrain`, is warned about (beyond the larger of 1 m and a
-WGS84 track's `--path_smoothing`, and after `--trim`): its altitude datum and `--ground_elevation`
-disagree, or an AC track's z is not height above the ground. A `--trim` that leaves fewer than
+refused). A line above the first row of data is a header if it holds text alone; any
+other line that is not a row of numbers is an error, a cell left blank included, and names its line. A track whose states
+go below the ground of the lowest observer (z = 0 for a grid), with no `--terrain`, is warned about
+(beyond the larger of 1 m and a WGS84 track's `--path_smoothing`, and after `--trim`): its altitude
+datum and `--ground_elevation` disagree, or an AC track's z is not on the observers' datum. So is an
+AC track whose `vx` and `vy` do not match its `x` and `y` (over 20% of the speed and 3 kt). A `--trim` that leaves fewer than
 two states is refused, naming where the track's crop ends. An observer file must keep one
-width and yield at least one observer. An `--atmosphere` file must be finite, reach every state,
+width, yield at least one observer, and name no other length unit than `--units` in its header.
+No output may name a file the run reads, or another output's file, and an output the disk has no
+room for is an error, not a file cut short. An `--atmosphere` file must be finite, reach every state,
 and name its wind units. A helicopter database must vary in μ, γ and (unless `fixed_load_factor`)
 C<sub>T</sub>, a multirotor one in at least one of its axes ([Multirotor
 databases](#multirotor-databases)), with no two spheres at one condition, and no group may hold
@@ -324,6 +329,9 @@ The main ones:
 | `--provenance_file` with `-a` | The ambient's energy came from no state or sphere. |
 | `--provenance_spheres` without `--provenance_file` | It is a companion to that file, and takes its limits. |
 | `--csel_file` with `--db_cutoff` | The cutoff is proven on the A-weighted level. |
+| `--db_cutoff` with a period level (`--lday_file`, `--levening_file`, `--lnight_file`, `--laeq_file`); with `--ta_file` or `--nax_file` whose threshold is more than 10 dB below it; on the spectral path, with `-a`, `--coverage_file` or `--provenance_file` | It would skip states the first two count, and the last three need every state. |
+| `--gamma_t` without `--turbulence_model harmonoise`, or `--turbulence` with it; `--porosity_rate` without `--impedance_model variable_porosity` and `--layer_depth` without `delany_bazley_layer`, unless `--ground_classes` may name those models | The model chosen would not read them. |
+| A `--flow_resistance` or `--layer_depth` that is not above 0; a negative `--roughness`, `--turbulence`, `--gamma_t` or `--porosity_rate` | No ground has them. |
 | `--refraction` without `--atmosphere` or `--wind`; `--atmosphere` with `--wind` | One profile, stated once. |
 | `--shadow_model resolved` without `--refraction stratified` and the ground effect; `--scattering` without `--refraction` and the ground effect | They act through the shadow transition, which needs a ground model. |
 | `--tunneling`, `--skip_fill` or `--ray_stride` without `--refraction stratified` | They are stratified-ray options. |
@@ -336,11 +344,11 @@ The main ones:
 | `-D`, `--lden_file`, `--cnel_file` or a period level on a track with no clock, unless an operations file gives period counts | Day or night would be made up. |
 | `--laeq_file` without `--laeq_window`, or an empty window; `--nax_file` or `--ta_file` without its threshold | There is no default period or threshold. |
 | An option that shapes another without it: `--min_load_factor` without `two_sided`; `--shadow_phase` or `--cramped_ground` without `--shadow_model resolved`; `--lamax_weighting` without `--lamax_file`, `--nax_file` or `--ta_file`; `--roughness_length`, `--surface_layer_depth`, `--stability`, `--profile_levels` or `--write_atmosphere` without `--wind`; `--terrain_offset`, `--terrain_step` or `--observers_on_terrain` without `--terrain`; `--screening_min_height` without `--terrain_screening` | Each shapes an option that is not given. |
-| A `--lamax_weighting` on a track sampled coarser than half its time constant | The "maximum" would be the largest sample. |
+| A `--lamax_weighting` on a track sampled coarser than half its time constant on average (over a tenth of its time, a warning) | The "maximum" would be the largest sample. |
 | `--speed_reference air` without a wind | Calm air is not assumed. |
-| Two trajectories writing one file; a list of `-d`, `-v`, `-o` that is neither one nor one per track | Outputs would overwrite one another. |
+| Two trajectories, or two options, writing one file; a list of `-d`, `-v`, `-o` that is neither one nor one per track | Outputs would overwrite one another. |
 | `-t` with `--operations`; a per-trajectory option given more than once with it; a row with no database or vehicle and no `-d` or `-v` | The file names the operations; the demo aircraft never fills a row. The file's own refusals are in [An operations file](#an-operations-file). |
-| `--mask_suspect_cells` with `--self_test`; `--screen_database` or `--provenance_file` with more than one database; `--screen_database` or `--manifest` naming an input | The self test checks the file as written; one list would overwrite the other, and a sphere index names a sphere of one database; the input would be overwritten. |
+| `--mask_suspect_cells` with `--self_test`; `--screen_database` or `--provenance_file` with more than one database; any output, the log file included, naming an input | The self test checks the file as written; one list would overwrite the other, and a sphere index names a sphere of one database; the input would be overwritten. |
 | `-p`, `-f`, `-F` in a build without plotting | Rather than silently doing nothing. |
 
 ## Inputs
@@ -369,7 +377,9 @@ format, and anything else is read by the names in its header.
 
 **AC state files** are the NASA/FAA flight-test format of the shipped tracks. Column 0 is UTC
 seconds and column 1 elapsed time; lengths are in `--units`. Each state carries its own
-velocity and acceleration, and the track is used as sampled. The shipped tracks' x/y run along a
+velocity and acceleration, and the track is used as sampled: unevenly spaced states each count for
+their own interval, and a long stretch without any is warned about, since a level that peaked
+inside it would be missed. The shipped tracks' x/y run along a
 compass bearing of **210°**, so they need `--frame_bearing 210` wherever a compass direction
 enters (wind, headings, terrain, tables). Their ground plane is 54.2651 ft below their altitude
 column.
@@ -381,7 +391,7 @@ column.
 | `time` | Seconds from the start. `utcsec` (seconds since UTC midnight) serves instead and sets the clock for the day-night metrics. |
 | `lat`, `lon` | Degrees. |
 | `alt` | Altitude in `--units`, on the datum of `--ground_elevation`; z is the altitude less `--ground_elevation`. |
-| `vE`, `vN`, `vUp` | Optional velocity, `--units` per second, used when all three are present. |
+| `vE`, `vN`, `vUp` | Optional velocity toward east, north and up, `--units` per second, used when all three are present. |
 | `heading` | Optional compass heading of the nose, degrees from true north (`hdg` serves too); a unit other than degrees, a header naming a magnetic heading, and a second heading column are refused, wherever the header says it (`heading (rad)` and `heading_rad` alike). It sets the hover nose and `--nose heading` ([The sphere's nose](#the-spheres-nose)). Resampled linearly, through north the short way. |
 
 Names are matched case-insensitively, ignoring punctuation and a parenthesized unit (`Latitude`,
@@ -393,8 +403,16 @@ Names are matched case-insensitively, ignoring punctuation and a parenthesized u
   east/north). One frame serves the whole run.
 - **Velocity and load factor** come from the first and second derivatives of a smoothing spline
   through the positions. Velocity columns, when given, are interpolated exactly instead.
+- **Velocity columns are held to the positions.** Values in another unit (knots, m/s under
+  `--units ft`, a `vUp` in ft/min), east and north exchanged, or a `vUp` that is positive down are
+  refused, with the unit they appear to be in; a smaller disagreement warns (over 20% of the speed
+  and 3 m/s). Below 3 m/s nothing can be told, so check a hover's columns yourself. Columns under
+  other names (`vE_kt`, `vd`) are not read, and the run says so.
+- **Leave rounded velocity columns out.** Their steps are differentiated into the load factor: a
+  50 Hz log rounded to 1 kt can move levels by 1 dB. The run warns of steps worth more than 0.2 g.
 - **`--path_smoothing`** is how far, rms per axis, the fit may sit from the positions (default
-  10 ft); the fit uses that allowance. Zero is wrong for both kinds of input: on measured
+  10 ft); the fit uses that allowance. Each axis is fitted by itself, so in a turn the levels depend
+  a little (up to 0.2 dB) on `--frame_bearing`: compare runs in one frame. Zero is wrong for both kinds of input: on measured
   positions the load factor tracks coordinate rounding, and through sparse waypoints it
   manufactures maneuvering. The default works on dense positions, sparse waypoints and velocity
   columns alike ([FIDELITY](FIDELITY.md#trajectory-smoothing)); lower it only if you know your
@@ -418,8 +436,8 @@ clock of its own, so `-D`, `--lden_file`, `--cnel_file` and the period levels re
 
 ### Vehicle file
 
-JSON; values may be numbers or numeric strings. Other keys (the tail rotor, blade counts, drag)
-are ignored. For example:
+JSON; values may be numbers or numeric strings. A run ignores other keys (the tail rotor, blade
+counts); `niceops_procedure --flight_check` and `niceops_route` read the performance keys below. For example:
 
 ```json
 { "Main Rotor": { "radius": "6.705", "tip speed": "220.0" },
@@ -436,6 +454,21 @@ are ignored. For example:
 | `Atmosphere.temperature` | K. Optional; 293.15 K if absent. |
 | `Atmosphere.pressure` | kPa. Optional; if absent, ρRT from the file's own density and temperature, not a standard day, since a file's density and temperature need not be an ISA pair. |
 | `Atmosphere.relative humidity` | Percent. Optional, but a spectral run needs a humidity from some source. |
+| `Vehicle.drag` | Effective flat-plate drag area, m². Optional; a run does not use it, and `--flight_check` does. It is what panam calls `drag`, fitted from a level speed sweep's pitch attitudes ([FIDELITY](FIDELITY.md#effective-flat-plate-drag-area)); the AW139, B205 and S-76D files' 1.2 is a placeholder, not a fit. |
+| `Main Rotor.solidity` | Blade area over disc area. Optional; for `--flight_check`'s power. |
+| `Main Rotor.inertia` | Polar moment of inertia of the main rotor, kg m². Optional; for `--flight_check`'s rotor speed. |
+| `Main Rotor.maximum rotor speed` | The power-off (autorotation) limit, percent of 100 % rotor speed (above 100). Optional; for `--flight_check`'s rotor speed. With the engine unable to absorb power the rotor is in the power-off regime, and many types govern at the top of their power-on range. |
+| `Tail Rotor.radius`, `.tip speed`, `.solidity` | m, m/s and blade area over disc area. Optional; without all three, `--flight_check` leaves the tail rotor out of the power. |
+| `Tail Rotor.arm` | m, main rotor shaft to tail rotor hub. Optional; R + r + 0.3 m if absent. |
+| `Tail Rotor.ducted` | `true` for a fan in a fin (Fenestron). Optional; default `false`. |
+| `Vehicle.takeoff power` | kW, the takeoff (5-minute) rating as the transmission or engine limits it. Optional; `--flight_check` reports power against it. |
+
+`niceops_route` needs `Main Rotor.solidity`, `Main Rotor.inertia`, `Main Rotor.maximum rotor speed` and
+`Vehicle.drag`, and refuses a file without them: it keeps every route within the rotor's overspeed limit,
+which they set.
+
+The performance keys in the shipped vehicle files are estimates, made the same way for every type
+([THEORY §12.1](THEORY.md#121-vehicle-performance-estimates)); the twins give no takeoff power.
 
 C<sub>T</sub> always takes `density`. The temperature, pressure and humidity are the spectral
 path's air, which `--temperature`, `--pressure` and `--humidity` override.
@@ -443,9 +476,9 @@ path's air, which `--temperature`, `--pressure` and `--humidity` override.
 **Checked against the database.** The tip speed, rotor radius and weight, and for a
 `fixed_load_factor` database the thrust coefficient at 1 g, index the database's conditions, so
 they are compared with what the database records. Within 1 percent is silent, 1–2 percent warns,
-and past 2 percent the run is refused unless `--accept_vehicle_mismatch` is given. Vehicle files
-ship for the AW139, B205, B407 and S-76D only; the AS350, Be206L3, EC130, RO-44 and RO-66
-databases need one you supply.
+and past 2 percent the run is refused unless `--accept_vehicle_mismatch` is given. A vehicle file
+ships for every shipped database (`AS350.json`, `Be206L3.json`, `EC130.json`, `RO-44.json`,
+`RO-66.json`, `B407.json`, `S-76D.json`) and for the AW139 and B205.
 
 ### Observers
 
@@ -454,8 +487,9 @@ values, 14,400 observers), set by `--grid` and `--gridstep`. Grid observers stan
 the terrain. `-b FILE` reads scattered observers instead, in `--units`: `x,y,z`, `id,x,y,z`,
 `id,x,y,z,height` or `id,x,y,z,height,ground`, the fifth column being each microphone's height
 above the ground ([Receivers](#receivers)) and the sixth the ground class it stands on
-([Mixed ground](#mixed-ground)). The first line is always a header, and is discarded even when it
-holds numbers. `tests/data/mixed_receivers.csv` is an example (coordinates shortened here):
+([Mixed ground](#mixed-ground)). The first line is always a header: its columns are taken by position whatever it calls
+them, and numbers in it are discarded, but a length unit it names (`x_m`, `z (ft)`) must be
+`--units`'. `tests/data/mixed_receivers.csv` is an example (coordinates shortened here):
 
 ```csv
 id,x_ft,y_ft,z_ft,height_ft
@@ -494,18 +528,34 @@ use, such as a band count that is not the database's, is refused when the databa
 | Files in `databases/` | Contents |
 | --- | --- |
 | `AS350_`, `B407_`, `Be206L3_`, `EC130_`, `RO-44_`, `RO-66_fixed_load_factor.nod` | **Spectral**, 10 Hz–10 kHz, built by panam from the 2017 Noise Abatement flight test. The current, validated databases. |
-| `S-76D_fixed_load_factor.nod` | **Spectral**, built by panam from the 2019 Noise Abatement flight test at Coyle Field: level flight at 45–155 kt, descents to −10.7° and climbs at +11° to +22°. Its approaches' flare and climb-out lie between these conditions, and a run there warns ([Choosing spheres](#choosing-spheres-blending-and---blend)). |
+| `S-76D_fixed_load_factor.nod` | **Spectral**, built by panam from the 2019 Noise Abatement flight test at Coyle Field: level flight at 45–155 kt, descents to −9.1° and climbs at +16° to +20°. A steeper descent flies on spheres extended from these. Its approaches' flare and climb-out lie between these conditions, and a run there warns ([Choosing spheres](#choosing-spheres-blending-and---blend)). |
 | `S-76D_load_factors.nod` | Broadband, with discrete load factors, from the same spheres. The demo database, which the goldens use. |
-| `AW139.json`, `B205.json`, `B407.json`, `S-76D.json` | Vehicle files. |
+| `AS350.json`, `AW139.json`, `B205.json`, `B407.json`, `Be206L3.json`, `EC130.json`, `RO-44.json`, `RO-66.json`, `S-76D.json` | Vehicle files. |
 
-Of the 2017 databases, **B407 is the reference** and the most validated; its spheres are
-depropagated along curved rays through each run's own atmosphere. Its hover is synthesized from
-the slowest level pass and corrected by hovers measured 0.5–3° and 18–25° below the horizon, so
-treat the hover from 3° to 17.5° and under the aircraft as an interpolation. The other five take
-the B407's recipe without a hover correction. No approach was used to build any of them: the
-approaches are the validation set ([FIDELITY](FIDELITY.md#shipped-databases-approach-scores-per-aircraft)).
-Each file records its build at the root (`speed_reference`, the build atmosphere, `hover_source`)
-and `DOPPLER_SHIFT_REMOVED` and `coverage` per group. The spheres keep the measured,
+Of the 2017 databases, **B407 is the reference** and the most validated. All six are built alike:
+the spheres are depropagated along curved rays through each run's own atmosphere, and the hover is
+synthesized from the slowest level pass, then, on all but the AS350, corrected by hovers of the same
+aircraft measured out of ground effect.
+
+| Database | Hover measured, below the horizon | Treat as an extrapolation |
+| --- | --- | --- |
+| B407 | 18–25°, and 0.5–3° in ground effect | 3–17.5°, and under the aircraft |
+| Be206L3 | 19–30° | shallower than 19°, most of all near the horizon, and under the aircraft |
+| EC130 | 20–24° | shallower than 20°, and under the aircraft |
+| RO-44 | 32–88° | shallower than 32° |
+| RO-66 | 25–85°, and 1–3° in ground effect | 3–25° |
+| AS350, S-76D | none | the whole hover: a low estimate, by 3 to 5 dB on the other aircraft |
+
+([FIDELITY](FIDELITY.md#the-databases-hovers).) No approach was used to build any of them: the
+approaches are the validation set
+([FIDELITY](FIDELITY.md#shipped-databases-approach-scores-per-aircraft)). All eight files are filed
+at the effective path angle, so read them with the default `--qsam` ([Path angle
+reference](#path-angle-reference)).
+
+Each file records its build at the root (`speed_reference`, `flight_path_angle_reference`, the
+build atmosphere, `hover_source`, `hover_correction` where measured hovers corrected it, the source
+spheres) and its whole vehicle, so a run without `-v` flies the database's own aircraft;
+and `DOPPLER_SHIFT_REMOVED`, `coverage` and `condition_origin` per group. The spheres keep the measured,
 Doppler-shifted spectra, and NICEOPS applies no frequency shift. The rebuilds are in
 [HISTORY](HISTORY.md#the-2017-noise-abatement-databases).
 
@@ -573,7 +623,16 @@ extended and synthesized spheres, and warns, with their number and time span, ab
 take less than half their weight from measured spheres (a state on the hover itself excepted: a
 hovering trajectory is meant to use it). `--provenance_file` gives each observer's share of its
 exposure from the extended and the synthesized spheres. A database without `condition_origin`
-counts every sphere as measured.
+does not say which spheres were measured: the run then warns about states that take most of
+their weight from spheres that look made (several sharing the steepest or the shallowest path angle
+exactly, or a hover), and the provenance shares are NaN.
+
+A sphere can also have no data in some directions, a side or an elevation its flights never
+covered. A state that needs one takes the level from the other spheres it blends, however small
+their weights, and that level can be another flight condition's: off by several dB, and jumping where a
+small change of speed or path angle brings in different spheres. The run warns when this
+is so at the loudest state of observers within 10 dB of the loudest, naming the state and the sphere;
+fly the condition again, or take the level at those observers from a run a little faster or steeper.
 
 Two other policies exist for comparing with other codes and with regulatory practice. Neither
 predicts better ([FIDELITY](FIDELITY.md#source-options-blend-and-load-factor-law)); they show how
@@ -593,12 +652,13 @@ pushovers read the 1 g sphere unscaled. `--load_factor_correction two_sided` app
 too, held below `--min_load_factor` (default 0.5 g), where the logarithm would take the level tens
 of dB down; the run warns with the number of states held. On a database whose load factors are
 spheres there is no law, and `two_sided` is refused. The evidence for the law below 1 g is modest
-and mixed ([FIDELITY](FIDELITY.md#source-options-blend-and-load-factor-law)), so the default
-stays one-sided.
+and mixed, so the default stays one-sided. Above 1 g it has been tested only on moderate turns of
+one aircraft: read the added level of a steep turn as an estimate
+([FIDELITY](FIDELITY.md#source-options-blend-and-load-factor-law)).
 
 ### Pure-tone sources (format 2)
 
-A database of format 2 (`database_version = 2`) may carry pure-tone sources beside its spheres:
+A database of format 2 or 3 (`database_version`) may carry pure-tone sources beside its spheres:
 one subgroup per source (a rotor) in every condition group, named in the root attribute
 `sources`, each holding its hub position, shaft rate, sync group and shaft-order tones, with
 their amplitude and phase over the sphere grid.
@@ -629,13 +689,33 @@ data, filled from the neighboring cells: give a quiet direction a low finite lev
 in energy, each rotor on its own whatever its sync group, with the tone's own frequency, ground
 and speed scaling. A source gives it at every condition or at none.
 
+A source may store the directivity its grid was evaluated from, as panam's fitted sources do:
+`directivity_real` and `directivity_imag` (tone, coefficient), complex peak pressure in Pa at the
+sphere radius as orthonormal spherical harmonics to the variable's `degree` attribute (16 at
+most), polar angle from the down axis and azimuth from the nose toward starboard. Under
+`--tone_interpolation modes` its phased tones are then read from it as stored, exact between the
+grid's nodes whatever their degree, in place of a fit to the grid. The grid must be that
+directivity evaluated: a database whose two differ by more than 0.1 % rms over the directions the
+grid holds is refused, as is one storing a directivity where a condition's grid holds nothing. A
+source gives it at every condition or at none.
+
+A source whose group attribute `frame` is `body` is in the airframe's axes: its grid, its stored
+directivity and its hub turn with the vehicle's attitude, given by `--attitude`. The default,
+`sphere`, is the database's sphere frame, which follows the flight. Body axes need format 3
+(`database_version = 3`), which a NICEOPS that does not know them refuses. A run without
+`--attitude` reads a body-axes source in the sphere frame, as if the airframe were level along its
+nose, and warns.
+
 | Option | What it does |
 | --- | --- |
 | `--rotor_azimuth tag=deg,...` | Sets each named rotor's azimuth, in degrees in its own sense of rotation: the synchrophasing angle. Repeatable. Default: the azimuth each rotor's phases were locked to (the `azimuth` the database records for it), which reproduces the phasing it was predicted with; without one, the stored phases as they are. |
+| `--attitude FILE` | Reads the database's sources in body axes (`frame = body`) in the airframe's attitude over time: a CSV of `time` (s, the trajectory's), `heading` (compass degrees), `pitch` (degrees, nose up) and `roll` (degrees, right side down), the aerospace yaw, pitch and roll. Needs the frame's bearing (`--frame_bearing`, or a WGS84 track). Every state must lie within it. Refused for a database with no source in body axes. Between samples each angle is interpolated linearly, the heading and the roll the short way round. |
 | `--rotor_history FILE` | Replays rotors from a log: a CSV of `time` (s, the trajectory's) and, for each rotor, `<tag>_azimuth` (degrees in its own sense of rotation, wrapped or not) and `<tag>_rate` (rad/s, either sign). The named rotors add coherently with each other (in energy under `--tone_coherence energy`), each at its logged azimuth and at its logged shaft rate's frequencies at every state: free-running rotors heard with the interference they had. Every state must lie within the log; a rotor cannot be both replayed and set by `--rotor_azimuth` or grouped by `--sync_group`. Samples must be close enough that each step turns less than half a turn more or less than the rate says. Only rotors whose phases are tied to their azimuth can be replayed. |
 | `--sync_group tag,tag,...` | Adds the named rotors coherently, replacing their database groups, at their mean shaft rate (logged). Repeatable, one group each. Only rotors whose phases are tied to their azimuth can join one. |
 | `--tone_coherence coherent\|energy` | `energy` adds every rotor in energy, each keeping its own ground interference: the level with no synchrophasing. Default `coherent`. |
 | `--tone_ground frequency\|band` | `frequency` (default) reflects each tone at its own frequency where the path allows; `band` applies the band model's correction to free-field tones. |
+| `--tone_blend database\|complex\|energy\|db` | How a tone's operating conditions blend. `database` (default): a tone whose phase is locked to its rotor blends as complex amplitudes, unless the database says its conditions' phases are on independent references (`tone_phase_across_conditions = independent`); a tone without a usable phase, and the incoherent part, in mean-square pressure. `complex`, `energy` or `db` (levels in dB) forces one blend for every tone; `complex` on conditions whose phases are not on one reference interferes them falsely. |
+| `--tone_interpolation modes\|grid` | How a tone is read between the sphere's grid nodes. `modes` (default) reads each tone whose conditions blend as complex amplitudes from rotating modes (spherical harmonics about the shaft): the directivity the source stores, where it stores one, else modes fitted to the grid when the database loads. A tone the fit cannot reproduce to 5 % rms at the nodes (measured per-rotor tones, typically) keeps the grid. `grid` interpolates every tone's level bilinearly in dB and its phase unwound by the rotor-alone mode. The log gives each tone's degree and fit. |
 | `--tone_near_field on\|off` | `on` (default) adds each tone's first-order near-field term to its far-field sphere at each arrival's range; `off` keeps the far field alone. |
 
 **Wind.** With a wind profile (`--atmosphere` with wind columns, or `--wind`), each tone's
@@ -656,8 +736,7 @@ for a small fast rotor). With `--tone_near_field on`, the default, each tone tak
 correction, computed once per tone and condition when the database loads (about 0.2 s for 700 of
 them on a 5° grid) and costing a tone run about a third more time. It is good while the term is
 small against the far field: the log counts the arrivals where it exceeds half of it, and warns
-when they pass a tenth of all. It does not fill a rotor's axial null directly overhead. `off` takes
-the far field alone.
+when they pass a tenth of all. `off` takes the far field alone.
 
 **Limits.** A tone run evaluates every state (the quick peak search covers the bands only), so it
 is slower than the same run without tones. The near field is corrected to first order only.
@@ -665,14 +744,15 @@ is slower than the same run without tones. The near field is corrected to first 
 Refused, naming why: `--no-spectral`, `--db_cutoff`, `--buildings` and `--gpu`,
 `--export_sphere` and `--export_aam` (which would leave the tones out), a sync group whose rotors
 turn at different rates, a `--sync_group`, `--rotor_azimuth` or `--rotor_history` naming a rotor
-the database does not carry, and a `--sync_group` or `--rotor_history` rotor whose phases are not
-tied to its azimuth.
+the database does not carry, a `--sync_group` or `--rotor_history` rotor whose phases are not
+tied to its azimuth, and a `--rotor_history` or `--attitude` in a run over different trajectories
+(each is one flight's log).
 
 The loader refuses a source missing from any condition, a tone that is not a whole shaft order of
 its source's shaft rate, a rotor whose sense of rotation changes between conditions, a source
 without `phase_reference` (`rotor_azimuth`, `relative` or `none`), tones beside bands with no
-`band_content`, and a format above 2. A shaft-order tone's phase turns around its rotor's shaft,
-and it is interpolated with that turn taken out, which lets a coarse grid resolve far higher
+`band_content`, a source in body axes in format 2, and a format above 3. A shaft-order tone's phase
+turns around its rotor's shaft, and it is interpolated with that turn taken out, which lets a coarse grid resolve far higher
 orders. A tone whose phase still steps more than 90° between neighboring grid cells within 20 dB
 of its peak is reported: the grid does not resolve it, and it is summed in energy.
 
@@ -693,6 +773,10 @@ the state's own hover rotor speed, as the share of it the database records.
   0.1 g, and a warning counts such states.
 - **No law in the hover tip Mach number:** a state off the database's range takes the nearest
   spheres as they are, with the clamped states counted in a warning.
+- **An axis whose conditions barely differ is not blended over:** x or z spanning 0.02 or less, or
+  M<sub>h</sub> 0.005 or less, as a measured build's level flight and single weight do by noise. A
+  state is then counted as clamped on it only beyond that tolerance. If leaving the axis out would
+  make two conditions one, it is kept, with a warning.
 - **Refused, naming why:** `--blend aam`, whose search is in airspeed and path angle;
   `--export_sphere` and `--export_aam`, whose condition is μ, γ and C<sub>T</sub>;
   `niceops_procedure --check`; a vehicle file without a weight; and a database without
@@ -701,6 +785,26 @@ the state's own hover rotor speed, as the share of it the database records.
   `thrust_coefficient_density = run` (its axes are formed with each condition's own air).
 - `--condition_density vehicle` places the states with the vehicle file's density and warns that
   v_h and M_h then move by the ratio of the two densities.
+
+### Path angle reference
+
+A state that speeds up, slows down or turns is looked up at its *effective* path angle, the angle of
+its velocity to the tip-path plane, and the sphere is tilted with that plane. A database says in a
+root attribute `flight_path_angle_reference` which angle its own spheres are filed at:
+
+- **`effective`**: the same angle, with the spheres' directions measured from the same tilted axes.
+  Use the default, `--qsam`. `--no-qsam` takes the angle to the horizontal and so reads the wrong
+  spheres in any maneuver; `niceops`, `niceops_route` and `niceops_procedure --check` warn of it.
+- **`geometric`**, or no attribute: the angle to the horizontal, as if each sphere's flight had been
+  steady. The default still suits the states flown. What it costs is an offset in each sphere whose
+  own flight was not steady: 3° of path angle for each kt/s it was gaining or losing. Nothing in the
+  file says how much that was, so there is no warning.
+- Any other value is refused. The log says which it is, and `--manifest` records it.
+
+`--no-qsam` changes the angle only: the sphere tilts with the load factor either way. Databases on
+multirotor axes have no path angle, and none of this touches them. `--export_sphere` carries the
+attribute on. `--export_aam` needs none: an exported condition is steady, where the two angles are
+one.
 
 ### Speed reference
 
@@ -733,8 +837,13 @@ The air is taken as dry.
   `thrust_coefficient_density` (`vehicle`, or absent, or `run`). On a helicopter database the run
   warns when its choice differs, since states and spheres then disagree about C<sub>T</sub> by the
   ratio of the two densities; a multirotor database must say `run`.
-- **Use it when the database was built that way**, or to see what a hot or high day does to the
-  operating condition: a lighter air raises C<sub>T</sub>.
+- **Use it when the database was built that way**, or, on a database whose C<sub>T</sub> varies, to see
+  what a hot or high day does to the operating condition: a lighter air raises C<sub>T</sub>.
+- **It changes nothing on a `fixed_load_factor` database**, and the run says so: there is no
+  C<sub>T</sub> axis, and the load-factor law follows the thrust, which the air does not change.
+- **It does not scale the source.** A sphere's levels are used as measured, whatever the air's
+  density: expect a bias when a database is used at a site much higher, or on a day much hotter, than
+  its own ([FIDELITY](FIDELITY.md#scaling-the-source-with-the-airs-density)).
 - The log gives the densities the states took.
 
 ### The sphere's nose
@@ -743,8 +852,9 @@ The sphere's azimuth is measured from its nose, so where the nose points decides
 the sphere each observer reads. `--nose` chooses it:
 
 - **`velocity`**: the velocity `--speed_reference` selects, projected into the tip-path plane.
-  At hover the velocity is drift, so below 3 kt the nose is the heading, turning into the
-  velocity by 8 kt.
+  At hover the velocity is drift, so below 3 kt over the ground the nose is the heading, turning
+  into the velocity by 8 kt. Wind does not count: a hold keeps its heading whatever the wind,
+  under `--speed_reference air` too.
 - **`ground_velocity`**: the ground velocity whatever `--speed_reference` says, with the same
   hover turn, so μ can be taken through the air while the nose stays on the ground track.
 - **`heading`**: the compass heading at every speed. In a crosswind a helicopter flies crabbed
@@ -752,8 +862,8 @@ the sphere each observer reads. `--nose` chooses it:
   the nose changes; μ, the path angles and C<sub>T</sub> still come from the velocity.
 
 The default is what the database's root attribute `azimuth_reference` records: `heading` gives
-`heading`, and `track` or nothing gives `velocity` (of the shipped databases only the AS350's
-record it, as `track`); any other value is refused. An explicit
+`heading`, and `track` or nothing gives `velocity` (every shipped database
+records `track`); any other value is refused. An explicit
 `--nose` wins, with a warning when the file records the other; `--export_sphere` carries the
 attribute on. **The frame must be known; it is never inferred**: with no frame (an AC track
 without `--frame_bearing`, and no `--origin`) `--nose heading` is refused. A track with no heading
@@ -832,7 +942,9 @@ z_ft,T_K,RH,p_kPa
 
 - **Pressure.** Without a column, it is integrated hydrostatically up from the surface pressure
   (the vehicle file's or `--pressure`'s). A single row is a uniform atmosphere.
-- **The profile has to reach the aircraft.** A trajectory above the top level is refused. Below
+- **The profile has to reach the aircraft.** A trajectory above the top level is refused, and so is a
+  `niceops_propagation_table` build with a source or receiver above it; `niceops_pe_compare`,
+  `niceops_pe_field` and `niceops_ray_geometry` hold the last level above it and warn. Below
   the lowest level that level is held to the ground, with a warning, so give the profile a level
   at the ground ([`niceops_build_atmosphere`](#niceops_build_atmosphere) always writes one).
 - **No calm level above the ground under wind.** `--refraction stratified` takes one as a thin
@@ -886,8 +998,9 @@ balloon profile gave, and on the calm day it did no harm ([FIDELITY](FIDELITY.md
 
 **Stability classes are unvalidated.** `--stability` takes the TA Luft classes `I` to `V`
 (Pasquill `F` to `A`), each a power-law wind and a temperature gradient in the surface layer
-([THEORY §7](THEORY.md#7-the-stratified-moving-atmosphere)). None has been shown to help, one
-day scored after the fact cannot choose a class, and a run that takes one warns. Use `neutral`
+([THEORY §7](THEORY.md#7-the-stratified-moving-atmosphere)). None has been shown to help:
+on the one windy day scored, the classes tried did worse than `neutral`
+([FIDELITY](FIDELITY.md#wind-profile-and-stability)). A run that takes one warns. Use `neutral`
 unless the class is known from measurements.
 
 ### Ground effect
@@ -989,7 +1102,10 @@ from per-trajectory tables, within 0.0005 dB rms in SEL ([FIDELITY](FIDELITY.md#
 
 ### Terrain
 
-Without `--terrain` the ground is the plane z = 0 everywhere. `--terrain FILE` gives it a shape:
+Without `--terrain` the ground under each path is level, at its observer's own z: 0 for a grid,
+the z column for an observer file, and an aircraft lower than that counts as standing on it: a
+flight that lands below observers on a hill needs `--terrain`. The refraction profile's heights are taken above it too; the
+air's absorption is taken at heights above z = 0. `--terrain FILE` gives the ground a shape:
 grid observers stand on the terrain (with the microphone at `--receiver_height` or on its plate
 above it), and each source–receiver pair's ground term is taken over its **mean ground plane**,
 the least-squares line through the terrain heights along the path's ground projection. That is
@@ -1020,6 +1136,15 @@ its alt − z is one number, `--ground_elevation` must match it to 1 m. A state 
 the terrain is refused as a datum mismatch; up to 10 m warns. Scattered observers keep their
 file's z, with a warning where it differs from the terrain by more than 1 m;
 `--observers_on_terrain` stands them on the terrain instead.
+
+**Relief away from the microphone moves a pole microphone's level, up to 3 dB.** Sound from an aircraft
+overhead or well up reflects within a few meters of the microphone, but the mean plane is fitted to
+the whole path. A valley under the track, a berm near the microphone or rolling ground tilts the
+plane there: the level is mostly too high, by up to 3 dB, sometimes 1 dB too low
+([FIDELITY](FIDELITY.md#the-mean-ground-plane-and-relief-away-from-the-microphone)). Where the ground
+within about 100 m of the microphones is flat and the aircraft well above it, a run without
+`--terrain` is the better prediction. Flush plates move by 0.6 dB at most, and near-grazing paths,
+which cross the whole relief, are what the method is for.
 
 **Screening.** By default terrain does not screen or diffract: a ridge between source and
 receiver puts the source below the mean plane, and its height is set to zero, so the level there
@@ -1092,6 +1217,11 @@ decays along the least attenuated creeping wave and is held at most `--shadow_fl
 the boundary comes from a tabulated exact field, since ray theory fails within a couple of
 diffraction lengths of it.
 
+Under `stratified`, a source in the fastest air below it (the top of an inversion, a low-level jet)
+has another kind of shadow, where the last ray still meets the ground at an angle. There is no
+tabulated field for it: the ground effect stays at that angle, the creeping-wave loss is held at
+`--shadow_floor` as above, and `--scattering` adds nothing there.
+
 What to know before relying on it:
 
 - **Wind directions are compass bearings**, turned by `--frame_bearing` (default +x east). The
@@ -1132,7 +1262,8 @@ model that agrees with the parabolic equation.
   the linear fit's, and from 0.9 of the layered boundary on the level is the linear fit's ray.
   Without it the layered boundary and the creeping-wave loss stand.
 - **Limits.** A receiver at or above the source takes the linear model's ray. Focusing at a
-  caustic is capped at +10 dB per ray. Two close arrivals at a caustic can be missed, and an
+  caustic is capped at +10 dB per ray, and a ray's spreading is held to 10 dB more than a straight
+  ray's. Two close arrivals at a caustic can be missed, and an
   elevated duct can leave a micro-shadow the wave does not have ([below](#micro-shadows-and-skip-zones)).
 - **Cost.** On the demo grid with a point receiver, about five times `linear`'s
   acoustic loop ([Relative cost](#relative-cost)), and more in a duct, where the arrivals
@@ -1201,12 +1332,17 @@ one value means every direction), `source_height` and `receiver_height` (above t
 - **Receivers.** A point microphone whose height is outside the table's is refused. A flush plate
   microphone reads the lowest receiver height plus the plate's level over bare ground there, at
   the pair's azimuth and elevation. For plates, give the table a receiver row at 0: over a raised
-  row the bare-ground term is a comb in elevation, which the plate's offset has to follow.
+  row the bare-ground term is a comb in elevation, which the plate's offset has to follow. The
+  offset takes out the turbulence the table records, which a plate's level does not have.
 - **Bearings are compass bearings**, so a rotated frame needs `--frame_bearing`.
 - **Turbulence and roughness come from the table.** A covered pair carries what the table was
   built with, and the run's `--turbulence`, `--gamma_t` and `--roughness` reach only the pairs
   that fall back. Build the table with the run's (`niceops_propagation_table --turbulence`,
   `--gamma_t`, `--roughness`); a run whose settings differ from what the table records is warned.
+- **So do the ground and the air.** A run over another ground (`--impedance_model`,
+  `--flow_resistance`) or with another `--atmosphere` file than the table was built with is
+  warned, as is `--refraction` with a table built without an atmosphere. A run without `--atmosphere` may
+  read a table built in the day's: its pairs then carry that air's refraction.
 - **With `--refraction` too**, every state is evaluated rather than windowed from the peak.
 - **Over terrain** each pair reads the table at its heights above, and range along, its path's
   mean ground plane ([Terrain](#terrain)), as the ground model does there. A point microphone's
@@ -1258,6 +1394,9 @@ the paths are summed in energy. Microphones without a table are evaluated as wit
 - **Coverage.** A direction outside the table's elevations, or a NaN, takes the open-ground model
   with no urban terms at all; the log counts these.
 - **Interpolation** is bilinear in dB, which smooths the steps at shadow edges over one cell.
+- **Older tables.** A table of buildings in format version 1 lacks the walls that stand in the way
+  of its facades' reflections and takes a gable end's top as level, so the run adds reflections that
+  a building blocks. It is read with a warning; build it again.
 - **The street's floor** is the table's, not the ground model's: inside a canyon the floor's
   reflection often arrives where the direct sound is blocked. The table assumes hard pavement
   unless built with `--floor_absorption`; put urban microphones on a hard ground class
@@ -1291,6 +1430,10 @@ so this is for a street's microphones, not a grid.
 
 **Not with** `--urban_table`, `--terrain`, `--refraction`, `--propagation_table`, `--atmosphere`,
 `--wind`, `--db_cutoff` or `--coverage_file`.
+
+A run absorbs each whole band at its center frequency, as over open ground, where
+`niceops_point_field` absorbs each third of a band at its own: above 3 kHz the two can differ by
+a few tenths of a dB over long paths.
 
 #### The district, the microphones and the database
 
@@ -1509,8 +1652,25 @@ holds for every tool's GPU path.
 Two options trade dB for time, and neither is the default. `--path_radius` below its 150 m leaves
 out the buildings farther from each end, which pays where they spread out and costs nothing where
 everything is near. `--no_profile_pe` takes the cascades' rays over a row of roofs instead of the
-row's march, most of the time wherever such rows are crossed. What each costs is measured in
-[FIDELITY](FIDELITY.md#the-point-source-model-in-a-run).
+row's march, most of the time wherever such rows are crossed, terraces given house by house included.
+In a dense district the default radius also takes memory, a gigabyte or more on each thread with
+hundreds of houses in reach: use fewer threads (`-j`) or a smaller radius where that does not fit.
+What each costs is measured in [FIDELITY](FIDELITY.md#the-point-source-model-in-a-run).
+
+#### Deep streets
+
+Sound that comes over a roof into a street narrower than its roofs are high goes on between the
+walls, and with a low source most of what reaches the street's floor may have reflected more often
+than the default orders trace: the levels are then too low, by several decibels where the walls are
+hard. There, take `--max_edge_reflections` and `--max_twice_reflections` at 4 to 6, and check that
+the levels have settled from one order to the next; past that the rays added graze the roofs' edges
+and can overshoot. The cost grows with the walls in reach. `niceops_point_field` takes the same two
+options.
+
+A source or microphone closely surrounded by a great many walls can have more ways to reflect than
+the search follows (20,000 images of it). The deepest reflections are then left out and the run
+warns, with how many source positions and microphones it concerns; a smaller `--path_radius`
+searches less.
 
 ## Metrics and output files
 
@@ -1548,7 +1708,7 @@ others:
   `--min_load_factor`; then the sphere that supplied the most of it (its index in the database),
   its share, and its stored μ, γ and C<sub>T</sub>; last, the shares from spheres the database
   marks as extended to another flight path angle and as a synthesized hover (`condition_origin`;
-  zero on a database that does not record it). Each state counts as the SEL counts it (inside
+  NaN on a database that does not record it). Each state counts as the SEL counts it (inside
   the 10 dB-down window, or the whole history under `--full_history`), and its energy is shared
   among its spheres by their blend weights, so a sphere with nothing measured toward the observer
   is still credited. The run evaluates every state, as `--coverage_file` does, whose share is
@@ -1594,7 +1754,8 @@ others:
   on (`--version` prints the version alone);
 - the command line, and the options given on it or in a `--config` file (the rest are the
   build's defaults);
-- every input (the operations file, trajectories, databases, vehicle, observer, atmosphere, terrain and table files)
+- every input (the option and operations files, trajectories, databases, vehicle, observer, atmosphere, terrain,
+  table, building, roof, relief and rotor history and attitude files)
   and every output, figures included, each with its size and SHA-256, which `shasum -a 256`
   reproduces; the log file is named only, since runs append to it;
 - each database's root attributes and scalar variables, which record how it was built;
@@ -1620,7 +1781,7 @@ no-ground_effect = true
 
 The level history is sampled at the trajectory's emission times, but a microphone accumulates
 exposure in reception time: each sample lasts T(1 + ṙ/c), compressed while the source closes and
-stretched while it recedes, with T the trajectory's own sample interval (not `-s`)
+stretched while it recedes, with T the trajectory's own interval there (not `-s`)
 ([THEORY §10.2](THEORY.md#102-sound-exposure-level)). The sum runs over the 10 dB-down window,
 from the first to the last sample within 10 dB of the peak, dips between them included: the
 duration the aircraft noise metrics use (14 CFR 36 A36.4.5). `--full_history` sums the whole
@@ -1762,6 +1923,9 @@ turn the subtrack flies a tighter turn on the inside and a wider one on the outs
   subtrack's own: on the inside of a turn it flies slower and with less bank. Velocity columns
   in the file are the centerline's, so with an offset they only set the direction, and the
   velocity comes from the displaced path (the log says so).
+- A WGS84 track of positions alone that begins or ends in a turn is least sure of its direction
+  there, and an offset subtrack's levels near that end can be up to 1 dB off; the run warns. Let the
+  track run a few seconds past the turn, or give velocity columns.
 - An AC track is moved sideways state by state, keeping the speeds and accelerations it
   recorded, which is right on a straight leg and approximate in a turn.
 - Where the track is slower than 3 kt (a hover's drift) the direction is held from the nearest
@@ -1821,6 +1985,11 @@ interval exceeds the table's last column, where the "maximum" would be the large
 another name. The 2017 AC tracks (0.02 s) pass; WGS84 waypoints need `-s 0.0625` or finer under
 `fast`; a coarse AC track needs a finer file.
 
+A predicted level has no short fluctuations, and a measured one has, so `fast` reads lower than a
+meter would ([FIDELITY](FIDELITY.md#lamax-ta-and-epnl-against-the-2017-measurements)); the same holds
+of NAx and time above near their thresholds. To compare with measurements, take `slow` on both sides
+where the metric allows it. No allowance is added for the difference.
+
 **NAx (`--nax_file`)** counts the operations whose own weighted maximum reaches `--nax_threshold`.
 **Time above (`--ta_file`)** is the seconds of reception time the weighted level exceeds
 `--ta_threshold` (strictly), summed over operations; a crossing within a sample is credited when
@@ -1879,7 +2048,8 @@ to the run; `--band_frames` more than doubles it and holds about 0.9 GB.
 
 ## Companion tools
 
-The build also makes tools for building tracks (`niceops_procedure`), profiles
+The build also makes tools for building tracks (`niceops_procedure`), searching for quieter routes
+(`niceops_route`), profiles
 (`niceops_build_atmosphere`) and tables (`niceops_propagation_table`, `niceops_urban_table`), for
 the field among buildings (`niceops_point_field`, and `niceops_fdtd_field` as its full-wave
 reference), and for checking the propagation models (`niceops_pe_compare`, `niceops_benchmark`).
@@ -1917,10 +2087,16 @@ refused:
 | Segment | Keys |
 | --- | --- |
 | `level` | `duration_s` or `distance` |
-| `climb`, `descent` | `angle` (a descent's is taken downward) and `duration_s` or `until_alt` |
-| `speed` | `to_speed`, optional `rate` (default `limits.acceleration`) and `angle` (default level) |
-| `turn` | `bank` (signed, positive right, under 60°) and `turn`, the course change |
+| `climb`, `descent` | `angle` (under 90° either way; a descent's is taken downward) and `duration_s` or `until_alt` |
+| `speed` | `to_speed`, optional `rate` (default `limits.acceleration`) and `angle` (default level, under 90° either way) |
+| `turn` | `bank` (signed, positive right, under 60°), `turn`, the course change, and optional `angle` (signed, default level) |
 | `hover` | `duration_s`; it must start at rest |
+| `direct_to` | the fix's `lat` and `lon`, optional `alt` there (default level), `bank`, the most it banks (default 20°), and `to_speed` with its `rate`, a change of speed on the way (default: holds its speed; the rate defaults to `limits.acceleration`) |
+| `track_to` | as `direct_to`; it flies the leg from the previous segment's fix, or from where it starts |
+| `arc_to` | an RF leg: the fix's `lat` and `lon`, the arc's `center_lat` and `center_lon`, `turn` (`"left"` or `"right"`), and optionally `alt`, `bank`, `to_speed` and `rate` as for `direct_to` |
+
+Fix legs (`direct_to`, `track_to`, `arc_to`) with an `alt` also take `descend_within`: the leg holds
+its altitude until it is that far from its fix (along the leg), then makes the fix's altitude.
 
 - **The start** is a position, `alt` on the track's datum (what `niceops` takes
   `--ground_elevation` off), a ground speed and a compass course. An optional `ground_alt` (default
@@ -1931,7 +2107,24 @@ refused:
   default 0.5 m/s²), so a join puts no spike in the load factor. A climb overshoots its altitude
   by the leveling-off. A turn rolls in, holds and rolls out within itself, ending level-winged on
   the asked course to within a degree; one too short to reach full bank banks only as far as it
-  needs. A target altitude already passed, and any key the format does not know, are refused.
+  needs. A turn with an `angle` climbs or descends through it (negative descends), and the next
+  segment pulls out of that angle. A target altitude already passed, and any key the format does
+  not know, are refused.
+- **Legs to a fix** end where the fix is passed. `direct_to` turns toward the fix at once and flies
+  straight at it; `track_to` intercepts its leg (at 45° one turn radius off it) and follows it.
+  Each overflies its fix rather than turning short of it, so a sharp change of course at a fix
+  overshoots the next leg before it is captured. With an `alt`, the path angle is steered so that
+  the fix is reached at that altitude. A fix inside the turn circle, a leg too short to capture
+  (passed more than 30 m off), an altitude the pull limit cannot reach (missed by more than 3 m) and
+  a `to_speed` the leg is too short for at its `rate` (missed by more than 1 kt) are refused, each
+  with what to change.
+- **RF legs** (`arc_to`) fly a constant radius about their center to their fix, the radius being the
+  fix's distance from the center. The leg starts on its arc, where the previous leg left it (within
+  30 m or 2 % of the radius) and on its tangent (within 10°); otherwise it is refused, as is an arc
+  whose bank at its speed exceeds the leg's `bank`. It banks for the arc and corrects toward it, and
+  ends where it passes its fix, up to nearly a full circle on. A fix where the leg starts, or up to
+  30 m behind it (a tenth of the radius, if less), is refused. Its `alt` and `to_speed` are held to as
+  the other legs' are.
 - **The end** is flown on to the next written step, so the last state is written.
 - **Calm air**: the heading is the course and the ground speed the airspeed. `step_s` (default
   0.2) is the spacing of the written states.
@@ -1939,11 +2132,275 @@ refused:
   reports the states the database would clamp on each axis (advance ratio, path angle, C<sub>T</sub>)
   or hold at `--max_load_factor` (default 2 g, as in niceops), with the stretches of time they
   span, so a procedure can be kept inside its database before any acoustics run. `--no-qsam`
-  matches niceops's `--no-qsam`. Without `--vehicle` it takes the vehicle the database records,
+  matches niceops's `--no-qsam`, and warns with it
+  ([Path angle reference](#path-angle-reference)). Without `--vehicle` it takes the vehicle the database records,
   as niceops does without `-v`. A vehicle file that disagrees with the database is refused as
   niceops refuses it, and `--accept_vehicle_mismatch` maps the states anyway. The procedure is calm, so the database's speed reference makes
   no difference. How much of the footprint those states carry is what `--provenance_file`
   reports.
+- **`--wind SPEED,DIRECTION`** (for example `15kt,270`, the bearing it blows from, uniform) reports,
+  segment by segment, the ground speed, airspeed, tailwind or headwind along the ground track,
+  crosswind and crab, and warns of a descent steeper than 3° flown with more than 5 kt of tailwind,
+  giving its angle through the air: the same sink at a lower airspeed, nearer the vortex ring
+  state. The track is still flown over the ground as written, and the database still reads ground
+  speed. With `--flight_check` the wind is checked as well. Not with `--track`, which takes
+  `--check_wind`.
+- **`--flight_check --vehicle VEHICLE`** checks the flown states before the track is written: how
+  close they come to the vortex ring state, the engine power they need and, where it goes negative,
+  the rotor speed it drives with the engine unable to absorb it ([THEORY §12](THEORY.md#12-operational-checks-of-a-procedure)).
+  Each check is made in calm air, in a tailwind on the final course (`--check_tailwind`, default
+  `10kt`; `0kt` leaves it out) and in each `--check_wind SPEED,DIRECTION` (the bearing it blows
+  from; repeatable). The report gives the closest approach to the vortex-ring boundary as a
+  multiple of it, the stretches within `--vortex_ring_margin` (default 1.3) of it, the lowest and
+  highest engine power as fractions of hover power and of `Vehicle.takeoff power`, the stretches at
+  or below zero power, and the highest rotor speed.
+  - **Refused**, with no track written (exit 2): a procedure that enters the vortex ring state in any
+    of the winds checked.
+  - **Warned of**: negative power that would drive the rotor past `Main Rotor.maximum rotor speed`.
+    How long negative power may last is not fixed: it is the rotor's kinetic energy to the limit over
+    the power to be absorbed, under a second to a few seconds depending on the rotor and the deficit.
+    It does not refuse, because the power estimate reads low in descents at moderate speed
+    ([FIDELITY](FIDELITY.md#operational-checks)).
+  - **Skipped**, and said so: the power without `Main Rotor.solidity` and `Vehicle.drag`, the rotor
+    speed without `Main Rotor.inertia` and `Main Rotor.maximum rotor speed`, and the tail rotor
+    without its radius, tip speed and solidity.
+  - **`--track TRACK`** checks a track in the format the tool writes (time, lat, lon, `alt_ft` or
+    `alt_m`, vE, vN, vUp), such as a measured flight's, in place of a procedure; nothing is written.
+    A row that is not all numbers, is wider than the header or is not as wide as the other rows is
+    refused; a units line may stand under the header, and an unread last column may be empty.
+  - **Limits.** The power is a momentum and blade-element estimate for approaches and steep descents.
+    It reads low, increasingly with speed: in autorotation by about a tenth of hover power at
+    minimum-descent speed and more at 90 kt and above, so a torque margin is optimistic and
+    negative power is flagged early ([FIDELITY](FIDELITY.md#operational-checks)). The wind is uniform with height,
+    and the checks are of the procedure as designed, not of a pilot's corrections to it.
+
+### `niceops_route`
+
+Searches for routes that are quieter by a metric you choose, among the ones the operator's limits and
+the flight checks allow, and returns a few that differ from each other, each as a procedure
+`niceops_procedure` flies.
+
+```sh
+./build/niceops_route problem.json -o routes/ -- -d databases/S-76D_fixed_load_factor.nod \
+    -v databases/S-76D.json --humidity 73
+```
+
+Everything after `--` is niceops's own command line for the noise: the database, the vehicle file
+(required: the flight checks read it) and any physics options. The tool sets `-t`, `-o`, `-b`,
+`--origin` and `--lamax_file` itself, and `--ground_elevation` to the problem's `ground_alt` unless
+given. Every candidate is scored by niceops at the problem's points exactly as a run of its track
+would score it, so a finalist's levels are a run's levels.
+
+**What a route is.** From the start (a position, altitude, speed and course, in flight), up to six
+free fixes (`fixes.count`), each placed in its own stretch of the line from the start to the
+intercept fix and up to `fixes.corridor` either side of it, flown to with `direct_to` at its altitude
+and speed. Then an intercept fix and a final approach fix on the landing's final course (`track_to`),
+and the final approach: guided down the path angle at the approach speed to where braking starts,
+then decelerating along the path angle to a hover over the landing site at `hover_height` for
+`hover`. With `landing.curved_final` (`"left"` or `"right"`), the final course is joined by an RF
+arc instead (`arc_to`), ending tangent to it at the final approach fix: a lead-in leg along the
+arc's tangent, the arc, then the final approach. The intercept distance is then the arc's length (at
+most 150° of it), and its radius is searched over `ranges.final_radius`. With `limits.late_descent`,
+each leg before the final approach that descends holds its altitude and descends late, at the
+steepest the limits allow (nine tenths of `max_path_angle` and of `max_descent`, or 5° where neither
+is given), starting early enough for the pushover into that angle. With `fixes.allowed`, a list of named fixes, each free fix becomes the nearest allowed one
+(the same fix twice in a row is flown once). With `fixes.intercept` `"allowed"`, the last of them is
+the intercept fix itself: the final course is joined by the arc tangent to it at the final approach
+fix that passes through that fix (straight in where the fix lies on the extended final), so a
+published fix near the final course is flown once rather than passed and doubled back on. Each
+sequence then searches only the finals that keep its last fix behind the final approach fix, and a
+sequence no final allows is skipped, with the reason in the report. It needs
+`fixes.allowed` and a `count` of at least 1, cannot be combined with `curved_final`, and refuses a
+fix ahead of the final approach fix. The search spans the `ranges`: every free fix's
+altitude and speed, the intercept fix's distance, altitude and speed, and the final approach's
+speed, path angle, length and deceleration. The decelerations searched are only those that bring the
+approach speed to the hover within the final's length: a gentler one never fits, so it is not tried.
+
+**Flyability.** An optimizer will take any route the limits allow, including ones a pilot could not
+fly without guidance: a descent and a climb back, or a turn, a steep descent and a deceleration at
+once. The route's shape is kept simple by construction: a few fixes, each with one altitude and speed, a
+final at one angle (or two), and a constant deceleration, all of which a pilot flies on standard
+instruments; climbs and steep finals are allowed.
+- `min_time_to_ground` (default 15 s; 0 for no limit): while descending, the height above the ground
+  over the sink rate is at least this, so a pilot has time to notice a sink, react, and arrest it. It
+  binds mostly late in the braking, near the hover, and on steep finals close to the ground. No
+  standard sets the value; 15 s covers a reaction and a recovery with margin to spare, and about 20 s
+  keeps a route clear of where a terrain warning system would alert.
+- `monotone` (off unless given): the route never climbs after it starts down, and never speeds up after it slows. Each
+  fix's altitude and speed is searched only between the final approach fix's and the fix before's,
+  so every route searched obeys it.
+
+There is no torque floor: the rotor overspeed limit is the power limit, and it is always held; a vehicle
+file without the keys it needs is refused ([Vehicle file](#vehicle-file)). Power at the other end is
+reported, not limited: each route's highest engine power in the winds checked, against
+`Vehicle.takeoff power`, with a warning where it is more than the aircraft has. That is usually a steep
+climb to a fix at speed, which `max_path_angle`, a lower `speed` range or a lower `alt` range prevents.
+Without a rating in the vehicle file (the AW139's and S-76D's have none) the report gives the power as a
+fraction of hover power only.
+
+**A two-angle final** (`ranges.lower_approach_angle`): the final is flown at the approach angle to
+where braking starts, then at a shallower angle (no steeper than the approach angle) while slowing to
+the hover. With `min_time_to_ground`, the angle changes where the steep part's time to the ground would
+fall to that limit, if braking starts lower ("12° to 600 ft, then 8° and slow to the hover"). It is briefed as two angles and the height and distance where the second begins, which the
+report gives (`angle_change`). It keeps a steep final high up while `min_time_to_ground` holds the sink
+near the ground, which would otherwise make the whole final shallow.
+
+**The problem file** (JSON; every length, speed and angle names its unit in its key, as in a
+procedure; files are found beside the problem file):
+
+| Key | What |
+| --- | --- |
+| `start` | `lat`, `lon`, `alt`, `speed` (above 10 kt), `course` |
+| `ground_alt` | the ground's altitude on the track's datum (default 0) |
+| `landing` | `lat`, `lon`, `alt` (the site's surface), `course` (the final course), `hover_height` (default 50 ft), `hover` (default 10 s), `curved_final` (`"left"` or `"right"`) |
+| `fixes` | `count` (0 to 6, default 1), `corridor` (either side, default 3000 m), `allowed` (`name`, `lat`, `lon`), `intercept` (`"on_final"`, the default, or `"allowed"`) |
+| `ranges` | `[low, high]` each: `alt`, `speed`, `approach_speed`, `approach_angle` (a descent, under 28°), `final`, `intercept`, `deceleration`, with a curved final `final_radius` (default 800 to 2,500 m), and for a two-angle final `lower_approach_angle` |
+| `limits` | `bank` (default 20°), `min_height` (above ground, before the final approach fix), `max_path_angle`, `max_descent` (for example `max_descent_fpm`), `max_time`, `max_added_time` (over the baseline), `late_descent` (true or false), `overspeed_margin` (a reserve, 0 to under 1, default 0), `monotone` (true or false), `min_time_to_ground` (for example `min_time_to_ground_s`; default 15 s, 0 for none), `areas` |
+| `limits.areas` | each a `polygon` of `[lat, lon]` corners and any of `min_alt` (a floor over it), `max_alt` (a ceiling over it, such as airspace above) and `"no_overflight": true`, with an optional `name` |
+| `check_winds`, `check_tailwind` | the flight checks' winds, as `niceops_procedure`'s `--check_wind` and `--check_tailwind` (default 10 kt) |
+| `metric` | `kind`: `energy_mean` (the weighted energy mean, people-weighted for a population), `above` (the weight at or above `threshold_db`), `max` (the loudest point) or `energy_sum`; `level`: `sel` (default) or `lamax` |
+| `observers` | the points: a CSV with a header naming `name`, `lat`, `lon` and `weight` (or `population`). Positions are signed decimal degrees (-72.25, not 72.25W); a cell that is not wholly a number is refused, as is a row with more cells than the header (a comma inside a number) |
+| `baseline` | a procedure to compare against (optional): scored and reported, and the reference for `max_added_time` |
+| `search` | `method` (`mads`, the default; `cmaes`, `cmaes_mads`, `de`, `bo` or `random`), `evaluations` (the budget; default restarts x generations x population, 1,920, per seed), `seed`, `seeds` (independent searches, default 1, up to 16), `population` (per generation, default 16), `generations` (per restart, CMA-ES; with `restarts` and `population` it sets the default budget, default 40), `restarts` (default 3), `finalists` (default 4), `separation` (default 500 m); and the stages below: `workers`, `cluster_points`, `polish` (default 100), `sensitivity` (default 100), `pareto_added_time` (for example `pareto_added_time_s`, a list, none negative), `enumerate_fixes` (default true), `sequence_evaluations` (default 200), `by_sequence` (default: on with allowed fixes, up to 32 sequences) |
+| `weather` | `days`, each `name`, `weight` and `niceops` (a list of niceops options for that day, such as `--wind` and `--temperature`), and `robust`: `mean` (default) or `worst` |
+
+**Constraints.** A candidate is kept only if all of these hold:
+- the flight checks pass in calm air, in the tailwind on the final course and in each `check_winds`
+  wind: no vortex ring state, and here **no rotor overspeed either**, which `niceops_procedure` only
+  warns of;
+- the operator's limits hold;
+- `niceops_procedure` can fly it;
+- it stops within 100 m of the landing site.
+
+Most infeasible candidates are rejected before they are flown, from the design alone: the turn onto
+each fix, the room on each leg to change to its speed, the steady vortex ring state on each leg and on
+the final approach (calm and tailwind), the path angle and descent rate limits, and the braking fitting
+the final approach. The search ranks the
+infeasible ones by how far they miss, so it is drawn toward the feasible region.
+
+**The search** is a mesh adaptive direct search (MADS) by default: it polls around the best route so
+far, restarted from each side of the straight line where it converges, until `evaluations` are spent.
+It settles routes that press against a range's end or a limit closely, and found the quietest routes
+on the study the methods were compared on, though it varies between seeds. The other methods take the
+same budget:
+- `cmaes`, an evolution strategy (CMA-ES): steadier between seeds, but it stops short of the range
+  ends and limits the best routes lie on.
+- `cmaes_mads`, CMA-ES on most of the budget and MADS polishing its best route with the rest:
+  better than CMA-ES alone, not better than MADS.
+- `de`, differential evolution: robust, slower to close in.
+- `bo`, Bayesian optimization: models the noise and the margins, and spends few evaluations, but
+  most of the ones it spends are infeasible; for a budget of a few hundred.
+- `random`, uniform: only as a reference.
+
+Whatever the method, search with two or three seeds (`seeds`): the seeds' best routes can differ
+by tenths of a decibel ([internals](internals/route.md#optimizers)). Each search spends the whole
+budget, so three seeds cost three times the evaluations, but their candidates are scored side by
+side, which keeps the workers busier than one search does. The stages after the search start from
+the best of all of them, and the report gives each seed's best and their spread, a measure of how
+settled the answer is. The first seed's search is the one-seed search, candidate for candidate. The finalists are the best feasible candidates that differ by at least
+`separation`, as the mean of their tracks' horizontal and vertical separation along the way.
+
+**After the search**, in order:
+- **Allowed-fix sequences.** With `fixes.allowed` and `enumerate_fixes`, every ordered choice of
+  distinct allowed fixes that lies forward along the way and inside the corridor is compared. By
+  default (`by_sequence`, where there are at most 32 sequences) the search itself is one search per
+  sequence, its fixes held, each starting from a steady descent and deceleration from the start to
+  the final approach fix. The budget (times `seeds`) is shared by successive halving: every
+  sequence gets an equal first share, then the better half goes on with twice as much each round,
+  until one is left. The report gives each sequence's best and how many rounds it lasted. This
+  finds quieter routes than one search over all the fixes, and agrees much more closely between
+  seeds, for about half the evaluations of the whole study. With `by_sequence` false, one search
+  runs with each candidate's fixes snapped to the nearest allowed ones, and then every sequence is
+  polished from its best route, `sequence_evaluations` each.
+- **Families, polished.** The best candidates of distinct route families (by `separation`), chosen
+  at all the points from three times as many found at the clusters plus each fix sequence's best, are each
+  polished by a direct search of `polish` evaluations, so that the finalists are compared settled
+  rather than as the search left them.
+- **What the limits cost.** For the best route, each coordinate at the end of its range has that
+  range widened by a tenth, and each limit it is held against (a margin under 5 % of its scale) is
+  eased by one step: 10 s more time, 50 ft less height, 1° more path angle, 100 fpm more descent.
+  Each relaxation is polished from the best route with `sensitivity` evaluations, and the report
+  gives what it gains. A route already improved by the control polish (the same budget, nothing
+  eased) is taken as the best first, so each gain is the relaxation's own. A value that something else
+  holds short of its range's end (an intercept at the final approach fix's altitude, say) is not widened,
+  since the range does not hold it; the report lists it under `held_by_route`.
+- **The Pareto front** (with a baseline). The routes within the problem's own limits that no other is both
+  quieter and quicker than, by time, compared at all the points, and with `pareto_added_time` a polished
+  route for each added-time limit given. That limit stands in for `max_added_time`, so one past it gives a
+  route the problem itself does not allow, marked in the front by its limit. Each limit keeps its row
+  even where another route is quieter and quicker, marked `beaten`. The finalists are chosen after these
+  polishes, so one that ends quieter than the search's best, within the problem's limits, is route 1.
+- **Published.** Each finalist is rounded to what a procedure would publish (altitudes to 100 ft,
+  speeds to 5 kt, the path angle to 0.5°, lengths to 0.1 nm, the arc radius to 0.05 nm, decelerations
+  to 0.1 kt/s, free fixes to 0.001°), flown, checked and scored again. The best routes sit on a
+  limit, so the nearest values often fail it; from there each value is stepped along that grid, one
+  step at a time and at most three from the nearest, toward feasibility and then lower noise. A
+  published route keeps to the problem's ranges, its corridor and `monotone`: a value the grid would
+  take past the end of its range is published at that end (78 kt, for a range that stops there). The
+  report says whether the nearest values held, and for a published route that still fails, its
+  tightest limits.
+
+**Weather.** With `weather.days`, each candidate is scored in each day's atmosphere (the day's
+niceops options added to the command line), and its levels combined by weight as energy (`mean`),
+or the worst day's objective is kept (`worst`). The report gives each finalist's score by day.
+Days with refraction cost that much more per candidate.
+
+**Speed.** `workers` candidates are scored at once (default half the threads), each in its own
+niceops setup with the threads divided among them; the results do not depend on the count. With
+`cluster_points`, the search scores at that many weighted clusters of the points, and the finalists
+are scored again at every point; the report gives how well the clusters ranked the candidates. A
+candidate that cannot meet a time limit even at its top speeds along straight legs is refused
+before it is flown.
+
+**Output**, in the `-o` folder:
+- `report.json`: the baseline's and each finalist's scores under every metric, time, distance,
+  design (fixes, speeds, path angle, arc) and margins, tightest first; the limits that bind it
+  (`binding`), its coordinates at an end of the range you gave (`at_range_ends`) and those at an end
+  something else sets, with what (`held_by_route`), its score by weather day, the speed
+  changes it asks for, its highest engine power (`power`), how its states sit in the source database
+  (`source_coverage`), what it is warned of (`warnings`), its published version and how it was found; for the best route the
+  relaxations and what each gains; the search's statistics and the cluster check; the allowed-fix
+  sequences searched; the Pareto front; and the candidates' counts with the constraint each rejected
+  one missed most.
+- `route_<n>.json`, `route_<n>.csv`, `route_<n>_points.csv` and `route_<n>_LAE.csv` (or `_LAmax.csv`):
+  each finalist's procedure, track, levels at the points and levels as niceops writes them.
+- `baseline.*`: the same for the baseline.
+- `route_<n>_published.json`: each finalist's published procedure.
+- `pareto.csv`: the Pareto front, time against the objective.
+- `history.csv`: every candidate evaluated, in order: the seconds since the search began, the restart,
+  the stage (`phase`: search, sequence, polish, sensitivity, pareto), the rank key, whether it was
+  feasible (for a relaxation or a front limit, under that limit), its objective and energy mean, and
+  the best of the search stage so far. It is written as the search goes, so it shows a run's progress,
+  and a run that is stopped leaves the candidates it had evaluated.
+
+**Limits.**
+- The search is free to go where the source database has no data: past its top speed, the source stays
+  that of the top speed while the exposure shortens, so faster routes look quieter than they are, and
+  descents steeper than the steepest measured are blended toward level flight. Each route returned is warned
+  of, with the count of such states, and the report has them (`source_coverage`: the states clamped at
+  the database's range, held at `--max_load_factor`, and mostly from spheres it extended or
+  synthesized, where it records which those are). Keep the `speed` and `approach_angle` ranges inside the
+  database's.
+- The search finds good routes, not the best one. Rerun with other seeds, more restarts or more
+  generations to see how much the answer moves.
+- The overspeed constraint inherits the power estimate's low reading in descents, so it refuses
+  some routes that can be flown (see `niceops_procedure`, `--flight_check`). It is kept
+  anyway: a route never overspeeds the rotor by the model, though flown approaches have gone past
+  the model's limit with little real margin ([FIDELITY](FIDELITY.md#operational-checks)).
+  `limits.overspeed_margin` (0 to under 1) keeps a share of the rotor's energy margin in reserve
+  besides; it cannot be negative.
+- A route is flown in calm air over the ground; the checks' winds change the airspeed, not the track,
+  and a weather day's wind changes the sound's path, not the track.
+- What the limits cost is measured one limit at a time, from the best route; two eased together may
+  gain more or less than their sum.
+- The population is where people live, at the receiver height of the run.
+
+**Cost.** One niceops setup per worker and weather day (the database loads once each), then each
+feasible candidate is a run at the points: a thousand people-weighted points and a several-minute
+flight take about a second of eight threads each, and four workers take about half that between
+them. A search of the default size, 1,920 candidates, takes a few minutes; the stages after it add
+their evaluations (by default 100 per family and per relaxation), and each weather day multiplies
+the whole.
 
 ### `niceops_propagation_table`
 
@@ -2010,6 +2467,9 @@ niceops --atmosphere atmospheres/run.csv --pressure 101.2 --refraction stratifie
 
 niceops_build_atmosphere fit_z0 runs/*.csv --missing 9999 -o site_z0.json
 niceops_build_atmosphere build ... --z0_from site_z0.json -o atmospheres/run.csv
+
+# Lengths in meters, on the command line and in the files:
+niceops_build_atmosphere build --units m --column mast_m.csv --z0 0.03 --top 1500 -o mast.csv
 ```
 
 **Inputs to `build`.** Each `--column FILE` gives every variable it carries, under the column
@@ -2119,14 +2579,14 @@ niceops_urban_table --canyons streets.csv --database databases/B407_fixed_load_f
 | `--elevations` | Elevations, degrees. Default 0 to 30 by 1.5, then 35 to 90 by 5. |
 | `--frame_bearing` | The compass bearing of the run's local +x axis. Default 90 (east). |
 | `--absorption` | The walls' absorption where a row gives none. Default 0, rigid. |
-| `--floor_absorption` | The street's absorption, for the rays its floor reflects. Default 0, rigid pavement. |
+| `--floor_absorption` | The street's absorption, for the rays its floor reflects. Default 0, rigid pavement. Not with `--wave_below`. |
 | `--facade_length` | Each wall's length for the run's reflections, centered on the microphone. Default 10 km, effectively infinite. |
 | `--sound_speed` | For the diffracted path's wavelengths, m/s. Default 343.2. |
 | `--no_diffraction` | Leave out the roof edges' diffraction and sum the specular rays in energy: the field then jumps wherever a ray is cut off. For comparison only. |
-| `--wave_below` | Solve each canyon with walls of equal height by the wave equation and use its table for the bands centered at or below this frequency, Hz. Default 0, none. |
+| `--wave_below` | Solve each canyon with walls of equal height by the wave equation and use its table for the bands centered at or below this frequency, Hz. Default 0, none. The street's floor is rigid there, so not with `--floor_absorption`. |
 | `--wave_blend` | Bands above `--wave_below` over which the wave table fades into the geometric one. Default 2. |
 | `--wave_ppw` | The wave solver's grid points per wavelength. Default 15. |
-| `--gpu`, `--no-gpu` | March the wave equation on the GPU (Metal on a Mac; CUDA on an NVIDIA GPU, or HIP on an AMD one, under Linux), as below: the default wherever there is one and `--wave_below` is given. `--gpu` asks for it and is refused without one, or without `--wave_below`; `--no-gpu` keeps the CPU. |
+| `--gpu`, `--no-gpu` | March the wave equation on the GPU (Metal on a Mac, or HIP on an AMD GPU under Linux; CUDA on an NVIDIA one only in a build that names it), as below: the default wherever there is one and `--wave_below` is given. `--gpu` asks for it and is refused without one, or without `--wave_below`; `--no-gpu` keeps the CPU. |
 | `-j`, `--threads` | Canyons solved at once, or a receiver's directions shared out. Default the environment's `NICEOPS_THREADS`, else one per hardware thread. |
 | `--units`, `-o` | `ft` (default) or `m`; the table to write (SI). |
 
@@ -2164,7 +2624,7 @@ niceops_urban_table --buildings district.csv --receivers observers.csv \
 
 | Column of `--buildings` | Meaning |
 | --- | --- |
-| `building` | An id. A building's rows come together, its vertices in order around it, either way. |
+| `building` | A number that names the building. A building's rows come together, its vertices in order around it, either way. |
 | `x`, `y` | The vertex, in the run's local frame. |
 | `top` | The roof above the ground, the same on each of the building's rows. |
 | `absorption` | Optional: its walls' energy absorption coefficient, every band, the same on each of its rows. Default `--absorption`. |
@@ -2177,10 +2637,33 @@ inner rings courtyards. It is projected into the run's frame, so give the run's 
 Heights are meters, from the properties `height` or `building:height` (a number, or text such as
 `12.5 m` or `40 ft`), else `building:levels` times `--level_height`; buildings with none are
 refused unless `--default_height` is given. A feature raised off the ground (`min_height` or
-`building:min_level` above zero: a bridge, an overhang) is left out and counted. Optional numeric
-properties `absorption` and `scattering` set the walls'. Buildings that share a side exactly, as
-terraced houses in OpenStreetMap do, stand against each other there: the shared wall is inside the
-taller one, which keeps only what stands above the lower roof.
+`building:min_level` above zero: a bridge, an overhang) is left out and counted. Optional
+properties `absorption` and `scattering`, numbers, set the walls'; one that is not a number is
+refused. An outline whose `building:part` features, on the ground, cover nine tenths of it or more
+is left out for them.
+
+**Buildings that touch** (CSV or GeoJSON), as terraced houses do, stand against each other: the wall
+they share is inside the taller one, which keeps only what stands above the lower roof. However a
+block is divided into such buildings, it is the same block to the model. Their outlines need not
+agree exactly, nor their walls be drawn quite straight. Vertices within 2 cm of a neighbor's outline
+are moved onto it, and those within 5 cm of their wall's line onto that line (at most 0.5% and 1% of
+the building's shorter extent), with a line on stderr that counts them; a wider gap is a gap, and
+sound passes through it. Buildings that overlap by more than a centimeter draw a warning that names
+them:
+
+- One wholly inside another no lower is left out: a building given twice, say.
+- Otherwise the lower is cut round the higher, as for a tower drawn inside the outline of the block
+  it stands on. The two are then one solid.
+- Two pitched roofs with neither the higher throughout, and outlines that meet at a single point,
+  cannot be cut. They stay as given, and levels near them may be some decibels off: cut one's outline
+  along the other's, or leave one out.
+
+**Round buildings** draw a warning. Sound reaches the ground behind one by bending round its wall and
+over its roof a little at every side, which the model does not add up: the more sides, the deeper its
+shadow is wrongly made. Draw it with eight sides. A curved front that turns by less than a half
+circle, such as a crescent's, draws no warning; one of a tight radius is the less accurate.
+
+A building more than 5 km from every other draws a warning, for a mistyped coordinate.
 
 | Option | Meaning |
 | --- | --- |
@@ -2191,10 +2674,10 @@ taller one, which keeps only what stands above the lower roof.
 | `--max_diffracted_order` | Facade reflections on a ray after an edge diffracts it, at most. Default 6. |
 | `--radius` | The edges, and the facades a diffracted ray reflects in, within this of a microphone. Default 150 m. |
 | `--orientation_tolerance` | Walls whose orientations agree within this, degrees, reflect alike: a ray then bounces up a street a little out of parallel as up the canyon it nearly is, and a district of many orientations costs far less. Default 1; 3 for an irregular old town. The run's own first-order reflections stay exact. |
-| `--facade_radius` | The facades within this of a microphone, facing it, are written for the run's first-order reflections. Default 100 m. |
+| `--facade_radius` | The facades within this of a microphone, facing it, are written for the run's first-order reflections, with the walls and ridges that can stand in those reflections' way. Default 100 m. |
 | `--facade_scattering` | The share of what a wall reflects that it scatters diffusely, where a building gives none. Default 0: specular walls. |
 | `--patch_size` | With scattering walls: the walls are cut into patches no larger than this for the diffuse field. Default 4 m. |
-| `--diffuse_radius` | With scattering walls: the walls within this of a microphone scatter. Default 100 m. |
+| `--diffuse_radius` | With scattering walls: a building with a wall within this of a microphone scatters, walls and roof; those beyond reflect specularly, all of what they reflect. Default 100 m. |
 
 **Scattering walls.** Real facades -- windows, balconies, ledges -- scatter part of what they
 reflect, and that diffuse energy is what reaches a microphone the direct sound and its
@@ -2236,12 +2719,15 @@ absorption: a level roof replaces the floor, and reaches an end or an edge above
 may reflect with walls and the floor on either side, or next to the edge of a once-diffracted
 ray. A twice-diffracted ray may reflect in a level roof or a slope between either end, or both, and its edge.
 Over a row of two or more flat-roofed blocks with a street between, or touching with a roof lower
-than both its neighbors (a dip; touching blocks of one height count as one roof), crossed near grazing, where
+than both its neighbors (a dip; touching blocks of one height count as one roof, along the row as
+across it, so a terrace may be given house by house), crossed near grazing, where
 the cascades over three and four roof edges do not settle, the rays over the row give way to its
 two-dimensional field from a parabolic equation over its cross-section ([THEORY §6.5](THEORY.md),
 "Over a row of roofs"), its floor bounces at the ends taking the floor as any ray's do. It is taken
 up to a size in wavelengths, k times the row's width across from 3000, gone by 6000: 1-2 kHz over a
-terrace 160 m across, above 5.5 kHz over one street.
+terrace 160 m across, above 5.5 kHz over one street. Houses of slightly different heights, even by a
+centimeter, are not one roof: such a terrace keeps the cascades, which can be 10 dB loud behind
+it, so give a terrace's houses one height where they are meant to have one.
 `--no_slope_facades` omits paths combining slopes and walls for comparison,
 `--no_twice_roofs` the twice-diffracted rays off a roof, `--no_roof_lighting` the scattering
 patches' lighting off a roof, and `--no_profile_pe` the row's profile field;
@@ -2267,7 +2753,7 @@ source, to the bit, and the run is quicker than those runs. The output is writte
 a block of sources at a time, so a run that fails partway exits with an error and leaves the blocks
 it finished.
 
-On a machine with a GPU (Metal on a Mac; CUDA on an NVIDIA GPU, or HIP on an AMD one, under Linux) each ray's amplitude at every band is formed and the bands
+On a machine with a GPU (Metal on a Mac, or HIP on an AMD GPU under Linux; CUDA on an NVIDIA one only in a build that names it) each ray's amplitude at every band is formed and the bands
 summed there, while the CPU traces the next pairs' rays; `--no-gpu` keeps the CPU, and
 `--edge_source` and `--fade` always do. The rays are the same, and the levels agree closely with
 the CPU's ([FIDELITY](FIDELITY.md#a-point-source-among-buildings) has the comparison): in the low
@@ -2332,7 +2818,7 @@ not cover is refused. The patches cost time and memory as the square of their nu
 | `--max_thrice_reflections` | Facade reflections on each side of a triple diffraction. Default 0. |
 | `--roofs` | Pitched roofs for a CSV district, one row per plane, as `niceops --roofs` takes them. |
 | `--max_chain` | Rays diffracted at more than three roof edges, up to this many: the corners of the taut string over the buildings' cross-section between the source and the microphone, the floor at either end or not. Default 8, at most 14; 3 for none. |
-| `--radius` | Facades and edges within this horizontal distance of the source or a microphone. Default 150 m. |
+| `--radius` | Facades and edges within this horizontal distance of the source or the microphone. Default 150 m. |
 | `--no_diffraction`, `--no_double_diffraction` | Leave out every diffracted ray, or those at two edges or more. |
 | `--no_roofs` | Roofs do not reflect, for comparison. |
 | `--no_slope_facades`, `--no_twice_roofs`, `--no_roof_lighting` | Leave out, for comparison: the rays off both a slope and a wall; a level roof's or slope's reflection on a twice-diffracted ray; with scattering, the patches' lighting off a level roof or a slope. |
@@ -2340,7 +2826,7 @@ not cover is refused. The patches cost time and memory as the square of their nu
 | `--tilted_step_split` | Split the field's jump across a step's line, as `niceops --tilted_step_split`. Off by default. |
 | `--unending_edges` | UTD's edges without their ends, each taken as its whole infinite line, for comparison. |
 | `--no_prune` | Solve and check every diffracted path rather than ruling most out first: the same rays, slower. For checking. |
-| `--fade` | Where a boundary leaves the field to an order the run does not trace -- a third reflection about an edge, a reflection between two edges -- make that ray from the one it partners, so the level does not step there (specular and once-diffracted rays). Not with `--edge_source` or `--gpu`. |
+| `--fade` | Where a boundary leaves the field to an order the run does not trace -- a third reflection about an edge, a second between two edges -- make that ray from the one it partners, so the level does not step there (specular and once-diffracted rays). Not with `--edge_source` or `--gpu`. |
 | `--fade_reach` | With `--fade`, the largest detour by an edge a partner is made for. Default: where the lowest band's Fresnel parameter reaches 3, at most 0.5 m. |
 | `--fade_incident` | With `--fade`, the made partner's coefficient from the incident wave's terms alone. For comparison. |
 | `--cascade` | Over a shared face (a roof from edge to edge, a wall from corner to corner) or a step (a roof's edge down to a lower roof's), the cascade of two edge coefficients instead of the uniform form. For comparison only. |
@@ -2357,11 +2843,11 @@ not cover is refused. The patches cost time and memory as the square of their nu
 | `-j`, `--threads` | Pairs of source and microphone evaluated at once. Default the environment's `NICEOPS_THREADS`, else one per hardware thread. |
 | `--units`, `-o` | `ft` (default) or `m`, for every length in and out; the file to write. |
 
-A twice-diffracted ray takes no roof bounce; with both the source and the microphone above a
-shared face, its double diffraction is the cascade (the integral, with `--edge_source`). The field is
+Across a step (a roof's edge down to a lower roof's) with both the source and the microphone above
+the line between its edges, the double diffraction is the cascade of two coefficients. The field is
 continuous across a boundary wherever the diffracted ray that takes over there is one of the
 orders traced. Where it would need more reflections about its edge than `--max_edge_reflections`,
-a third edge, or a reflection between two edges, the level steps over a few centimeters; a map
+a third edge that is not a roof's, or a second reflection between two edges, the level steps over a few centimeters; a map
 shows these as thin lines, and a microphone that sits on one is uncertain by the step. Accuracy
 against an exact solution is in [FIDELITY](FIDELITY.md#a-point-source-among-buildings).
 
@@ -2392,12 +2878,17 @@ leaves. `--mirror` takes the plane `y` = the source's `y` as one of symmetry and
 space: right only where the buildings are symmetric about it. A microphone on the far side is
 taken at its mirror point.
 
-The walls and solids are rigid unless `--wall_absorption` gives their absorption at normal
-incidence, the same at every frequency; the floor stays rigid. The air is lossless in the march, and `--humidity`
+The walls and solids have one absorption at normal incidence, the same at every frequency; the
+floor stays rigid. It is the district's own (its `absorption` column) where every building has the
+same, 0 without one, unless `--wall_absorption` gives another. A district whose buildings differ
+is refused without `--wall_absorption`, as is an absorption of 1, and a `scattering` or `relief`
+column is left out with a warning: the march's walls are smooth. The air is lossless in the march, and `--humidity`
 (with `--temperature` and `--pressure`) applies its absorption to every arrival afterwards by its
-delay, as `niceops_point_field` absorbs each ray along its length. `--solids` adds prisms, rigid
+delay, as `niceops_point_field` absorbs each ray along its length; the levels take it, the transfer
+function of `--spectrum` does not. `--solids` adds prisms, rigid
 or absorbing as the walls are,
-from a CSV of `solid`, `x`, `y`, `bottom` and `top` (each solid's vertices in order around it), for
+from a CSV of `solid`, `x`, `y`, `bottom` and `top` (each solid's vertices in order around it, on
+consecutive rows with one bottom and one top), for
 geometry LoD1 buildings cannot hold, such as a facade's relief. `--roofs` gives a CSV district
 pitched roofs, as `niceops --roofs` takes them; a cell is solid where its center lies under the
 roof, so a slope is a staircase of cells, which diffracts as a smooth slope only well below the
@@ -2409,29 +2900,33 @@ The run lasts `--duration` (default twice the time sound takes across the domain
 whole space's under `--mirror`), and
 a microphone whose bands still move by more than 0.02 dB over the run's last tenth is named on the
 standard error: lengthen the run. Between parallel rigid walls the reflections die away slowly;
-give such walls their absorption. On a machine with a GPU (Metal on a Mac; CUDA on an NVIDIA GPU, or HIP on an AMD one, under Linux) the march is the
+give such walls their absorption. On a machine with a GPU (Metal on a Mac, or HIP on an AMD GPU under Linux; CUDA on an NVIDIA one only in a build that names it) the march is the
 GPU's, in single precision as the CPU's march, wherever the GPU can hold the grid; a grid too large
 for it marches on the CPU, and the line on the standard error says so. `--gpu` asks for the GPU and
 is refused where there is none or it cannot hold the grid; `--no-gpu` keeps the CPU, which is for
-small grids. Check a result by repeating it with a finer `--cell`.
+small grids. Check a result by repeating it with a finer `--cell`. Warnings name what a grid plainly
+cannot hold: a top band under 5 cells to a wavelength, a building or solid with no cell in it, which
+the march does not see, or one less than two cells thick, which it takes as thick as its cells; and
+a microphone whose run ends before the source's pulse can reach it.
 
 | Option | Meaning |
 | --- | --- |
 | `--buildings`, `--source`, `--microphones`, `--bands`, `--units`, `-o` | As `niceops_point_field`'s. |
+| `--origin`, `--frame_bearing`, `--level_height`, `--default_height` | With a GeoJSON district, as `niceops_point_field`'s. |
 | `--solids` | More prisms, as above. |
 | `--roofs` | Pitched roofs for a CSV district, as above. |
 | `--cell`, `--points_per_wavelength` | The grid's cell, or how many make a wavelength at the top band's upper edge. Default 8 (12 with `--order 2`). |
 | `--order` | The differences' order, 4 (default) or 2. |
 | `--margin` | Air beyond everything each way before the absorbing layer. |
-| `--pml` | The absorbing layer's thickness, cells. Default 20. |
+| `--pml` | The absorbing layer's thickness, cells. Default 20, at least 6. |
 | `--mirror` | Grid half the space, the plane `y` = the source's `y` one of symmetry. |
-| `--wall_absorption` | The walls' (and solids') absorption at normal incidence. Default 0, rigid. |
+| `--wall_absorption` | The walls' (and solids') absorption at normal incidence, below 1. Default the district's, as above; else 0, rigid. |
 | `--humidity`, `--temperature`, `--pressure` | The air's absorption, applied by delay. Default none. |
 | `--duration` | Simulated time, s. |
 | `--courant` | The time step as a fraction of the scheme's limit. Default 0.99. |
 | `--pulse_frequency` | Where the pulse's spectrum peaks, Hz. Default the top band's upper edge over 2.25. |
 | `--sound_speed` | m/s. Default 343.2. |
-| `--spectrum` | Also write the transfer function across the bands, every quarter of the inverse duration: microphone, frequency, real and imaginary parts. |
+| `--spectrum` | Also write the transfer function across the bands, every quarter of the inverse duration: microphone, frequency, real and imaginary parts. Without the air's absorption, whatever `--humidity`. |
 | `--recording` | Also write the pulse and every microphone's pressure at every step. |
 | `--gpu`, `--no-gpu`, `-j` | March on the GPU (the default wherever there is one that holds the grid) or keep the CPU; CPU threads. |
 
@@ -2516,7 +3011,10 @@ plate can add. That is exact for any observer whose *peak level* reaches `L`. An
 peak level by 1 to 12 dB, though, so a cell at or above `L` in SEL can have its window cut: on
 the demo case a quarter of the cells at or above the cutoff move by a fraction of a dB
 ([FIDELITY](FIDELITY.md#--db_cutoff-and-sel)). Read it as a threshold on peak level, with a few dB
-of margin for SEL. Observers that never reach it come out as `-inf` and do not plot.
+of margin for SEL. Observers that never reach it come out as `-inf` and do not plot, or, with
+`-a`, as the ambient's own exposure. A day metric (`-D`, `--lden_file`, `--cnel_file`) of a flight that
+crosses into another period keeps the states its penalty brings into the window, so it is as
+exact as the SEL.
 
 ### Threads
 

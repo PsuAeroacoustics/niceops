@@ -66,6 +66,23 @@ enum class AzimuthReference
 std::optional<AzimuthReference> parse_azimuth_reference(const std::string& name);
 const char* to_string(AzimuthReference reference);
 
+// Which flight path angle a database's spheres are filed at, and which axes they
+// are in: `effective`, the velocity's angle to the plane normal to the mean
+// acceleration plus gravity's reaction, with that plane's axes -- a state's own
+// under --qsam (THEORY 2.1 and 2.4); or `geometric`, the angle to the horizontal
+// in level axes.  They differ only where the aircraft that made a sphere was
+// accelerating.  Recorded at the root as the text attribute
+// flight_path_angle_reference; see Database::path_angle_reference().
+enum class PathAngleReference
+{
+    geometric,
+    effective,
+};
+
+// "geometric" or "effective"; nullopt for anything else.
+std::optional<PathAngleReference> parse_path_angle_reference(const std::string& name);
+const char* to_string(PathAngleReference reference);
+
 // Where a sphere's operating condition came from, as panam records it in each
 // group's text attribute condition_origin: measured in flight, extended to a
 // steeper or shallower flight path angle than any measured one, or a hover
@@ -264,6 +281,11 @@ struct SphereFrame
 
 SphereFrame sphere_frame(const Vec3& velocity, const Vec3& normal);
 
+// Orthonormal complex spherical harmonics Y_l^k(polar, azimuth) with the
+// Condon-Shortley phase, l <= degree <= 17, into out[l (l + 1) + k] for k = -l..l
+// (a lower degree's are a prefix): the rotating modes' basis (THEORY 4.4).
+void spherical_harmonics(int degree, double polar, double azimuth, std::complex<double>* out);
+
 // The frame of a flight-path sphere (SphereFrameKind::flight_path): the nose is
 // the velocity itself, climb included, and the sphere's up (`normal`) the TPP
 // normal's part perpendicular to it.  In level flight with a level TPP that is
@@ -372,6 +394,18 @@ private:
     bool usable_ = false;
 };
 
+// What Database::spectral_direction_bounds keeps between trajectories scored against one database
+// (a route search's): for one set of band gains, each condition's weighted spectrum levels and each
+// blend's bound row, which depend on nothing else.  New gains start it afresh.  Not thread safe.
+struct DirectionBoundsCache
+{
+    std::vector<double> gains;
+    std::vector<std::array<int, 2>> home;
+    std::vector<double> spectrum_level;
+    std::vector<char> spectrum_has_empty, condition_done;
+    std::map<std::vector<std::size_t>, std::vector<double>> rows; // by blend indices, numerators
+};
+
 namespace detail {
 
 // tan of each azimuth sector edge, so the sector test in bin() is a multiply
@@ -414,6 +448,22 @@ inline int DirectionBounds::bin(double along, double up, double across, double s
             + (across >= 0.0 ? half_azimuth + sector : half_azimuth - 1 - sector);
 }
 
+// How a format 2 database's tones blend between operating conditions
+// (--tone_blend; THEORY 4.4): complex amplitudes, mean-square pressure or dB;
+// `database` (an option only, resolved per tone at load) is complex for a tone
+// locked to its rotor and resolved, unless the database's
+// tone_phase_across_conditions is independent, else energy.
+enum class ToneBlend
+{
+    database,
+    db,
+    complex,
+    energy,
+};
+
+std::optional<ToneBlend> parse_tone_blend(const std::string& name);
+const char* to_string(ToneBlend blend);
+
 // What the loader does with the cells its screen finds suspect (see
 // Database::screen_suspect_cells).  At namespace scope for the reason
 // BlendOptions is: a nested struct with member initializers cannot be a
@@ -433,6 +483,12 @@ struct DatabaseLoadOptions
     // Whether to precompute each tone's first-order near-field term, Lap[D A] on
     // the grid (ToneSource::near_field; THEORY 4.4): --tone_near_field on.
     bool tone_near_field = false;
+    // How a tone's conditions blend (--tone_blend; THEORY 4.4): by the tone
+    // (ToneSource::blend), or one blend forced.
+    ToneBlend tone_blend = ToneBlend::database;
+    // Read a phased tone between the grid's nodes from rotating modes fitted to
+    // it (--tone_interpolation modes); false keeps the grid's interpolation.
+    bool tone_modes = true;
     // --source_radius, m: Database::source_radius (0: the sphere radius).
     double source_radius = 0.0;
 };
@@ -489,6 +545,40 @@ struct ToneSource
     // Per condition and tone, [condition * tones + tone], its largest |A| over
     // the grid: what the near-field term is capped at twice.
     std::vector<float> peak_amplitude;
+    // With DatabaseLoadOptions::tone_modes, each phased tone as rotating modes:
+    // spherical harmonics in the sphere frame's shaft axes (polar angle from up,
+    // azimuth about up toward starboard), fitted to the grid at every condition
+    // (Database::fit_tone_modes; THEORY 4.4).  mode_degree[tone] is the fit's
+    // degree L, 0 where the tone keeps the grid's interpolation; coefficients
+    // [(condition * tones + tone) * mode_stride + l (l + 1) + k], mode_stride
+    // (L_max + 1)^2 over the source's tones.
+    std::vector<int> mode_degree;
+    std::size_t mode_stride = 0;
+    std::vector<std::complex<double>> modes;
+    // The rotating modes the file stores beside the grid (its optional
+    // directivity_real and directivity_imag, the fitted directivity the grid was
+    // evaluated from), converted to `modes`' convention and units, laid out as
+    // `modes` with stride (stored_degree + 1)^2; stored_degree 0 where it holds
+    // none.  Where present they are the tone's modes, in place of a fit.
+    int stored_degree = 0;
+    std::vector<std::complex<double>> stored_modes;
+    // Per condition and tone, [condition * tones + tone], whether the modes there
+    // hold the tone (its grid has it in some cell): a condition without it drops
+    // out of the blend and the rest renormalize, as an empty grid entry does.
+    std::vector<char> mode_present;
+    // With the near-field term, each mode-read tone's Lap[D A] as modes of one
+    // degree more (exact: D A is band-limited), laid out as `modes` with stride
+    // near_stride; empty otherwise.
+    std::size_t near_stride = 0;
+    std::vector<std::complex<double>> near_modes;
+    // Whether the source's grid, modes and hub are in the vehicle's body axes
+    // (the file's frame = body: forward, starboard and up fixed to the
+    // airframe), read in the body frame a run's --attitude gives at each state;
+    // otherwise in the database's sphere frame.
+    bool body_frame = false;
+    // Per tone, how its conditions blend (complex, energy or db: never
+    // database), resolved at load from DatabaseLoadOptions::tone_blend.
+    std::vector<ToneBlend> blend;
     // Each tone's part without a stable phase (the file's optional
     // incoherent_amplitude): its rms level at the sphere radius, dB re 20 uPa, laid
     // out as `amplitudes`, -inf where it has none; added in energy, each source
@@ -583,6 +673,12 @@ public:
     {
         return conditions_.size();
     }
+    // Whether every group records where its condition came from
+    // (condition_origin); without it each counts as measured.
+    bool records_origins() const
+    {
+        return std::find(origin_recorded_.begin(), origin_recorded_.end(), 0) == origin_recorded_.end();
+    }
     // Where a sphere's condition came from (its group's condition_origin).
     ConditionOrigin origin(std::size_t sphere) const
     {
@@ -592,11 +688,22 @@ public:
     // three sum to one.
     std::array<double, condition_origin_count> origin_weights(const Blend& blend) const
     {
+        return origin_weights(blend, origins_);
+    }
+    static std::array<double, condition_origin_count> origin_weights(const Blend& blend,
+            const std::vector<ConditionOrigin>& origins)
+    {
         std::array<double, condition_origin_count> out {};
         for (std::size_t k = 0; k < blend.weights.size(); k++)
-            out[static_cast<std::size_t>(origins_[blend.indices[k]])] += blend.weights[k];
+            out[static_cast<std::size_t>(origins[blend.indices[k]])] += blend.weights[k];
         return out;
     }
+    // Every sphere's origin, those a group does not record guessed from the
+    // conditions, for a warning and nothing else: the copies a builder carries
+    // to steeper and shallower path angles share an end of the range exactly, as
+    // flown spheres never do, and its hover stands at an advance ratio of 0.  Of a
+    // database on a grid, whose inner angles are shared too, nothing is guessed.
+    std::vector<ConditionOrigin> likely_origins() const;
     // The file's root attributes and scalar variables, as text, for --manifest.
     const std::map<std::string, std::string>& root_attributes() const
     {
@@ -650,6 +757,10 @@ public:
     // channel coverage, all or nothing).  `angles` are (phi, theta) in
     // degrees, as lookup_angles() gives them.
     double unmeasured_share(const std::array<double, 2>& angles, const Blend& blend) const;
+
+    // The share of a direction's blend weight that sits on empty cells: spheres
+    // with no data there at all, whose weight eval() hands to the others.
+    double empty_share(const std::array<double, 2>& angles, const Blend& blend) const;
 
     double level_at_observer(const Vec3& observer,
             const Vec3& source, const Vec3& velocity,
@@ -760,20 +871,6 @@ public:
         return frequencies_;
     }
 
-    double level_along_bearing(double range, double bearing, double altitude,
-            const Vec3& velocity, const Vec3& normal,
-            double advance_ratio, double flight_path_angle,
-            double thrust_coefficient) const;
-
-    double zero_range_level(double altitude, const Vec3& velocity,
-            const Vec3& normal, double advance_ratio,
-            double flight_path_angle, double thrust_coefficient) const;
-
-    double find_range(double contour_level, double bearing, double altitude,
-            const Vec3& velocity, const Vec3& normal,
-            double advance_ratio, double flight_path_angle,
-            double thrust_coefficient, double threshold, bool zero_range_check) const;
-
     void self_test(const std::string& datafile_path);
 
     // The dBA level and EAA excess-attenuation factor of one (phi, theta) grid
@@ -805,6 +902,8 @@ public:
         SpeedReference speed_reference = SpeedReference::ground;
         // Unset where the source recorded none, so the export does not claim one.
         std::optional<AzimuthReference> azimuth_reference;
+        // Likewise unset where the source recorded none.
+        std::optional<PathAngleReference> path_angle_reference;
         double tip_speed = std::numeric_limits<double>::quiet_NaN();
         double rotor_radius = std::numeric_limits<double>::quiet_NaN();
         double vehicle_weight_newtons = std::numeric_limits<double>::quiet_NaN();
@@ -932,6 +1031,14 @@ public:
         return azimuth_reference_;
     }
 
+    // Which flight path angle the spheres are filed at, as the root attribute
+    // flight_path_angle_reference records it.  Absent means geometric, which is
+    // how every database before the attribute was built.
+    PathAngleReference path_angle_reference() const
+    {
+        return path_angle_reference_.value_or(PathAngleReference::geometric);
+    }
+
     // Whether the database carries per-band spectra alongside the overall level.
     bool has_spectra() const
     {
@@ -1030,8 +1137,10 @@ public:
     // Every tone of `source` along `direction` (the unit vector leaving its hub,
     // in the run's frame), into `out` (tone_count() entries).  The cell and its
     // weights are eval_spectrum()'s at the same angles.
+    // `frame`, where given, is read in place of the state's sphere frame: the
+    // airframe's axes for a source in body axes (ToneSource::body_frame).
     void tone_directivity(std::size_t source, const SourceState& state, const Vec3& direction,
-            ToneLookup* out) const;
+            ToneLookup* out, const SphereFrame* frame = nullptr) const;
     // A source's hub (m, sphere frame: forward, starboard, up), shaft rate (rad/s,
     // signed) and emission-frame frequencies (Hz, into `frequencies`, one per tone)
     // at a blend: each the blend-weighted mean of its conditions'.
@@ -1113,8 +1222,10 @@ public:
     // absorption is never negative, so unlike direction_bounds() it does not
     // depend on the EAA factors.  The ground effect can add up to ~6 dB and is
     // not covered: a caller propagating with it must not use these.
+    // With a cache, what it holds for these gains is reused and what is built is kept: the same
+    // bounds to the bit.
     DirectionBounds spectral_direction_bounds(const std::vector<SourceState>& states,
-            const std::vector<double>& gains) const;
+            const std::vector<double>& gains, DirectionBoundsCache* cache = nullptr) const;
 
     double sphere_radius() const
     {
@@ -1246,6 +1357,7 @@ private:
     std::vector<double> sphere_max_;
     std::vector<std::array<double, 3>> conditions_;
     std::vector<ConditionOrigin> origins_;
+    std::vector<char> origin_recorded_; // per condition
     std::map<std::string, std::string> root_attributes_;
     std::size_t suspect_cells_ = 0;
     std::size_t suspect_bands_ = 0;
@@ -1266,6 +1378,7 @@ private:
     double air_density_ = std::numeric_limits<double>::quiet_NaN();
     SpeedReference speed_reference_ = SpeedReference::ground;
     std::optional<AzimuthReference> azimuth_reference_;
+    std::optional<PathAngleReference> path_angle_reference_;
     bool upper_hemisphere_measured_ = false;
     std::optional<BuildAtmosphere> build_atmosphere_;
     std::optional<double> build_temperature_, build_pressure_;
@@ -1308,14 +1421,25 @@ private:
     // channel rows (the remap the band amplitude takes), which its tones take too.
     std::vector<std::vector<std::size_t>> tone_cell_of_;
     bool tone_near_field_ = false;
+    // Each phased tone that `blend` (database, or complex) reads as complex
+    // amplitudes fitted with rotating modes (ToneSource::modes).
+    void fit_tone_modes(ToneBlend blend);
     // Per condition, the flight speed (m/s) and climb angle (rad) a multirotor
     // condition group records (airspeed, climb_rate), NaN where it does not: the
     // near-field term's flight Mach number.
     std::vector<double> condition_airspeed_, condition_climb_;
-    // Each tone's near-field term over the grid (ToneSource::near_field).
+    // Each tone's near-field term over the grid (ToneSource::near_field), and
+    // the flight Mach vector it takes per condition (sphere frame: forward,
+    // starboard, up), kept for the modes'.
     void compute_tone_near_fields(const std::string& datafile_path);
+    std::vector<std::array<double, 3>> tone_mach_;
+    // Each mode-read tone's near-field term as modes (ToneSource::near_modes).
+    void compute_mode_near_fields();
     // The constructor's reading of a format 2 database's source subgroups.
-    void load_tone_sources(int file_ncid, const std::vector<int>& group_ids, const std::string& datafile_path);
+    // `blend` is --tone_blend, database already made energy where the database's
+    // conditions' phases are independent; `modes` fits rotating modes.
+    void load_tone_sources(int file_ncid, const std::vector<int>& group_ids, const std::string& datafile_path,
+            ToneBlend blend, bool modes);
 };
 
 // Write a single interpolated sphere as a one-group .nod database, the same

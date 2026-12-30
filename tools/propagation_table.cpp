@@ -64,6 +64,7 @@
 #include "util/logger.hpp"
 #include "util/parallel.hpp"
 #include "util/paths.hpp"
+#include "util/sha256.hpp"
 
 using namespace niceops; // NOLINT
 
@@ -196,7 +197,12 @@ int main(int argc, char** argv)
         std::vector<double> turbulence_z, turbulence_gamma;
         if (!gamma_profile.empty())
         {
-            for (const auto& row : read_numeric_csv(gamma_profile, false))
+            CsvReport report;
+            const auto rows = read_numeric_csv(gamma_profile, false, &report);
+            if (report.dropped > 0)
+                throw std::runtime_error(gamma_profile + ": line " + std::to_string(report.first_dropped_line)
+                        + " is not a row of numbers");
+            for (const auto& row : rows)
             {
                 if (row.size() < 2)
                     throw std::runtime_error(gamma_profile + ": each row needs z and gamma");
@@ -263,6 +269,10 @@ int main(int argc, char** argv)
         if (!atmosphere_file.empty())
         {
             profile = read_atmosphere_profile(atmosphere_file, unit, 0.0);
+            if (const auto problem = profile_falls_short(*profile, std::max(source_heights.back(), receiver_heights.back()),
+                        unit, "--source_heights or --receiver_heights has");
+                    !problem.empty())
+                throw std::runtime_error(problem);
             if (!profile->has_pressure())
                 profile = profile->with_hydrostatic_pressure(reference_pressure);
             sound_speed = profile->at(0.0).sound_speed();
@@ -310,9 +320,10 @@ int main(int argc, char** argv)
         std::map<std::string, std::string> provenance;
         provenance["atmosphere"] = atmosphere_file.empty() ? "none" : atmosphere_file;
         provenance["sound_speed_m_s"] = std::to_string(sound_speed);
-        provenance["ground"] = impedance_model + ", flow resistance " + std::to_string(flow_resistance)
-                + " kPa s/m^2, porosity rate " + std::to_string(porosity_rate) + " /m, layer depth "
-                + std::to_string(layer_depth) + " m";
+        if (!atmosphere_file.empty())
+            if (const auto digest = sha256_of_file(atmosphere_file))
+                provenance["atmosphere_sha256"] = *digest;
+        record_ground(provenance, ground);
         provenance["command"] = [&] {
             std::string line;
             for (int k = 0; k < argc; k++)

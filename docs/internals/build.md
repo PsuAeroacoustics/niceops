@@ -40,6 +40,11 @@ and the spreading loss in `Database::eval`, among others) are what the suite exe
 with the option on. Every assert is
 side-effect free, so a failing assert is the only place the two builds can differ.
 
+## Warnings
+
+`-DNICEOPS_WARNINGS=ON` compiles the library with `-Wall -Wextra`, and CI passes it, so a new
+warning shows in its log. It fails nothing: Clang and GCC disagree about what is worth one.
+
 ## Command Line Tools without Xcode
 
 With Command Line Tools only, pass the compiler and SDK flags the README gives. No other special
@@ -90,13 +95,31 @@ while `niceops_core` linked `interpolator`. GNU ld walks archives in a single pa
 this breaks Linux only and a macOS build will not show it**. If you add a target, check that
 its dependencies point one direction.
 
+**The niceops program is in the library too.** `src/niceops.cpp` (`run_program`, `process_trajectory`
+and the rest of the program) is a `niceops_core` source, and the `niceops` executable is
+`src/niceops_main.cpp`, whose `main` only calls `niceops::run_main` (`niceops.hpp`). That is what lets
+a tool run the program in process: `niceops_route` passes a `RunHooks::drive`, which `run_program`
+calls once the command line is parsed and the database, observers and atmosphere are loaded, with a
+`TrajectoryEvaluator` that scores a track as the run's one `-t` would be, in place of the `-t` loop.
+`run_library` (`tests/test_run_library.cpp`) holds the evaluator to the plain run byte for byte.
+
+- The program's bodies stay at file scope, and `niceops::run`/`run_main` are thin wrappers:
+  defined inside `namespace niceops`, the 2,500-line `run_program` would look names up in
+  `niceops` first, and a library function of the same name as one of the file's helpers would
+  take over silently.
+- Moving the file into the archive cost nothing: the default run's time is unchanged (LTO sees
+  the archive's objects as it saw the executable's), and the goldens are byte-identical.
+- A tool that drives the run gets the program's checks, refusals and log as they are; the run must
+  give one `-t` and no `--operations`.
+
 ## GPU backend
 
 `NICEOPS_GPU` picks the backend of `src/gpu`: `AUTO` (the default) is Metal on macOS when the
-compiler is Clang; on any other system CUDA where `find_package(CUDAToolkit)` finds `nvrtc.h`,
-else HIP where ROCm's `hip/hiprtc.h` is found (under `ROCM_PATH` or `/opt/rocm`); and none
-otherwise, since GCC cannot build the Objective-C++ that drives Metal. `METAL`, `CUDA`, `HIP` and
-`OFF` force it. The Metal backend enables CMake's `OBJCXX` language for `gpu_metal.mm` alone (with
+compiler is Clang; HIP on Linux where ROCm's `hip/hiprtc.h` is found (under `ROCM_PATH` or
+`/opt/rocm`); and none otherwise, since GCC cannot build the Objective-C++ that drives Metal.
+`METAL`, `CUDA`, `HIP` and `OFF` force it. `AUTO` never takes CUDA, whose backend has not run on a
+device ([gpu.md](gpu.md#the-cuda-backend)); a CUDA build finds the toolkit with
+`find_package(CUDAToolkit)`. The Metal backend enables CMake's `OBJCXX` language for `gpu_metal.mm` alone (with
 ARC) and links the Metal and Foundation frameworks. The CUDA backend (`gpu_cuda.cpp`, Linux only)
 takes the toolkit's include directory for that one file and links only `${CMAKE_DL_LIBS}`: it opens
 `libcuda.so.1` and `libnvrtc.so` at run time, so the binary starts on a machine without a driver

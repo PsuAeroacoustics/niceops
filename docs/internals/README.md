@@ -40,18 +40,19 @@ Sources are in `src/`; a name without an extension means its `.cpp` and `.hpp`.
 
 | Area | Sources | Notes |
 | --- | --- | --- |
-| Command line, the observer loop, metrics; hot loop, SEL window, windowed peak search, load time, rejected optimizations | `niceops.cpp`, `sphere_database.cpp`, `util/sel.hpp`, `util/parallel.hpp` | [performance.md](performance.md) |
+| Command line, the observer loop, metrics; hot loop, SEL window, windowed peak search, load time, rejected optimizations; the program as a library call (`niceops.hpp`, `RunHooks`) | `niceops.cpp`, `niceops_main.cpp`, `sphere_database.cpp`, `util/sel.hpp`, `util/parallel.hpp` | [performance.md](performance.md) |
 | Sphere database, Delaunay and exact predicates, the sphere lookup, `--blend` (including `nearest`/`aam`), legacy repair, broadband vs spectral; format 2 pure tones (`--rotor_*`, `--tone_*`, `--sync_group`), multirotor axes, `--condition_density`, `--source_radius` | `sphere_database`, `predicates`, `delaunay`, `interpolator`, `condition_selection`, `tones`, `sphere_laplacian` | [database.md](database.md) |
 | ISO 9613-1, the `RayPath` seam, `--atmosphere`, `--wind`, the profile builder | `atmosphere`, `propagation.hpp`, `atmosphere_profile`, `atmosphere_builder` | [atmosphere.md](atmosphere.md) |
 | `--refraction linear` / `stratified`, shadow zones, `ShadowTransition`, ducts, `--tunneling` | `refraction`, `stratified`, `airy` | [refraction.md](refraction.md) |
 | Parabolic equation (split-step Padé, Crank–Nicolson), benchmark exact solutions, `--propagation_table` | `pe`, `pade_propagator`, `exact_solutions`, `propagation_table`, `pe_table`, `util/lanes.hpp`, `tools/` | [pe.md](pe.md) |
-| Receivers (plates, poles, `--ground_classes`), ground effect, Faddeeva, weighting, `--terrain`, `--terrain_screening` | `ground_effect`, `ground_classes`, `faddeeva`, `weighting`, `terrain`, `screening`, `plate_receiver`, `terrain_ray` in `propagation.hpp` | [ground.md](ground.md) |
+| Receivers (plates, poles, `--ground_classes`), ground effect, Faddeeva, weighting, `--terrain`, `--terrain_screening` | `ground_effect`, `ground_classes`, `faddeeva`, `weighting`, `util/lanes_math.hpp`, `terrain`, `screening`, `plate_receiver`, `terrain_ray` in `propagation.hpp` | [ground.md](ground.md) |
 | Propagation among buildings: `--urban_table`, `--buildings` and how its rays add, the edge-source integral, facade relief, the roof-row profile PE, turbulence scattering into shadows, the canyon solver and the FDTD reference (`niceops_fdtd_field`) | `urban`, `wedge`, `double_wedge`, `edge_source`, `canyon_wave`, `fdtd`, `buildings`, `building_paths`, `point_paths`, `edge_visibility`, `diffuse_facades`, `facade_relief`, `grating_paths`, `profile_pe`, `turbulence_scattering`, `geojson_buildings`, `building_input.hpp`, `urban_point`, `source_coherence`, `plan_grid.hpp` | [urban.md](urban.md) |
 | EPNL, reception-time band frames, LAmax/NAx/TA, DNL/Lden/CNEL, C-SEL | `pnl`, `band_frames`, `util/time_weighting.hpp` | [metrics.md](metrics.md) |
 | AC and geodetic tracks, smoothing spline, hover nose, lateral subtracks, `--nose`, `--speed_reference`, `niceops_procedure` | `trajectory`, `geodetic`, `smoothing_spline`, `util/csv.hpp`, `procedure`, `state_condition`, `tools/procedure.cpp` | [trajectory.md](trajectory.md) |
 | `--units`, input checking, the operations file (`--operations`) | `run()` in `niceops.cpp`, the readers, `operations` | [inputs.md](inputs.md) |
 | Goldens, `self_test`, mutation-guarded tests | `golden/`, `tests/` | [testing.md](testing.md) |
-| Replacements for D and its libraries, port quirks kept on purpose | `util/iota.hpp`, `util/rootfind.hpp`, `util/logger.hpp`, `vec3.hpp` | [porting.md](porting.md) |
+| Replacements for D and its libraries, port quirks kept on purpose | `util/iota.hpp`, `util/logger.hpp`, `vec3.hpp` | [porting.md](porting.md) |
+| Routes under constraints (`niceops_route`): the problem, the decoding into a procedure, the margins, the metrics, the CMA-ES search | `route`, `tools/route.cpp` | [route.md](route.md) |
 | Contour polygons (`--contour_file`) | `contour` | [metrics.md](metrics.md#contours) |
 | Gridded levels as CF netCDF (`--raster_file`) | `raster` | [metrics.md](metrics.md#raster) |
 | Energy by sphere (`--provenance_spheres`) | `sphere_energy` | [metrics.md](metrics.md#source-provenance) |
@@ -91,6 +92,7 @@ The C++ tools in `tools/` are built alongside `niceops` and link `niceops_core`:
 
 | Executable | Source | Purpose |
 | --- | --- | --- |
+| `niceops_route` | `tools/route.cpp` | Searches for quieter routes under the operator's limits and the flight checks, scoring every candidate with the niceops program run in process; see [route.md](route.md). |
 | `niceops_propagation_table` | `tools/propagation_table.cpp` | Builds `--propagation_table` files, by the PE (`--method pe`, the default) or by straight rays with the ground model (`--method ground_model`). |
 | `niceops_urban_table` | `tools/urban_table.cpp` | Builds `--urban_table` files for microphones in ideal street canyons or among LoD1 buildings. |
 | `niceops_point_field` | `tools/point_field.cpp` | The field of a point source among LoD1 and LoD2 (pitched-roof) buildings at microphones, band by band. |
@@ -102,8 +104,9 @@ The C++ tools in `tools/` are built alongside `niceops` and link `niceops_core`:
 | `niceops_build_atmosphere` | `tools/build_atmosphere.cpp` | `--atmosphere` profiles from measured columns (`build`), and a site roughness length from wind profiles (`fit_z0`); see [atmosphere.md](atmosphere.md#the-profile-builder-niceops_build_atmosphere). |
 
 `niceops_procedure` (`tools/procedure.cpp`) is described with the trajectories in
-[trajectory.md](trajectory.md). The manual covers the eight that users run:
+[trajectory.md](trajectory.md). The manual covers the nine that users run:
 [niceops_procedure](../MANUAL.md#niceops_procedure),
+[niceops_route](../MANUAL.md#niceops_route),
 [niceops_propagation_table](../MANUAL.md#niceops_propagation_table),
 [niceops_build_atmosphere](../MANUAL.md#niceops_build_atmosphere),
 [niceops_urban_table](../MANUAL.md#niceops_urban_table),

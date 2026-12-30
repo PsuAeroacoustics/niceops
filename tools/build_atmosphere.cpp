@@ -165,6 +165,7 @@ int main(int argc, char** argv)
 
     // --- build -------------------------------------------------------------
     CLI::App* build = app.add_subcommand("build", "Build a profile from measured columns.");
+    build->fallthrough(); // --units may stand after the subcommand as well
     std::vector<std::string> columns;
     std::string wind_from, temperature_from, humidity_from, pressure_from;
     std::vector<double> missing;
@@ -237,6 +238,7 @@ int main(int argc, char** argv)
     // --- fit_z0 ------------------------------------------------------------
     CLI::App* fit_app = app.add_subcommand("fit_z0",
             "Fit one roughness length to wind profiles over near-neutral runs.");
+    fit_app->fallthrough();
     std::vector<std::string> run_files;
     std::string gates;
     FitRules fit_rules;

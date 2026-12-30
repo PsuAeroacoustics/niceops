@@ -123,7 +123,7 @@ inline std::array<double, 2> reflection_coefficient(double cos_grazing, double k
 namespace niceops {
 
 std::vector<std::complex<double>> ground_impedance(const GroundModel& ground,
-        const std::vector<double>& frequencies, double sound_speed)
+        const std::vector<double>& frequencies, double sound_speed, std::size_t first, std::size_t last)
 {
     using complex = std::complex<double>;
     const complex i(0.0, 1.0);
@@ -132,8 +132,9 @@ std::vector<std::complex<double>> ground_impedance(const GroundModel& ground,
 
     std::vector<complex> impedance;
     impedance.reserve(frequencies.size());
-    for (const double frequency : frequencies)
+    for (std::size_t n = 0; n < frequencies.size(); n++)
     {
+        const double frequency = frequencies[n];
         const double resistance_ratio = frequency / ground.flow_resistance;
         complex z;
         switch (ground.impedance_model)
@@ -167,13 +168,19 @@ std::vector<std::complex<double>> ground_impedance(const GroundModel& ground,
             break;
         }
         }
-        const complex beta = 1.0 / z;
+        complex beta = 1.0 / z;
         if (!(beta.real() > 0.0))
         {
-            input_error("The ground impedance model is not passive at ", frequency,
-                    " Hz (Re(1/Z) = ", beta.real(), "). A thin, low-resistivity "
-                    "Delany-Bazley layer does this at low frequency; use a deeper layer, a "
-                    "higher flow resistance, or another impedance model.");
+            // A band the run leaves out was refused too, so that no --band_limits
+            // helped a layer that is not passive at the database's 10 Hz.
+            if (n >= first && n < last)
+            {
+                input_error("The ground impedance model is not passive at ", frequency,
+                        " Hz (Re(1/Z) = ", beta.real(), "). A thin, low-resistivity "
+                        "Delany-Bazley layer does this at low frequency; use a deeper layer, a "
+                        "higher flow resistance, or another impedance model.");
+            }
+            beta = 0.0;
         }
         impedance.push_back(beta);
     }
@@ -189,6 +196,18 @@ ImpedanceModel parse_impedance_model(const std::string& name)
     input_error("Unknown impedance model '", name, "': use delany_bazley, miki, "
                 "variable_porosity or delany_bazley_layer.");
     return ImpedanceModel::delany_bazley;
+}
+
+const char* to_string(ImpedanceModel model)
+{
+    switch (model)
+    {
+    case ImpedanceModel::miki: return "miki";
+    case ImpedanceModel::variable_porosity: return "variable_porosity";
+    case ImpedanceModel::delany_bazley_layer: return "delany_bazley_layer";
+    case ImpedanceModel::delany_bazley: break;
+    }
+    return "delany_bazley";
 }
 
 TurbulenceModel parse_turbulence_model(const std::string& name)
@@ -512,6 +531,7 @@ GroundTable::GroundTable(const GroundModel& ground,
         const std::vector<std::complex<double>>& impedance, double sound_speed,
         const std::vector<double>& frequencies, std::size_t first_band, std::size_t last_band,
         double r_min, double r_max, int angle_nodes, int nodes_per_decade)
+    : ground_(ground), impedance_(impedance), frequencies_(frequencies), sound_speed_(sound_speed)
 {
     last_band = std::min(last_band, frequencies.size());
     first_band_ = first_band;
@@ -523,23 +543,49 @@ GroundTable::GroundTable(const GroundModel& ground,
     log_r_min_ = std::log(r_min);
     log_r_step_ = std::log(10.0) / std::max(nodes_per_decade, 1);
     n_r_ = std::max(2, static_cast<int>(std::ceil((std::log(r_max) - log_r_min_) / log_r_step_)) + 1);
-    values_.assign(static_cast<std::size_t>(n_r_) * n_s_ * bands_, 1.0F);
-    std::vector<double> ratio(frequencies.size());
-    for (int ir = 0; ir < n_r_; ir++)
+    const std::size_t nodes = static_cast<std::size_t>(n_r_) * n_s_;
+    values_.assign(nodes * bands_, 1.0F);
+    node_ready_ = std::make_unique<std::atomic<bool>[]>(nodes);
+    cell_ready_ = std::make_unique<std::atomic<bool>[]>(nodes);
+    node_locks_ = std::make_unique<std::mutex[]>(node_lock_count);
+    for (std::size_t node = 0; node < nodes; node++)
+    {
+        node_ready_[node].store(false, std::memory_order_relaxed);
+        cell_ready_[node].store(false, std::memory_order_relaxed);
+    }
+}
+
+#if defined(__GNUC__)
+[[gnu::noinline, gnu::cold]] // out of the lookup's way
+#endif
+void GroundTable::fill_cell(int ir_cell, int is_cell) const
+{
+    std::vector<double> ratio(frequencies_.size());
+    for (int ir = ir_cell; ir < ir_cell + 2; ir++)
     {
         const double r = std::exp(log_r_min_ + ir * log_r_step_);
-        for (int is = 0; is < n_s_; is++)
+        for (int is = is_cell; is < is_cell + 2; is++)
         {
+            const std::size_t node = static_cast<std::size_t>(ir) * n_s_ + is;
+            // Neighboring cells share nodes, and two threads may want one at once: it is
+            // written once, under its lock, before its flag says so.
+            const std::lock_guard<std::mutex> guard(node_locks_[node % node_lock_count]);
+            if (node_ready_[node].load(std::memory_order_relaxed))
+                continue;
             const double s = static_cast<double>(is) / (n_s_ - 1);
             const double sin_elevation = s * s;
             const double hs = r * sin_elevation;
             const double d = r * std::sqrt(std::max(0.0, 1.0 - sin_elevation * sin_elevation));
-            excess_ground_attenuation(ground, impedance, hs, d, sound_speed, frequencies,
-                    ratio.data(), first_band, last_band, true);
-            std::copy(ratio.begin() + first_band, ratio.begin() + last_band,
-                    values_.begin() + (static_cast<std::size_t>(ir) * n_s_ + is) * bands_);
+            excess_ground_attenuation(ground_, impedance_, hs, d, sound_speed_, frequencies_,
+                    ratio.data(), first_band_, last_band_, true);
+            std::copy(ratio.begin() + static_cast<std::ptrdiff_t>(first_band_),
+                    ratio.begin() + static_cast<std::ptrdiff_t>(last_band_),
+                    values_.begin() + static_cast<std::ptrdiff_t>(node * bands_));
+            node_ready_[node].store(true, std::memory_order_relaxed);
         }
     }
+    // Releases all four nodes to a lookup that acquires this flag.
+    cell_ready_[static_cast<std::size_t>(ir_cell) * n_s_ + is_cell].store(true, std::memory_order_release);
 }
 
 void GroundTable::power_ratio(double source_height, double ground_distance, double* ratio) const
@@ -552,6 +598,8 @@ void GroundTable::power_ratio(double source_height, double ground_distance, doub
     fr = std::min(std::max(fr, 0.0), static_cast<double>(n_r_ - 1));
     const int is = std::min(static_cast<int>(fs), n_s_ - 2);
     const int ir = std::min(static_cast<int>(fr), n_r_ - 2);
+    if (!cell_ready_[static_cast<std::size_t>(ir) * n_s_ + is].load(std::memory_order_acquire))
+        fill_cell(ir, is);
     const double ws = fs - is;
     const double wr = fr - ir;
     const double w00 = (1.0 - wr) * (1.0 - ws);

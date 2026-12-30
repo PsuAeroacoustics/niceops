@@ -22,12 +22,13 @@
 
 #include "manifest.hpp"
 #include "propagation.hpp"
+#include "util/lanes.hpp"
+#include "util/lanes_math.hpp"
 #include "util/logger.hpp"
 #include "weighting.hpp"
 #include "util/netcdf.hpp"
 #include "util/paths.hpp"
 #include "util/constants.hpp"
-#include "util/rootfind.hpp"
 
 using namespace niceops; // NOLINT(google-build-using-namespace) -- ported code reads like the D original
 
@@ -264,6 +265,22 @@ SpeedReference read_speed_reference(int ncid)
     return *reference;
 }
 
+// The root attribute flight_path_angle_reference, nullopt when absent (which
+// the Database reads as geometric).
+std::optional<PathAngleReference> read_path_angle_reference(int ncid)
+{
+    const auto text = read_root_text(ncid, "flight_path_angle_reference");
+    if (!text)
+        return std::nullopt;
+    const auto reference = parse_path_angle_reference(*text);
+    if (!reference)
+    {
+        input_error("The database attribute flight_path_angle_reference is '", *text,
+                "'; expected 'geometric' or 'effective'.");
+    }
+    return reference;
+}
+
 // The root attribute azimuth_reference, nullopt when absent (which the
 // Database reads as the track).
 std::optional<AzimuthReference> read_azimuth_reference(int ncid)
@@ -419,6 +436,20 @@ const char* to_string(AzimuthReference reference)
     return reference == AzimuthReference::heading ? "heading" : "track";
 }
 
+std::optional<PathAngleReference> parse_path_angle_reference(const std::string& name)
+{
+    if (name == "geometric")
+        return PathAngleReference::geometric;
+    if (name == "effective")
+        return PathAngleReference::effective;
+    return std::nullopt;
+}
+
+const char* to_string(PathAngleReference reference)
+{
+    return reference == PathAngleReference::effective ? "effective" : "geometric";
+}
+
 std::optional<ConditionOrigin> parse_condition_origin(const std::string& name)
 {
     if (name == "measured")
@@ -520,6 +551,30 @@ const char* to_string(PhaseReference reference)
         break;
     }
     return "none";
+}
+
+std::optional<ToneBlend> parse_tone_blend(const std::string& name)
+{
+    for (const ToneBlend blend : {ToneBlend::database, ToneBlend::db, ToneBlend::complex, ToneBlend::energy})
+        if (name == to_string(blend))
+            return blend;
+    return std::nullopt;
+}
+
+const char* to_string(ToneBlend blend)
+{
+    switch (blend)
+    {
+    case ToneBlend::db:
+        return "db";
+    case ToneBlend::complex:
+        return "complex";
+    case ToneBlend::energy:
+        return "energy";
+    case ToneBlend::database:
+        break;
+    }
+    return "database";
 }
 
 // Repair the azimuth labels of a sphere written by a pre-versioned builder.
@@ -634,6 +689,11 @@ inline Pair load_pair(const Database::Sample& s)
 // band it masked -- is stored as.
 constexpr double empty_level_db = Database::no_energy_floor_db + 1.0;
 
+// A multirotor condition axis whose conditions span no more than this is constant
+// for blending (x and z, multiples of the hover induced velocity; M_h): see
+// Database's load, where active_axes_ is set.
+constexpr double multirotor_axis_tolerance[3] = {0.02, 0.02, 0.005};
+
 inline bool is_empty(double level, double weight)
 {
     return weight != 0.0 && level <= empty_level_db;
@@ -712,6 +772,29 @@ inline double blend_present(const double* v, const double* w)
     return total > 0.0 ? sum / total : Database::no_energy_floor_db;
 }
 
+// Four levels (dB) blended in dB: the weighted sum where no entry with a weight
+// is empty, blend_present otherwise.
+inline double blend_db(const double* v, const double* w)
+{
+    if (is_empty(v[0], w[0]) || is_empty(v[1], w[1]) || is_empty(v[2], w[2]) || is_empty(v[3], w[3]))
+        return blend_present(v, w);
+    return w[0] * v[0] + w[1] * v[1] + w[2] * v[2] + w[3] * v[3];
+}
+
+// Four levels (dB) blended in mean-square pressure, empty entries dropped and
+// the remaining weights renormalized (a tone's part without a phase).
+inline double blend_energy(const double* v, const double* w)
+{
+    double power = 0.0, total = 0.0;
+    for (std::size_t k = 0; k < 4; k++)
+        if (w[k] != 0.0 && v[k] > empty_level_db)
+        {
+            power += w[k] * std::pow(10.0, v[k] / 10.0);
+            total += w[k];
+        }
+    return total > 0.0 && power > 0.0 ? 10.0 * std::log10(power / total) : Database::no_energy_floor_db;
+}
+
 // The four bracketing operating conditions of one grid cell, blended by their
 // barycentric weights.  `cell` points at that cell's run of conditions, which
 // the flat grid layout keeps contiguous.
@@ -728,6 +811,38 @@ inline Pair blend_conditions(const Database::Sample* cell, const Database::Blend
     blended += p[2] * w[2];
     blended += p[3] * w[3];
     return blended;
+}
+
+// eval_spectrum's blends, of two bands' entries `a` under weights `b`.  With
+// `slots` 3 the fourth weight is 0, which adds nothing, and its entries are not
+// read.
+template <int slots>
+inline Lanes weighted_sum(const Lanes* a, const Lanes* b)
+{
+    const Lanes sum = b[0] * a[0] + b[1] * a[1] + b[2] * a[2];
+    if constexpr (slots == 4)
+        return sum + b[3] * a[3];
+    else
+        return sum;
+}
+
+// The same, but blend_present's where an entry with a weight is empty.
+template <int slots>
+inline Lanes weighted_sum_present(const Lanes* a, const Lanes* b)
+{
+    const Lanes empty = both(empty_level_db), zero = both(0.0);
+    LaneBits hole = differ(zero, zero);
+    Lanes sum = zero, total = zero;
+    for (int k = 0; k < slots; k++)
+    {
+        const LaneBits present = greater(a[k], empty);
+        const Lanes weight = select(present, b[k], zero);
+        hole = hole | (differ(b[k], zero) & ~present);
+        sum += a[k] * weight;
+        total += weight;
+    }
+    const Lanes thinned = select(greater(total, zero), sum / total, both(Database::no_energy_floor_db));
+    return select(hole, thinned, weighted_sum<slots>(a, b));
 }
 
 // The four corners of a sphere grid cell and the bilinear weight on each, in
@@ -952,13 +1067,17 @@ GridAxis::Cell GridAxis::locate(double val) const
     const auto pair = bracket(val);
     const double lo = values_[pair[0]];
     const double hi = values_[pair[1]];
-    // Reproduce periodic_bilinear_interp(): it sorts the two knots, so when the
-    // pair wraps (lo > hi, the cell that spans the seam) the weights come out
-    // measured from the *sorted* lower knot, which is `hi`.
-    const double span = hi > lo ? hi - lo : lo - hi;
+    // Past an end of an axis without a period, the pair is (last, first): hold
+    // the end node.  The D original (periodic_bilinear_interp) extrapolated
+    // through the two, whose weights lie outside [0, 1]; where a corner is empty
+    // the rest can then sum to nearly nothing, and a band's level to infinity.
+    // At the last node itself, a full theta axis's 180 degrees, the two agree.
+    if (hi < lo)
+        return {pair[0], pair[1], val < hi ? 1.0 : 0.0};
+    const double span = hi - lo;
     if (span < 10 * std::numeric_limits<double>::epsilon())
         return {pair[0], pair[1], 0.5};
-    return {pair[0], pair[1], hi > lo ? (val - lo) / span : (lo - val) / span};
+    return {pair[0], pair[1], (val - lo) / span};
 }
 
 // The narrowest theta bin, in degrees.  The bins are uniform in the square of
@@ -1142,12 +1261,13 @@ Database::Database(const std::string& datafile_path, const DatabaseLoadOptions& 
     // described in repair_legacy_hover_directivity().
     const int database_version = get_int_scalar(file_ncid, "database_version", 0);
     info("Database format version: ", database_version);
-    // Format 2 adds pure-tone sources beside the spheres (load_tone_sources);
-    // a later one may change what an existing variable means, so it is refused
-    // rather than read as this one.
-    if (database_version > 2)
+    // Format 2 adds pure-tone sources beside the spheres (load_tone_sources),
+    // and format 3 lets a source be in body axes (frame = body), which a reader
+    // of format 2 would ignore; a later one may change what an existing variable
+    // means, so it is refused rather than read as this one.
+    if (database_version > 3)
         input_error("Database ", datafile_path, " has database_version ", database_version,
-                "; this NICEOPS reads formats up to 2. Use a newer NICEOPS or rebuild it.");
+                "; this NICEOPS reads formats up to 3. Use a newer NICEOPS or rebuild it.");
     database_version_ = database_version;
 
     // Check for "same_grid" flag to determine if interpolation is required.
@@ -1224,6 +1344,7 @@ Database::Database(const std::string& datafile_path, const DatabaseLoadOptions& 
         air_density_ = root_value;
     speed_reference_ = read_speed_reference(file_ncid);
     azimuth_reference_ = read_azimuth_reference(file_ncid);
+    path_angle_reference_ = read_path_angle_reference(file_ncid);
     // The frame the spheres are in.  NICEOPS's, PANAM's and NORAH2's is level:
     // theta from the nose projected into the tip-path plane, which is horizontal
     // in steady flight.  AAM's and WOPWOP's is the flight path's, pitched by the
@@ -1354,6 +1475,10 @@ Database::Database(const std::string& datafile_path, const DatabaseLoadOptions& 
     info("Database flight conditions are referred to the ", to_string(speed_reference_), ".");
     info("Database sphere azimuth is measured from the ", to_string(azimuth_reference()),
             azimuth_reference_ ? "." : " (the file does not say; the track is the default).");
+    // A multirotor's axes have no path angle: its climb ratio is along the thrust always.
+    if (condition_axes_ != ConditionAxes::multirotor)
+        info("Database flight path angles are ", to_string(path_angle_reference()),
+                path_angle_reference_ ? "." : " (the file does not say; geometric is the default).");
 
     auto group_ids = get_group_ids(file_ncid);
     // Every field below is filled from the loop over these groups.  With none,
@@ -1374,7 +1499,8 @@ Database::Database(const std::string& datafile_path, const DatabaseLoadOptions& 
     thrust_coefficients.reserve(group_ids.size());
 
     // Local operating parameters
-    double advance_ratio, flight_path_angle, thrust_coefficient, radius, scale, dimensional_radius;
+    double advance_ratio, flight_path_angle, thrust_coefficient, radius, scale;
+    double dimensional_radius = 0.0; // the first sphere's; the rest must match it
     std::vector<double> phis_scattered, thetas_scattered, dBAs_scattered, EAAs_scattered;
     std::size_t nchannels0;
     auto dba_max = -std::numeric_limits<double>::infinity();
@@ -1447,7 +1573,8 @@ Database::Database(const std::string& datafile_path, const DatabaseLoadOptions& 
         thrust_coefficients.push_back(thrust_coefficient);
         // A group without condition_origin is measured; one panam does not name
         // is refused, not guessed at.
-        if (const auto origin_text = read_root_text(group_id, "condition_origin"))
+        const auto origin_text = read_root_text(group_id, "condition_origin");
+        if (origin_text)
         {
             const auto origin = parse_condition_origin(*origin_text);
             if (!origin)
@@ -1459,6 +1586,7 @@ Database::Database(const std::string& datafile_path, const DatabaseLoadOptions& 
         {
             origins_.push_back(ConditionOrigin::measured);
         }
+        origin_recorded_.push_back(origin_text.has_value());
         trace("Sphere ", group_id, " loaded with \t μ = ", advance_ratios[i],
                 ",\t γ = ", flight_path_angles[i], ",\t CT = ", thrust_coefficients[i],
                 ",\t scale = ", scale, ",\t radius = ", radius);
@@ -1866,11 +1994,30 @@ Database::Database(const std::string& datafile_path, const DatabaseLoadOptions& 
     if (database_version_ >= 2)
     {
         tone_near_field_ = load.tone_near_field;
-        load_tone_sources(file_ncid, group_ids, datafile_path);
+        // How a tone's conditions blend (THEORY 4.4, ToneSource::blend): as complex amplitudes where its phase is
+        // locked to its rotor, unless the database says its conditions' phases are on independent references
+        // (tone_phase_across_conditions = independent: a measured build whose runs' timing offsets fall in separate
+        // sets); in mean-square pressure where it has no usable phase; --tone_blend overrides.
+        const auto across = read_root_text(file_ncid, "tone_phase_across_conditions");
+        if (across && *across != "shared" && *across != "independent")
+            input_error("Database ", datafile_path, " gives tone_phase_across_conditions '", *across,
+                    "'; expected shared or independent.");
+        const bool independent = across && *across == "independent";
+        const ToneBlend blend = load.tone_blend == ToneBlend::database && independent ? ToneBlend::energy
+                                                                                      : load.tone_blend;
+        if (load.tone_blend != ToneBlend::database)
+            info("Pure tones blend between conditions by --tone_blend ", to_string(blend), ".");
+        else
+            info("Pure tones blend between conditions ",
+                    independent ? "in mean-square pressure: the database's conditions' phases are on independent "
+                                  "references."
+                                : "as complex amplitudes where a tone's phase is locked to its rotor, else in "
+                                  "mean-square pressure.");
+        load_tone_sources(file_ncid, group_ids, datafile_path, blend, load.tone_modes);
     }
     else if (read_root_text(file_ncid, "sources"))
         input_error("Database ", datafile_path, " lists pure-tone sources but has database_version ",
-                database_version_, "; a database with sources is format 2.");
+                database_version_, "; a database with sources is format 2 or 3.");
     // A caller that does not evaluate the tones (every tool but niceops's run,
     // tones.hpp): a band spectrum without them would run a footprint that leaves
     // them out, so that is refused; one that holds them runs on its bands, as any
@@ -1933,8 +2080,42 @@ Database::Database(const std::string& datafile_path, const DatabaseLoadOptions& 
         // single weight and air holds one M_h, and its triangulation is then
         // over (x, z) alone, as a fixed_load_factor one is over (mu, gamma).  A
         // single condition varies none and takes the nearest-condition path.
-        active_axes_ = {advance_ratio_max > advance_ratio_min, flight_path_angle_max > flight_path_angle_min,
-                thrust_coefficient_max > thrust_coefficient_min};
+        //
+        // An axis varies only beyond multirotor_axis_tolerance.  Measured
+        // conditions are means, so level flight's z and one weight's M_h differ
+        // between conditions by noise (z 3.6e-5, M_h 4e-5 in a June 2023
+        // hexacopter build); an axis normalized by that span put a hover
+        // drifting 2 cm/s a hundred spans outside it, and nearly every state was
+        // clamped onto one condition outright: a hover read the 10 mph sphere
+        // (FIDELITY, Multirotor axes that vary only by noise).  The tolerances are the
+        // differences that do not matter: about 0.1 m/s of a 5 m/s induced
+        // velocity, and 2 % of a hover tip Mach number.  Unless dropping the
+        // axes would merge conditions: then each varying axis is kept, as before.
+        const double spans[3] = {advance_ratio_max - advance_ratio_min, flight_path_angle_max - flight_path_angle_min,
+                thrust_coefficient_max - thrust_coefficient_min};
+        const std::vector<double>* values[3] = {&advance_ratios, &flight_path_angles, &thrust_coefficients};
+        std::array<bool, 3> beyond {};
+        for (std::size_t a = 0; a < 3; a++)
+            beyond[a] = spans[a] > multirotor_axis_tolerance[a];
+        bool merged = false;
+        for (std::size_t i = 0; i < advance_ratios.size() && !merged; i++)
+            for (std::size_t j = i + 1; j < advance_ratios.size() && !merged; j++)
+            {
+                bool apart = false;
+                for (std::size_t a = 0; a < 3; a++)
+                    apart = apart
+                            || (beyond[a] && std::fabs((*values[a])[i] - (*values[a])[j]) > multirotor_axis_tolerance[a]);
+                merged = !apart;
+            }
+        if (merged && advance_ratios.size() >= 2)
+            warn("Database ", datafile_path, ": some of its multirotor conditions differ only by less than x, z ",
+                    multirotor_axis_tolerance[0], " or M_h ", multirotor_axis_tolerance[2],
+                    "; every axis that varies at all is blended over, so states near them may be clamped.");
+        active_axes_ = merged ? std::array<bool, 3> {spans[0] > 0.0, spans[1] > 0.0, spans[2] > 0.0} : beyond;
+        for (std::size_t a = 0; a < 3; a++)
+            if (!active_axes_[a] && spans[a] > 0.0)
+                info("Multirotor condition axis ", a == 0 ? "x" : a == 1 ? "z" : "M_h", " spans only ", spans[a],
+                        " across the conditions, within ", multirotor_axis_tolerance[a], ": treated as constant.");
         active_condition_dims_ = static_cast<std::size_t>(active_axes_[0]) + static_cast<std::size_t>(active_axes_[1])
                 + static_cast<std::size_t>(active_axes_[2]);
         if (active_condition_dims_ == 0)
@@ -2143,6 +2324,136 @@ double shaft_azimuth(double phi_deg, double theta_deg)
     return std::atan2(std::sin(theta) * std::sin(phi), std::cos(theta));
 }
 
+// A sphere direction's polar angle from the frame's up axis (rad): the shaft
+// axes a rotor's rotating modes are written in (shaft_azimuth the azimuth).
+double shaft_polar(double phi_deg, double theta_deg)
+{
+    return std::acos(std::clamp(grid_direction(phi_deg, theta_deg).up, -1.0, 1.0));
+}
+
+// The largest degree of a tone's rotating modes (Database::fit_tone_modes).
+constexpr int max_mode_degree = 16;
+
+// The fully normalized associated Legendre recurrences' factors to
+// max_mode_degree, computed once.
+struct LegendreFactors
+{
+    // One degree beyond the modes': their near-field term's (compute_mode_near_fields).
+    static constexpr int n = max_mode_degree + 2;
+    double diagonal[n] {}, next[n] {}, a[n][n] {}, b[n][n] {};
+};
+
+const LegendreFactors& legendre_factors()
+{
+    static const LegendreFactors f = [] {
+        LegendreFactors t;
+        for (int m = 1; m < LegendreFactors::n; m++)
+            t.diagonal[m] = -std::sqrt((2.0 * m + 1.0) / (2.0 * m));
+        for (int m = 0; m < LegendreFactors::n; m++)
+            t.next[m] = std::sqrt(2.0 * m + 3.0);
+        for (int m = 0; m < LegendreFactors::n; m++)
+            for (int l = m + 2; l < LegendreFactors::n; l++)
+            {
+                const double mm = static_cast<double>(m) * m;
+                t.a[l][m] = std::sqrt((4.0 * l * l - 1.0) / (static_cast<double>(l) * l - mm));
+                t.b[l][m] = std::sqrt(((l - 1.0) * (l - 1.0) - mm) / (4.0 * (l - 1.0) * (l - 1.0) - 1.0));
+            }
+        return t;
+    }();
+    return f;
+}
+
+} // namespace
+
+// Orthonormal spherical harmonics Y_l^k(polar, azimuth), l <= degree <=
+// max_mode_degree + 1, at index l (l + 1) + k: the fully normalized associated
+// Legendre functions (with the Condon-Shortley phase) by the standard stable
+// recurrences, times e^(i k azimuth), and Y_l^-k = (-1)^k conj(Y_l^k).  The
+// index does not depend on `degree`, so a lower degree's are a prefix.
+void spherical_harmonics(int degree, double polar, double azimuth, std::complex<double>* out)
+{
+    assert(degree >= 0 && degree <= max_mode_degree + 1);
+    const LegendreFactors& f = legendre_factors();
+    const double x = std::cos(polar), sine = std::sin(polar);
+    double p[LegendreFactors::n][LegendreFactors::n];
+    p[0][0] = std::sqrt(1.0 / (4.0 * pi));
+    for (int m = 1; m <= degree; m++)
+        p[m][m] = f.diagonal[m] * sine * p[m - 1][m - 1];
+    for (int m = 0; m < degree; m++)
+        p[m + 1][m] = f.next[m] * x * p[m][m];
+    for (int m = 0; m <= degree; m++)
+        for (int l = m + 2; l <= degree; l++)
+            p[l][m] = f.a[l][m] * (x * p[l - 1][m] - f.b[l][m] * p[l - 2][m]);
+    const std::complex<double> turn = std::polar(1.0, azimuth);
+    std::complex<double> winding(1.0, 0.0);
+    for (int m = 0; m <= degree; m++, winding *= turn)
+        for (int l = m; l <= degree; l++)
+        {
+            const std::complex<double> y = p[l][m] * winding;
+            out[l * (l + 1) + m] = y;
+            if (m > 0)
+                out[l * (l + 1) - m] = (m % 2 == 0 ? 1.0 : -1.0) * std::conj(y);
+        }
+}
+
+namespace {
+
+// Adds sign * conj(row) row^T to the lower triangle of the n x n Hermitian
+// `gram` (row-major).
+void add_outer(const std::complex<double>* row, std::size_t n, double sign, std::complex<double>* gram)
+{
+    for (std::size_t i = 0; i < n; i++)
+    {
+        const std::complex<double> left = sign * std::conj(row[i]);
+        for (std::size_t j = 0; j <= i; j++)
+            gram[i * n + j] += left * row[j];
+    }
+}
+
+// Factors the Hermitian A (its lower triangle, row-major, stride wide) in place
+// as L L^H, as far as it is positive definite: returns the rows factored (n
+// where it all is).  The factor's leading m x m block is that of A's leading
+// block, so one factorization serves every m up to the count.
+std::size_t cholesky(std::complex<double>* a, std::size_t stride, std::size_t n)
+{
+    for (std::size_t i = 0; i < n; i++)
+        for (std::size_t j = 0; j <= i; j++)
+        {
+            std::complex<double> sum = a[i * stride + j];
+            for (std::size_t k = 0; k < j; k++)
+                sum -= a[i * stride + k] * std::conj(a[j * stride + k]);
+            if (i == j)
+            {
+                if (!(sum.real() > 0.0))
+                    return i;
+                a[i * stride + i] = std::sqrt(sum.real());
+            }
+            else
+                a[i * stride + j] = sum / a[j * stride + j].real();
+        }
+    return n;
+}
+
+// Solves A x = b with the leading n x n block of cholesky's factor of A.
+void cholesky_solve(const std::complex<double>* l, std::size_t stride, std::size_t n, const std::complex<double>* b,
+        std::complex<double>* x)
+{
+    for (std::size_t i = 0; i < n; i++)
+    {
+        std::complex<double> sum = b[i];
+        for (std::size_t k = 0; k < i; k++)
+            sum -= l[i * stride + k] * x[k];
+        x[i] = sum / l[i * stride + i].real();
+    }
+    for (std::size_t i = n; i-- > 0;)
+    {
+        std::complex<double> sum = x[i];
+        for (std::size_t k = i + 1; k < n; k++)
+            sum -= std::conj(l[k * stride + i]) * x[k];
+        x[i] = sum / l[i * stride + i].real();
+    }
+}
+
 // A root attribute's list of names, split at commas and blanks.
 std::vector<std::string> split_names(const std::string& text)
 {
@@ -2181,7 +2492,8 @@ std::vector<double> read_exact(int ncid, const char* name, std::size_t count, co
 
 } // namespace
 
-void Database::load_tone_sources(int file_ncid, const std::vector<int>& group_ids, const std::string& datafile_path)
+void Database::load_tone_sources(int file_ncid, const std::vector<int>& group_ids, const std::string& datafile_path,
+        ToneBlend blend, bool modes)
 {
     // A format 2 database may hold spheres alone; its sources are listed at the
     // root, each a subgroup of every condition group.
@@ -2353,6 +2665,74 @@ void Database::load_tone_sources(int file_ncid, const std::vector<int>& group_id
                             static_cast<float>(std::pow(10.0, level / 20.0)), static_cast<float>(phase[slot] * pi / 180.0));
                 }
             }
+            // The source's axes: the database's sphere frame, or the airframe's.
+            {
+                const std::string frame = read_root_text(sid, "frame").value_or("sphere");
+                if (frame != "sphere" && frame != "body")
+                    input_error(what, " has frame '", frame, "'; expected sphere (the database's sphere frame) or "
+                            "body (the airframe's axes).");
+                // Format 3 is what stops a reader without body axes, which would
+                // take the source as level; the file has to say so.
+                if (frame == "body" && database_version_ < 3)
+                    input_error(what, " is in body axes (frame = body) in a database of database_version ",
+                            database_version_, "; body axes need format 3, which a NICEOPS that does not know them "
+                            "refuses. Rebuild it with a panam that writes it.");
+                if (i == 0)
+                    source.body_frame = frame == "body";
+                else if (source.body_frame != (frame == "body"))
+                    input_error(what, " has frame ", frame, ", unlike sphere 0; a source keeps its axes at every "
+                            "condition.");
+            }
+            // The fitted directivity the grid was evaluated from (optional): complex
+            // peak pressure (Pa) at the sphere radius as orthonormal spherical
+            // harmonics, polar angle from the down axis, azimuth from the nose toward
+            // starboard, l <= degree and k = -l..l in that order.  Converted to the
+            // modes' convention (polar from up: Y_l^k(pi - b, a) = (-1)^(l + k)
+            // Y_l^k(b, a)) and units (rms over 20 uPa).
+            int stored_id = 0;
+            const bool stored = NC_NOERR == nc_inq_varid(sid, "directivity_real", &stored_id);
+            if (i == 0)
+                source.stored_degree = stored ? -1 : 0;
+            else if (stored != (source.stored_degree != 0))
+                input_error(what, stored ? " has" : " has no", " directivity_real, unlike sphere 0; a source "
+                        "stores its fitted directivity at every condition or at none.");
+            if (stored)
+            {
+                // Read as a number, whole and bounded before any arithmetic on it; a
+                // degree past what the run evaluates (max_mode_degree) is read, and
+                // falls back to a fit.
+                double degree_value = std::numeric_limits<double>::quiet_NaN();
+                if (netcdf::single_value(sid, stored_id, "degree", degree_value) != netcdf::Single::ok
+                        || !(degree_value >= 0.0) || degree_value != std::floor(degree_value))
+                    input_error(what, ": directivity_real needs its expansion's degree (an attribute degree, a "
+                            "whole number from 0), and has ", degree_value, ".");
+                if (degree_value > 1000.0)
+                    input_error(what, ": directivity_real has degree ", degree_value, "; an expansion's degree is at "
+                            "most 1000.");
+                const int degree = static_cast<int>(degree_value);
+                if (source.stored_degree > 0 && degree != source.stored_degree)
+                    input_error(what, ": directivity_real has degree ", degree, ", unlike sphere 0's ",
+                            source.stored_degree, "; a source's fitted directivity keeps its degree.");
+                if (degree == 0)
+                    input_error(what, ": directivity_real has degree 0, which carries no directivity.");
+                const auto n = static_cast<std::size_t>((degree + 1) * (degree + 1));
+                const auto re = read_exact(sid, "directivity_real", tones * n, what);
+                const auto im = read_exact(sid, "directivity_imag", tones * n, what);
+                source.stored_degree = degree;
+                const double scale = 1.0 / (std::sqrt(2.0) * 20e-6);
+                for (std::size_t k = 0; k < tones; k++)
+                    for (int l = 0; l <= degree; l++)
+                        for (int q = -l; q <= l; q++)
+                        {
+                            const std::size_t j = static_cast<std::size_t>(l * (l + 1) + q);
+                            const double x = re[k * n + j], y = im[k * n + j];
+                            if (!std::isfinite(x) || !std::isfinite(y))
+                                input_error(what, ": directivity_real or directivity_imag holds a non-finite "
+                                        "coefficient.");
+                            const double sign = (l + q) % 2 == 0 ? 1.0 : -1.0;
+                            source.stored_modes.push_back(sign * scale * std::complex<double>(x, y));
+                        }
+            }
             // The tones' parts without a stable phase (optional): level only, added in
             // energy (THEORY 4.4).  A source carries them at every condition or none.
             int incoherent_id = 0;
@@ -2427,24 +2807,340 @@ void Database::load_tone_sources(int file_ncid, const std::vector<int>& group_id
                     "with their phase unwound about the shaft; ",
                     std::count(source.energy_only.begin(), source.energy_only.end(), 0), " resolved (",
                     resolved_wound, " without unwinding).");
-        const auto unresolved = static_cast<std::size_t>(std::count(source.energy_only.begin(), source.energy_only.end(), 1));
-        if (source.phase_reference != PhaseReference::none && unresolved > 0)
-        {
-            std::ostringstream orders;
-            for (std::size_t k = 0; k < source.tone_count(); k++)
-                if (source.energy_only[k])
-                    orders << (orders.tellp() > 0 ? ", " : "") << source.harmonics[k];
-            warn("Database ", datafile_path, ": source ", source.tag, " has ", unresolved, " of ", source.tone_count(),
-                    " tones (shaft orders ", orders.str(), ") whose phase steps more than 90 degrees between "
-                    "neighboring cells within 20 dB of their peak: the grid does not resolve them, and they will be "
-                    "summed in energy.");
-        }
         info("Database source ", source.tag, ": ", source.tone_count(), " tones, phase_reference ",
                 to_string(source.phase_reference), source.sync_group.empty() ? ", free-running" : ", sync group ",
                 source.sync_group, ".");
     }
+    // The near-field terms first, from the grid, for the tones it resolves; then
+    // the rotating modes, which may resolve more (their near-field term stays 0).
     if (tone_near_field_)
         compute_tone_near_fields(datafile_path);
+    if (modes)
+        fit_tone_modes(blend);
+    if (modes && tone_near_field_)
+        compute_mode_near_fields();
+    for (auto& source : tone_sources_)
+    {
+        const std::size_t tones = source.tone_count();
+        source.blend.resize(tones);
+        for (std::size_t k = 0; k < tones; k++)
+            source.blend[k] = blend != ToneBlend::database ? blend
+                    : source.phase_reference == PhaseReference::rotor_azimuth && !source.energy_only[k]
+                    ? ToneBlend::complex
+                    : ToneBlend::energy;
+        const auto unresolved = static_cast<std::size_t>(std::count(source.energy_only.begin(), source.energy_only.end(), 1));
+        if (source.phase_reference != PhaseReference::none && unresolved > 0)
+        {
+            std::ostringstream orders;
+            for (std::size_t k = 0; k < tones; k++)
+                if (source.energy_only[k])
+                    orders << (orders.tellp() > 0 ? ", " : "") << source.harmonics[k];
+            warn("Database ", datafile_path, ": source ", source.tag, " has ", unresolved, " of ", tones,
+                    " tones (shaft orders ", orders.str(), ") whose phase steps more than 90 degrees between "
+                    "neighboring cells within 20 dB of their peak: the grid does not resolve them, and they will be "
+                    "summed in energy.");
+        }
+    }
+}
+
+void Database::fit_tone_modes(ToneBlend blend)
+{
+    // The degree the grid can carry (about 0.8 x 180 deg over its widest step:
+    // 14 on a 10 deg grid, 9 on 15 deg), at most max_mode_degree.  Each tone read
+    // as complex amplitudes takes the smallest even degree from 4 whose fit leaves
+    // at most 1 % rms (relative, over the cells within 30 dB of its peak) at every
+    // condition, else the degree with the least residual where that is at most
+    // 5 %, else none (the grid's interpolation).  The fit is least squares over the
+    // cells that hold the tone, with the smoothness penalty lambda N l (l + 1)
+    // |c|^2 (lambda 1e-6, N the cells): PSU-WOPWOP spheres subsampled to 10 deg are
+    // read back at 5 deg to 0.05 dB rms this way, against 0.78 for the bilinear dB
+    // (THEORY 4.4).  The degrees are nested (spherical_harmonics), so one Cholesky
+    // factorization per condition at the largest serves them all.
+    const double step = std::max(grid_spacing(phis), grid_spacing(thetas));
+    const int l_max = std::min(max_mode_degree, static_cast<int>(std::floor(0.8 * 180.0 / step)));
+    // The sources whose tones are read as complex amplitudes, given a phase.
+    const auto fitted_source = [blend](const ToneSource& s) {
+        return blend == ToneBlend::complex ? s.phase_reference != PhaseReference::none
+                                           : blend == ToneBlend::database && s.phase_reference == PhaseReference::rotor_azimuth;
+    };
+    const std::size_t n_theta = thetas.size(), n_cells = phis.size() * n_theta;
+    const std::size_t conditions = conditions_.size();
+    // A source that stores the directivity its grid was evaluated from is read
+    // from it as it stands: the expansion itself, at its own degree, exact
+    // between the nodes where a fit to the grid stops at the first degree within
+    // 1 %.  It must reproduce the grid, or the two are not one field.
+    for (auto& source : tone_sources_)
+    {
+        if (source.stored_degree <= 0 || !fitted_source(source))
+            continue;
+        const int degree = source.stored_degree;
+        if (degree > max_mode_degree)
+        {
+            warn("Database source ", source.tag, " stores its directivity to degree ", degree, ", beyond the ",
+                    max_mode_degree, " the run evaluates: its tones are fitted to the grid instead.");
+            source.stored_degree = 0;
+            continue;
+        }
+        const std::size_t tones = source.tone_count();
+        const auto n = static_cast<std::size_t>((degree + 1) * (degree + 1));
+        source.mode_stride = n;
+        source.modes = source.stored_modes;
+        source.mode_degree.assign(tones, 0);
+        source.mode_present.assign(conditions * tones, 0);
+        std::vector<std::complex<double>> y(n);
+        std::ostringstream residuals;
+        for (std::size_t k = 0; k < tones; k++)
+        {
+            double worst = 0.0;
+            bool any = false;
+            for (std::size_t c = 0; c < conditions; c++)
+            {
+                const auto* coef = &source.modes[(c * tones + k) * n];
+                double peak = 0.0;
+                for (std::size_t cell = 0; cell < n_cells; cell++)
+                    peak = std::max(peak,
+                            static_cast<double>(std::abs(source.amplitudes[(c * n_cells + cell) * tones + k])));
+                if (!(peak > 0.0))
+                {
+                    // No tone at this condition: its coefficients say so too, or
+                    // the two are not one field.
+                    if (std::any_of(coef, coef + n, [](const auto& x) { return x != 0.0; }))
+                        input_error("Database source ", source.tag, ": sphere ", c, "'s grid holds nothing at shaft "
+                                "order ", source.harmonics[k], ", and its stored directivity (directivity_real, "
+                                "directivity_imag) is not zero there; the grid must be the directivity evaluated.");
+                    continue;
+                }
+                any = true;
+                source.mode_present[c * tones + k] = 1;
+                double err = 0.0, norm = 0.0;
+                for (std::size_t cell = 0; cell < n_cells; cell++)
+                {
+                    const auto a = source.amplitudes[(c * n_cells + cell) * tones + k];
+                    const std::complex<double> truth(a.real(), a.imag());
+                    // Every cell with data, however quiet: a directivity loud where
+                    // the grid is quiet is the same disagreement.  An empty cell is
+                    // no data, not silence.
+                    if (truth == 0.0)
+                        continue;
+                    spherical_harmonics(degree, shaft_polar(phis[cell / n_theta], thetas[cell % n_theta]),
+                            cell_shaft_azimuth_[cell], y.data());
+                    std::complex<double> v(0.0, 0.0);
+                    for (std::size_t j = 0; j < n; j++)
+                        v += coef[j] * y[j];
+                    err += std::norm(v - truth);
+                    norm += std::norm(truth);
+                }
+                worst = std::max(worst, std::sqrt(err / norm));
+            }
+            if (!any)
+                continue;
+            if (worst > 1e-3)
+                input_error("Database source ", source.tag, ": its stored directivity (directivity_real, "
+                        "directivity_imag) differs from its grid by ", 100.0 * worst, " % rms at shaft order ",
+                        source.harmonics[k], "; the grid must be the directivity "
+                        "evaluated, in the same frame and units.");
+            source.mode_degree[k] = degree;
+            source.energy_only[k] = 0;
+            residuals << (k ? ", " : "") << source.harmonics[k] << ": " << std::setprecision(2) << 100.0 * worst
+                      << " %";
+        }
+        info("Database source ", source.tag, ": rotating modes as stored, degree ", degree,
+                " (their rms against the grid by shaft order: ", residuals.str(), ").");
+    }
+    const auto fitted_here = [&](const ToneSource& s) { return fitted_source(s) && s.stored_degree <= 0; };
+    if (l_max < 4 || std::none_of(tone_sources_.begin(), tone_sources_.end(), fitted_here))
+        return;
+    const auto stride = static_cast<std::size_t>((l_max + 1) * (l_max + 1));
+    std::vector<std::complex<double>> y(n_cells * stride);
+    for (std::size_t cell = 0; cell < n_cells; cell++)
+        spherical_harmonics(l_max, shaft_polar(phis[cell / n_theta], thetas[cell % n_theta]),
+                cell_shaft_azimuth_[cell], &y[cell * stride]);
+    // Every cell's contribution to the normal equations, summed once (lower triangle).
+    std::vector<std::complex<double>> gram_all(stride * stride, 0.0);
+    for (std::size_t cell = 0; cell < n_cells; cell++)
+        add_outer(&y[cell * stride], stride, 1.0, gram_all.data());
+    std::vector<int> degrees;
+    for (int l = 4; l <= l_max; l += 2)
+        degrees.push_back(l);
+    if (degrees.back() != l_max)
+        degrees.push_back(l_max);
+    constexpr double lambda = 1e-6, tolerance = 0.01, acceptable = 0.05;
+    // Per tone: each degree's coefficients at every condition, whether it solved
+    // everywhere, and its worst residual.
+    std::vector<std::complex<double>> work(stride * stride), rhs(stride), coefs(degrees.size() * conditions * stride);
+    std::vector<char> solved(degrees.size());
+    std::vector<double> worst(degrees.size());
+    std::vector<std::size_t> loud;
+    // The normal equations depend only on which cells hold the tone, which is often the same set
+    // for many tones and conditions (all of them, in a prediction), so each set is factored once:
+    // the last few sets' factors are kept, 0.8 MB each at degree 14.
+    struct Factored
+    {
+        std::vector<char> holds; // by cell
+        std::vector<std::complex<double>> factor;
+        std::size_t rank = 0;
+    };
+    constexpr std::size_t factors_kept = 40;
+    std::vector<Factored> factored;
+    std::size_t factorizations = 0;
+    std::vector<char> holds(n_cells);
+    std::size_t fitted = 0, total = 0;
+    for (auto& source : tone_sources_)
+    {
+        if (!fitted_here(source))
+            continue;
+        const std::size_t tones = source.tone_count();
+        source.mode_degree.assign(tones, 0);
+        source.mode_present.assign(conditions * tones, 1);
+        source.mode_stride = stride;
+        source.modes.assign(conditions * tones * stride, 0.0);
+        std::ostringstream degrees_used;
+        for (std::size_t k = 0; k < tones; k++)
+        {
+            total++;
+            const auto amplitude = [&](std::size_t c, std::size_t cell) {
+                const auto a = source.amplitudes[(c * n_cells + cell) * tones + k];
+                return std::complex<double>(a.real(), a.imag());
+            };
+            std::fill(solved.begin(), solved.end(), 1);
+            std::fill(worst.begin(), worst.end(), 0.0);
+            bool usable = true;
+            for (std::size_t c = 0; c < conditions && usable; c++)
+            {
+                // The normal equations over the cells that hold the tone: from
+                // those, or every cell's less the rest, whichever are fewer.
+                std::size_t present = 0;
+                double peak = 0.0;
+                for (std::size_t cell = 0; cell < n_cells; cell++)
+                {
+                    const double magnitude = std::abs(amplitude(c, cell));
+                    holds[cell] = magnitude > 0.0;
+                    present += magnitude > 0.0;
+                    peak = std::max(peak, magnitude);
+                }
+                usable = present >= 16;
+                if (!usable)
+                    break;
+                const auto known = std::find_if(factored.begin(), factored.end(),
+                        [&](const Factored& f) { return f.holds == holds; });
+                const bool form = known == factored.end();
+                const bool from_present = 2 * present <= n_cells;
+                if (form && from_present)
+                    std::fill(work.begin(), work.end(), 0.0);
+                else if (form)
+                    work = gram_all;
+                std::fill(rhs.begin(), rhs.end(), 0.0);
+                loud.clear();
+                for (std::size_t cell = 0; cell < n_cells; cell++)
+                {
+                    const auto a = amplitude(c, cell);
+                    const double magnitude = std::abs(a);
+                    const auto* row = &y[cell * stride];
+                    if (!(magnitude > 0.0))
+                    {
+                        if (form && !from_present)
+                            add_outer(row, stride, -1.0, work.data());
+                        continue;
+                    }
+                    if (form && from_present)
+                        add_outer(row, stride, 1.0, work.data());
+                    if (magnitude >= peak * 0.0316227766)   // within 30 dB
+                        loud.push_back(cell);
+                    for (std::size_t i = 0; i < stride; i++)
+                        rhs[i] += std::conj(row[i]) * a;
+                }
+                auto slot = static_cast<std::size_t>(known - factored.begin());
+                if (form)
+                {
+                    const double n = static_cast<double>(present);
+                    for (std::size_t i = 0; i < stride; i++)
+                    {
+                        const double l = std::floor(std::sqrt(static_cast<double>(i)));
+                        work[i * stride + i] += lambda * n * l * (l + 1.0);
+                    }
+                    const std::size_t rank = cholesky(work.data(), stride, stride);
+                    slot = factorizations++ % factors_kept; // the oldest, once there are that many
+                    if (slot == factored.size())
+                        factored.emplace_back();
+                    factored[slot] = {holds, work, rank};
+                }
+                const std::complex<double>* factor = factored[slot].factor.data();
+                const std::size_t rank = factored[slot].rank;
+                for (std::size_t d = 0; d < degrees.size(); d++)
+                {
+                    const auto m = static_cast<std::size_t>((degrees[d] + 1) * (degrees[d] + 1));
+                    if (!solved[d] || m > rank || present < m / 2)
+                    {
+                        solved[d] = 0;
+                        continue;
+                    }
+                    auto* x = &coefs[(d * conditions + c) * stride];
+                    cholesky_solve(factor, stride, m, rhs.data(), x);
+                    double err = 0.0, norm = 0.0;
+                    for (const std::size_t cell : loud)
+                    {
+                        std::complex<double> fit(0.0, 0.0);
+                        for (std::size_t j = 0; j < m; j++)
+                            fit += x[j] * y[cell * stride + j];
+                        const auto truth = amplitude(c, cell);
+                        err += std::norm(fit - truth);
+                        norm += std::norm(truth);
+                    }
+                    worst[d] = std::max(worst[d], norm > 0.0 ? std::sqrt(err / norm) : 0.0);
+                }
+                // A residual only grows from condition to condition: once no degree can be
+                // accepted, the conditions left decide nothing.
+                bool open = false;
+                for (std::size_t d = 0; d < degrees.size(); d++)
+                    open = open || (solved[d] && worst[d] <= acceptable);
+                if (!open)
+                    break;
+            }
+            if (!usable)
+                continue;
+            std::size_t best = degrees.size();
+            double best_residual = std::numeric_limits<double>::infinity();
+            for (std::size_t d = 0; d < degrees.size(); d++)
+            {
+                if (!solved[d])
+                    continue;
+                if (worst[d] < best_residual)
+                {
+                    best_residual = worst[d];
+                    best = d;
+                }
+                if (worst[d] <= tolerance)
+                    break;
+            }
+            degrees_used << (k ? ", " : "") << source.harmonics[k] << ": ";
+            if (!(best_residual <= acceptable))
+            {
+                // At least this much: the fit stops at the condition that rejects it.
+                degrees_used << "grid (";
+                if (std::isfinite(best_residual))
+                    degrees_used << "over " << std::setprecision(2) << 100.0 * best_residual << " %)";
+                else
+                    degrees_used << "too few cells)";
+                continue;
+            }
+            degrees_used << "L " << degrees[best] << " (" << std::setprecision(2) << 100.0 * best_residual << " %)";
+            source.mode_degree[k] = degrees[best];
+            // The modes resolve its phase, whatever the grid's steps between cells.
+            source.energy_only[k] = 0;
+            const auto m = static_cast<std::ptrdiff_t>((degrees[best] + 1) * (degrees[best] + 1));
+            for (std::size_t c = 0; c < conditions; c++)
+            {
+                const auto from = coefs.begin() + static_cast<std::ptrdiff_t>((best * conditions + c) * stride);
+                std::copy(from, from + m,
+                        source.modes.begin() + static_cast<std::ptrdiff_t>((c * tones + k) * stride));
+            }
+            fitted++;
+        }
+        info("Database source ", source.tag, ": rotating modes by shaft order (the fit's rms at the nodes): ",
+                degrees_used.str(), ".");
+    }
+    info("Pure tones read between the grid's nodes as rotating modes (degree up to ", l_max, "): ", fitted, " of ",
+            total, " phased tones; the rest by the grid's interpolation.");
 }
 
 void Database::compute_tone_near_fields(const std::string& datafile_path)
@@ -2495,6 +3191,7 @@ void Database::compute_tone_near_fields(const std::string& datafile_path)
                 condition_axes_ == ConditionAxes::multirotor ? "each condition's airspeed"
                                                              : "the root's main_rotor_tip_speed_meters_per_sec",
                 ", which it lacks; it is taken as zero (D = 1), as in hover.");
+    tone_mach_ = mach;
     std::vector<GridDirection> dirs(n_cells);
     for (std::size_t m = 0; m < n_phi; m++)
         for (std::size_t n = 0; n < n_theta; n++)
@@ -2533,6 +3230,113 @@ void Database::compute_tone_near_fields(const std::string& datafile_path)
     }
 }
 
+namespace {
+
+// Gauss-Legendre's n nodes and weights on [-1, 1], by Newton's iteration on
+// P_n from Chebyshev's guesses.
+void gauss_legendre(std::size_t n, std::vector<double>& nodes, std::vector<double>& weights)
+{
+    nodes.assign(n, 0.0);
+    weights.assign(n, 0.0);
+    for (std::size_t i = 0; i < n; i++)
+    {
+        double x = std::cos(pi * (static_cast<double>(i) + 0.75) / (static_cast<double>(n) + 0.5));
+        double derivative = 1.0;
+        for (int iteration = 0; iteration < 100; iteration++)
+        {
+            double p0 = 1.0, p1 = x;
+            for (std::size_t l = 2; l <= n; l++)
+            {
+                const double p2 = ((2.0 * l - 1.0) * x * p1 - (l - 1.0) * p0) / static_cast<double>(l);
+                p0 = p1;
+                p1 = p2;
+            }
+            derivative = static_cast<double>(n) * (x * p1 - p0) / (x * x - 1.0);
+            const double step = p1 / derivative;
+            x -= step;
+            if (std::fabs(step) < 1e-16)
+                break;
+        }
+        nodes[i] = x;
+        weights[i] = 2.0 / ((1.0 - x * x) * derivative * derivative);
+    }
+}
+
+} // namespace
+
+void Database::compute_mode_near_fields()
+{
+    // Lap[D A] for a tone read from its modes, D = 1 - M.n: D A is a series of
+    // degree L + 1 (n is degree 1), so projecting it onto the harmonics by a
+    // quadrature exact to degree 2 L + 2 (Gauss-Legendre in cos(polar), uniform
+    // in azimuth) and taking each degree's eigenvalue -l (l + 1) gives the term
+    // exactly, where the grid's differences carry the grid's error and are zero
+    // for a tone only the modes resolve (THEORY 4.4).
+    for (auto& source : tone_sources_)
+    {
+        if (source.mode_degree.empty() || source.near_field.empty())
+            continue;
+        const int degree = *std::max_element(source.mode_degree.begin(), source.mode_degree.end());
+        if (degree <= 0)
+            continue;
+        const int out_degree = degree + 1;
+        // A tone's coefficients sit `mode_stride` apart (a fitted source's stride is
+        // the grid's largest degree), and only its own degree's are summed: the
+        // harmonics here run to the largest chosen degree plus one.
+        const auto stride = source.mode_stride;
+        const auto n_out = static_cast<std::size_t>((out_degree + 1) * (out_degree + 1));
+        const std::size_t tones = source.tone_count(), conditions = conditions_.size();
+        std::vector<double> nodes, weights;
+        gauss_legendre(static_cast<std::size_t>(out_degree + 1), nodes, weights);
+        const std::size_t n_azimuth = static_cast<std::size_t>(2 * out_degree + 2);
+        // The harmonics at every quadrature point, to the output degree (the
+        // input's are their prefix), with each point's weight and direction.
+        const std::size_t points = nodes.size() * n_azimuth;
+        std::vector<std::complex<double>> y(points * n_out);
+        std::vector<double> w(points);
+        std::vector<std::array<double, 3>> n(points);
+        for (std::size_t i = 0; i < nodes.size(); i++)
+            for (std::size_t j = 0; j < n_azimuth; j++)
+            {
+                const std::size_t p = i * n_azimuth + j;
+                const double polar = std::acos(nodes[i]);
+                const double azimuth = 2.0 * pi * static_cast<double>(j) / static_cast<double>(n_azimuth);
+                spherical_harmonics(out_degree, polar, azimuth, &y[p * n_out]);
+                w[p] = weights[i] * 2.0 * pi / static_cast<double>(n_azimuth);
+                const double sine = std::sqrt(std::max(0.0, 1.0 - nodes[i] * nodes[i]));
+                n[p] = {sine * std::cos(azimuth), sine * std::sin(azimuth), nodes[i]};
+            }
+        source.near_stride = n_out;
+        source.near_modes.assign(conditions * tones * n_out, 0.0);
+        for (std::size_t c = 0; c < conditions; c++)
+        {
+            const auto& m = tone_mach_[c];
+            for (std::size_t k = 0; k < tones; k++)
+            {
+                if (source.mode_degree[k] <= 0)
+                    continue;
+                const auto* coef = &source.modes[(c * tones + k) * stride];
+                const auto n_in = static_cast<std::size_t>((source.mode_degree[k] + 1) * (source.mode_degree[k] + 1));
+                assert(n_in <= stride && n_in < n_out);
+                auto* out = &source.near_modes[(c * tones + k) * n_out];
+                for (std::size_t p = 0; p < points; p++)
+                {
+                    std::complex<double> a(0.0, 0.0);
+                    for (std::size_t j = 0; j < n_in; j++)
+                        a += coef[j] * y[p * n_out + j];
+                    const double d = 1.0 - (m[0] * n[p][0] + m[1] * n[p][1] + m[2] * n[p][2]);
+                    const std::complex<double> f = w[p] * d * a;
+                    for (std::size_t j = 0; j < n_out; j++)
+                        out[j] += f * std::conj(y[p * n_out + j]);
+                }
+                for (int l = 0; l <= out_degree; l++)
+                    for (int q = -l; q <= l; q++)
+                        out[static_cast<std::size_t>(l * (l + 1) + q)] *= -static_cast<double>(l * (l + 1));
+            }
+        }
+    }
+}
+
 Database::Blend Database::blend_at(double advance_ratio, double flight_path_angle,
         double thrust_coefficient, const BlendOptions& options) const
 {
@@ -2554,8 +3358,14 @@ Database::Blend Database::blend_at(double advance_ratio, double flight_path_angl
     const double slack = multirotor ? 1e-12 : 0.0;
     bool clamped[3];
     for (std::size_t a = 0; a < 3; a++)
+    {
+        // An axis a multirotor database treats as constant (multirotor_axis_tolerance)
+        // reports only a query beyond its tolerance.
+        const double tolerance = multirotor && !active_axes_[a] ? multirotor_axis_tolerance[a] : 0.0;
         clamped[a] = (multirotor || active_axes_[a])
-                && (query[a] < lows[a] * (1.0 - slack) - slack || query[a] > highs[a] * (1.0 + slack) + slack);
+                && (query[a] < lows[a] * (1.0 - slack) - slack - tolerance
+                        || query[a] > highs[a] * (1.0 + slack) + slack + tolerance);
+    }
     blend.advance_ratio_clamped = clamped[0];
     blend.flight_path_angle_clamped = clamped[1];
     blend.thrust_coefficient_clamped = clamped[2];
@@ -2857,133 +3667,81 @@ void Database::eval_spectrum(double range, double absorbed_range, double phi, do
     const double* sw = stencil.weight;
     constexpr std::size_t n_slots = condition_dims + 1;
 
-    // Where one (cell, band, k) value is: across spectra_'s condition axis,
-    // or in a packed copy's band run.
-    auto value = [&](std::size_t cell, std::size_t band, std::size_t k) {
-        return packed != nullptr ? packed->values[(cell * n_slots + k) * n_bands + band]
-                                 : spectra_[(cell * n_bands + band) * n_conditions + blend.indices[k]];
-    };
-    // One band the general way, with empty entries dropped (blend_present).
-    auto general_band = [&](std::size_t band) {
-        double corner_level[4];
+    // Two bands' levels at the observer from their entries (corner, k) of the
+    // sphere, their absorption coefficients and whether no weighted entry is empty.
+    // Every path below comes here, so that they agree to the bit: a compiler that
+    // fuses multiply-adds need not fuse a scalar form of this alike.
+    const Lanes blend_weight[4] = {both(w[0]), both(w[1]), both(w[2]), both(w[3])};
+    const Lanes corner_weight[4] = {both(sw[0]), both(sw[1]), both(sw[2]), both(sw[3])};
+    const auto level_of = [&](auto weighted_slots, const auto& entry, Lanes coefficients, bool nothing_empty) {
+        constexpr int slots = decltype(weighted_slots)::value;
+        Lanes corner_level[4];
         for (std::size_t corner = 0; corner < 4; corner++)
         {
-            const std::size_t cell = stencil.corner[corner];
-            const double v[4] = {value(cell, band, 0), value(cell, band, 1), value(cell, band, 2),
-                    value(cell, band, 3)};
-            // Empty (gated) entries drop out, as in eval() -- see blend_present.
-            if (is_empty(v[0], w[0]) || is_empty(v[1], w[1]) || is_empty(v[2], w[2])
-                    || is_empty(v[3], w[3]))
-                corner_level[corner] = blend_present(v, w);
-            else
-                corner_level[corner] = w[0] * v[0] + w[1] * v[1] + w[2] * v[2] + w[3] * v[3];
+            Lanes entries[slots];
+            for (std::size_t k = 0; k < static_cast<std::size_t>(slots); k++)
+                entries[k] = entry(corner, k);
+            corner_level[corner] = nothing_empty ? weighted_sum<slots>(entries, blend_weight)
+                                                 : weighted_sum_present<slots>(entries, blend_weight);
         }
-
-        const double sphere_level = (is_empty(corner_level[0], sw[0])
-                                            || is_empty(corner_level[1], sw[1])
-                                            || is_empty(corner_level[2], sw[2])
-                                            || is_empty(corner_level[3], sw[3]))
-                ? blend_present(corner_level, sw)
-                : sw[0] * corner_level[0] + sw[1] * corner_level[1] + sw[2] * corner_level[2]
-                        + sw[3] * corner_level[3];
-        // Same uniform-offset correction as eval(), applied identically to
-        // every band: panam's load_factors=None scaling shifts the whole
-        // spectrum together, not its shape (see blend_at()).
-        levels[band] = sphere_level - spreading_loss - absorption[band] * path_length
-                + blend.level_correction_db;
-        assert(std::isfinite(levels[band]));
+        const Lanes sphere_level = nothing_empty ? weighted_sum<4>(corner_level, corner_weight)
+                                                 : weighted_sum_present<4>(corner_level, corner_weight);
+        // The offset is eval()'s, applied identically to every band: panam's
+        // load_factors=None scaling shifts the whole spectrum together, not its
+        // shape (see blend_at()).
+        return sphere_level - both(spreading_loss) - coefficients * both(path_length) + both(blend.level_correction_db);
     };
+    constexpr std::integral_constant<int, 3> three_slots {};
+    constexpr std::integral_constant<int, 4> four_slots {};
 
     if (packed != nullptr && n_bands <= 64 && first_band >= packed->first_band
             && last_band <= packed->last_band)
     {
-        // Every band the plain way first: general_band's non-empty expressions,
-        // in the same order, so the same result to the bit wherever nothing is
-        // empty.  With the bands contiguous and no branch, this is one loop the
-        // compiler vectorizes across bands.
         const double* v[4][n_slots];
+        // The bands where some weighted entry is empty.  Only entries with a
+        // weight count: on a fixed_load_factor database one of the four slots
+        // never has any.  An empty corner level can only come from empty
+        // entries, so these masks also cover the second (stencil) stage.
+        std::uint64_t gated = 0;
         for (std::size_t corner = 0; corner < 4; corner++)
             for (std::size_t k = 0; k < n_slots; k++)
-                v[corner][k] = packed->values.data()
-                        + (stencil.corner[corner] * n_slots + k) * n_bands;
-        const double w0 = w[0], w1 = w[1], w2 = w[2], w3 = w[3];
-        const double sw0 = sw[0], sw1 = sw[1], sw2 = sw[2], sw3 = sw[3];
-        const double offset = blend.level_correction_db;
-        double* __restrict out = levels;
-        for (std::size_t band = first_band; band < last_band; band++)
-        {
-            const double c0 = w0 * v[0][0][band] + w1 * v[0][1][band] + w2 * v[0][2][band]
-                    + w3 * v[0][3][band];
-            const double c1 = w0 * v[1][0][band] + w1 * v[1][1][band] + w2 * v[1][2][band]
-                    + w3 * v[1][3][band];
-            const double c2 = w0 * v[2][0][band] + w1 * v[2][1][band] + w2 * v[2][2][band]
-                    + w3 * v[2][3][band];
-            const double c3 = w0 * v[3][0][band] + w1 * v[3][1][band] + w2 * v[3][2][band]
-                    + w3 * v[3][3][band];
-            const double sphere_level = sw0 * c0 + sw1 * c1 + sw2 * c2 + sw3 * c3;
-            out[band] = sphere_level - spreading_loss - absorption[band] * path_length + offset;
-        }
-
-        // Then redo the bands where some weighted entry is empty -- EC130 gates
-        // its top bands in up to half its cells, and whole directions in 4% --
-        // with the empty entries dropped.  Only entries with a weight count:
-        // on a fixed_load_factor database one of the four slots never has any.
-        // An empty corner level can only come from empty entries, so these
-        // masks also cover the second (stencil) stage.
-        std::uint64_t redo = 0;
-        for (std::size_t corner = 0; corner < 4; corner++)
-        {
-            const std::uint64_t* masks = packed->empty_bands.data() + stencil.corner[corner] * n_slots;
-            for (std::size_t k = 0; k < n_slots; k++)
-                redo |= w[k] != 0.0 ? masks[k] : 0;
-        }
-        if (redo == 0)
-            return;
-        // blend_present and is_empty, straight-line: an entry counts if its
-        // weight is nonzero and it is above the floor, and the plain blend
-        // stands when no weighted entry is empty.  Absent terms enter as
-        // v * 0 -- exactly nothing -- so this matches general_band to the bit.
-        auto blend4 = [](double a0, double a1, double a2, double a3, double b0, double b1,
-                              double b2, double b3) {
-            if (!((b0 != 0.0 && a0 <= empty_level_db) || (b1 != 0.0 && a1 <= empty_level_db)
-                        || (b2 != 0.0 && a2 <= empty_level_db)
-                        || (b3 != 0.0 && a3 <= empty_level_db)))
-                return b0 * a0 + b1 * a1 + b2 * a2 + b3 * a3;
-            const double m0 = a0 > empty_level_db ? b0 : 0.0;
-            const double m1 = a1 > empty_level_db ? b1 : 0.0;
-            const double m2 = a2 > empty_level_db ? b2 : 0.0;
-            const double m3 = a3 > empty_level_db ? b3 : 0.0;
-            double sum = 0.0, total = 0.0;
-            sum += a0 * m0;
-            total += m0;
-            sum += a1 * m1;
-            total += m1;
-            sum += a2 * m2;
-            total += m2;
-            sum += a3 * m3;
-            total += m3;
-            return total > 0.0 ? sum / total : no_energy_floor_db;
+            {
+                const std::size_t run = stencil.corner[corner] * n_slots + k;
+                v[corner][k] = packed->values.data() + run * n_bands;
+                gated |= w[k] != 0.0 ? packed->empty_bands[run] : 0;
+            }
+        // Gating empties a weighted entry in most evaluations (94 to 99% of them
+        // on the B407, Be206L3, AS350, EC130 and S-76D databases, in 2 to 7 bands
+        // of 28), so the form is chosen band pair by band pair, not once.
+        std::size_t band = first_band;
+        const auto band_pairs = [&](auto weighted_slots) {
+            for (; band + 2 <= last_band; band += 2)
+            {
+                const Lanes level = level_of(weighted_slots,
+                        [&](std::size_t corner, std::size_t k) { return load_lanes(v[corner][k] + band); },
+                        load_lanes(absorption + band), ((gated >> band) & 3) == 0);
+                std::memcpy(levels + band, &level, sizeof level);
+            }
         };
-        while (redo != 0)
-        {
-            const auto band = static_cast<std::size_t>(__builtin_ctzll(redo));
-            redo &= redo - 1;
-            const double c0 = blend4(v[0][0][band], v[0][1][band], v[0][2][band], v[0][3][band],
-                    w0, w1, w2, w3);
-            const double c1 = blend4(v[1][0][band], v[1][1][band], v[1][2][band], v[1][3][band],
-                    w0, w1, w2, w3);
-            const double c2 = blend4(v[2][0][band], v[2][1][band], v[2][2][band], v[2][3][band],
-                    w0, w1, w2, w3);
-            const double c3 = blend4(v[3][0][band], v[3][1][band], v[3][2][band], v[3][3][band],
-                    w0, w1, w2, w3);
-            const double sphere_level = blend4(c0, c1, c2, c3, sw0, sw1, sw2, sw3);
-            out[band] = sphere_level - spreading_loss - absorption[band] * path_length + offset;
-        }
+        if (w[3] == 0.0)
+            band_pairs(three_slots);
+        else
+            band_pairs(four_slots);
+        if (band < last_band)
+            levels[band] = level_of(four_slots, [&](std::size_t corner, std::size_t k) { return both(v[corner][k][band]); },
+                    both(absorption[band]), ((gated >> band) & 1) == 0)[0];
         return;
     }
 
+    // Not packed, a band at a time: across spectra_'s condition axis.
     for (std::size_t band = first_band; band < last_band; band++)
-        general_band(band);
+    {
+        const auto entry = [&](std::size_t corner, std::size_t k) {
+            return both(spectra_[(stencil.corner[corner] * n_bands + band) * n_conditions + blend.indices[k]]);
+        };
+        levels[band] = level_of(four_slots, entry, both(absorption[band]), false)[0];
+        assert(std::isfinite(levels[band]));
+    }
 }
 
 void Database::spectrum_along(const SourceState& state, const Vec3& direction, double* levels,
@@ -2999,13 +3757,55 @@ void Database::spectrum_along(const SourceState& state, const Vec3& direction, d
             last_band, packed);
 }
 
+namespace {
+
+// sum_j (sum_c weights[c] coefficients[c][j]) harmonics[j], j < count: a tone's rotating modes at
+// one direction, its conditions blended.  Each complex number is a (real, imaginary) lane pair, and
+// four sums run side by side, so that no addition waits on the one before it: term after term,
+// this was half of a run with tones.
+template <std::size_t conditions>
+std::complex<double> mode_sum(const std::complex<double>* const* coefficients, const double* weights,
+        const std::complex<double>* harmonics, std::size_t count)
+{
+    // The blended coefficients times the harmonics' real parts, and times their imaginary parts.
+    Lanes by_real[4] = {both(0.0), both(0.0), both(0.0), both(0.0)};
+    Lanes by_imag[4] = {both(0.0), both(0.0), both(0.0), both(0.0)};
+    const auto add = [&](std::size_t j, std::size_t sum) {
+        // A std::complex<double> is its two doubles in this order ([complex.numbers]).
+        const auto coefficient = [&](std::size_t c) {
+            return both(weights[c]) * load_lanes(reinterpret_cast<const double*>(coefficients[c] + j));
+        };
+        Lanes blended = coefficient(0);
+        for (std::size_t c = 1; c < conditions; c++)
+            blended += coefficient(c);
+        by_real[sum] += blended * both(harmonics[j].real());
+        by_imag[sum] += blended * both(harmonics[j].imag());
+    };
+    std::size_t j = 0;
+    for (; j + 4 <= count; j += 4)
+    {
+        add(j, 0);
+        add(j + 1, 1);
+        add(j + 2, 2);
+        add(j + 3, 3);
+    }
+    for (; j < count; j++)
+        add(j, 0);
+    const Lanes real = (by_real[0] + by_real[1]) + (by_real[2] + by_real[3]);
+    const Lanes imag = (by_imag[0] + by_imag[1]) + (by_imag[2] + by_imag[3]);
+    return {real[0] - imag[1], real[1] + imag[0]};
+}
+
+} // namespace
+
 void Database::tone_directivity(std::size_t source, const SourceState& state, const Vec3& direction,
-        ToneLookup* out) const
+        ToneLookup* out, const SphereFrame* frame) const
 {
     assert(source < tone_sources_.size());
     const ToneSource& s = tone_sources_[source];
     const std::size_t tones = s.tone_count();
-    const auto angles = lookup_angles(state.frame, direction, !upper_hemisphere_measured_);
+    const auto angles = lookup_angles(frame != nullptr ? *frame : state.frame, direction,
+            !upper_hemisphere_measured_);
     assert(std::isfinite(angles[0]) && std::isfinite(angles[1]));
     // eval_spectrum()'s cell and weights, so a tone and the bands beside it are
     // read at the same point of the sphere.
@@ -3017,14 +3817,26 @@ void Database::tone_directivity(std::size_t source, const SourceState& state, co
     // The direction's own azimuth about the shaft, for a tone interpolated
     // unwound (ToneSource::unwind_order).
     const double alpha = shaft_azimuth(angles[0], angles[1]);
+    // Rotating modes (fit_tone_modes) at the direction, to the source's largest
+    // degree (a lower degree's are a prefix), taken when a tone first needs them.
+    thread_local std::vector<std::complex<double>> harmonics;
+    bool have_harmonics = false;
     for (std::size_t k = 0; k < tones; k++)
     {
         const int order = s.unwind_order.empty() ? 0 : s.unwind_order[k];
-        // Each corner's conditions blended in dB, empty entries dropped
-        // (blend_present), then the corners by their bilinear weights the same
-        // way: the bands' rule, applied to the tone's level.  The phase is the
-        // argument of the complex amplitudes under the same weights, which needs
-        // no unwrapping and does not dip where neighbors' phases differ.
+        // Each corner's conditions blended, empty entries dropped and the
+        // remaining weights renormalized (THEORY 4.4), by ToneSource::blend: as
+        // complex amplitudes where the tone's phase is locked to its rotor and the
+        // database's conditions share that reference (a rotor's field is linear in
+        // its loading: a tone growing from nearly nothing in one condition to tens
+        // of dB in the next is blended exactly, where in dB the blend fell 6-14 dB
+        // short); in mean-square pressure where it has no usable phase; in dB only
+        // when --tone_blend db asks.  Then the corners by their bilinear weights in
+        // dB.  The phase is the argument of the complex amplitudes under the same
+        // weights, which needs no unwrapping and does not dip where neighbors'
+        // phases differ.  An entry is empty where its amplitude is 0: a float's
+        // smallest is far above empty_level_db.
+        const ToneBlend mode = s.blend[k];
         double corner_level[4];
         std::complex<double> sum(0.0, 0.0), near_sum(0.0, 0.0);
         const bool near = !s.near_field.empty();
@@ -3032,23 +3844,44 @@ void Database::tone_directivity(std::size_t source, const SourceState& state, co
         {
             double v[4];
             std::complex<double> corner_sum(0.0, 0.0), corner_near(0.0, 0.0);
+            double present_weight = 0.0, power = 0.0;
             for (std::size_t c = 0; c < 4; c++)
             {
                 const std::size_t slot = (blend.indices[c] * n_cells + stencil.corner[corner]) * tones + k;
                 const std::complex<float> a = s.amplitudes[slot];
-                const double magnitude = std::abs(std::complex<double>(a.real(), a.imag()));
-                v[c] = magnitude > 0.0 ? 20.0 * std::log10(magnitude) : no_energy_floor_db;
-                corner_sum += w[c] * std::complex<double>(a.real(), a.imag());
+                const std::complex<double> ad(a.real(), a.imag());
+                corner_sum += w[c] * ad;
+                if (mode == ToneBlend::db)
+                {
+                    const double magnitude = std::abs(ad);
+                    v[c] = magnitude > 0.0 ? 20.0 * std::log10(magnitude) : no_energy_floor_db;
+                }
+                if (w[c] != 0.0 && ad != 0.0)
+                {
+                    if (mode == ToneBlend::energy)
+                    {
+                        const double magnitude = std::abs(ad);
+                        power += w[c] * magnitude * magnitude;
+                    }
+                    present_weight += w[c];
+                }
                 if (near)
                 {
                     const std::complex<float> b = s.near_field[slot];
                     corner_near += w[c] * std::complex<double>(b.real(), b.imag());
                 }
             }
-            corner_level[corner] = (is_empty(v[0], w[0]) || is_empty(v[1], w[1]) || is_empty(v[2], w[2])
-                                           || is_empty(v[3], w[3]))
-                    ? blend_present(v, w)
-                    : w[0] * v[0] + w[1] * v[1] + w[2] * v[2] + w[3] * v[3];
+            if (mode == ToneBlend::complex)
+            {
+                const double m = present_weight > 0.0 ? std::abs(corner_sum) / present_weight : 0.0;
+                corner_level[corner] = m > 0.0 ? 20.0 * std::log10(m) : no_energy_floor_db;
+            }
+            else if (mode == ToneBlend::energy)
+                corner_level[corner] = present_weight > 0.0 && power > 0.0
+                        ? 10.0 * std::log10(power / present_weight)
+                        : no_energy_floor_db;
+            else
+                corner_level[corner] = blend_db(v, w);
             if (order != 0)
             {
                 const auto unwind = std::polar(1.0, -order * cell_shaft_azimuth_[stencil.corner[corner]]);
@@ -3056,18 +3889,89 @@ void Database::tone_directivity(std::size_t source, const SourceState& state, co
                 corner_near *= unwind;
             }
             sum += sw[corner] * corner_sum;
-            near_sum += sw[corner] * corner_near;
+            // Renormalized over the conditions that hold the tone, as its level is.
+            if (present_weight > 0.0)
+                near_sum += sw[corner] * corner_near / present_weight;
         }
-        const double level = (is_empty(corner_level[0], sw[0]) || is_empty(corner_level[1], sw[1])
-                                     || is_empty(corner_level[2], sw[2]) || is_empty(corner_level[3], sw[3]))
-                ? blend_present(corner_level, sw)
-                : sw[0] * corner_level[0] + sw[1] * corner_level[1] + sw[2] * corner_level[2]
-                        + sw[3] * corner_level[3];
-        out[k].level_db = level <= empty_level_db ? no_energy_floor_db : level + blend.level_correction_db;
+        const double level = blend_db(corner_level, sw);
+        out[k].level_db = no_energy_floor_db;
+        out[k].phase = 0.0;
+        // A tone read from its modes takes its near-field term from theirs
+        // (ToneSource::near_modes), where they are.
+        bool mode_near = false;
+        std::complex<double> mode_near_sum(0.0, 0.0);
+        if (level <= empty_level_db)
+            ;
+        else if (!s.mode_degree.empty() && s.mode_degree[k] > 0)
+        {
+            // A tone fitted with rotating modes is read from them, its conditions
+            // blended as complex coefficients, wherever the grid holds it at all.
+            assert(mode == ToneBlend::complex);
+            if (!have_harmonics)
+            {
+                const int degree = *std::max_element(s.mode_degree.begin(), s.mode_degree.end())
+                        + (s.near_modes.empty() ? 0 : 1);
+                harmonics.resize(static_cast<std::size_t>((degree + 1) * (degree + 1)));
+                spherical_harmonics(degree, shaft_polar(angles[0], angles[1]), alpha, harmonics.data());
+                have_harmonics = true;
+            }
+            const auto m = static_cast<std::size_t>((s.mode_degree[k] + 1) * (s.mode_degree[k] + 1));
+            const std::complex<double>* coefficients[4];
+            double weights[4];
+            std::size_t present = 0;
+            const std::complex<double>* near_coefficients[4];
+            double present_weight = 0.0;
+            const bool with_near = near && !s.near_modes.empty();
+            for (std::size_t c = 0; c < 4; c++)
+            {
+                // A condition without the tone drops out, and the rest renormalize.
+                if (w[c] == 0.0 || !s.mode_present[blend.indices[c] * tones + k])
+                    continue;
+                coefficients[present] = &s.modes[(blend.indices[c] * tones + k) * s.mode_stride];
+                if (with_near)
+                    near_coefficients[present] = &s.near_modes[(blend.indices[c] * tones + k) * s.near_stride];
+                present_weight += w[c];
+                weights[present++] = w[c];
+            }
+            assert(present > 0);
+            // A condition without the tone has dropped out: the rest renormalize.
+            for (std::size_t c = 0; c < present; c++)
+                weights[c] /= present_weight;
+            const auto blended = [&](const std::complex<double>* const* of, std::size_t count) {
+                return present == 4 ? mode_sum<4>(of, weights, harmonics.data(), count)
+                        : present == 3 ? mode_sum<3>(of, weights, harmonics.data(), count)
+                        : present == 2 ? mode_sum<2>(of, weights, harmonics.data(), count)
+                                       : mode_sum<1>(of, weights, harmonics.data(), count);
+            };
+            const std::complex<double> a = blended(coefficients, m);
+            mode_near = with_near;
+            if (with_near)
+                mode_near_sum = blended(near_coefficients,
+                        static_cast<std::size_t>((s.mode_degree[k] + 2) * (s.mode_degree[k] + 2)));
+            const double magnitude = std::abs(a);
+            if (magnitude > 0.0)
+            {
+                out[k].level_db = 20.0 * std::log10(magnitude) + blend.level_correction_db;
+                out[k].phase = std::arg(a);
+            }
+        }
+        else
+        {
+            out[k].level_db = level + blend.level_correction_db;
+            if (order != 0)
+                sum *= std::polar(1.0, order * alpha);
+            if (s.phase_reference != PhaseReference::none && std::abs(sum) != 0.0)
+                out[k].phase = std::arg(sum);
+        }
+        if (order != 0)
+            near_sum *= std::polar(1.0, order * alpha);
+        if (mode_near)
+            near_sum = mode_near_sum;
         out[k].incoherent_db = no_energy_floor_db;
         if (s.has_incoherent)
         {
-            // Blended as the level is: in dB, empty entries dropped.
+            // It has no phase: its conditions blend in mean-square pressure, or in dB
+            // under --tone_blend db; then the corners in dB.
             double corner_incoherent[4];
             for (std::size_t corner = 0; corner < 4; corner++)
             {
@@ -3077,36 +3981,28 @@ void Database::tone_directivity(std::size_t source, const SourceState& state, co
                     const float x = s.incoherent_db[(blend.indices[c] * n_cells + stencil.corner[corner]) * tones + k];
                     v[c] = std::isfinite(x) ? static_cast<double>(x) : no_energy_floor_db;
                 }
-                corner_incoherent[corner] = (is_empty(v[0], w[0]) || is_empty(v[1], w[1]) || is_empty(v[2], w[2])
-                                                    || is_empty(v[3], w[3]))
-                        ? blend_present(v, w)
-                        : w[0] * v[0] + w[1] * v[1] + w[2] * v[2] + w[3] * v[3];
+                corner_incoherent[corner] = mode == ToneBlend::db ? blend_db(v, w) : blend_energy(v, w);
             }
-            const double incoherent = (is_empty(corner_incoherent[0], sw[0]) || is_empty(corner_incoherent[1], sw[1])
-                                              || is_empty(corner_incoherent[2], sw[2])
-                                              || is_empty(corner_incoherent[3], sw[3]))
-                    ? blend_present(corner_incoherent, sw)
-                    : sw[0] * corner_incoherent[0] + sw[1] * corner_incoherent[1] + sw[2] * corner_incoherent[2]
-                            + sw[3] * corner_incoherent[3];
+            const double incoherent = blend_db(corner_incoherent, sw);
             if (incoherent > empty_level_db)
                 out[k].incoherent_db = incoherent + blend.level_correction_db;
         }
-        if (order != 0)
-        {
-            const auto rewind = std::polar(1.0, order * alpha);
-            sum *= rewind;
-            near_sum *= rewind;
-        }
-        out[k].phase = s.phase_reference == PhaseReference::none || std::abs(sum) == 0.0 ? 0.0 : std::arg(sum);
         if (near)
         {
             // In the amplitude's units, the blend's load-factor correction with it.
             const double scale = std::pow(10.0, blend.level_correction_db / 20.0);
             out[k].near_field = near_sum * scale;
-            double peak = 0.0;
+            // Its cap's peak, over the conditions that hold the tone, as the level is.
+            double peak = 0.0, present_weight = 0.0;
             for (std::size_t c = 0; c < 4; c++)
-                peak += w[c] * s.peak_amplitude[blend.indices[c] * tones + k];
-            out[k].peak_amplitude = peak * scale;
+            {
+                const double p = s.peak_amplitude[blend.indices[c] * tones + k];
+                if (w[c] == 0.0 || !(p > 0.0))
+                    continue;
+                peak += w[c] * p;
+                present_weight += w[c];
+            }
+            out[k].peak_amplitude = present_weight > 0.0 ? peak / present_weight * scale : 0.0;
         }
         else
         {
@@ -3254,8 +4150,16 @@ inline double Database::spectral_level_impl(const RayPath& path, const SourceSta
         }
         if (band_levels != nullptr)
         {
-            for (std::size_t band = first_band; band < std::min(last_band, levels.size()); band++)
-                band_levels[band] = levels[band] + 10.0 * std::log10(correction[band]);
+            // Two bands at a time; the odd last one alone.
+            const std::size_t end = std::min(last_band, levels.size());
+            std::size_t band = first_band;
+            for (; band + 2 <= end; band += 2)
+            {
+                const Lanes corrected = load_lanes(&levels[band]) + level_of_power(load_lanes(&correction[band]));
+                std::memcpy(band_levels + band, &corrected, sizeof corrected);
+            }
+            if (band < end)
+                band_levels[band] = levels[band] + level_of_power(both(correction[band]))[0];
         }
         // As power ratios multiplied into the band sum: the same as adding the
         // correction in dB, without a log and an exp per band.  Only bands in
@@ -3315,6 +4219,7 @@ Database::Sphere Database::interpolate_sphere(double advance_ratio, double fligh
     sphere.radius = sphere_radius_;
     sphere.speed_reference = speed_reference_;
     sphere.azimuth_reference = azimuth_reference_;
+    sphere.path_angle_reference = path_angle_reference_;
     sphere.tip_speed = tip_speed_;
     sphere.coherence = coherence_record_;
     sphere.rotor_rpm = rotor_rpm_;
@@ -3359,8 +4264,12 @@ Database::Sphere Database::interpolate_sphere(double advance_ratio, double fligh
             sphere.cells[m * thetas.size() + n] = blend_cell(m, n, blend);
             // Same correction as eval(): 0 unless this is a fixed_load_factor
             // database queried above its reference load factor.  EAA is an
-            // attenuation-rate factor, not a level, so it is untouched.
-            sphere.cells[m * thetas.size() + n].dBA += blend.level_correction_db;
+            // attenuation-rate factor, not a level, so it is untouched.  An
+            // empty cell stays at the floor, as an empty band does below: raised
+            // off it, the exported file's reader would take it for a level.
+            double& level = sphere.cells[m * thetas.size() + n].dBA;
+            if (level > empty_level_db)
+                level += blend.level_correction_db;
         }
     }
     if (!frequencies_.empty())
@@ -3598,6 +4507,14 @@ void Database::screen_suspect_cells(const std::string& datafile_path, const Data
             }
             if (around.size() < 5)
                 continue;
+            // Where most bands lie within the margin of the largest, so does their
+            // median, and no band can stand the margin above it: nearly every cell,
+            // without the selection a median takes.
+            const double largest = *std::max_element(around.begin(), around.end());
+            const auto near = static_cast<std::size_t>(std::count_if(around.begin(), around.end(),
+                    [&](double v) { return largest - v <= suspect_band_margin_db; }));
+            if (2 * near > around.size())
+                continue;
             const double reference = median_of(around);
             for (std::size_t band = 0; band < n_bands; band++)
             {
@@ -3797,7 +4714,7 @@ DirectionBounds Database::direction_bounds(const std::vector<SourceState>& state
 }
 
 DirectionBounds Database::spectral_direction_bounds(const std::vector<SourceState>& states,
-        const std::vector<double>& gains) const
+        const std::vector<double>& gains, DirectionBoundsCache* cache) const
 {
     // What is being bounded: eval_spectrum's per-band level S_b, less
     // spreading and absorption, summed as L = 10 log10 sum_b g_b 10^(S_b/10).
@@ -3840,18 +4757,28 @@ DirectionBounds Database::spectral_direction_bounds(const std::vector<SourceStat
 
     const std::size_t n_thetas = thetas.size();
     const std::size_t n_cells = phis.size() * n_thetas;
-    std::vector<std::array<int, 2>> home(n_cells);
-    for (std::size_t m = 0; m < phis.size(); m++)
-        for (std::size_t n = 0; n < n_thetas; n++)
-            home[m * n_thetas + n] = home_bins(m, n);
-
-    // Weighted level of each stored spectrum, and whether it has an empty band
-    // the metric reads.  Per condition, not per group: groups share conditions,
-    // and only the conditions some group uses are ever computed.
+    DirectionBoundsCache local;
+    DirectionBoundsCache& kept = cache != nullptr ? *cache : local;
+    if (kept.gains != gains || kept.home.size() != n_cells)
+    {
+        kept = DirectionBoundsCache {};
+        kept.gains = gains;
+        kept.home.resize(n_cells);
+        for (std::size_t m = 0; m < phis.size(); m++)
+            for (std::size_t n = 0; n < n_thetas; n++)
+                kept.home[m * n_thetas + n] = home_bins(m, n);
+        // Weighted level of each stored spectrum, and whether it has an empty band
+        // the metric reads.  Per condition, not per group: groups share conditions,
+        // and only the conditions some group uses are ever computed.
+        kept.spectrum_level.assign(n_cells * n_conditions, 0.0);
+        kept.spectrum_has_empty.assign(n_cells * n_conditions, 0);
+        kept.condition_done.assign(n_conditions, 0);
+    }
+    const std::vector<std::array<int, 2>>& home = kept.home;
+    std::vector<double>& spectrum_level = kept.spectrum_level;
+    std::vector<char>& spectrum_has_empty = kept.spectrum_has_empty;
+    std::vector<char>& condition_done = kept.condition_done;
     constexpr double ln10_over_10 = 0.23025850929940456840;
-    std::vector<double> spectrum_level(n_cells * n_conditions, 0.0);
-    std::vector<char> spectrum_has_empty(n_cells * n_conditions, 0);
-    std::vector<char> condition_done(n_conditions, 0);
     auto prepare_condition = [&](std::size_t k) {
         if (condition_done[k])
             return;
@@ -3884,6 +4811,13 @@ DirectionBounds Database::spectral_direction_bounds(const std::vector<SourceStat
 
     for (std::size_t b = 0; b < blends.size(); b++)
     {
+        const std::vector<std::size_t> key(blends[b].begin(), blends[b].end());
+        const auto known = kept.rows.find(key);
+        if (known != kept.rows.end())
+        {
+            std::copy(known->second.begin(), known->second.end(), bounds.numerators_.begin() + b * bins);
+            continue;
+        }
         for (const std::size_t k : blends[b])
             prepare_condition(k);
         std::fill(band_max.begin(), band_max.end(), lowest);
@@ -3945,14 +4879,14 @@ DirectionBounds Database::spectral_direction_bounds(const std::vector<SourceStat
                 row[t * DirectionBounds::azimuth_bins + a] = bound;
             }
         }
+        // The energy form, as direction_bounds().  The factor covers the rounding
+        // between this log-sum-exp and weighted_level's: the bound can be exact
+        // (a cell center, all weight on one condition), and a state then evaluates
+        // to it within an ulp or two.
+        for (int i = 0; i < bins; i++)
+            row[i] = std::pow(10.0, 0.1 * row[i]) * sphere_radius_ * sphere_radius_ * (1.0 + 1e-9);
+        kept.rows.emplace(key, std::vector<double>(row, row + bins));
     }
-
-    // The energy form, as direction_bounds().  The factor covers the rounding
-    // between this log-sum-exp and weighted_level's: the bound can be exact
-    // (a cell center, all weight on one condition), and a state then evaluates
-    // to it within an ulp or two.
-    for (double& value : bounds.numerators_)
-        value = std::pow(10.0, 0.1 * value) * sphere_radius_ * sphere_radius_ * (1.0 + 1e-9);
     bounds.usable_ = true;
     return bounds;
 }
@@ -3983,6 +4917,55 @@ double Database::unmeasured_share(const std::array<double, 2>& angles, const Ble
         share += stencil.weight[corner] * unmeasured / total;
     }
     return share;
+}
+
+std::vector<ConditionOrigin> Database::likely_origins() const
+{
+    std::vector<ConditionOrigin> origins = origins_;
+    if (records_origins() || multirotor())
+        return origins;
+    std::map<double, std::size_t> at_angle; // ascending
+    for (const auto& condition : conditions_)
+        at_angle[condition[1]]++;
+    // A database computed on a grid of angles shares its inner ones as well, and its
+    // ends, or a hover, are no more made up than the rest of it.  Flown spheres share
+    // an angle only over the loads one flight was scaled to, far fewer than the copies.
+    std::size_t inner = 0;
+    for (auto angle = at_angle.begin(); angle != at_angle.end(); ++angle)
+        if (angle != at_angle.begin() && std::next(angle) != at_angle.end())
+            inner = std::max(inner, angle->second);
+    const std::size_t copies = std::max<std::size_t>(3, 2 * inner + 1);
+    const bool extended = at_angle.size() > 2
+            && std::max(at_angle.begin()->second, std::prev(at_angle.end())->second) >= copies;
+    const bool gridded = inner >= 3 && !extended;
+    for (std::size_t s = 0; s < origins.size(); s++)
+    {
+        if (origin_recorded_[s] || gridded)
+            continue;
+        const auto here = at_angle.find(conditions_[s][1]);
+        const bool at_an_end = here == at_angle.begin() || std::next(here) == at_angle.end();
+        if (conditions_[s][0] == 0.0)
+            origins[s] = ConditionOrigin::synthesized_hover;
+        else if (extended && at_an_end && here->second >= copies)
+            origins[s] = ConditionOrigin::extended_flight_path_angle;
+    }
+    return origins;
+}
+
+double Database::empty_share(const std::array<double, 2>& angles, const Blend& blend) const
+{
+    const auto stencil = cell_stencil(phis.locate(angles[0]), thetas.locate(angles[1]), thetas.size());
+    double share = 0.0;
+    double total = 0.0;
+    for (std::size_t corner = 0; corner < 4; corner++)
+        for (std::size_t j = 0; j < blend.weights.size(); j++)
+        {
+            const double weight = stencil.weight[corner] * blend.weights[j];
+            total += weight;
+            if (is_empty(grid[stencil.corner[corner] * n_conditions + blend.indices[j]].dBA, weight))
+                share += weight;
+        }
+    return total > 0.0 ? share / total : 0.0;
 }
 
 double Database::level_from_geometry(double squared_range, double along, double up,
@@ -4018,91 +5001,6 @@ double Database::level_at_observer(const Vec3& observer, const Vec3& source,
     return level_at_observer(observer,
             source_state(source, velocity, normal, advance_ratio, flight_path_angle,
                     thrust_coefficient));
-}
-
-double Database::level_along_bearing(double range, double bearing, double altitude,
-        const Vec3& velocity, const Vec3& normal, double advance_ratio,
-        double flight_path_angle, double thrust_coefficient) const
-{
-    bearing *= pi / 180.0;
-    // Define ground velocity, and get heading vector from it
-    double ground_velocity[2] = {velocity(0), velocity(1)};
-    double hnorm = std::sqrt(ground_velocity[0] * ground_velocity[0] + ground_velocity[1] * ground_velocity[1]);
-    double heading[2] = {ground_velocity[0] / hnorm, ground_velocity[1] / hnorm};
-    // Place observer on ground at heading rotated by bearing
-    // NOTE: second component faithfully reproduces the D original, which uses
-    // heading[0] twice (likely a latent bug in level_along_bearing).
-    Vec3 observer = {range * (std::cos(bearing) * heading[0] + std::sin(bearing) * heading[1]),
-            range * (std::sin(-bearing) * heading[0] + std::cos(bearing) * heading[0]), 0.0};
-    // Put source at altitude above ground
-    Vec3 source = {0.0, 0.0, altitude};
-    return level_at_observer(observer, source, velocity, normal, advance_ratio, flight_path_angle,
-            thrust_coefficient);
-}
-
-double Database::zero_range_level(double altitude, const Vec3& velocity,
-        const Vec3& normal, double advance_ratio, double flight_path_angle,
-        double thrust_coefficient) const
-{
-    Vec3 observer = {0.0, 0.0, 0.0};
-    Vec3 source = {0.0, 0.0, altitude};
-    return level_at_observer(observer, source, velocity, normal, advance_ratio, flight_path_angle,
-            thrust_coefficient);
-}
-
-double Database::find_range(double contour_level, double bearing, double altitude,
-        const Vec3& velocity, const Vec3& normal, double advance_ratio,
-        double flight_path_angle, double thrust_coefficient, double threshold,
-        bool zero_range_check) const
-{
-    // Check if level directly below sphere (i.e. range = 0) is above the requested contour level.
-    auto zero_level = zero_range_level(altitude, velocity, normal, advance_ratio, flight_path_angle,
-            thrust_coefficient);
-    trace("Zero range level is: ", zero_level);
-    // Initialize range to zero
-    double range = 0.0;
-    // If level is greater than contour level, then search for the range associated with the contour level.
-    if (!zero_range_check || zero_level > contour_level)
-    {
-        trace("Proceeding, zero range level above contour level.");
-        // Range error
-        auto residual = [this, bearing, altitude, &velocity, &normal, advance_ratio, flight_path_angle,
-                        thrust_coefficient, contour_level](double x) {
-            auto level = level_along_bearing(x, bearing, altitude, velocity, normal, advance_ratio,
-                    flight_path_angle, thrust_coefficient);
-            return level - contour_level;
-        };
-        // Set maximum range bound from max_level assuming spherical spreading
-        // only.  max_level_ is the database's raw stored maximum, which does
-        // not know about a fixed_load_factor correction (see blend_at()); add
-        // it here or a query above the reference load factor could have a
-        // true zero-range level past this bound, and the bisection below
-        // would search short and miss the real crossing.
-        const auto correction = blend_at(advance_ratio, flight_path_angle, thrust_coefficient)
-                .level_correction_db;
-        auto range_max = sphere_radius() * std::pow(10.0, 0.05 * (max_level_ + correction - contour_level));
-        // Inside the sphere, with --source_radius, absorption is a gain spreading
-        // alone does not bound; search the whole sphere then.
-        if (source_radius() < sphere_radius())
-            range_max = std::max(range_max, sphere_radius());
-        trace("Max search range set to: ", range_max);
-        range = bisect(residual, 0.0, range_max, threshold);
-        trace("Found range: ", range);
-        // Verify solution if zero_range_check is false
-        if (!zero_range_check)
-        {
-            auto check_level = level_along_bearing(range, bearing, altitude, velocity, normal, advance_ratio,
-                    flight_path_angle, thrust_coefficient);
-            trace("Check level: ", check_level);
-            if (check_level < (contour_level - threshold))
-            {
-                // Bad solution, set range back to zero
-                range = 0.0;
-                trace("Reset bad range to 0.0.");
-            }
-        }
-    }
-    return range;
 }
 
 namespace {
@@ -4275,6 +5173,12 @@ void write_sphere(const Database::Sphere& sphere, const std::string& path)
         nc_check(nc_put_att_text(file, NC_GLOBAL, "azimuth_reference", azimuth.size(),
                          azimuth.c_str()),
                 "writing azimuth_reference");
+    }
+    if (sphere.path_angle_reference)
+    {
+        const std::string angle = to_string(*sphere.path_angle_reference);
+        nc_check(nc_put_att_text(file, NC_GLOBAL, "flight_path_angle_reference", angle.size(), angle.c_str()),
+                "writing flight_path_angle_reference");
     }
     // The frame the sphere is in, as it came from its database, and whether its
     // levels absorb from the hub: an export reloads as its source would read.
@@ -4622,8 +5526,14 @@ void write_aam_sphere(const Database::Sphere& sphere, const std::string& path, d
     nc_check(nc_put_var_float(file, amplitude_var, amplitude.data()), "writing AMPLITUDE");
 
     nc_check(guard.close(), "closing " + path);
+    // AAM reads FLIGHT_PATH_ANGLE to the horizontal.  An exported condition is a
+    // steady one, where the effective angle is that angle and the sphere's axes are
+    // level, so an effective database needs no conversion and the file, no record.
     log("Wrote AAM sphere to ", path, " (", rows.size(), " x ", sphere.thetas.size(),
-            " x ", bands.size(), ").");
+            " x ", bands.size(), ").",
+            sphere.path_angle_reference == PathAngleReference::effective
+                    ? " Its database's path angles are effective; in the steady flight it stands for, that is the "
+                      "geometric angle AAM reads." : "");
 }
 
 void Database::self_test(const std::string& datafile_path)

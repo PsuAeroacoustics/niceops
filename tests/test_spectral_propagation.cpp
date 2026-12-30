@@ -15,6 +15,7 @@
 #include <cmath>
 #include <filesystem>
 #include <limits>
+#include <random>
 #include <vector>
 
 #include "atmosphere.hpp"
@@ -488,4 +489,56 @@ TEST_CASE("spectral_direction_bounds still bounds the level at the nose and tail
     INFO(exceeded << " of " << checked << " directions exceed the spectral bound");
     REQUIRE(checked > 2000000);
     REQUIRE(exceeded == 0);
+}
+
+TEST_CASE("packed spectra blend as the database's own, whatever is gated, weighted or asked for", "[spectral]")
+{
+    // eval_spectrum reads a packed blend two bands at a time, dropping empty entries by a mask;
+    // unpacked, one band at a time.  The B407 file gates bands in most of its cells.  Blends of
+    // any four of its conditions, with 1 to 4 weights, at any direction and over any run of
+    // bands (an odd count leaves one band over), must agree.
+    const Database db("databases/B407_fixed_load_factor.nod");
+    const std::size_t n_bands = db.band_centers().size();
+    REQUIRE(n_bands > 20);
+    const std::size_t conditions = db.condition_count();
+    std::mt19937_64 random(6);
+    std::uniform_real_distribution<double> unit(0.0, 1.0);
+    std::vector<double> absorption(n_bands), packed_levels(n_bands), levels(n_bands);
+    for (std::size_t band = 0; band < n_bands; band++)
+        absorption[band] = 1e-4 * static_cast<double>(band * band);
+    double worst = 0.0;
+    std::size_t thinned = 0;
+    for (int b = 0; b < 60; b++)
+    {
+        Database::Blend blend {};
+        double total = 0.0;
+        for (std::size_t k = 0; k < 4; k++)
+        {
+            blend.indices[k] = random() % conditions;
+            // The last slot without a weight in half of them, as a fixed_load_factor database's.
+            blend.weights[k] = (k == 3 && b % 2 == 0) || (k > 0 && random() % 4 == 0) ? 0.0 : 0.05 + unit(random);
+            total += blend.weights[k];
+        }
+        for (double& w : blend.weights)
+            w /= total;
+        blend.level_correction_db = b % 3 == 0 ? 1.7 : 0.0;
+        const auto packed = db.pack_spectra(blend.indices);
+        for (int d = 0; d < 200; d++)
+        {
+            const double phi = -180.0 + 360.0 * unit(random), theta = 180.0 * unit(random);
+            const std::size_t first = random() % n_bands, last = first + 1 + random() % (n_bands - first);
+            std::fill(levels.begin(), levels.end(), -7.0);
+            std::fill(packed_levels.begin(), packed_levels.end(), -7.0);
+            db.eval_spectrum(400.0, phi, theta, blend, absorption.data(), levels.data(), first, last);
+            db.eval_spectrum(400.0, phi, theta, blend, absorption.data(), packed_levels.data(), first, last, &packed);
+            for (std::size_t band = 0; band < n_bands; band++)
+            {
+                worst = std::max(worst, std::fabs(packed_levels[band] - levels[band]));
+                thinned += band >= first && band < last && levels[band] < -500.0;
+            }
+        }
+    }
+    INFO("worst " << worst << " dB; " << thinned << " bands empty in every entry");
+    CHECK(thinned > 0);
+    CHECK(worst < 1e-11); // of levels to 1000 dB; equal to the bit where nothing fuses differently
 }

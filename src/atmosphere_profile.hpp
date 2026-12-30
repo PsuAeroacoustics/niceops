@@ -129,6 +129,13 @@ struct CompassToLocal
 AtmosphereProfile read_atmosphere_profile(const std::string& path, LengthUnit unit,
         double ground_elevation);
 
+// What is wrong when `highest` (m) is above the profile's top, or nothing; `what`
+// says what is that high ("paths from x.csv reach").  Above its last level a profile of several holds that
+// level, a guess about air nobody measured.  One level is a uniform atmosphere and
+// reaches every height.
+std::string profile_falls_short(const AtmosphereProfile& profile, double highest, LengthUnit unit,
+        const std::string& what);
+
 struct LabeledCsv;
 
 // Where a profile file keeps each quantity: the column-finding half of
