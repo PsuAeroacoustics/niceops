@@ -2780,12 +2780,12 @@ with the shipped database:
 | Database | Spheres | Approaches | Median / rms | With `--refraction stratified` |
 | --- | --- | --- | --- | --- |
 | AS350 | 97 | day 291, 1328 mic-runs | +0.71 / 1.49 dB | +0.76 / 1.45 dB |
-| B407 | 118 | day 286, 1112 mic-runs | +0.23 / 1.14 | +0.39 / 1.23 |
-| Be206L3 | 110 | day 279, 906 mic-runs | +0.20 / 1.50 | +0.17 / 1.48 |
+| B407 | 117 | day 286, 1112 mic-runs | +0.23 / 1.14 | +0.38 / 1.23 |
+| Be206L3 | 107 | day 279, 906 mic-runs | +0.20 / 1.50 | +0.17 / 1.48 |
 | EC130 | 104 | day 298, 1025 mic-runs | +0.85 / 2.66 | +0.75 / 2.63 |
-| RO-44 | 83 | day 229, 585 mic-runs | +0.31 / 1.18 | +0.24 / 1.48 |
+| RO-44 | 81 | day 229, 585 mic-runs | +0.32 / 1.18 | +0.25 / 1.48 |
 | RO-66 | 89 | day 236, 876 mic-runs | +0.67 / 1.50 | +0.60 / 1.28 |
-| S-76D | 74 | 2019, days 197–198, 830 mic-runs | +1.77 / 3.24 | +1.56 / 2.97 |
+| S-76D | 72 | 2019, days 197–198, 830 mic-runs | +1.77 / 3.24 | +1.56 / 2.97 |
 
 - **Every other table that reads a shipped database was scored with the files these replaced**,
   unless it says otherwise: the refraction and source-option tables, and [the
@@ -2800,15 +2800,15 @@ with the shipped database:
   dB at 5–10° and 1.90 at 10–15°.
 - **Filing the spheres at the effective path angle makes them agree with each other better.** Each
   measured sphere's A-weighted level under the aircraft (|φ| ≤ 60°, θ 30–150°), predicted by
-  blending the others at its condition, is off by 1.31 dB rms over 592 spheres, against 1.38 with
-  the same runs filed at the geometric angle; the S-76D's by 1.92 against 2.24. Most of its flights
+  blending the others at its condition, is off by 1.31 dB rms over 584 spheres, against 1.35 with
+  the same runs filed at the geometric angle; the S-76D's by 1.92 against 2.10. Most of its flights
   gained or lost some speed: its median sphere moves by 0.53° of path angle, the others' by
-  0.13–0.34°. The gain is the angle's: tilting the spheres' axes as well changes nothing the S-76D's
+  0.13–0.36°. The gain is the angle's: tilting the spheres' axes as well changes nothing the S-76D's
   flights can resolve (0.1 dB), and rests on the definition.
 - **The largest change of SEL over half a degree of path angle**, on steady passes at 150 m with
   seven observers within 300 m, every 5 kt from −12° to +8°, is 2.6 dB for the S-76D (110 kt, −6.5
-  to −6°), 2.4 for the EC130 (70 kt, −7 to −6.5°), 2.2 for the RO-44, 2.0 for the B407 and Be206L3,
-  1.9 for the AS350 and 1.8 for the RO-66.
+  to −6°), 2.4 for the EC130 (70 kt, −7 to −6.5°), 2.2 for the RO-44, 2.0 for the B407, 1.9 for the
+  AS350 and 1.8 for the Be206L3 and RO-66.
 - **EC130.** The day-298 approaches have no ambient run, so their measured SEL carries the
   background and cannot be filtered on SNR. Read its rms, not its median. Ten of the 23 were flown
   in a deliberate slip, which the database leaves out: they read +1.99 / 2.91 dB, and the other 13
@@ -2818,12 +2818,16 @@ with the shipped database:
   spheres predict each other to 1.17 dB rms, against 1.40 with the slip runs among them. Most of that
   is the slip runs' own error: the spheres that stay go from 1.22 to 1.19. Its 13 approaches without
   slip go from 2.56 to 2.46 dB rms, and its ten in a slip from 2.89 to 2.91.
+- **Nor are runs that were aborted or that the crew noted as bad**: one of the B407's, three of the
+  Be206L3's and two each of the RO-44's and S-76D's. The approaches score the same with and without
+  them, to 0.01 dB. Steady passes at 150 m move by 0.08–0.15 dB rms, and by 3.8 dB at most, on the
+  Be206L3 at 85 kt and −3.5°.
 - **RO-44 and RO-66** are scored with the ground at each microphone's own height; two lists of
   Eglin's board heights disagree by up to 11.7 ft.
 - **Days shared with the database.** No approach scored here is in a database, but some were flown
   on a day that gave spheres, so the aircraft, its weight and the air were the same. Spheres from the
-  approaches' days, of all the database's: AS350 32 of 97, B407 26 of 118 (20 of them descents),
-  Be206L3 15 of 110, EC130 14 of 104, RO-44 36 of 83, RO-66 10 of 89 and S-76D 5 of 74.
+  approaches' days, of all the database's: AS350 32 of 97, B407 26 of 117 (16 of them descents),
+  Be206L3 15 of 107, EC130 14 of 104, RO-44 35 of 81, RO-66 10 of 89 and S-76D 5 of 72.
 - **The B407** is also scored on day 286 in [Source
   options](#source-options-blend-and-load-factor-law).
 - **Coverage.** On the demo grid, the B407 database's levels come 6.4% from unmeasured cells at the
@@ -2947,10 +2951,10 @@ The shares are straight rays' unless the row says otherwise.
 ### The S-76D at Coyle Field (2019)
 
 The 2019 Noise Abatement test flew the S-76D over 39 flush ground plates at Coyle Field, NJ. Its
-database is built from every steady run, three climbs among them. The approach cards are held
-out: PANAM refuses them by name. Coyle has no pole and plate pairs to fit a ground to, so these
-scores take Amedee's (variable porosity, σ 200 kPa s/m²). NICEOPS minus the measured 10 dB-down
-SEL, station atmosphere, plates:
+database is built from every steady run its flight cards do not fault, three climbs among them. The
+approach cards are held out: PANAM refuses them by name. Coyle has no pole and plate pairs to fit a
+ground to, so these scores take Amedee's (variable porosity, σ 200 kPa s/m²). NICEOPS minus the
+measured 10 dB-down SEL, station atmosphere, plates:
 
 | Set | Runs | Mic-runs | Mean | MAE |
 | --- | --- | --- | --- | --- |

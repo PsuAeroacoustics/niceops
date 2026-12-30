@@ -30,7 +30,7 @@ From FIDELITY "Shipped databases: approach scores per aircraft" (NICEOPS minus m
 | B407 | +0.23 / 1.14 |
 | Be206L3 | +0.20 / 1.50 |
 | EC130 | +0.85 / 2.66 (read its rms: no ambient run, and ten of 23 approaches flown in a slip) |
-| RO-44 | +0.31 / 1.18 |
+| RO-44 | +0.32 / 1.18 |
 | RO-66 | +0.67 / 1.50 |
 | S-76D | +1.77 / 3.24 (approaches, 2019) |
 

@@ -558,8 +558,12 @@ Abatement flight test by panam (`noise_abatement_2017.build_all`, then
 - **Spheres from slip cards are built and left out** (`excluded_spheres`; the harness's `SLIP_CARDS`):
   nine, seven of them the EC130's. The database has axes for speed, path angle and load, none for
   slip, so such a sphere is read as an ordinary descent and stands up to 3.9 dB rms off its
-  neighbors. Choose them by the flight card, never by how badly a sphere fits: others stand 3–4 dB
-  off with no known fault, and stay.
+  neighbors.
+- **So are the runs the flight cards record as aborted or bad** (the harness's `EXCLUDED_SPHERES`):
+  a steady stretch is not enough to keep one. Choose a run by its card, never by how badly its sphere
+  fits: others stand 3–4 dB off with no known fault, and stay. Read the card's own workbook, not the
+  reference list made from it: on the S-76D's day 198 the list's comments are shifted, so it condemns
+  198547 for the next run's fault.
 - **Sphere builds need each site's frame bearing.** The harness's stratified rays must use the
   track frame's own +x bearing, not one bearing for every aircraft: the Eglin layout, where
   RO-44 and RO-66 flew, runs along 140°. Predictions are unaffected by this, since they fit
