@@ -188,7 +188,7 @@ everywhere is the SEL itself, bit for bit (x + 0 = x), and −∞ everywhere is 
 What to keep:
 
 - **The time weighting runs in reception time, on the SEL integral's own weights.**
-  `reception_durations` is T times `reception_factor`, the very weights `sel_over_window` applies,
+  `reception_durations` is the mean step times `reception_factor`, which holds each sample's own share of it, the very weights `sel_over_window` applies,
   so a maximum, a time above and an exposure from one history hear it on one clock. The samples
   are a piecewise-constant mean square over those durations, and the weightings are evaluated on
   it **exactly**: the exponential's maximum is at a sample's end (it relaxes monotonically within
@@ -217,8 +217,7 @@ What to keep:
   `regression_golden`, so regenerate them from the same build, and say so.
 - **The τ/2 refusal is on the integration step (the mean), not the longest interval.** The 2017 AC
   tracks are 0.02 s with dropouts up to 0.14 s. Testing the longest interval refused every one of
-  them, while the durations the detector actually sees are T times a reception factor and never
-  contain the dropout. A coarser track is refused with the `-s` advice rather than given an
+  them for a few long samples: a state beside a dropout stands for half of it. A coarser track is refused with the `-s` advice rather than given an
   exponential that settles within every sample.
 - **`instantaneous` returns `*max_element(levels)`, not a round trip through the mean square**, so
   it reproduces the unweighted `--lamax_file` to the bit (checked against `6bbd6bb` on four 2017

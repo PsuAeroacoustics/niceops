@@ -85,6 +85,25 @@ w = \begin{cases} 0, & \lvert\mathbf{u}\rvert \le u_0 \\ \sigma^2 (3 - 2\sigma),
 \sigma = \frac{\lvert\mathbf{u}\rvert - u_0}{u_1 - u_0}, \qquad u_0 = 1\ \mathrm{kt}, \quad u_1 = 3\ \mathrm{kt}.
 $$
 
+**The angle the spheres are filed at.** The flight that made a sphere was seldom quite steady
+itself. The database's root attribute `flight_path_angle_reference` says how that was treated:
+
+- `effective`: PANAM forms $\hat{\mathbf{n}}$ for the stretch of flight each sphere is built from,
+  with $\mathbf{a}$ the slope of a line fitted to each component of the velocity over it. It files
+  the sphere at the Q-SAM angle above of the stretch's mean velocity, and takes the emission
+  directions in the axes of §2.4. A state and a sphere are then placed by one definition.
+- `geometric`, or no attribute: the sphere is filed at the mean velocity's angle to the horizontal,
+  in level axes, as if the stretch were steady.
+
+For the same $\mathbf{u}$ and $\mathbf{a}$ the two angles are related by
+
+$$
+\sin\gamma_\mathrm{eff} = \frac{1}{n}\left(\sin\gamma_\mathrm{geo} + \frac{\mathbf{u}\cdot\mathbf{a}}{\lvert\mathbf{u}\rvert\,g}\right),
+$$
+
+so near level flight a speed that grows by 1 kt/s adds 3.0° to the effective angle. The angle a
+state is looked up at is set by `--qsam` alone, not by the attribute.
+
 **The density.** By default (`--condition_density vehicle`) $\rho$ is the vehicle file's density
 in every case, including when `--temperature` or `--pressure` sets the propagation atmosphere.
 `--condition_density atmosphere` forms $C_T$ with the run's air at the state's height $z$
@@ -140,7 +159,7 @@ law in $M_h$: a state off the database's $M_h$ takes its spheres as they are.
 
 ### 2.2 The sphere database
 
-A database (`.nod`, netCDF) holds one sphere per operating condition $(\mu, \gamma, C_T)$, or a\nmultirotor's $(x, z, M_h)$ (§2.1). Each
+A database (`.nod`, netCDF) holds one sphere per operating condition $(\mu, \gamma, C_T)$, or a multirotor's $(x, z, M_h)$ (§2.1). Each
 sphere gives the A-weighted level $L_\mathrm{sph}(\phi, \theta)$, an excess-attenuation factor
 $\mathrm{EAA}(\phi, \theta)$, and optionally one-third-octave band levels
 $L_{\mathrm{sph},b}(\phi, \theta)$, all on the sphere of radius $R_s$ around the rotor hub. The
@@ -184,7 +203,9 @@ $$
 
 A raw weight of 1 or more on a vertex takes that sphere whole. A sphere that has no data in a
 direction (stored at or below −999 dB) is dropped from that direction's blend, and the remaining
-weights are renormalized. A query still outside the hull takes the nearest (extended) vertex.
+weights are renormalized, however small they are: where the sphere nearest the state is the empty
+one, the level there is another condition's, and it steps as $\mathbf{q}$ crosses into a simplex
+with other vertices. The run warns of it. A query still outside the hull takes the nearest (extended) vertex.
 The blend depends only on the operating condition, so it is formed once per state.
 
 **Alternatives.** Two other ways to choose the spheres exist for comparison with other models.
@@ -229,11 +250,13 @@ reference leaves three cases open, and NICEOPS settles them so:
 Two consequences of these rules follow. The path-angle gate changes at level flight, so a state
 between rows 2° either side of level is interpolated while it climbs (5° gate) and takes the
 nearer row alone once it descends (3° gate): the output steps there, as it does wherever a
-bracketing pair crosses a gate. And the shipped databases pad their envelope with copies of
-edge spheres at $\gamma = -24°$ and $35°$, so that the triangulation covers steep states. To
-the AAM search those copies are ordinary rows, wider than either gate from the outermost
-measured row, so a state more than halfway from that row to a padding row takes the padding
-row alone, which repeats edge spheres.
+bracketing pair crosses a gate. And the shipped databases pad their envelope at
+$\gamma = -24°$ and $35°$, so that the triangulation covers steep states, with copies of the
+spheres nearest level flight (within 2° of it) at the same speeds, not of the steepest measured
+ones. A descent steeper than the measured angles is therefore blended toward the level-flight
+source, under every selection rule. To the AAM search the copies are ordinary rows, wider than
+either gate from the outermost measured row, so a state more than halfway from that row to a
+padding row takes the padding row alone: a level-flight sphere.
 
 AAM's FRAME option (load factor as a searched axis), its duration adjustment and its
 nacelle-angle axis are not reproduced.
@@ -248,8 +271,11 @@ $$
 added to every level and band. $C_T$ is capped at `--max_load_factor` (default 2) times
 $C_{T,\mathrm{ref}}$. By default the law applies only above 1 g, as PANAM applies it.
 `--load_factor_correction two_sided` applies it below 1 g too, down to `--min_load_factor`
-(default 0.5), below which the correction is held: near zero load factor, or below it where
-$C_T$ is negative, the logarithm would fail.
+(default 0.5), below which the correction is held. Both $C_T$ are formed with the vehicle file's
+density whatever `--condition_density` says, since the law is of thrust and not of air: near zero load factor, or below it where
+$C_T$ is negative, the logarithm would fail. The law is that of steady loading noise, whose pressure
+is proportional to thrust, taken for every band; the measurements test it only modestly above 1 g,
+and to small load factors ([FIDELITY](FIDELITY.md#source-options-blend-and-load-factor-law)).
 
 ### 2.4 Reading the sphere
 
@@ -267,16 +293,18 @@ reference. Near hover the
 velocity is drift, so when the track carries a heading and the run knows its frame, the nose
 turns toward the heading at low speed. With $b$ the frame's bearing (`--frame_bearing`, or 90°
 for a geodetic frame settled without one), compass heading $h$ points at the local angle
-$\psi_h = b - h$, since compass bearings turn clockwise. With the horizontal speed
-$\lvert u_h\rvert$ and the smoothstep weight
+$\psi_h = b - h$, since compass bearings turn clockwise. With $\lvert u_h\rvert$ the horizontal
+speed of that velocity, $V_g$ the horizontal ground speed and the smoothstep weight
 
 $$
-w = s^2(3 - 2s), \qquad s = \frac{\lvert u_h\rvert - 3\ \mathrm{kt}}{5\ \mathrm{kt}}\ \text{clamped to}\ [0, 1],
+w = s^2(3 - 2s), \qquad s = \frac{\min(V_g, \lvert u_h\rvert) - 3\ \mathrm{kt}}{5\ \mathrm{kt}}\ \text{clamped to}\ [0, 1],
 $$
 
 the horizontal angle of $\mathbf{v}$ turns from $\psi_h$ toward the velocity's own by the
-fraction $w$, the short way round, and its vertical part is $w\,u_z/\lvert u_h\rvert$. Below 3 kt
-the nose is the heading alone, and from 8 kt up it is the velocity. Under `--nose heading` the
+fraction $w$, the short way round, and its vertical part is $w\,u_z/\lvert u_h\rvert$. The ground
+speed says whether the aircraft is hovering, since against the air a hover's velocity is the wind;
+the slower of the two matters only when drifting with the wind, which leaves $\mathbf{v}$ without a
+direction. Below 3 kt the nose is the heading alone, and from 8 kt up it is the velocity. Under `--nose heading` the
 horizontal direction is $\psi_h$ at every speed, with the same climb $w\,u_z/\lvert u_h\rvert$, so
 a heading along the track gives the velocity's nose; in a crosswind it is turned by the crab
 angle. When the run has no frame, the low-speed turn uses instead the circular mean of heading
@@ -296,14 +324,15 @@ This form of $\phi$ holds below the tip-path plane. $\theta$ is 0° ahead and 18
 $\phi$ is 0° straight down along $-\hat{\mathbf{n}}$, +90° to starboard, −90° to port and,
 above the plane, ±180° straight up. A direction above the tip-path plane reads its mirror
 image below unless every sphere stores its upper half. The level in a direction is interpolated
-bilinearly between grid nodes, periodically in $\phi$. $\theta$ has no period: past the last
-$\theta$ node the cell joining the last and first nodes extrapolates slightly, a quirk kept
-from the D original. The blend in §2.3 is applied at each of the four grid corners first. A
+bilinearly between grid nodes, periodically in $\phi$. $\theta$ has no period: beyond its first
+or last node the level is that node's. The blend in §2.3 is applied at each of the four grid corners first. A
 corner with no data after the blend is dropped from the bilinear interpolation in the same way,
 and the other corners' weights are renormalized.
 
 **The frame.** In steady flight $\hat{\mathbf{n}}$ is vertical and the nose horizontal, so the
-sphere is level, as PANAM's spheres and NORAH2's hemispheres are. AAM's sphere is fixed to the
+sphere is level, as NORAH2's hemispheres are and PANAM's `geometric` spheres are taken to be. A
+sphere of an `effective` database (§2.1) is measured in these same axes, tilted with its own flight's
+$\hat{\mathbf{n}}$. AAM's sphere is fixed to the
 body, whose pitch is the deck's angle of attack plus the flight path angle; with AOA 0 its
 nose is the velocity, the level frame pitched nose-up by $\gamma$. PANAM pitches measured spheres
 to level as it builds. A database whose root `sphere_frame` is `flight_path` (WOPWOP's predicted
@@ -363,7 +392,8 @@ $$
 \sum_i \left(y_i - f(t_i)\right)^2 + \lambda \int f''(t)^2\, dt
 $$
 
-per axis. $\lambda$ is chosen so that $\sum_i (y_i - f(t_i))^2 = N\sigma^2$, with $\sigma$ =
+per axis, each with its own $\lambda$, so that a turn's fit depends slightly on where the axes point.
+$\lambda$ is chosen so that $\sum_i (y_i - f(t_i))^2 = N\sigma^2$, with $\sigma$ =
 `--path_smoothing` (default 10 ft rms per axis, in `--units`) and $N$ the number of points;
 $\sigma = 0$ interpolates. The velocity is the spline's first derivative, and the load factor
 of §2.1 comes from its second. A dense track (mean spacing 0.5 s or less, $\sigma > 0$) is
@@ -465,7 +495,8 @@ loss or table correction (§8, §9.3). The bands are then weighted and summed in
 ### 4.3 Atmospheric absorption
 
 The absorption coefficient is that of ISO 9613-1 [17], evaluated at each band's center
-frequency. With $T_0 = 293.15$ K, $T_{01} = 273.16$ K, $p_r = 101.325$ kPa, ambient temperature
+frequency rather than integrated over the band, as PANAM takes it when it builds the spheres
+([FIDELITY](FIDELITY.md#band-center-absorption) has what that costs). With $T_0 = 293.15$ K, $T_{01} = 273.16$ K, $p_r = 101.325$ kPa, ambient temperature
 $T$, pressure $p_a$ and relative humidity $h_r$ in percent:
 
 $$
@@ -689,7 +720,7 @@ reflection coefficient of §5.2 at its own frequency and grazing angle,
 $a_r \leftarrow a_r\,\overline{Q(f_r)}\,e^{-2(k\sigma_r\cos\vartheta)^2}$: $Q$ is written for
 $e^{-i\omega t}$, so it enters conjugated. The admittance is the ground model's, tabulated at
 96 points per octave and interpolated in $\lg f$. The geometry is the band model's (§5): the
-plane $z = 0$, the hub's height above it, the model's receiver height $h_r$ and the horizontal
+level plane at the observer's $z$, the hub's height above it, the model's receiver height $h_r$ and the horizontal
 separation. The direct arrival is the observer's own, as the band path's direct level is; the
 image arrival goes to the image of a receiver $h_r$ up at the observer's horizontal position, and
 is carried onto the observer's direct arrival by the ratio of the two fields there,
@@ -794,7 +825,7 @@ times `--flow_resistance`, which is given in kPa·s/m² for every model. $\alpha
 change of porosity with depth (`--porosity_rate`), $\gamma = 1.4$ and $\rho_0 = 1.2$ kg/m³. For
 the layer, $Z_c = 1 + 9.08X^{-0.754} + 11.9iX^{-0.732}$ and
 $k_c = k\,(1 + 10.8X^{-0.70} + 10.3iX^{-0.595})$. The models use $\beta = 1/Z$, and a ground with
-$\mathrm{Re}\,\beta \le 0$ is refused as non-passive.
+$\mathrm{Re}\,\beta \le 0$ in a band the run sums is refused as non-passive.
 
 **The convention for $\alpha_e$.** The variable-porosity term $c\,\alpha_e/(8\pi\gamma f)$ is what a
 first-order (WKB) solution gives for porosity $\Omega_0 e^{-\alpha z}$ with isothermal
@@ -992,8 +1023,12 @@ The per-pair line is not fitted pair by pair. It is interpolated linearly in bea
 length from per-observer fits along 1440 bearing rays (0.25°), each sampled one raster step
 apart, which is exact on a uniformly sloping plane. For an elevated source the specular
 reflection point lies near the receiver, at $d'h_r'/(h_s' + h_r')$, so a line fitted over the
-whole path also weighs terrain the reflection never sees; that is the standard practice, and on
-smooth ground the two agree. Spreading, absorption and the sphere
+whole path also weighs terrain the reflection never sees. That is the standard practice, and it has a
+cost for an elevated source and a microphone on a pole: relief far from the microphone tilts the line
+or lifts it over the microphone's foot, which shrinks $h_r'$, often to zero, and turns the
+interference dip into pressure doubling. The two agree on a plane, not on undulating ground: a 5 m
+undulation moves the level by up to 2 dB and a valley under the source by up to 3 dB
+([FIDELITY](FIDELITY.md#the-mean-ground-plane-and-relief-away-from-the-microphone)). Spreading, absorption and the sphere
 direction still use the true straight line. On level terrain at $z = 0$ every quantity reduces
 to the flat-ground geometry. A propagation table (§9.3) is read in the same rotated frame.
 With `--terrain_screening` a path the terrain blocks is screened instead (§6.4).
@@ -1247,7 +1282,7 @@ T = \frac{\left\langle\left|\sum_{r \notin \text{run}} A_r\,e^{ikL_r}\right|^2\r
 $$
 
 the denominator being open ground's direct ray and floor reflection. The band average is taken pair
-by pair, $\langle e^{ik\,\Delta L}\rangle = e^{i\bar k\,\Delta L}\,\operatorname{sinc}(h\,\Delta L)$ for
+by pair, $\langle e^{ik\,\Delta L}\rangle = e^{i\bar k\,\Delta L}\,\mathrm{sinc}(h\,\Delta L)$ for
 half-width $h$, over three sub-bands each with its diffraction coefficients at its center; a pair
 whose sinc has fallen below 1/30 is left out. The rays the run evaluates itself -- the first-order
 reflection when it is open from above, and its floor partner when that is open too -- are left out
@@ -1291,7 +1326,9 @@ $\sqrt{s\sin\beta_0}$ for the distance $s = |\mathbf T - \mathbf Q|$, which for 
 oblique-incidence form [44] with $L = s\sin^2\beta_0$. The targets are the microphone, $M_f$ and
 their images in the facades within a radius. The images are found by beam tracing in plan view:
 each carries the part of its last facade through which the microphone can be reached, a further
-facade counts only where it lies in that beam, and an edge only where it crosses it. Every
+facade counts only where it lies in that beam and buildings do not hide it whole -- a path among
+vertical walls runs under the straight line to the next wall's top, so they do where they block
+every such line -- and an edge only where it crosses it. Every
 candidate is then tested exactly in three dimensions: within each facade it reflects in, from in
 front, with no leg through a building. Buildings that share a side stand against each other
 there: of the shared wall only what rises above the other's roof is a facade, and an edge or a
@@ -1301,7 +1338,10 @@ over a neighbor's pitched roof a wall's bottom slopes with it. A side shared in 
 part of another's, at a T-junction -- is first split at the other's vertices on it, so that the
 part they share is shared exactly; a vertex within $10^{-6}$ m of the line through its neighbors
 is no corner. Two roofs level across a shared side are one roof there, the side the earlier
-building's. An edge point or a facade patch inside another
+building's. The buildings that share a side are one solid: a corner or a ridge that two or more
+make together -- each layer of height taken by itself, the buildings standing at that height being
+the solid's angle there -- diffracts as a wedge of the angle they fill, and edges that run on in
+line from one building to the next are one edge. An edge point or a facade patch inside another
 building takes no part. Two exactly aligned surfaces are a knife edge for these rules -- a wave
 exactly parallel to a wall is neither reflected by it nor diffracted at its corner, and a hair
 off it is -- so the table evaluates each direction $10^{-6}$ rad clockwise of its azimuth. Walls
@@ -1328,10 +1368,12 @@ on a wall does. With them the plane wave's diffuse lighting reflects in a level 
 **Diffuse reflection** (`--facade_scattering`, among buildings). A facade reflects the fraction
 $\rho$ of the energy reaching it and scatters the share $s$ of that diffusely, by Lambert's law;
 the rays then carry $\rho(1 - s)$ per reflection, the run's own first-order reflections included.
-The facades within a radius are cut into patches, and the diffuse energy is radiosity among them:
+The buildings with a facade within a radius of the microphone are cut into patches, and the diffuse
+energy is radiosity among them; one beyond it has no patches to return its share, so it reflects its
+whole $\rho$, in the rays and in what lights the patches:
 
 $$
-\mathbf B = S\,\mathbf E + D\,F\,\mathbf B, \qquad S = \operatorname{diag}(\rho s),\ D = \operatorname{diag}(\rho),
+\mathbf B = S\,\mathbf E + D\,F\,\mathbf B, \qquad S = \mathrm{diag}(\rho s),\ D = \mathrm{diag}(\rho),
 $$
 
 with $\mathbf B$ the patches' exitance, $F_{pq} = A_q\cos\theta_p\cos\theta_q/\pi r_{pq}^2$ the
@@ -1371,7 +1413,8 @@ loses $\rho \le 1$ and needs nothing more.
 loudspeaker in a street, a drone among the roofs -- a plane wave will not do, and the field at a
 microphone is a sum of rays from the source itself, every leg through the visibility tests above.
 The facades and edges taken are those within a horizontal radius of the source or the microphone
-(150 m by default; `--radius` in `niceops_point_field`, `--path_radius` in a run).
+(150 m by default; `--radius` in `niceops_point_field`, `--path_radius` in a run), whichever side of
+an edge they reflect on, so that a source and a microphone may be exchanged.
 Specular rays are the microphone's images in the facades (to `--max_reflections`, 4 by default)
 and the floor, each $\prod\sqrt\rho\;e^{ikL}/L$ for a unit source. A ray diffracted once runs from
 an image of the source to one of the microphone, each to `--max_edge_reflections` facade
@@ -1475,7 +1518,8 @@ are reciprocal too.
 **A reflection between the two edges** (`--max_between_reflections`, 1 by default). Mirrored in a
 facade or the floor, the second edge -- its faces with it, so that its own angles are its own -- and
 the microphone's image make the path a double diffraction of its own, which the same search solves.
-A facade must face both edges and lie within the pair's own extent of them (at least 1 m); its
+A facade must face both edges and pass within three times the pair's extent -- the greatest plan
+distance between the ends of the two edges, each taken whole, at least 1 m -- of one of those ends; its
 reflection point must lie on it, and both edges' points in front of it. The floor is always tried,
 its bounce in the air: where a twice-diffracted ray's point runs down a corner to the wall's foot,
 the ray that bounces on the floor between the edges takes over. Its wedge terms are the
@@ -1585,6 +1629,10 @@ stays its own $\gamma$. In space the ray is the field in
 the plane at $k\sin\beta$ times $\sin\beta/\sqrt{\ell_t}$, $\ell_t$ the ray's length in the plane: a
 wave $e^{ik_t\ell_t}/\sqrt{\ell_t}$ in the plane is $e^{ik\ell}/\ell$ in space, $\ell = \ell_t/\sin\beta$.
 
+Edges within half a degree of parallel (a cosine of $1 - 4\times10^{-5}$) are taken as parallel here:
+a wall surveyed a few centimeters out of square is a square one to a hundredth of a decibel, and
+the cascade it would otherwise keep is up to 1.1 dB off.
+
 **Both ends above the face's plane.** With the source and the receiver both above a shared
 face's plane, each before its own edge, neither can be the aperture's source, and the cascade fails
 as an end nears the plane for the same reason as below it: the second edge lies in the first's
@@ -1602,12 +1650,16 @@ $u_{S'}$ the aperture with the source's mirror as its source and $u_{R'}$ the sa
 receiver's end, each weighted by the other end's angle above the plane, so that the end nearer it,
 whose transition it is, governs. As an end falls to the plane its own mirror takes all the weight
 and meets its aperture from below: either side, the pair's field there is half the near edge's ray.
-A wall between two corners is the same problem turned on its side, the ends in front of the wall
-beyond its corners, and takes the same rule. The mirror needs the face along the line between the
-edges. Across a step (below), the near edge's
-transition at the far one is not odd in that sense, and the mirrored field does not hold there
-([FIDELITY](FIDELITY.md#a-point-source-among-buildings)): the cascade stands, and the field steps
-at the line unless `--tilted_step_split` splits the jump (below).
+Only the transition is odd in $\gamma$. Away from the plane what the near edge sheds along the face is
+its coefficient at the end's own angle, so the aperture's end correction (the ratio of the edge's
+coefficient to the aperture's own end wave) takes that coefficient, negated, not the mirror's, which
+has a pole of its own where the mirror meets the reflection boundary of the edge's other face: 45°
+above a roof, and an angle $2\beta$ off a wall that turns by $\beta$ at its corner. A wall between
+two corners is the same problem turned on its side, the ends in front of the wall beyond its
+corners, and takes the same rule. The mirror needs the face along the line between the edges. Across
+a step (below), the near edge's transition at the far one is not odd in that sense, and the mirrored
+field does not hold there ([FIDELITY](FIDELITY.md#a-point-source-among-buildings)): the cascade
+stands, and the field steps at the line unless `--tilted_step_split` splits the jump (below).
 
 **Across a step.** Two parallel edges that share no face -- a ridge above a step down to a lower
 roof's edge, a taller block's far edge above a lower neighbor's -- take the same integral where the
@@ -1668,7 +1720,8 @@ would lie under the floor or in a building (the line gone into the ground or a w
 street), $F$ slides back along the line toward the second edge to the last point where neither
 does, and $d_3$, $C$ and $g$ are taken from there. $\beta_s$ puts most of the jump above the line,
 because the receiver's aperture is the accurate field below it. This is a fitted transition, not a
-diffraction coefficient: $\beta_s$ and the fade's power were fitted against boundary-element
+diffraction coefficient, and it is not reciprocal, the step being looked for from the receiver's side
+only: $\beta_s$ and the fade's power were fitted against boundary-element
 solutions over one step, which is why it is not the default
 ([FIDELITY](FIDELITY.md#a-point-source-among-buildings), "Across a step"). Where $g$
 falls below $10^{-3}$ it is tapered to 0 and the two foot fields are not taken. A source on
@@ -1825,7 +1878,9 @@ the distance with that curvature: for parallel edges the unfolded path's, exact 
 Likewise the second's. With both edges' ends near, at a corner of their parameters, no product of
 the two holds, and the ray takes the integral, as it does near a partner's boundary point, which the
 ratios know nothing of. The twice-diffracted integral itself is held to $10^{-3}$ in its curves'
-quadrature and $10^{-4}$ in their interpolation. How closely the ratios and these tolerances
+quadrature and $10^{-4}$ in their interpolation. An end within $10^{-4}$ rad of a face's plane is
+taken at that angle from it: closer, the plane's boundary is a peak of the integrand narrower than any
+quadrature resolves, and the field does not change with it. How closely the ratios and these tolerances
 reproduce the integral is in [FIDELITY](FIDELITY.md#a-point-source-among-buildings).
 
 **What the rays leave out.** Four edges or more except over roof edges (`--max_chain`, above); more
@@ -1909,7 +1964,12 @@ $1 + R$, $R$ the surface's specular amplitude reflection $\sqrt{\rho(1-s)}$ (1 f
 roof). Where the ray's wedge at that end has the surface as a face, its coefficient already holds
 that face's reflection (rigidly: a hard wedge's four terms pair on its face), and the ray takes
 $(1 + R)/2$; the leg to the end is then on the face, which every test admits for such an end and
-no other, and the angle there is the face's own. Whether the end lies on the face is geometric,
+no other, and the angle there is the face's own. The end's image in a wall square to its surface, or
+in the floor, lies on the same face and is taken as the end is. A leg that comes to the end in its
+surface's plane but over a gap in it, from another arm of an L's roof or a wall in line beyond a
+passage, grazes the surface as one from its own edge does and takes $(1 + R)/2$ too; where the leg
+on the far side of the edge runs in that plane as well, the coefficient is its limit from the
+surface's own side. Whether the end lies on the face is geometric,
 within `contact` of its plane, as the surface itself is; an end whose wedge's other leg runs along
 the same face (an edge's grazing backscatter along its own roof) is no ray. A grating ray takes
 $(1 + R)^2$ in energy, the diffuse field's gathering at the microphone the same, and the
@@ -1920,6 +1980,10 @@ surface stands for it, is refused, as is a plate on a wall or a slope: a plate l
 a hair off the surface, whose partners are traced, hears the same but for an edge's backscatter
 along the face, which the point on the face leaves out
 ([FIDELITY](FIDELITY.md#microphones-on-roofs-and-walls)).
+
+An end off every surface but in the plane of a wall, within 10 µm, is taken 2 µm before that plane:
+its legs along the wall would graze it exactly, and the field, which may step there, has the value
+on the wall's air side. Of walls that face each other in one plane the nearest decides.
 
 #### Diffuse reflection and facade relief
 
@@ -1988,7 +2052,9 @@ scattering into every elevation. Three things follow:
   mean of $e_m$ over the band's three sub-bands as $e_0$ is taken in each. The source's image tree
   goes as deep as the grating rays' reflections need, whatever the edges' orders. A grating ray and
   its floor partner are one length near the floor, as a specular ray and its partner are, so the
-  floor variants of one order add with their phases over the band; the orders add in energy. -
+  floor variants of one order add with their phases over the band; the orders add in energy. That
+  phase is the least's, $k(|P - S'| + |P - M'|) + 2\pi m x/\Lambda$: near the wall the variants meet
+  it at different $x$. The band averages over the length alone, the phase's rate with $k$. -
   **What a relief scatters further** (`--relief_scattering`). With `orders` that is all; a path with
   two non-specular orders is left out. With `lambert` the grating rays are off, and the diffuse
   field takes the rest by Lambert's law, each lighting path depositing $s(\psi) = 1 - e_0(\psi)$ at
@@ -2001,7 +2067,8 @@ scattering into every elevation. Three things follow:
   re-emits what reaches that wall. A relief's scattering is its walls': the roof, which takes a
   wall's coefficients, does not scatter by it. Beyond a microphone's diffuse reach, by Lambert's law
   alone, a relief reflects whole, as a plain wall there does. A grating ray's floor bounce takes the
-  floor's coefficient with its phase, and at a plate microphone $P_d$, or $P_r$ off the floor.
+  floor's coefficient with its phase and its roughness's coherent part, and at a plate microphone
+  $P_d$, or $P_r$ off the floor.
 
 The ray model of a grating holds where a receiver sees many periods (a Fresnel zone wider than the
 period); nearer, the relief's facets are what it sees, and a relief that size is geometry, modeled
@@ -2172,8 +2239,10 @@ w = S\Bigl(\frac{40^\circ - \min(e_s, e_m)}{15^\circ}\Bigr)\,
 $$
 
 and the rays they stand for by $1 - w$: $S$ the smoothstep, $e$ each end's elevation over its
-neighboring roof's edge, $m$ the least distance along a crossed side from the plan line's crossing
-to that side's nearer end, $\ell_p$ the plan line's length from the source to the microphone, and
+neighboring roof's edge, $m$ the least distance along a crossed wall from the plan line's crossing
+to the wall's nearer end, the wall running on through touching flat-roofed buildings of the same
+height whose sides carry its line on (a terrace's, not each house's),
+$\ell_p$ the plan line's length from the source to the microphone, and
 $\phi$ each end's angle off the vertical over its outer corner, 90° at or below that roof's height,
 where it would come over the roof and the profile stop applying. A row of touching blocks that only
 steps up or down keeps the cascades, which hold across a step, as do pitched roofs and a footprint
@@ -2276,8 +2345,7 @@ $$
 
 $A_i$ ray $i$'s amplitude without its path phase, $\Delta_{ij}$ the pair's path difference, and
 $\theta_{ij} = (180/\pi)\,\lvert\hat d_i - \hat d_j\rvert$ the separation as a chord in degrees
-(within a few hundredths of a degree of the angle while $\bar g$ is not negligible, and so a
-positive-definite kernel on the sphere).
+(within a few hundredths of a degree of the angle while $\bar g$ is not negligible).
 
 By default nothing is assumed of the source (`cone`): with $\theta_c$ = `--coherence_angle`
 (1°),
@@ -2291,7 +2359,12 @@ $$
 the same in every band, and $\Delta_{ij} = L_i - L_j$. Measured on rotorcraft, nothing simple adds
 A-weighted levels better than the energy sum
 ([FIDELITY](FIDELITY.md#coherence-between-emission-directions)); the cone keeps the one emission
-together.
+together. It is a device rather than a source's coherence: no source has a coherency flat to an
+angle and gone soon after, so it is not a positive-definite kernel. Three rays at 0, 0.9° and 1.8°,
+each coherent with the next and the first not with the last, give a coherency matrix with an
+eigenvalue of −0.12, and where such rays cancel the sum can fall below zero. $E_p$ is then taken as
+zero ([FIDELITY](FIDELITY.md#coherence-between-emission-directions) has how often, and what it
+costs).
 
 Where a database records its vehicle's coherence (MANUAL, Source coherence), or under
 `--ray_coherence measured`, the mean is the measured decay
@@ -2300,7 +2373,8 @@ $$
 \bar g_{ij} = \exp\!\left[-\left(\frac{f_b\,\theta_{ij}}{\theta_0}\right)^{p_0}\right],
 $$
 
-$f_b$ the band's center, with a pair whose $\bar g$ is below $e^{-14}$ left out. Where the database
+$f_b$ the band's center, with a pair whose $\bar g$ is below $e^{-14}$ left out: a positive-definite
+kernel in the chord for $p_0 \le 2$. Where the database
 gives the main rotor's blades $B$ and sense $s$ ($+1$ counterclockwise seen from above, $-1$
 clockwise), $\Delta_{ij}$ also carries, in bands up to $f_{\mathrm{rot}}$, the delay a pattern
 turning rigidly with the rotor puts between the two directions: it reaches azimuth
@@ -2398,7 +2472,7 @@ $\sum G / \sum G_\mathrm{open}$ over the frequencies of the band.
 **Oblique incidence.** A plane wave with a component $u_a$ along the street varies as
 $e^{iku_a x}$ there, so in the cross-section it obeys the two-dimensional Helmholtz equation at
 $k_\perp = k|\mathbf{u}_\perp|$, $|\mathbf{u}_\perp| = \sqrt{u_c^2 + u_z^2}$, arriving from
-$\phi = \operatorname{atan2}(u_z, u_c)$; rigid walls do not mix the two, and open ground's
+$\phi = \mathrm{atan2}(u_z, u_c)$; rigid walls do not mix the two, and open ground's
 $\cos^2(k z_m u_z)$ is the same either way. A three-dimensional band $[f_1, f_2]$ toward
 $(u_c, u_a, u_z)$ is therefore the two-dimensional band $[f_1, f_2]\,|\mathbf{u}_\perp|$ toward $\phi$, and one
 run covers every direction. A reduced band below a floor frequency (5 Hz) is taken as open ground.
@@ -2463,10 +2537,10 @@ Guide 1.23 [60] (class A, which has no lower bound, takes −2.0 K/100 m):
 | Class (TA Luft) | Pasquill | Character | $m$ | $dT/dz$ below $\delta$ |
 | --- | --- | --- | --- | --- |
 | I | F | very stable | 0.42 | +2.75 K/100 m |
-| II | E | stable | 0.35 | +0.5 K/100 m |
-| III/1 | D | neutral to stable | 0.22 | −1.0 K/100 m |
-| III/2 | C | neutral to unstable | 0.20 | −1.6 K/100 m |
-| IV | B | unstable | 0.15 | −1.8 K/100 m |
+| II | E | stable | 0.37 | +0.5 K/100 m |
+| III/1 | D | neutral to stable | 0.28 | −1.0 K/100 m |
+| III/2 | C | neutral to unstable | 0.22 | −1.6 K/100 m |
+| IV | B | unstable | 0.20 | −1.8 K/100 m |
 | V | A | very unstable | 0.09 | −2.0 K/100 m |
 
 How the scheme scores is in [FIDELITY](FIDELITY.md#wind-profile-and-stability).
@@ -2596,12 +2670,20 @@ shadow, and extrapolated at its last slope past $\xi = 6$.
 The level is the ray model's, ground term included, up to $\xi = -2$, and the ray's spreading
 plus $V$ from $\xi = -1$ on, where $V$ replaces both the ground term and the creeping-wave
 loss. Between them the two are blended linearly in $\xi$. A cramped band, one whose boundary
-lies within two diffraction lengths of the source ($r_b < 2F$), keeps the ray model up to its
-boundary and blends over $0 \le \xi \le 1$ instead: the table has no lit zone to hand over from.
+lies within two diffraction lengths of the source ($r_b < 2F$, which is
+$\sqrt{y_s} + \sqrt{y_r} < 2$ in Airy lengths, $y = z/\ell$), leaves the table no lit zone to hand
+over from, and its source is too low for Fock's collapse. Where the path sees one gradient, it
+takes the residue series of §9.2 at the source's own height, on both sides of its boundary,
+tabulated per band over $\xi$ (every 0.2), $s$ and $\sqrt{y_s}$ ($0$ to $2$ every 0.4). Otherwise,
+and near the source, where the series is not used, it keeps the ray model up to its boundary and
+blends to $V$ over $0 \le \xi \le 1$. A path sees one gradient as far as the layered boundary $r_s$
+and the linear fit's $r_l$ (below) agree: with $q = \max(r_l/r_s, r_s/r_l)$, the series' share is
+$(1.2 - q)/0.1$ held to 0–1, of the loss in dB and of the ground term's weight. It is 1 under
+`--refraction linear` and 0 where the fit casts no shadow.
 Bands with $s < 5$ keep the ray model and the creeping-wave loss. A flush plate microphone takes
 the field for a receiver at the plate's top, plus a tabulated offset $K$(band, azimuth): the
-plate's level over bare ground near grazing (computed at 2° elevation, where it barely depends
-on elevation), every 10° of azimuth and interpolated linearly to the pair's own. Without a
+plate's level over smooth bare ground in still air near grazing (computed at 2° elevation, where
+it barely depends on elevation), every 10° of azimuth and interpolated linearly to the pair's own. Without a
 ground model there is no transition, and the creeping-wave loss above applies.
 
 **Each band's boundary.** Through layers (§8.2) a pair has two boundaries, the layered rays'
@@ -2667,9 +2749,16 @@ the air between source and receiver, and only past their skip distance; short of
 ground-grazing boundary stands.
 
 The spreading of each arrival comes from the ray tube,
-$R_\mathrm{eq}^2 = r\lvert dX/d\theta_s\rvert\sin\lvert\theta_r\rvert/\cos\theta_s$, with any
-focusing gain capped at 10 dB per ray. In the shadow the limiting ray's tube is carried out in
-proportion to range and its travel time continued at $c(0)$, as in §8.1.
+$R_\mathrm{eq}^2 = r\lvert dX/d\theta_s\rvert\sin\lvert\theta_r\rvert/\cos\theta_s$, held for each ray within
+10 dB of spherical spreading's over the chord, either way: at a caustic the tube closes, and where
+the gradient jumps between two layers it opens without limit, neither of which the wave follows. In
+the shadow the limiting ray's tube is carried out in
+proportion to range and its travel time continued at $c(0)$, as in §8.1. Where the limiting ray
+turns at the ground, the shadow is §8.1's, with its transition. The fastest air below the source
+counts as at the ground also when it is a level so close over it that the limiting ray gathers
+under one radian of vertical phase, $k\int\sin\theta\,dz < 1$, between the two at 1 kHz. Where it
+turns at faster air further up, the ground term keeps the limiting ray's own grazing angle,
+$\cos\psi = c(0)/c_\mathrm{max}$, and the shadow takes the creeping-wave loss alone.
 
 **Ducts.** When the air above the source outruns all of the air below it, a ray that reaches
 the ground turns aloft and comes back down. Rays that bounce $m$ times arrive at
@@ -2757,13 +2846,11 @@ $$
 itself, and nothing changes. The decay keeps the boundary's curvature: the creeping-wave rate,
 $s$ and the diffraction length are those of the linear profile whose boundary is $r_b(f)$.
 
-A cramped band ($r_b < 2F$, which is $\sqrt{y_s} + \sqrt{y_r} < 2$ in Airy lengths) takes, under
-`--cramped_ground series` (the default), the residue series of §9.2 at the source's own height,
-with the curvature whose boundary is the band's. It is tabulated per band over $\xi$, $s$ and
-$\sqrt{y_s}$ ($0$ to $2$ every 0.4; $\xi$ every 0.2). Near the source, where the series is not
-used, the band falls back to the ray model. `--cramped_ground straight` takes the ground model
-along the straight path through the lit side and the blend instead, and `ray` the ray model as
-`legacy` does.
+A cramped band ($r_b < 2F$) takes, under `--cramped_ground series` (the default), the residue
+series at the source's own height, as in §8.1, with the curvature whose boundary is the band's.
+Near the source, where the series is not used, the band falls back to the ray model.
+`--cramped_ground straight` takes the ground model along the straight path through the lit side
+and the blend instead, and `ray` the ray model.
 
 The per-band boundaries depend only on bearing, source height and receiver height, so a run
 tabulates them once per trajectory, every 2° of bearing and at nodes even in $\sqrt{z_s}$, and
@@ -2904,11 +2991,15 @@ $$
 K(f, \phi, \varepsilon) = L_\mathrm{plate}(f, \phi, \varepsilon) - L_\mathrm{bare}(f, \varepsilon; h_0),
 $$
 
-the plate's level (§6.2) less bare ground's at $h_0$ (§5), for a source on a 1 km sphere at
+the plate's level (§6.2) less bare ground's at $h_0$ (§5) in still air with the roughness the
+table records, for a source on a 1 km sphere at
 azimuth $\phi$ in the plate's frame and elevation $\varepsilon$, interpolated bilinearly in
 $\phi$ and $\varepsilon$. Unlike the shadow transition's $K$(band, azimuth) of
 §8.1, taken at 2°, it depends on elevation, because over a raised $h_0$ the bare term is a comb
-in elevation that $K$ has to follow; over $h_0 = 0$ it is the plate's offset from flush.
+in elevation that $K$ has to follow; over $h_0 = 0$ it is the plate's offset from flush. A table
+that records turbulence holds its loss, which grows with range and which a plate's level does not
+have: the pair adds $L_\mathrm{bare}$ in still air less $L_\mathrm{bare}$ with the table's
+turbulence, at its own geometry.
 
 Over terrain (§6.3) the table is read in each pair's rotated frame:
 $\Delta L(\beta, h_s', h_r', |d'|, f)$ for a point receiver, and
@@ -3047,13 +3138,14 @@ $$
 
 ### 10.2 Sound exposure level
 
-The level history is sampled at emission times $t_i$, a constant step $T$ apart (the
-trajectory's own interval), but exposure accumulates in reception time $t_i + r_i/c$. Each
-sample therefore lasts $T(1 + \dot r_i/c)$, compressed while the aircraft approaches and
-stretched while it recedes:
+The level history is sampled at emission times $t_i$, but exposure accumulates in reception time
+$t_i + r_i/c$. A sample stands for half the span between its neighbors,
+$T_i = (t_{i+1} - t_{i-1})/2$ (at either end, for its one interval), which is the constant step $T$
+of an evenly sampled track. It therefore lasts $T_i(1 + \dot r_i/c)$, compressed while the aircraft
+approaches and stretched while it recedes:
 
 $$
-\mathrm{SEL} = 10\lg\left( \frac{T}{t_\mathrm{ref}} \sum_{i=i_1}^{i_2} \left(1 + \frac{\dot r_i}{c}\right) 10^{L_i/10} \right),
+\mathrm{SEL} = 10\lg\left( \frac{1}{t_\mathrm{ref}} \sum_{i=i_1}^{i_2} T_i \left(1 + \frac{\dot r_i}{c}\right) 10^{L_i/10} \right),
 \qquad t_\mathrm{ref} = 1\ \mathrm{s},
 $$
 
@@ -3282,6 +3374,266 @@ than for SEL.
   a shadow unless `--scattering` is given (§8.1).
 - **Coupling between wind and the source condition** beyond the speed reference (§2.1).
 
+## 12. Operational checks of a procedure
+
+`niceops_procedure --flight_check` (MANUAL, Companion tools) checks each flown state for the vortex
+ring state, the engine power it needs and the rotor speed that negative power would drive. Each
+check is made in calm air and in each wind asked for; the air velocity is the flown ground velocity
+less the wind, $\mathbf{v} = \mathbf{v}_g - \mathbf{w}$, uniform with height.
+
+**Thrust and disc.** The acceleration $\mathbf{a}$ is the central difference of the flown
+velocities. The rotor's thrust balances inertia, weight and the fuselage's drag:
+
+$$\mathbf{T} = m(\mathbf{a} - \mathbf{g}) + \tfrac12 \rho f |\mathbf{v}|\,\mathbf{v},$$
+
+with $f$ the effective flat-plate area (`Vehicle.drag`). The disc is normal to $\mathbf{T}$; the
+air's components through it and along it are $V_z = \mathbf{v}\cdot\hat{\mathbf{T}}$ (climb
+positive) and $V_x = \sqrt{|\mathbf{v}|^2 - V_z^2}$, made non-dimensional by the hover induced
+velocity at that thrust, $v_h = \sqrt{T/(2\rho A)}$: $X = V_x/v_h$, $Z = V_z/v_h$.
+
+**Vortex ring state.** The boundary is the ellipse through Johnson's corners [83]: $Z$ from $-0.45$ to $-1.5$, and $X$ up to $0.95$ at its middle,
+
+$$\eta = \sqrt{(X/0.95)^2 + \big((Z + 0.975)/0.525\big)^2}.$$
+
+$\eta \le 1$ is inside, and refuses the procedure; $\eta$ up to `--vortex_ring_margin` (default
+1.3) is reported.
+
+**Induced velocity.** $\lambda = v_i/v_h$ is Glauert's relation,
+$\lambda^2\big(X^2 + (Z + \lambda)^2\big) = 1$, taking its largest positive root (the normal working
+state), or below $Z = -2$ its smallest (the windmill-brake state). For $X < 1$ and $-2 < Z < 0$,
+where momentum theory has no valid solution, it is blended linearly in $X$ into Leishman's
+empirical curve [84] with its induced-power factor divided out:
+
+$$\lambda = (1 - X)\,\frac{1.15 - 1.125 Z - 1.372 Z^2 - 1.718 Z^3 - 0.655 Z^4}{1.15} + X\,\lambda_G.$$
+
+**Power.** The main rotor's power is
+
+$$P_{mr} = \kappa T \lambda v_h + \frac{\sigma \bar C_d}{8} \rho A V_t^3 (1 + 4.65\mu^2) + \tfrac12 \rho f |\mathbf{v}|^3 + W v_{up} + m\,\mathbf{a}\cdot\mathbf{v},$$
+
+with $\kappa = 1.15$, $\mu = V_x/V_t$ and $\sigma$ the solidity. The last two terms are the rates of
+change of potential and kinetic energy. The blades' mean section drag follows their loading: at the
+mean angle of attack $\bar\alpha = 6 C_T/(\sigma a)$, $C_T = T/(\rho A V_t^2)$, $a = 5.73$,
+
+$$\bar C_d = 0.0081 - 0.0216\,|\bar\alpha| + 0.400\,\bar\alpha^2,$$
+
+a NACA 0012 polar [88]: about 0.0089 at $C_T/\sigma = 0.075$, more in a turn, in a pull or at low
+rotor speed. A trimmed blade-element integral of the same polar over the disc reduces to this below
+stall [89, ch. 5]; the stall it adds matters only near the glide's
+rotor-speed and loading limits. The tail rotor's profile power takes its own loading the same way. The tail rotor reacts the main rotor's torque:
+its thrust is $|P_{mr}|/(\Omega \ell)$, $\ell$ the tail arm (`Tail Rotor.arm`, or $R + r + 0.3$ m), and
+its power the same induced (Glauert, in edgewise flow at the horizontal airspeed) and profile build-up,
+the induced part divided by $\sqrt2$ for a ducted fan. The fin's side force is not credited. The
+engine's power adds 4 % of the rotors' power for the gearboxes and shafting, and accessories at 1.5 %
+of the rotors' hover power:
+
+$$P_e = P_{rotors} + \Big(\frac{1}{0.96} - 1\Big)|P_{rotors}| + 0.015\,P_{rotors,hover}.$$
+
+The build-up neglects nonuniform inflow, compressibility, blade stall and the fuselage's real drag
+polar, all of which grow with speed: it reads low, a little at minimum-descent speed and more at high
+speed, and is meant for approaches and steep descents.
+
+**Rotor speed.** The engine drives the rotor through a freewheeling clutch, and the tail rotor,
+gearboxes and accessories are on the rotor's side of it, so when $P_e < 0$ the governor cannot absorb
+the surplus and the rotor speeds up. The surplus energy integrates as
+
+$$E_{n} = \max\big(0,\ E_{n-1} - P_{e,n}\,\Delta t\big), \qquad \frac{\Omega}{\Omega_0} = \sqrt{1 + \frac{2E}{I\Omega_0^2}},$$
+
+with $I$ the main rotor's polar moment of inertia (`Main Rotor.inertia`): once power is needed again,
+the surplus pays for it before the engine does. A rotor speed past the power-off (autorotation) limit
+(`Main Rotor.maximum rotor speed`) is warned of, not refused (the power reads low in descents; FIDELITY,
+"Operational checks"). The limit is the power-off one: with the engine at idle the rotor is in the
+power-off regime, and the 206L, 407 and UH-1 govern at the top of their power-on range, so a power-on
+limit would refuse any negative power at all. A steady deficit $P$ reaches it in
+
+$$t = \frac{\tfrac12 I\Omega_0^2\big((\Omega_{max}/\Omega_0)^2 - 1\big)}{|P|},$$
+
+which is the time scale of "sustained" negative power: no fixed duration is assumed.
+
+### 12.1 Vehicle performance estimates
+
+The shipped vehicle files' performance keys are estimates, made the same way for every type so that
+the checks are comparable across aircraft. Manufacturers publish neither rotor inertia nor solidity for
+these types, and the checks are meant to catch procedures well outside safe practice, not to certify
+margins. Each estimate's basis, and what an error in it does to the checks:
+
+- **Rotor, air and weight.** The main and tail rotor radius and tip speed, the air density and
+  temperature, and the weight are those of the panam `vehicle.cfg` each sphere database was built
+  from, so the flight check and the noise run see the same aircraft. The weight is a representative
+  test weight, not the maximum.
+- **Drag area $f$.** The level-flight fit from pitch attitudes ([FIDELITY](FIDELITY.md#effective-flat-plate-drag-area)),
+  where the 2017 test data cover the type. The AW139, B205 and S-76D keep a 1.2 m² placeholder. A low
+  $f$ makes the power read low at speed, which flags negative power early and leaves a torque margin
+  optimistic there.
+- **Main rotor solidity** $\sigma = N c / (\pi R)$, from the blade chord: the flight manuals' for the
+  Robinsons (the mean of their tapered chord), typical published chords for the others. Where no
+  chord is known (AW139), from the blade loading at maximum gross weight: across the types whose
+  chords are known, $C_T/\sigma$ at maximum gross weight in sea-level standard air is
+  $0.072 \pm 0.008$, so $\sigma = C_{T,\max}/0.072$. Profile power is linear in $\sigma$: a 10 %
+  error in it moves hover power by 2–3 %.
+- **Tail rotor solidity**, likewise from chords. The EC130 B4's Fenestron is taken as a ducted fan of
+  10 blades (the type certificate's count) and solidity 0.40; its radius is panam's, itself an
+  estimate.
+- **Rotor inertia $I$.** None is published for these types. It is read from the autorotative-energy
+  plot of Fradenburgh [85] and Leishman [84] as replotted by Scaramuzzino et al. [86],
+  $I\Omega^2/(2W)$ against disc loading, at each type's own point (206B, AS350, S-76), or scaled from a
+  neighbor at constant rotor-to-gross-mass ratio, $I \propto W R^2$ (R44 and R66 from the R22; 407
+  from the AS350's composite rotor; B205 from the UH-1B's published 1660 slug ft²; AW139 from the
+  S-76). Two checks hold: the plot gives the AH-1's published 2800 slug ft², and the R22's point
+  gives its maximum weight. The time to an overspeed is proportional to $I$, and the estimates are
+  uncertain by about ±25 % (plot points) to ±40 % (scaled).
+- **Power-off rotor-speed limit**, from the type certificates' [87] power-off maximum as a percentage of
+  their 100 % rotor speed; the B205's from the UH-1H operator's limits (339 of 324 rpm), and the AW139's
+  110 % from a secondary source. The time to the limit scales with $(\Omega_{max}/\Omega_0)^2 - 1$, so the
+  limit matters as much as $I$: 105 % gives half the margin of 110 %.
+- **Takeoff power**, the type certificate's takeoff rating, the transmission's where it is the lower
+  (206L-3, 407, B205). The twins' all-engine transmission limits were not established, so the AW139
+  and S-76D files give none and their torque margin is not reported.
+- **Tail arm** $\ell = R + r + 0.3$ m for every type. The tail rotor takes 3–11 % of hover power, so
+  a 10 % error in $\ell$ moves the total by under 1 %.
+
+| File | $\sigma$ | $\sigma_{tr}$ | $I$, kg m² (range) | Power-off limit | Takeoff power, kW | $f$, m² |
+| --- | --- | --- | --- | --- | --- | --- |
+| `RO-44.json` | 0.033 | 0.112 | 350 (250–480) | 108 % | 182.7 | 0.404 |
+| `RO-66.json` | 0.038 | 0.117 | 400 (280–550) | 106 % | 201.3 | 0.381 |
+| `Be206L3.json` | 0.037 | 0.10 | 1000 (850–1150) | 107 % | 324.4 | 0.694 |
+| `B407.json` | 0.065 | 0.12 | 950 (700–1300) | 107 % | 502.6 | 0.67 |
+| `AS350.json` (B3) | 0.063 | 0.13 | 950 (800–1150) | 111 % | 535 | 1.05 |
+| `EC130.json` (B4) | 0.063 | 0.40, ducted | 950 (800–1150) | 111 % | 536 | 0.747 |
+| `B205.json` | 0.046 | 0.105 | 2900 (2300–3700) | 105 % | 820.3 | 1.2 (placeholder) |
+| `S-76D.json` | 0.075 | 0.21 | 2230 (1800–3000) | 115 % | — | 1.2 (placeholder) |
+| `AW139.json` | 0.098 | 0.20 | 3300 (2500–4500) | 110 % | — | 1.2 (placeholder) |
+
+At a steady 100 kW deficit these give about 0.5 s to the limit for the Robinsons, 1–2 s for the
+light turbine singles and the B205, and 3.5–4 s for the AW139 and S-76D.
+
+
+### 12.2 Margins for a route search
+
+`niceops_route` searches for routes whose flight checks pass, so it needs each check as a continuous
+margin $m$, met where $m \ge 0$, rather than as a refusal found after flying. Over the flown states $n$
+in each wind checked:
+
+$$m_{VRS} = \min_n f(X_n, Z_n) - 1, \qquad m_{\Omega} = 1 - \frac{(\Omega_{max,flown}/\Omega_0)^2 - 1}{(\Omega_{max}/\Omega_0)^2 - 1},$$
+
+with $f$ the vortex-ring ellipse of §12 (refused exactly where $m_{VRS} \le 0$) and $m_\Omega$ the share of
+the rotor's kinetic energy to its power-off limit that the largest surplus leaves unspent (warned of
+exactly where $m_\Omega < 0$; it is $1 - E_{max}/(\tfrac12 I\Omega_0^2((\Omega_{max}/\Omega_0)^2-1))$).
+Before anything is flown, each straight leg is screened in steady flight with the disc level,
+$X = V\cos\gamma/v_h$, $Z = V\sin\gamma/v_h$ at its speed $V$ and the path angle $\gamma$ its end
+altitudes set, and the final approach also in the tailwind $w$ along its course, where the air sees
+$(V\cos\gamma - w,\ V\sin\gamma)$: a glide shallower than about 28° stays out of the ellipse in calm
+air, and it is the tailwind that brings a steep, slow final into it. The operator's limits (height,
+areas, path angle, descent rate, time) are margins in their own units. A leg flown to a fix changes speed
+from $V_0$ to $V_1$ on the way at the acceleration $a$ (0.5 m/s²), and must come within
+$\delta$ = 1 kt of $V_1$; its margin is
+
+$$m_V = 1 - \frac{|V_1'^2 - V_0'^2|}{2 a \ell}, \qquad \ell = \sqrt{c^2 + \Delta z^2} + R\,[\theta - \sin\theta + (\sqrt 2 - 1)(1 - \cos\theta)] + V\tau(1 - \cos\theta) + \ell_0,$$
+
+with $V_1'$ the speed $\delta$ short of $V_1$ and $V_0'$ the start's $\delta$ nearer $V_1$ (after another
+leg, which may have missed by as much), $c$ the leg's length and $\Delta z$ its climb, $\theta$ the largest turn onto
+it, $V$ the faster of the two speeds, $R = V^2/(g \tan\phi_{max})$, $\tau$ = 6 s and $\ell_0$ = 50 m; an arc has
+no turn onto it ($\theta = 0$), and a leg whose fix lies within 1.3 $R$ of that turn's center has $2\pi R$ more, a
+circle about the fix. A leg may end still turning, off its own course by up to $\min(\theta,\ 2\arcsin(R/D))$,
+with $D$ the distance from its fix to that center (by any angle where $D < 1.3 R$; an arc ends on its tangent), and
+$\theta$ and $D$ for the next leg are the worst over those courses. $\ell$ is a generous estimate of the path
+flown, meant to make $m_V < 0$ only where the leg cannot make its speed. A leg it passes that still misses its speed when flown has the same margin with
+the distance flown for $\ell$. A candidate's violation is
+
+$$v = \sum_i \max\Big(0, -\frac{m_i}{s_i}\Big),$$
+
+each margin over its scale $s_i$ (1 for the checks and the ratios, 0.03 for $m_V$, 100 m for heights,
+500 m for a no-overflight area's distance, 60 s for times); a candidate that cannot be flown for any
+other reason has $v = 10$. The search ranks a feasible candidate by its metric
+$J$ and puts every infeasible one after all feasible ones, in order of $v$: key $J$, or $10^6 + 10^3 v$. The
+key of the weight above a threshold (below) is $100 J / \sum w_k$, its percent of all the weight.
+
+**Peak power.** A route's highest engine power over the states and winds checked, $P_e$ of §12, is
+reported over the takeoff power and warned of above 1; it is not a margin.
+
+**The metrics**, over points of weight $w_k$ (people, or 1 for a place) at levels $L_k$ (SEL or
+LAmax, niceops's own at each point):
+
+$$J_{mean} = 10\log_{10}\frac{\sum w_k 10^{L_k/10}}{\sum w_k}, \qquad J_{sum} = 10\log_{10}\sum w_k 10^{L_k/10},$$
+
+the weight at or above a threshold $T$, searched as $\sum w_k / (1 + e^{-(L_k - T)/1\,dB})$, and the
+loudest point, searched as $L_{top} + \ln \sum e^{(L_k - L_{top})/1\,dB}$. The smooth forms are what
+the search ranks by; the report gives the exact ones.
+
+**The search** is mesh adaptive direct search by default (below), on the unit cube of the route's
+coordinates, restarted where it converges from starting points on either side of the straight line.
+The methods take the same budget of evaluations and the same keys:
+
+- **CMA-ES** [90]: each candidate clipped to the cube and its key raised by $10^2$ (feasible) or
+  $10^3$ (infeasible) times the squared distance clipped.
+
+- **Differential evolution** [91] (DE/rand/1/bin): each target $x_i$ of a population of
+  $\max(\lambda, 3n)$ is challenged by the trial that takes $v = x_{r_1} + F (x_{r_2} - x_{r_3})$ in
+  each coordinate with probability 0.9 (and in one coordinate surely), $F$ drawn in $[0.5, 1]$ each
+  generation; the trial replaces the target where its key is no larger. A coordinate leaving the cube
+  is put halfway between the target's and the bound.
+- **Mesh adaptive direct search** [92, 93]: the poll is $x_0 \pm \Delta_m\,\mathrm{round}(h_j \Delta_p /
+  (\Delta_m \max_i |h_{ij}|))$ for the columns $h_j$ of a Householder matrix $I - 2 u u^T$, $u$ a random
+  unit vector, with mesh size $\Delta_m = \Delta_p^2$; a poll that improves the key moves $x_0$ and
+  doubles $\Delta_p$ (to 0.5), one that does not halves it, and a success is followed one step further
+  along its direction.
+- **Bayesian optimization** [94, 95]: Gaussian processes with the Matérn 5/2 kernel and a length per
+  coordinate, their hyperparameters at the marginal likelihood's maximum, model the objective $f$ over
+  the feasible points and the smallest scaled margin $c = \min_j m_j / s_j$ (clipped to $\pm 2$; an
+  unflyable candidate $-1$, unless it missed a speed) over all of them. Each next point maximizes
+  $\mathrm{EI}(x)\,P(c(x) > 0)$, with $\mathrm{EI} = \sigma (z \Phi(z) + \phi(z))$,
+  $z = (f^* - \mu)/\sigma$, $f^*$ the best feasible objective; before any feasible point, $P(c > 0)$
+  alone. The first $2(n + 1)$ points are a Latin hypercube.
+- **CMA-ES, then MADS**: CMA-ES's restarts share 80 % of the budget, in whole generations; MADS then
+  starts from the candidate with the lowest key of them all, at $\Delta_p = 1/16$, with the rest.
+- **Random search**, uniform in the cube, is the reference the others must beat.
+
+**Weather days.** With days $d$ of weight $\omega_d$ (normalized to sum to 1), each candidate is
+scored at each point in each day's atmosphere, $L_{k,d}$. The robust mean combines the levels as
+energy before the metric is taken,
+
+$$L_k = 10\log_{10}\sum_d \omega_d\, 10^{L_{k,d}/10},$$
+
+and the robust worst ranks by $\max_d J(L_{\cdot,d})$. With one day $L_k = L_{k,1}$ exactly.
+
+**Clusters of points.** With $K$ clusters the search scores at the centroids of a weighted k-means
+partition of the points in the local plane [96, 97] (seeded by k-means++, at most 100 Lloyd
+iterations), each centroid $\bar x_c = \sum_{k \in c} w_k x_k / W_c$ carrying its members' weight
+$W_c = \sum_{k \in c} w_k$. The finalists are scored again at the points. The tool checks the
+substitution on 30 candidates by Spearman's rank correlation between the two scores and the RMS of
+their difference.
+
+**The time bound.** Before a candidate is flown, its flight time is bounded below by
+
+$$t \ge \sum_\ell \frac{|P_\ell - P_{\ell-1}|}{\max(V_0, V_1, \dots, V_\ell)} + t_{hover},$$
+
+the chords between successive fixes (the start, the free fixes, any lead-in, the intercept fix, the
+final approach fix, the braking point and the site) over the fastest speed targeted so far: a guided
+leg's ground path is at least its chord, and the speed never exceeds the largest target. Only a
+candidate whose bound already exceeds a time limit is refused on it.
+
+**A curved final.** The arc of radius $R$ ends at the final approach fix $F$ tangent to the final
+course $\psi$, turning with sense $\sigma = \pm 1$ (right positive). Its center is
+$C = F + \sigma R(\cos\psi, -\sin\psi)$ (east, north), and the arc starts at the bearing
+$\beta_0 = \beta_F - \sigma\,\min(\ell/R, 150°)$ from $C$, $\beta_F$ the bearing of $F$ and $\ell$
+the intercept distance. The lead-in fix lies back along the tangent at the start, $\beta_0 + \sigma 90°$,
+by $\max(5r, 1000\ \mathrm{m})$, $r = V^2/(g\tan\phi_{max})$ the turn radius at the intercept speed.
+The arc's own bank is $\phi = \arctan(V^2/(gR))$; the prescreen keeps it within $0.85\,\phi_{max}$ at
+the faster of the speeds into and out of the arc. An RF leg (`arc_to`) is flown at that bank plus the
+bank that closes the course error in 4 s, toward the course $\beta + \sigma(90° + \arctan(e/4V))$
+at a radial error $e$ (outward positive) and bearing $\beta$ from the center.
+
+**An allowed fix as the intercept.** With the intercept at a fix $P$, the arc tangent to the final
+course at $F$ through $P$ has the radius $R = |P - F|^2 / (2|d|)$, $d = (P - F)\cdot(\cos\psi, -\sin\psi)$
+the fix's offset to the right of the final course, and turns toward $P$'s side ($\sigma = \mathrm{sgn}\, d$).
+The intercept distance is the arc's length from $P$ to $F$, and the lead-in is as above. A fix within
+1 m of the extended final, or one giving $R$ over 30 km, is joined straight. The prescreen refuses a
+fix less than 200 m behind $F$ along the final course.
+
+**A late descent.** A leg with a fix altitude $z_f$ below its start $z_0$ holds $z_0$ until it is
+$(z_0 - z_f)/\tan\gamma_l + V^2\gamma_l/(g n)$ from its fix (the second term the pushover at the
+procedure's pull $n$ = 0.1 g, at the faster of the leg's speeds), then aims at the fix's altitude, with
+$\gamma_l = \min(0.9\,\gamma_{max},\ \arcsin(0.9\,\dot h_{max}/V))$ over the limits given, or 5°.
+
 ## References
 
 1. Greenwood, E., "Fundamental Rotorcraft Acoustic Modeling from Experiments (FRAME)," Ph.D. Dissertation, Dept. of Aerospace Engineering, University of Maryland, College Park, MD, 2011. http://hdl.handle.net/1903/11518
@@ -3366,3 +3718,18 @@ than for SEL.
 80. Atkinson, F. V., "On Sommerfeld's Radiation Condition," *Philosophical Magazine*, Series 7, Vol. 40, No. 305, 1949, pp. 645–651.
 81. Wilcox, C. H., "A Generalization of Theorems of Rellich and Atkinson," *Proceedings of the American Mathematical Society*, Vol. 7, No. 2, 1956, pp. 271–276.
 82. Shirey, J. S., Brentner, K. S., and Chen, H.-N., "A Validation Study of the PSU-WOPWOP Rotor Noise Prediction System," AIAA Paper 2007-1240, 45th AIAA Aerospace Sciences Meeting, Reno, NV, January 2007.
+83. Johnson, W., "Model for Vortex Ring State Influence on Rotorcraft Flight Dynamics," NASA/TP-2005-213477, December 2005.
+84. Leishman, J. G., *Principles of Helicopter Aerodynamics*, 2nd ed., Cambridge University Press, 2006.
+85. Fradenburgh, E. A., "A Simple Autorotative Flare Index," *Journal of the American Helicopter Society*, Vol. 29, No. 3, 1984, pp. 73–74.
+86. Scaramuzzino, P. F., et al., "Effects of Autorotative Flare Index Variation on Helicopter Flight Dynamics in Autorotation," 45th European Rotorcraft Forum, Warsaw, 2019.
+87. European Union Aviation Safety Agency, Type-Certificate Data Sheets R.008 (AS350, EC130), IM.R.113 (S-76), IM.R.121 (R44), IM.R.507 (R66) and IM.R.512 (Bell 206L, 407).
+88. Prouty, R. W., *Helicopter Performance, Stability, and Control*, Krieger, 1995.
+89. Johnson, W., *Helicopter Theory*, Princeton University Press, 1980.
+90. Hansen, N., "The CMA Evolution Strategy: A Tutorial," arXiv:1604.00772, 2016.
+91. Storn, R., and Price, K., "Differential Evolution – A Simple and Efficient Heuristic for Global Optimization over Continuous Spaces," *Journal of Global Optimization*, Vol. 11, No. 4, 1997, pp. 341–359. https://doi.org/10.1023/A:1008202821328
+92. Audet, C., and Dennis, J. E., Jr., "Mesh Adaptive Direct Search Algorithms for Constrained Optimization," *SIAM Journal on Optimization*, Vol. 17, No. 1, 2006, pp. 188–217. https://doi.org/10.1137/040603371
+93. Abramson, M. A., Audet, C., Dennis, J. E., Jr., and Le Digabel, S., "OrthoMADS: A Deterministic MADS Instance with Orthogonal Directions," *SIAM Journal on Optimization*, Vol. 20, No. 2, 2009, pp. 948–966. https://doi.org/10.1137/080716980
+94. Jones, D. R., Schonlau, M., and Welch, W. J., "Efficient Global Optimization of Expensive Black-Box Functions," *Journal of Global Optimization*, Vol. 13, No. 4, 1998, pp. 455–492. https://doi.org/10.1023/A:1008306431147
+95. Gardner, J. R., Kusner, M. J., Xu, Z., Weinberger, K. Q., and Cunningham, J. P., "Bayesian Optimization with Inequality Constraints," *Proceedings of the 31st International Conference on Machine Learning*, PMLR 32(2), 2014, pp. 937–945.
+96. Arthur, D., and Vassilvitskii, S., "k-means++: The Advantages of Careful Seeding," *Proceedings of the 18th Annual ACM-SIAM Symposium on Discrete Algorithms*, New Orleans, LA, 2007, pp. 1027–1035.
+97. Lloyd, S. P., "Least Squares Quantization in PCM," *IEEE Transactions on Information Theory*, Vol. 28, No. 2, 1982, pp. 129–137. https://doi.org/10.1109/TIT.1982.1056489

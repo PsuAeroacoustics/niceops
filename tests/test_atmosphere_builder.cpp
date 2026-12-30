@@ -187,7 +187,31 @@ TEST_CASE("the builder fills below the lowest gate with the --wind law through i
         const auto linear = build_profile(measured, surface, rules, meters, report);
         CHECK(linear.height[1] == 14.0);
         CHECK(linear.wind_at(7.0)[0] == Catch::Approx(2.5));
+        // Both components, at a level of its own below the gate.
+        measured.wind = gates({14.0, 38.0}, {5.0, 6.0}, {-3.0, -1.0});
+        rules.levels = {7.0};
+        const auto both = build_profile(measured, surface, rules, meters, report);
+        REQUIRE(both.height[1] == 7.0);
+        CHECK(both.wind_east[1] == Catch::Approx(2.5).epsilon(1e-12));
+        CHECK(both.wind_north[1] == Catch::Approx(-1.5).epsilon(1e-12));
     }
+}
+
+TEST_CASE("--above lapse cools the air above a measured column at the dry adiabatic lapse", "[atmosphere_builder]")
+{
+    MeasuredColumns measured;
+    measured.temperature = series({0.0, 200.0}, {290.0, 291.0});
+    measured.humidity = series({0.0}, {50.0});
+    BuildRules rules = rules_with(0.03, 1200.0);
+    rules.above = BuildRules::Above::lapse;
+    BuildReport report;
+    const auto profile = build_profile(measured, {}, rules, meters, report);
+    // 9.8 K/km over the 1000 m above the highest measurement; measured below it.
+    REQUIRE(profile.height.back() == 1200.0);
+    CHECK(profile.temperature.back() == Catch::Approx(291.0 - 9.8).margin(0.05));
+    const auto top = std::find(profile.height.begin(), profile.height.end(), 200.0);
+    REQUIRE(top != profile.height.end());
+    CHECK(profile.temperature[static_cast<std::size_t>(top - profile.height.begin())] == 291.0);
 }
 
 TEST_CASE("no level the builder writes above the ground is calm", "[atmosphere_builder]")
@@ -415,6 +439,14 @@ TEST_CASE("measured pressure is log-linear between levels and hydrostatic beyond
     const double scale = standard_gravity / (287.05 * 288.15);
     CHECK(at(0.0) == Catch::Approx(100.0 * std::exp(100.0 * scale)).epsilon(1e-12));
     CHECK(at(1000.0) == Catch::Approx(97.7 * std::exp(-700.0 * scale)).epsilon(1e-12));
+
+    // Every measurement below the ground: carried up from the highest, so the
+    // ground's pressure is less than it.
+    measured.pressure = series({-120.0, -40.0}, {101.4, 100.4});
+    const auto above = build_profile(measured, {}, rules, meters, report);
+    REQUIRE(above.has_pressure());
+    CHECK(above.pressure.front() == Catch::Approx(100.4 * std::exp(-40.0 * scale)).epsilon(1e-12));
+    CHECK(above.pressure.back() == Catch::Approx(100.4 * std::exp(-1040.0 * scale)).epsilon(1e-12));
 }
 
 TEST_CASE("read_column_source reads the run's names, the humidity's other forms and fill values",

@@ -38,7 +38,11 @@ StateCondition state_condition(const State& state, const Database& database, boo
     // C_T = n W / (rho V_tip^2 pi R^2) is inverse in the density, so another
     // density is a ratio on the trajectory's.  Not multiplied at all when the
     // ratio is 1, so the vehicle file's C_T reaches the blend as it was.
-    condition.thrust_coefficient = density_ratio == 1.0 ? state.CT : state.CT * density_ratio;
+    // Nor on a fixed_load_factor database: the law above scales with thrust, so
+    // both its C_T are formed with one density, and the ratio would be a load
+    // factor no one flew (1.2 dB at 75 kPa).
+    condition.thrust_coefficient = density_ratio == 1.0 || database.fixed_load_factor()
+            ? state.CT : state.CT * density_ratio;
     if (database.fixed_load_factor())
     {
         const double ceiling = max_load_factor * database.reference_thrust_coefficient();
@@ -145,12 +149,21 @@ void check_vehicle(const dimensional_data& vehicle, const Database& database, co
     }
 }
 
+void check_path_angle_reference(const Database& database, const std::string& database_name, bool qsam)
+{
+    if (qsam || database.multirotor() || database.path_angle_reference() != PathAngleReference::effective)
+        return;
+    warn("--no-qsam takes each state's flight path angle to the horizontal, but ", database_name, " files its spheres "
+            "at the effective angle, to the tip-path plane (flight_path_angle_reference): a state that speeds up, slows "
+            "down or turns reads the wrong spheres.");
+}
+
 std::optional<dimensional_data> database_vehicle(const Database& database, const std::string& name)
 {
     // A database records its vehicle when it records the air density (panam
-    // writes it with the rotor and the weight); the shipped databases do not,
-    // and keep the default vehicle file.  One that records it must record the
-    // rest, finite: a NaN there is a corrupt record, not a missing one.
+    // writes it with the rotor and the weight, as in every shipped database); one
+    // that does not keeps the default vehicle file.  One that records it must
+    // record the rest, finite: a NaN there is a corrupt record, not a missing one.
     if (!database.air_density_recorded())
         return std::nullopt;
     const double radius = database.rotor_radius(), tip_speed = database.tip_speed(),

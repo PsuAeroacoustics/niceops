@@ -1,0 +1,26 @@
+{
+  "start": {
+    "lat": 39.8291,
+    "lon": -74.41,
+    "alt_ft": 2000,
+    "speed_kt": 110,
+    "course_deg": 210
+  },
+  "step_s": 0.2,
+  "segments": [
+    {
+      "type": "descent",
+      "angle_deg": 12,
+      "until_alt_ft": 800
+    },
+    {
+      "type": "speed",
+      "to_speed_kt": 30,
+      "rate_kt_per_s": 3.0
+    },
+    {
+      "type": "level",
+      "duration_s": 5
+    }
+  ]
+}

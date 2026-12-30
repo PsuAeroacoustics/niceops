@@ -79,8 +79,10 @@ struct RayPath
 };
 
 // The straight line from `source` to `observer`.  Coincident points leave the
-// direction as the zero vector rather than dividing by zero.
-inline RayPath straight_ray(const Vec3& source, const Vec3& observer)
+// direction as the zero vector rather than dividing by zero.  `ground` is the
+// height of the level ground the ground model takes, the z at the observer's
+// foot; a source below it is taken as on it, as terrain_ray() does.
+inline RayPath straight_ray(const Vec3& source, const Vec3& observer, double ground = 0.0)
 {
     RayPath path;
     const Vec3 separation = observer - source;
@@ -88,9 +90,7 @@ inline RayPath straight_ray(const Vec3& source, const Vec3& observer)
     path.path_length = path.range;
     path.direction = path.range > 0.0 ? separation / path.range : separation;
     path.separation = separation;
-    // Height above the observer plane, not above this observer: the ground is
-    // the plane z = 0, whatever height the observer stands at.
-    path.source_height = source.z;
+    path.source_height = std::max(source.z - ground, 0.0);
     path.ground_distance = separation.horizontal_norm();
     return path;
 }

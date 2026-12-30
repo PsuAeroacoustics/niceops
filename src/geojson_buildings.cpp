@@ -2,6 +2,7 @@
 
 #include <cctype>
 #include <cmath>
+#include <cstdlib>
 #include <fstream>
 #include <stdexcept>
 
@@ -54,6 +55,28 @@ double number_property(const json& properties, const char* key)
         }
     }
     return std::numeric_limits<double>::quiet_NaN();
+}
+
+// A coefficient of the walls, or NaN where the feature gives none.  Unlike the
+// map's own tags, which fall through to one another, one that cannot be read
+// is refused: the default would stand for it unseen.
+double coefficient(const json& properties, const char* key, const std::string& where)
+{
+    const auto it = properties.find(key);
+    if (it == properties.end() || it->is_null())
+        return std::numeric_limits<double>::quiet_NaN();
+    if (it->is_number())
+        return it->get<double>();
+    if (it->is_string())
+    {
+        const std::string text = it->get<std::string>();
+        char* end = nullptr;
+        const double v = std::strtod(text.c_str(), &end);
+        if (end != text.c_str() && text.find_first_not_of(" \t", static_cast<std::size_t>(end - text.c_str())) == std::string::npos
+                && std::isfinite(v))
+            return v;
+    }
+    throw std::runtime_error(where + ": its " + key + ", " + it->dump() + ", is not a number");
 }
 
 // One ring, projected: the closing vertex dropped, as is any vertex within a
@@ -123,11 +146,15 @@ std::vector<GeojsonBuilding> read_geojson_buildings(const std::string& path, con
     {
         throw std::runtime_error(path + " is not JSON: " + e.what());
     }
-    if (const auto crs = document.find("crs"); crs != document.end())
+    if (const auto crs = document.find("crs"); crs != document.end() && !crs->is_null())
     {
-        // RFC 7946 has no crs member; the 2008 specification's must name
-        // WGS84 longitude and latitude.
-        const std::string name = lower(crs->value("properties", json::object()).value("name", std::string()));
+        // RFC 7946 has no crs member; the 2008 specification's, unless null,
+        // must name WGS84 longitude and latitude.
+        std::string name;
+        if (crs->is_object() && crs->contains("properties") && (*crs)["properties"].is_object())
+            if (const auto given = (*crs)["properties"].find("name");
+                    given != (*crs)["properties"].end() && given->is_string())
+                name = lower(given->get<std::string>());
         if (name.find("crs84") == std::string::npos && name.find("4326") == std::string::npos)
             throw std::runtime_error(path + ": its coordinates are in " + (name.empty() ? "an unnamed system" : name)
                     + ", not WGS84 longitude and latitude");
@@ -209,8 +236,10 @@ std::vector<GeojsonBuilding> read_geojson_buildings(const std::string& path, con
                 building.footprint.holes.push_back(project_ring(rings[r], frame, where));
             if (properties.is_object())
             {
-                building.absorption = number_property(properties, "absorption");
-                building.scattering = number_property(properties, "scattering");
+                building.absorption = coefficient(properties, "absorption", where);
+                building.scattering = coefficient(properties, "scattering", where);
+                const auto tag = properties.find("building:part");
+                building.part = tag != properties.end() && !tag->is_null() && *tag != "no" && *tag != false;
             }
             out.push_back(std::move(building));
             report.footprints++;

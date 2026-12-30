@@ -30,6 +30,22 @@ bool inside_ring(const std::vector<double>& x, const std::vector<double>& y, dou
     return in;
 }
 
+// Where a solid's top stands over a point in plan, or minus infinity outside
+// it.
+double solid_top(const FdtdSolid& b, double x, double y)
+{
+    const double none = -std::numeric_limits<double>::infinity();
+    if (!inside_ring(b.x, b.y, x, y))
+        return none;
+    for (const Ring& r : b.holes)
+        if (inside_ring(r.x, r.y, x, y))
+            return none;
+    double top = b.top;
+    for (const RoofPlane& plane : b.roof)
+        top = std::min(top, plane.at(x, y));
+    return top;
+}
+
 // One axis of the grid: n cells of h from `origin`, the PML's thickness at
 // each end, and the CPML's a and b at the cells' centres and low faces.
 struct Axis
@@ -267,16 +283,9 @@ Grid make_grid(const FdtdSetup& s, const std::vector<FdtdSolid>& solids, double 
                 const double xc = g.x.origin + (static_cast<double>(i) + 0.5) * g.h;
                 for (const FdtdSolid& b : solids)
                 {
-                    if (!inside_ring(b.x, b.y, xc, yc))
+                    const double top = solid_top(b, xc, yc);
+                    if (!(top > b.bottom))
                         continue;
-                    bool hole = false;
-                    for (const Ring& r : b.holes)
-                        hole = hole || inside_ring(r.x, r.y, xc, yc);
-                    if (hole)
-                        continue;
-                    double top = b.top;
-                    for (const RoofPlane& plane : b.roof)
-                        top = std::min(top, plane.at(xc, yc));
                     for (std::size_t k = 0; k < nz; k++)
                     {
                         const double zc = g.z.origin + (static_cast<double>(k) + 0.5) * g.h;
@@ -313,7 +322,9 @@ Grid make_grid(const FdtdSetup& s, const std::vector<FdtdSolid>& solids, double 
                     g.flags[c] = f;
                 }
     });
-    // The clean cells, from the flags.
+    // The clean cells, from the flags, marked apart from them: other threads
+    // are reading a cell's flags while it is marked.  `solid` has served its
+    // turn and holds the marks.
     const std::uint8_t open = FDTD_AIR | FDTD_OPEN_X | FDTD_OPEN_Y | FDTD_OPEN_Z;
     parallel_chunks(nz, std::max(1u, s.threads), [&](std::size_t begin, std::size_t end) {
         for (std::size_t k = begin; k < end; k++)
@@ -333,11 +344,15 @@ Grid make_grid(const FdtdSetup& s, const std::vector<FdtdSolid>& solids, double 
                     for (std::size_t stride : {std::size_t {1}, nx, nx * ny})
                         for (std::size_t m = 0; m < 5 && clean; m++)
                             clean = (g.flags[c + m * stride - 2 * stride] & open) == open;
-                    if (clean)
-                        g.flags[c] |= FDTD_CLEAN;
+                    solid[c] = clean ? FDTD_CLEAN : 0;
                 }
             }
         }
+    });
+    parallel_chunks(g.cells(), std::max(1u, s.threads), [&](std::size_t begin, std::size_t end) {
+        for (std::size_t c = begin; c < end; c++)
+            if (solid[c] == FDTD_CLEAN)
+                g.flags[c] |= FDTD_CLEAN;
     });
     return g;
 }
@@ -897,6 +912,38 @@ double fdtd_fastest_group_speed(int order, double nu)
     return std::sqrt(fastest);
 }
 
+FdtdGridding fdtd_gridding(const FdtdSolid& solid, const Vec3& origin, double cell)
+{
+    if (solid.x.empty())
+        return FdtdGridding::missing;
+    const auto [x0, x1] = std::minmax_element(solid.x.begin(), solid.x.end());
+    const auto [y0, y1] = std::minmax_element(solid.y.begin(), solid.y.end());
+    const double i0 = std::floor((*x0 - origin.x) / cell), j0 = std::floor((*y0 - origin.y) / cell);
+    const auto nx = static_cast<std::size_t>(std::floor((*x1 - origin.x) / cell) - i0) + 1;
+    const auto ny = static_cast<std::size_t>(std::floor((*y1 - origin.y) / cell) - j0) + 1;
+    // Row by row, each column's cells above the origin's height; two across
+    // is a square of four columns.
+    std::vector<char> below(nx, 0), row(nx, 0);
+    bool any = false, tall = false, across = false;
+    for (std::size_t j = 0; j < ny && !(tall && across); j++)
+    {
+        for (std::size_t i = 0; i < nx; i++)
+        {
+            const double top = solid_top(solid, origin.x + (i0 + static_cast<double>(i) + 0.5) * cell,
+                    origin.y + (j0 + static_cast<double>(j) + 0.5) * cell);
+            // The cells whose centers lie between the bottom and the top.
+            const double first = std::max(0.0, std::floor((solid.bottom - origin.z) / cell + 0.5));
+            const double last = std::ceil((top - origin.z) / cell - 0.5) - 1.0;
+            row[i] = last >= first;
+            any = any || row[i];
+            tall = tall || last >= first + 1.0;
+            across = across || (i > 0 && j > 0 && row[i] && row[i - 1] && below[i] && below[i - 1]);
+        }
+        std::swap(row, below);
+    }
+    return !any ? FdtdGridding::missing : tall && across ? FdtdGridding::resolved : FdtdGridding::thin;
+}
+
 FdtdRecording solve_fdtd(const FdtdSetup& setup, const std::vector<FdtdSolid>& solids, const Vec3& source,
         const std::vector<Vec3>& receivers)
 {
@@ -1107,7 +1154,9 @@ double FdtdRecording::band_level(std::size_t receiver, double band, std::size_t 
 
 double FdtdRecording::truncation_db(std::size_t receiver, double band) const
 {
-    return band_level(receiver, band) - band_level(receiver, band, steps - steps / 10);
+    if (steps < 2)
+        return 0.0;
+    return band_level(receiver, band) - band_level(receiver, band, steps - std::max<std::size_t>(steps / 10, 1));
 }
 
 } // namespace niceops

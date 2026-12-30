@@ -147,8 +147,13 @@ void nc_check(int status, const std::string& what, const std::string& path)
         input_error("Urban table ", path, ": ", what, " (", nc_strerror(status), ").");
 }
 
-constexpr const char* facade_fields[6] = {"facade_x0", "facade_y0", "facade_x1", "facade_y1", "facade_bottom",
-        "facade_top"};
+// A facade's fields in the file, in the order of Facade's members.  The last
+// four, a sloped top's and bottom's heights over the base's two ends (NaN
+// where level), came with format version 2.
+constexpr std::size_t facade_field_count = 10, facade_fields_v1 = 6;
+constexpr const char* facade_fields[facade_field_count] = {"facade_x0", "facade_y0", "facade_x1", "facade_y1",
+        "facade_bottom", "facade_top", "facade_top_start", "facade_top_end", "facade_bottom_start",
+        "facade_bottom_end"};
 
 } // namespace
 
@@ -221,8 +226,155 @@ bool first_order_floor_partner(const std::vector<Facade>& below, std::size_t sel
 std::vector<Facade> walls_below(std::vector<Facade> facades)
 {
     for (auto& f : facades)
+    {
         f.bottom = -std::numeric_limits<double>::infinity();
+        f.bottom_start = f.bottom_end = std::numeric_limits<double>::quiet_NaN();
+    }
     return facades;
+}
+
+std::vector<std::size_t> reflection_blockers(const std::vector<Facade>& facades,
+        const std::vector<std::size_t>& mirrors, const Vec3& microphone, double floor)
+{
+    // A wall as seen from the microphone's image in a mirror, through that
+    // mirror: over `t`, the fraction of the mirror's base the line of sight
+    // crosses, its nearness mu (the mirror's distance over its own, so over 1
+    // on the leg between the mirror and the microphone, that leg unfolded),
+    // and how steeply its top is seen, (top - eye) mu, up to a factor of t
+    // alone.  A straight wall is straight in all of them.
+    struct Seen
+    {
+        std::size_t facade;
+        double t0, t1, mu0, mu1, z0, z1; // z the top times mu
+        double at(double a, double b, double t) const
+        {
+            return a + (b - a) * (t - t0) / (t1 - t0);
+        }
+    };
+    std::vector<char> keep(facades.size(), 0);
+    std::vector<Seen> seen;
+    std::vector<double> cuts;
+    for (const std::size_t mirror : mirrors)
+    {
+        const Facade& m = facades[mirror];
+        const FacadeFrame frame = frame_of(m);
+        const double eye = facade_side(m, microphone), facing = eye > 0.0 ? 1.0 : -1.0, distance = std::abs(eye);
+        if (!(distance > 0.0))
+            continue;
+        const double eye_along = (microphone.x - m.x0) * frame.tx + (microphone.y - m.y0) * frame.ty;
+        seen.clear();
+        cuts.clear();
+        for (std::size_t k = 0; k < facades.size(); k++)
+        {
+            if (k == mirror)
+                continue;
+            const Facade& f = facades[k];
+            const Vec3 ends[2] = {Vec3(f.x0, f.y0, 0.0), Vec3(f.x1, f.y1, 0.0)};
+            double off[2], along[2], top[2];
+            for (int e = 0; e < 2; e++)
+            {
+                off[e] = facing * facade_side(m, ends[e]);
+                along[e] = (ends[e].x - m.x0) * frame.tx + (ends[e].y - m.y0) * frame.ty;
+                top[e] = facade_top(f, ends[e]);
+            }
+            // Once on the far leg, past the mirror, and once on the near one.
+            for (const double leg : {1.0, -1.0})
+            {
+                // The part of the wall that far in front of the mirror: all
+                // of it, and on the near leg short of the microphone.
+                double w0 = 0.0, w1 = 1.0;
+                auto clip = [&](double a, double b) { // keep a + w (b - a) >= 0
+                    if (a < 0.0 && b < 0.0)
+                        w1 = -1.0;
+                    else if (a < 0.0)
+                        w0 = std::max(w0, a / (a - b));
+                    else if (b < 0.0)
+                        w1 = std::min(w1, a / (a - b));
+                };
+                const double least = 1e-9 * distance;
+                clip(off[0] - least, off[1] - least);
+                if (leg < 0.0)
+                    clip(distance * (1.0 - 1e-6) - off[0], distance * (1.0 - 1e-6) - off[1]);
+                if (!(w1 > w0))
+                    continue;
+                Seen s {};
+                s.facade = k;
+                double* t[2] = {&s.t0, &s.t1};
+                double* mu[2] = {&s.mu0, &s.mu1};
+                double* z[2] = {&s.z0, &s.z1};
+                const double w[2] = {w0, w1};
+                for (int e = 0; e < 2; e++)
+                {
+                    *mu[e] = distance / (distance + leg * (off[0] + w[e] * (off[1] - off[0])));
+                    const double a = along[0] + w[e] * (along[1] - along[0]);
+                    *t[e] = (eye_along + (a - eye_along) * *mu[e]) / frame.length;
+                    *z[e] = (top[0] + w[e] * (top[1] - top[0])) * *mu[e];
+                }
+                if (s.t0 > s.t1)
+                {
+                    std::swap(s.t0, s.t1);
+                    std::swap(s.mu0, s.mu1);
+                    std::swap(s.z0, s.z1);
+                }
+                // A wall seen edge on blocks nothing.
+                if (!(s.t1 - s.t0 > 1e-12) || s.t1 <= 0.0 || s.t0 >= 1.0)
+                    continue;
+                seen.push_back(s);
+                cuts.push_back(std::max(s.t0, 0.0));
+                cuts.push_back(std::min(s.t1, 1.0));
+            }
+        }
+        std::sort(cuts.begin(), cuts.end());
+        cuts.erase(std::unique(cuts.begin(), cuts.end()), cuts.end());
+        std::sort(seen.begin(), seen.end(), [](const Seen& a, const Seen& b) { return a.t0 < b.t0; });
+        // Between two cuts the same walls are in sight, in one order.  From
+        // the nearest out, one is needed where no nearer one stands at least
+        // as high over the whole stretch, from the microphone or from its
+        // image in the floor, which sees them all from lower.
+        struct Here
+        {
+            const Seen* wall;
+            double mu0, mu1, z0, z1;
+        };
+        std::vector<Here> here;
+        std::vector<std::array<double, 2>> skyline;
+        std::vector<const Seen*> active;
+        std::size_t next = 0;
+        for (std::size_t c = 0; c + 1 < cuts.size(); c++)
+        {
+            const double a = cuts[c], b = cuts[c + 1];
+            for (; next < seen.size() && seen[next].t0 <= a; next++)
+                active.push_back(&seen[next]);
+            active.erase(std::remove_if(active.begin(), active.end(), [&](const Seen* s) { return s->t1 < b; }),
+                    active.end());
+            here.clear();
+            for (const Seen* s : active)
+                here.push_back({s, s->at(s->mu0, s->mu1, a), s->at(s->mu0, s->mu1, b), s->at(s->z0, s->z1, a),
+                        s->at(s->z0, s->z1, b)});
+            std::sort(here.begin(), here.end(),
+                    [](const Here& p, const Here& q) { return p.mu0 + p.mu1 > q.mu0 + q.mu1; });
+            for (const double height : {microphone.z, 2.0 * floor - microphone.z})
+            {
+                skyline.clear();
+                for (const Here& w : here)
+                {
+                    const std::array<double, 2> h {w.z0 - height * w.mu0, w.z1 - height * w.mu1};
+                    if (std::any_of(skyline.begin(), skyline.end(),
+                                [&](const std::array<double, 2>& near) { return near[0] >= h[0] && near[1] >= h[1]; }))
+                        continue;
+                    skyline.push_back(h);
+                    keep[w.wall->facade] = 1;
+                }
+            }
+        }
+    }
+    for (const std::size_t mirror : mirrors)
+        keep[mirror] = 0;
+    std::vector<std::size_t> out;
+    for (std::size_t k = 0; k < facades.size(); k++)
+        if (keep[k])
+            out.push_back(k);
+    return out;
 }
 
 std::vector<SpecularPath> specular_paths(const std::vector<Facade>& facades, const Vec3& source,
@@ -727,11 +879,11 @@ void UrbanTable::save(const std::string& path) const
     const int ry = define("receiver_y", 1, &receiver_dim, "m");
     const int rz = define("receiver_z", 1, &receiver_dim, "m");
     const int rf = define("receiver_facades", 1, &receiver_dim, nullptr, NC_INT);
-    int facade_vars[6] = {};
+    int facade_vars[facade_field_count] = {};
     int reflection_var = 0;
     if (facade_count > 0)
     {
-        for (int k = 0; k < 6; k++)
+        for (std::size_t k = 0; k < facade_field_count; k++)
             facade_vars[k] = define(facade_fields[k], 1, &facade_dim, "m");
         const int dims[2] = {facade_dim, band_dim};
         reflection_var = define("facade_reflection", 2, dims, "energy ratio");
@@ -755,7 +907,7 @@ void UrbanTable::save(const std::string& path) const
     nc_check(nc_put_var_double(ncid, band_var, axes_.bands.data()), "writing band", path);
     std::vector<double> xs, ys, zs;
     std::vector<int> counts;
-    std::vector<double> fields[6];
+    std::vector<double> fields[facade_field_count];
     std::vector<double> reflection;
     for (const Receiver& r : receivers_)
     {
@@ -765,8 +917,9 @@ void UrbanTable::save(const std::string& path) const
         counts.push_back(static_cast<int>(r.facades.size()));
         for (const Facade& f : r.facades)
         {
-            const double values[6] = {f.x0, f.y0, f.x1, f.y1, f.bottom, f.top};
-            for (int k = 0; k < 6; k++)
+            const double values[facade_field_count] = {f.x0, f.y0, f.x1, f.y1, f.bottom, f.top, f.top_start,
+                    f.top_end, f.bottom_start, f.bottom_end};
+            for (std::size_t k = 0; k < facade_field_count; k++)
                 fields[k].push_back(values[k]);
         }
         reflection.insert(reflection.end(), r.reflection.begin(), r.reflection.end());
@@ -777,7 +930,7 @@ void UrbanTable::save(const std::string& path) const
     nc_check(nc_put_var_int(ncid, rf, counts.data()), "writing receiver_facades", path);
     if (facade_count > 0)
     {
-        for (int k = 0; k < 6; k++)
+        for (std::size_t k = 0; k < facade_field_count; k++)
             nc_check(nc_put_var_double(ncid, facade_vars[k], fields[k].data()), "writing the facades", path);
         nc_check(nc_put_var_double(ncid, reflection_var, reflection.data()), "writing facade_reflection", path);
     }
@@ -810,8 +963,8 @@ UrbanTable UrbanTable::load(const std::string& path)
     case netcdf::Single::ok:
         break;
     }
-    if (version != format_version)
-        input_error("Urban table ", path, " is format version ", version, "; this build reads ", format_version,
+    if (version < 1 || version > format_version)
+        input_error("Urban table ", path, " is format version ", version, "; this build reads 1 to ", format_version,
                 ".");
     double frame_bearing = 0.0;
     if (netcdf::single_value(ncid, NC_GLOBAL, "frame_bearing", frame_bearing) != netcdf::Single::ok)
@@ -849,14 +1002,17 @@ UrbanTable UrbanTable::load(const std::string& path)
             input_error("Urban table ", path, ": receiver_facades must hold counts.");
         facade_total += static_cast<std::size_t>(c);
     }
-    std::vector<double> fields[6];
+    std::vector<double> fields[facade_field_count];
     std::vector<double> reflection;
     int facade_dim = 0;
     const bool has_facades = nc_inq_dimid(ncid, "facade", &facade_dim) == NC_NOERR;
     if (has_facades)
     {
-        for (int k = 0; k < 6; k++)
-            fields[k] = variable(facade_fields[k], {"facade"});
+        for (std::size_t k = 0; k < facade_field_count; k++)
+            if (version >= 2 || k < facade_fields_v1)
+                fields[k] = variable(facade_fields[k], {"facade"});
+            else
+                fields[k].assign(fields[0].size(), std::numeric_limits<double>::quiet_NaN());
         reflection = variable("facade_reflection", {"facade", "band"});
     }
     if (fields[0].size() != facade_total)
@@ -873,8 +1029,9 @@ UrbanTable UrbanTable::load(const std::string& path)
         const auto count = static_cast<std::size_t>(counts[r]);
         for (std::size_t k = 0; k < count; k++, next++)
         {
-            receivers[r].facades.push_back(
-                    {fields[0][next], fields[1][next], fields[2][next], fields[3][next], fields[4][next], fields[5][next]});
+            receivers[r].facades.push_back({fields[0][next], fields[1][next], fields[2][next], fields[3][next],
+                    fields[4][next], fields[5][next], fields[6][next], fields[7][next], fields[8][next],
+                    fields[9][next]});
             receivers[r].reflection.insert(receivers[r].reflection.end(), reflection.begin() + next * nb,
                     reflection.begin() + (next + 1) * nb);
         }
@@ -898,6 +1055,12 @@ UrbanTable UrbanTable::load(const std::string& path)
         if (key.rfind("provenance_", 0) == 0)
             provenance[key.substr(11)] = text(key);
     }
+    // An ideal canyon's two level walls are whole in version 1; a district's
+    // are not.
+    if (version < 2 && has_facades && text("method").rfind("lod1_buildings", 0) == 0)
+        warn("Urban table ", path, " is format version 1, which leaves out the walls that block a facade's reflection "
+             "and the slope of a gable's top: the run adds some reflections that a building stands in the way of. "
+             "Rebuild it with niceops_urban_table.");
     try
     {
         return UrbanTable(std::move(axes), std::move(receivers), std::move(gains), frame_bearing, text("method"),

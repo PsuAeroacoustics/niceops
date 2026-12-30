@@ -118,6 +118,56 @@ TEST_CASE("uniform_sample_interval", "[sel]")
 }
 
 
+TEST_CASE("each sample weighs its own interval, and even samples weigh one step", "[sel]")
+{
+    // Evenly spaced samples, with the round-off of times counted in steps, are
+    // the plain step: every share exactly 1 and every level the same to the bit.
+    std::vector<double> times;
+    for (int i = 0; i < 400; i++)
+        times.push_back(1000.0 + 0.05 * i);
+    const auto even = SampleSteps::from_times(times);
+    REQUIRE(even.even());
+    REQUIRE(even.share(7) == 1.0);
+
+    // A 20 s passage 100 m to the side at 40 m/s, sampled every 0.02 s and at
+    // two rates, that one to 4 s past the peak and 0.1 s after it.
+    const auto history = [](const std::vector<double>& t, std::vector<double>& levels, std::vector<double>& ranges) {
+        levels.clear();
+        ranges.clear();
+        for (const double at : t)
+        {
+            ranges.push_back(std::hypot(100.0, 40.0 * (at - 10.0)));
+            levels.push_back(130.0 - 20.0 * std::log10(ranges.back()));
+        }
+    };
+    std::vector<double> fine, uneven;
+    for (int i = 0; i <= 1000; i++)
+        fine.push_back(0.02 * i);
+    for (int i = 0; i <= 1000; i += i < 700 ? 1 : 5)
+        uneven.push_back(0.02 * i);
+    std::vector<double> levels, ranges, scratch, share;
+    history(fine, levels, ranges);
+    const double reference = sound_exposure_level(levels, SampleSteps::from_times(fine), ranges, 340.0);
+    const double full = full_sound_exposure_level(levels, SampleSteps::from_times(fine), ranges, 340.0);
+    REQUIRE(std::fabs(reference - sound_exposure_level(levels, 0.02, ranges, 340.0)) < 1e-9);
+    history(uneven, levels, ranges);
+    const auto steps = SampleSteps::from_times(uneven);
+    REQUIRE_FALSE(steps.even());
+    CHECK(std::fabs(sound_exposure_level(levels, steps, ranges, 340.0) - reference) < 0.05);
+    CHECK(std::fabs(full_sound_exposure_level(levels, steps, ranges, 340.0) - full) < 0.05);
+    CHECK(std::fabs(sound_exposure_level_by_sample(levels, steps, ranges, 340.0, false, share)
+                  - sound_exposure_level(levels, steps, ranges, 340.0)) < 1e-12);
+    CHECK(penalized_exposure_level(levels, steps, std::vector<double>(levels.size(), 0.0), scratch, ranges, 340.0)
+            == sound_exposure_level(levels, steps, ranges, 340.0));
+    // The mean step for every sample, which this replaces, is off by most of a decibel.
+    CHECK(std::fabs(sound_exposure_level(levels, steps.mean(), ranges, 340.0) - reference) > 0.5);
+    // Without ranges, in emission time, the shares sum to the history's length.
+    double sum = 0.0;
+    for (std::size_t i = 0; i < uneven.size(); i++)
+        sum += steps.share(i) * steps.mean();
+    CHECK(std::fabs(sum - 20.0) < 0.1);
+}
+
 TEST_CASE("is_night applies the 22:00-07:00 local window", "[sel]")
 {
     const double noon = 12.0 * 3600.0;

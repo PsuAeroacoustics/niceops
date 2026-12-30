@@ -47,7 +47,9 @@ Commands and options are in `README.md`; rationale is in
   error far from its cause.
 - Plotting needs `python3-venv`. Without it the build's environment step only warns and falls
   back to the system interpreter's packages, so CI checks the environment explicitly.
-- **CI never builds the Metal backend** (it runs on Linux, where `NICEOPS_GPU=AUTO` is `OFF`).
+- **CI builds the Metal backend only in its macOS job**, which runs when `src/gpu`, the CPU code its
+  kernels restate, `tests/test_gpu.cpp` or `.github` changes, and which skips every `[gpu]` case where
+  the runner has no Metal device. Its other jobs run on Linux, where `NICEOPS_GPU=AUTO` is `OFF`.
   Build and test a GPU change on a Mac; the GCC check above covers the disabled backend.
 - **Keep the C++ sources in one static library.** A separate target that calls back into
   `niceops_core` makes a cycle, which breaks Linux only. `-DNICEOPS_PLOTTING=OFF` is the only
@@ -113,6 +115,11 @@ Commands and options are in `README.md`; rationale is in
   fails on a Mac and passes on Linux CI. Kernels are written once, in the dialect of
   `src/gpu/kernels`, so another backend takes the same source:
   [docs/internals/gpu.md](docs/internals/gpu.md).
+- **The niceops program is in the library** (`src/niceops.cpp`, `niceops::run_main`); the executable
+  is `src/niceops_main.cpp`, a `main` that only calls it, so the two give the same results.
+  `niceops_route` runs the program in process (`RunHooks`) and scores every candidate as a run
+  would, never by a proxy: a finalist re-flown and rerun reproduces its levels byte for byte
+  (`route_end_to_end`; [route.md](docs/internals/route.md)).
 - **The ground model returns a gain, not a loss.**
 - **Compass bearings** are turned into the local frame by `--frame_bearing` through one
   rotation, `CompassToLocal`. The shipped AC tracks need 210.
@@ -174,8 +181,9 @@ Geometry:
 - **An end may lie on a wall or a level roof** (`Buildings::support`, within `contact`;
   [urban.md](docs/internals/urban.md#ends-on-a-surface-and-each-microphones-floor-buildingssupport-pathendsurface)).
   The floor's partners are traced; a wall's or a roof's are a factor `1 + R` in
-  `reflected_amplitude`, halved where the end wedge has that surface as a face (judged
-  geometrically, `edge_face`, never by an angular slack). A plate on a roof takes `P_d + R P_r`.
+  `reflected_amplitude`, halved where the end wedge has that surface as a face, for the end's
+  images as for the end, or the leg runs in its plane over a gap (judged geometrically, `edge_face`
+  and `in_surface_plane`, never by an angular slack). A plate on a roof takes `P_d + R P_r`.
   An end on a slope takes the roof's coefficient; ends on edges are refused, as are plates on walls
   and slopes. In a run each microphone's floor is at its observer's z unless it stands on z = 0 or
   a surface of the district (`floor_height`); each floor is evaluated with the source lowered by
@@ -357,5 +365,7 @@ Speed:
   and aborts, so RAII cleanup doesn't run on fatal paths.
 - Flags are defined in the CLI11 setup in `src/niceops.cpp`; document a new one in the MANUAL.
 - **Licensing:** the project is MIT. `THIRD_PARTY_NOTICES.md` holds verbatim notices for the
-  fetched dependencies; regenerate it from `build/_deps` when one changes. The `Agg` backend in
+  fetched dependencies; regenerate it from `build/_deps` when one changes, but keep the
+  python-acoustics notice, which covers ported code (`src/atmosphere.hpp`) and is not in
+  `build/_deps`. The `Agg` backend in
   `plotting.cpp` is load-bearing: the Qt backends would pull in GPL PyQt.

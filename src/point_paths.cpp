@@ -104,6 +104,17 @@ bool keller_point(double ta, double ra, double tb, double rb, double& t)
     return true;
 }
 
+// Where along an edge a search for its Keller point starts over, if it can't
+// from the middle.
+constexpr double off_middle = 0.375;
+
+// Whether the ray from pa to pb whose Keller point is t, past the far end of
+// e, is the one by the join where e's run bends (least_at_bend).
+bool by_bend(const Edge& e, double t, const Vec3& pa, const Vec3& pb)
+{
+    return least_at_bend(e, t, [&](const Vec3& q) { return (q - pa).normalized() + (q - pb).normalized(); });
+}
+
 // An edge mirrored in a facade's plane, its faces' directions with it, so
 // that its own angles (Edge::angle reads face0 and air) are unchanged.
 Edge mirrored_edge(const Facade& facade, const Edge& g)
@@ -114,6 +125,7 @@ Edge mirrored_edge(const Facade& facade, const Edge& g)
     m.face0 = mirror_direction(facade, g.face0);
     m.air = mirror_direction(facade, g.air);
     m.air1 = mirror_direction(facade, g.air1);
+    m.onward = mirror_direction(facade, g.onward);
     return m;
 }
 
@@ -147,6 +159,7 @@ Edge floor_mirrored_edge(const Edge& g)
     m.face0 = below(g.face0);
     m.air = below(g.air);
     m.air1 = below(g.air1);
+    m.onward = below(g.onward);
     return m;
 }
 
@@ -313,6 +326,12 @@ void chain_ends(const std::vector<const Edge*>& g, const Vec3& pa, const Vec3& p
     }
 }
 
+// Two edges take the shared-face aperture as parallel ones within half a degree
+// (this cosine): a surveyed wall is out of square by a millimeter or a
+// centimeter, and the aperture's error for it is a hundredth of a decibel,
+// where the cascade, all it had before, is a decibel off in the transition.
+constexpr double nearly_parallel = 1.0 - 4e-5;
+
 // Whether an angle lies in the wedge's air, strictly or with its faces.
 bool in_air(double theta, double n, bool faces)
 {
@@ -342,7 +361,9 @@ void faces_either_side(const Edge& e, const Vec3& toward, const Vec3& z, double&
 // takes in waves the rays never would; no face may lie along it; and the two
 // faces below it must meet, a step closed beneath the line, as the aperture's
 // second wedge takes its face to run back to the first's.  Across a street
-// the lower roof stops short and the street opens below.
+// the lower roof stops short and the street opens below.  The section is the
+// caller's, through q1: halfway along the leg between the edges, so that it is
+// the same one with the ends exchanged.
 bool tilted_pair(const Buildings& buildings, const Edge& g1, const Edge& g2, const Vec3& q1, double width,
         const Vec3& x, Vec3& z, SharedFace& face)
 {
@@ -393,6 +414,38 @@ double onto_face(double theta, double n, bool& on_face)
         return n * pi;
     on_face = false;
     return theta;
+}
+
+// Whether p lies in the plane of the wedge's face `face` past the edge, where
+// the face would go on.
+bool beyond_face(const Edge& e, int face, const Vec3& p)
+{
+    const Vec3 v = e.project(p).normal;
+    const Vec3& out = face == 0 ? e.air : e.air1;
+    const Vec3 along = face == 0 ? e.face0 : std::cos(e.n * pi) * e.face0 + std::sin(e.n * pi) * e.air;
+    return std::abs(v.dot(out)) <= Buildings::contact && v.dot(along) < 0.0;
+}
+
+// wedge_angles for a wedge between the points `before` and `after` of a ray,
+// where one of them may be an end of the ray's on a face of it (`ends`).  With
+// the other in that face's plane past the edge, the wave comes along the
+// surface over a gap in it -- a roof's notch, a street between flush walls --
+// and the incident wave's boundary and the reflection's fall together at the
+// end.  A hair off the face the first has crossed to the end and the second
+// has not, so their jumps cancel: the end is taken there.
+WedgeAngles end_wedge_angles(const Edge& e, double theta, double theta0, EndFaces ends, const Vec3& before,
+        const Vec3& after)
+{
+    const double hair = 1e-9;
+    const auto off_face = [&](int face, const Vec3& other, double& end, double& from) {
+        if (face < 0 || !beyond_face(e, face, other))
+            return;
+        end = face == 0 ? hair : e.n * pi - hair;
+        from = face == 0 ? pi : (e.n - 1.0) * pi;
+    };
+    off_face(ends.source, after, theta0, theta);
+    off_face(ends.microphone, before, theta, theta0);
+    return wedge_angles(e.n, theta, theta0);
 }
 
 // The angle of v about the edge, or the face's own where the end lies on face
@@ -501,7 +554,7 @@ std::vector<std::pair<std::size_t, double>> roof_chain(const Buildings& building
         const Vec3 p(a.x + c.d * ux, a.y + c.d * uy, c.z);
         std::size_t best = edges.size();
         double nearest = 1e-6 + 1e-9 * span, along = 0.0;
-        for (std::size_t e = buildings.edge_begin(c.building); e < buildings.edge_begin(c.building + 1); e++)
+        for (const std::size_t e : buildings.edges_of(c.building))
         {
             const Edge& g = edges[e];
             if (g.vertical || !std::binary_search(near.begin(), near.end(), e))
@@ -528,16 +581,63 @@ std::vector<std::pair<std::size_t, double>> roof_chain(const Buildings& building
 
 namespace {
 
-// Whether two edges share an end, within contact: a corner of a building.
-bool meet(const Edge& a, const Edge& b)
+// Whether two edges' runs share an end, within contact: a corner of a building.
+bool meet(const Buildings& buildings, std::size_t a, std::size_t b)
 {
-    const Vec3 a1 = a.start + a.length * a.direction, b1 = b.start + b.length * b.direction;
-    for (const Vec3& p : {a.start, a1})
-        for (const Vec3& q : {b.start, b1})
+    for (const Vec3& p : buildings.run_ends(a))
+        for (const Vec3& q : buildings.run_ends(b))
             if ((p - q).norm() < Buildings::contact)
                 return true;
     return false;
 }
+
+// How far from a pair of edges a third surface is tried between them, a facade
+// for a reflection or an edge for a triple diffraction: within `diameters`
+// times the pair's extent, the greatest plan distance between their ends (of
+// their whole runs) and at least 1 m, of one of those ends.  It turns with the
+// scene and does not see the rest of the district; the grids' boxes, which do,
+// only list what it is asked of.
+class PairReach
+{
+public:
+    PairReach(const Buildings& buildings, std::size_t e1, std::size_t e2)
+    {
+        const std::array<Vec3, 2> a = buildings.run_ends(e1), b = buildings.run_ends(e2);
+        ends_ = {a[0], a[1], b[0], b[1]};
+        double widest2 = 1.0;
+        for (std::size_t i = 0; i < 4; i++)
+            for (std::size_t j = 0; j < i; j++)
+            {
+                const double dx = ends_[i].x - ends_[j].x, dy = ends_[i].y - ends_[j].y;
+                widest2 = std::max(widest2, dx * dx + dy * dy);
+            }
+        reach_ = diameters * std::sqrt(widest2);
+        const auto [x0, x1] = std::minmax({ends_[0].x, ends_[1].x, ends_[2].x, ends_[3].x});
+        const auto [y0, y1] = std::minmax({ends_[0].y, ends_[1].y, ends_[2].y, ends_[3].y});
+        box = {x0 - reach_, x1 + reach_, y0 - reach_, y1 + reach_};
+    }
+    // Whether the plan segment from (ax, ay) to (bx, by) comes within reach.
+    bool near(double ax, double ay, double bx, double by) const
+    {
+        const double dx = bx - ax, dy = by - ay, d2 = dx * dx + dy * dy;
+        for (const Vec3& e : ends_)
+        {
+            const double px = e.x - ax, py = e.y - ay;
+            const double t = d2 > 0.0 ? std::clamp((px * dx + py * dy) / d2, 0.0, 1.0) : 0.0;
+            const double qx = px - t * dx, qy = py - t * dy;
+            if (qx * qx + qy * qy <= reach_ * reach_)
+                return true;
+        }
+        return false;
+    }
+    // x min, x max, y min, y max: holds everything near.
+    std::array<double, 4> box;
+
+private:
+    static constexpr double diameters = 3.0;
+    std::array<Vec3, 4> ends_;
+    double reach_ = 0.0;
+};
 
 // Whether any point of edge e lies in edge f's air or on its faces: the solid
 // between f's faces is convex (1 < n < 2), so e lies inside it whole only
@@ -633,6 +733,28 @@ Side side_of(const Edge& line, const Edge& segment)
     return s;
 }
 
+// A Side's ranges, all that the reach tests read, in float and widened by its
+// rounding: a field among a thousand houses holds one for each way between
+// millions of pairs, most of which no end reaches.
+struct Reach
+{
+    float along_min = 0.0f, along_max = 0.0f, off_min = 0.0f, off_max = 0.0f;
+
+    Reach() = default;
+    explicit Reach(const Side& s)
+        : along_min(under(s.along_min))
+        , along_max(-under(-s.along_max))
+        , off_min(std::max(under(s.off_min), 0.0f))
+        , off_max(-under(-s.off_max))
+    {
+    }
+    static float under(double x)
+    {
+        const float f = static_cast<float>(x);
+        return f <= x ? f : std::nextafter(f, -std::numeric_limits<float>::infinity());
+    }
+};
+
 // Two edges about each other, for the twice-diffracted search: the second's
 // points about the first's line and the first's about the second's.
 struct EdgePair
@@ -641,19 +763,13 @@ struct EdgePair
     bool parallel = false;
 };
 
-// The same with the second's points about the first's line already known.
-EdgePair edge_pair(const Edge& g1, const Edge& g2, const Side& on1)
+EdgePair edge_pair(const Edge& g1, const Edge& g2)
 {
     EdgePair p;
-    p.on1 = on1;
+    p.on1 = side_of(g1, g2);
     p.on2 = side_of(g2, g1);
     p.parallel = std::abs(p.on2.c1) > 1.0 - 1e-12;
     return p;
-}
-
-EdgePair edge_pair(const Edge& g1, const Edge& g2)
-{
-    return edge_pair(g1, g2, side_of(g1, g2));
 }
 
 // A set of source ends a twice-diffracted pair is tried from (twice_pair):
@@ -669,33 +785,80 @@ struct SourceEnds
     bool operator==(const SourceEnds& o) const { return kind == o.kind && which == o.which && k == o.k; }
 };
 
+// A field's items by index, in blocks that never move: growth copies nothing,
+// and holds at most one block it does not fill, where a vector's doubling held
+// up to three times what it kept, on every thread.  A run of items is
+// contiguous.
+template <typename T>
+class Pool
+{
+public:
+    // Empties it, keeping its memory for the next field.
+    void clear()
+    {
+        used_ = 0;
+        for (std::vector<T>& b : blocks_)
+            b.clear();
+    }
+    // The index the next `n` items pushed will start at, together in a block:
+    // one of their own where they are more than a block holds.
+    std::uint32_t start(std::size_t n)
+    {
+        if (!blocks_.empty() && !blocks_[used_].empty() && blocks_[used_].size() + n > block)
+            used_++;
+        if (used_ == blocks_.size())
+            blocks_.emplace_back();
+        blocks_[used_].reserve(std::max(n, block));
+        const std::size_t index = used_ * block + blocks_[used_].size();
+        assert(index < std::numeric_limits<std::uint32_t>::max());
+        return static_cast<std::uint32_t>(index);
+    }
+    void push(T item)
+    {
+        blocks_[used_].push_back(std::move(item));
+    }
+    // The item at an index, for the items after it in its run too.
+    T* at(std::uint32_t i)
+    {
+        return blocks_[i / block].data() + i % block;
+    }
+
+private:
+    static constexpr std::size_t block = 1 << 14;
+    std::vector<std::vector<T>> blocks_;
+    std::size_t used_ = 0;
+};
+
 // The edge pairs a field has met, by their two edges: worked out once per
 // field however many images meet them.  Open addressing, and a generation per
 // slot so that the next field starts empty without clearing; its memory
 // follows the pairs met, not the square of the edges near.  A reference it
-// returns lasts until the next met() or index().
+// returns lasts the field.
 class PairTable
 {
 public:
-    // A pair; which of the last source ends tried on it reached its first
-    // edge straight (bit k for end k), and whether any did by any way; where
-    // the field keeps the facades between its edges, once worked out; and
-    // whether the edges see each other's air straight (twice_pair; -1 not
-    // yet asked).
+    // A pair: the second edge about the first; which of the last source ends
+    // tried on it reached its first edge straight (bit k for end k), and
+    // whether any did by any way; where the field keeps the facades between
+    // its edges, once worked out, and the pair's whole geometry, once asked
+    // for (pair); and whether the edges see each other's air straight
+    // (twice_pair; -1 not yet asked).
     struct Met
     {
         static constexpr std::uint32_t no_list = std::numeric_limits<std::uint32_t>::max();
-        EdgePair pair;
-        SourceEnds from;
+        Reach on1;
+        SourceEnds from {};
         std::uint8_t reach = 0;
         bool any = false;
-        std::uint32_t between = no_list, between_count = 0;
+        std::uint32_t between = no_list, between_count = 0, full = no_list;
         std::int8_t air = -1;
     };
 
     void start()
     {
         pairs_.clear();
+        full_.clear();
+        count_ = 0;
         if (++generation_ == 0)
         {
             std::fill(stamp_.begin(), stamp_.end(), 0u);
@@ -705,13 +868,28 @@ public:
 
     Met& met(const std::vector<Edge>& edges, std::size_t e1, std::size_t e2)
     {
-        return pairs_[index(edges, e1, e2)];
+        return *pairs_.at(index(edges, e1, e2));
+    }
+    // The edges about each other, worked out the first time a pair's is read.
+    const EdgePair& pair(Met& met, const std::vector<Edge>& edges, std::size_t e1, std::size_t e2)
+    {
+        if (met.full == Met::no_list)
+        {
+            met.full = full_.start(1);
+            full_.push(edge_pair(edges[e1], edges[e2]));
+        }
+        return *full_.at(met.full);
+    }
+    const EdgePair& pair(const std::vector<Edge>& edges, std::size_t e1, std::size_t e2)
+    {
+        return pair(met(edges, e1, e2), edges, e1, e2);
     }
 
-    // Where met() keeps a pair, for at(): an index outlasts the next met() or index().
+private:
+    // Where a pair is kept, formed the first time.
     std::uint32_t index(const std::vector<Edge>& edges, std::size_t e1, std::size_t e2)
     {
-        if (2 * (pairs_.size() + 1) > key_.size())
+        if (2 * (count_ + 1) > key_.size())
             grow();
         const std::uint64_t key = (static_cast<std::uint64_t>(e1) << 32) | static_cast<std::uint64_t>(e2);
         std::size_t i = slot(key);
@@ -723,14 +901,12 @@ public:
         }
         stamp_[i] = generation_;
         key_[i] = key;
-        value_[i] = static_cast<std::uint32_t>(pairs_.size());
-        pairs_.push_back({edge_pair(edges[e1], edges[e2])});
+        value_[i] = pairs_.start(1);
+        pairs_.push({Reach(side_of(edges[e1], edges[e2]))});
+        count_++;
         return value_[i];
     }
 
-    const Met& at(std::uint32_t index) const { return pairs_[index]; }
-
-private:
     std::size_t slot(std::uint64_t key) const
     {
         return static_cast<std::size_t>((key * 0x9E3779B97F4A7C15ull) >> shift_);
@@ -764,7 +940,9 @@ private:
 
     std::vector<std::uint64_t> key_;
     std::vector<std::uint32_t> stamp_, value_;
-    std::vector<Met> pairs_;
+    Pool<Met> pairs_;
+    Pool<EdgePair> full_;
+    std::size_t count_ = 0;
     std::uint32_t generation_ = 0;
     unsigned shift_ = 54;
 };
@@ -776,12 +954,15 @@ private:
 // lies within the hull of those fractions of the feet's range -- and,
 // whatever the distances, between p's foot and the feet (keller_between, the
 // cheaper first test).
-bool keller_between(const PathEnd::View& p, const Side& side, double slack)
+template <typename Ranges>
+bool keller_between(const PathEnd::View& p, const Ranges& side, double slack)
 {
-    return std::max(p.along, side.along_max) >= p.from - slack && std::min(p.along, side.along_min) <= p.to + slack;
+    return std::max<double>(p.along, side.along_max) >= p.from - slack
+            && std::min<double>(p.along, side.along_min) <= p.to + slack;
 }
 
-bool keller_can_reach(const PathEnd::View& p, const Side& side, double slack)
+template <typename Ranges>
+bool keller_can_reach(const PathEnd::View& p, const Ranges& side, double slack)
 {
     if (p.off < 1e-4)
         return true;
@@ -821,7 +1002,8 @@ std::vector<std::size_t> joined(const std::vector<std::size_t>& a, const std::ve
 const std::vector<std::size_t>& ascending(const std::vector<std::size_t>& partners)
 {
     if (std::adjacent_find(partners.begin(), partners.end(), std::greater_equal<std::size_t>()) != partners.end())
-        throw std::invalid_argument("PathEnd: the partners' edges must be ascending, without repeats (edges_near)");
+        throw std::invalid_argument("PathEnd: the partners' edges and walls must be ascending, without repeats "
+                                    "(edges_near, facades_near)");
     return partners;
 }
 
@@ -923,7 +1105,7 @@ bool leg_edges(const Buildings& buildings, const Vec3& a, const Vec3& b, bool be
         }
         const std::size_t first = out.size();
         const bool across = buildings.blocked_by(building, a, b, below_floor);
-        for (std::size_t e = buildings.edge_begin(building); e < buildings.edge_begin(building + 1); e++)
+        for (const std::size_t e : buildings.edges_of(building))
         {
             const Edge& edge = edges[e];
             for (int image = 0; image < (below_floor ? 2 : 1); image++)
@@ -1105,18 +1287,61 @@ bool same_tracing(const PointPathOptions& a, const PointPathOptions& b)
             && a.slope_facades == b.slope_facades && a.twice_roofs == b.twice_roofs;
 }
 
+// An end off every surface but in the plane of a wall, moved a hair onto the
+// wall's air side.  In the plane its legs along the wall lie on the wedges'
+// faces, where some of the ray's kinds pass and others do not, and a hair
+// behind it they run through the wall within `contact`: the ray set was then
+// neither side's, decibels off both.  Where walls that face each other share the
+// plane, the nearest has it.
+Vec3 clear_of_wall_planes(const Buildings& buildings, const Vec3& point, const std::vector<std::size_t>& walls)
+{
+    constexpr double hair = 1e-5;
+    struct Near
+    {
+        double distance;
+        std::size_t facade;
+    };
+    std::vector<Near> planes;
+    for (const std::size_t f : walls)
+        if (std::abs(buildings.frame(f).side(point)) < hair)
+        {
+            const Buildings::FacadeFrame& w = buildings.frame(f);
+            const double along = (point.x - w.x0) * w.ax + (point.y - w.y0) * w.ay;
+            planes.push_back({std::max({-along, along - w.length, 0.0}), f});
+        }
+    if (planes.empty() || buildings.support(point).kind != Buildings::Support::Kind::none)
+        return point;
+    std::stable_sort(planes.begin(), planes.end(), [](const Near& a, const Near& b) { return a.distance < b.distance; });
+    Vec3 out = point;
+    for (std::size_t i = 0; i < planes.size(); i++)
+    {
+        const Buildings::FacadeFrame& w = buildings.frame(planes[i].facade);
+        const bool taken = std::any_of(planes.begin(), planes.begin() + static_cast<std::ptrdiff_t>(i), [&](const Near& p) {
+            const Buildings::FacadeFrame& q = buildings.frame(p.facade);
+            return std::abs(q.nx * w.nx + q.ny * w.ny) > 0.9;
+        });
+        const double side = w.side(out);
+        if (!taken && side < 2.0 * Buildings::contact)
+            out = out + (2.0 * Buildings::contact - side) * Vec3(w.nx, w.ny, 0.0);
+    }
+    return buildings.support(out).kind == Buildings::Support::Kind::none ? out : point;
+}
+
 } // namespace
 
-PathEnd::PathEnd(const Buildings& buildings, const Vec3& point, bool source, const PointPathOptions& options,
-        const std::vector<std::size_t>& partners)
-    : point_(point)
+PathEnd::PathEnd(const Buildings& buildings, const Vec3& given, bool source, const PointPathOptions& options,
+        const std::vector<std::size_t>& partners, const std::vector<std::size_t>& partner_walls)
+    : point_(clear_of_wall_planes(buildings, given, facades_near(buildings, {given}, options.radius)))
     , source_(source)
     , options_(options)
-    , near_(edges_near(buildings, point, options.radius))
+    , near_(edges_near(buildings, given, options.radius))
     , candidates_(joined(near_, ascending(partners)))
-    , tree_(image_tree(buildings, point, options.radius, tree_order(buildings, source, options), options.max_images, true,
-              candidates_, edge_order(options)))
+    , walls_(facades_near(buildings, {given}, options.radius))
+    , tree_walls_(joined(walls_, ascending(partner_walls)))
+    , tree_(image_tree(buildings, point_, tree_walls_, tree_order(buildings, source, options), options.max_images, true,
+              candidates_, edge_order(options), options.fade_reach))
 {
+    const Vec3& point = point_;
     // A wall, a level roof or a slope the point lies on gives every ray its
     // reflection at the point; an edge would need what the model does not
     // hold.
@@ -1127,6 +1352,7 @@ PathEnd::PathEnd(const Buildings& buildings, const Vec3& point, bool source, con
         surface_ = on.index;
     else if (on.kind == Buildings::Support::Kind::roof || on.kind == Buildings::Support::Kind::slope)
         surface_ = buildings.roof_facade(on.index);
+    surface_normal_ = surface_normal(buildings, on, point);
     if (options.roofs && options.diffraction && options.max_edge_reflections > 0
             && (!source || options.source_reflections))
     {
@@ -1206,7 +1432,7 @@ PathEnd::PathEnd(const Buildings& buildings, const Vec3& point, bool source, con
                         if (std::max(u.x, v.x) < box[0] || std::min(u.x, v.x) > box[1] || std::max(u.y, v.y) < box[2]
                                 || std::min(u.y, v.y) > box[3])
                             continue;
-                        const View view = view_from(g, bounce.image, true, 0.0, g.length);
+                        const View view = view_from(g, bounce.image, true, 0.0, g.length, on_surface());
                         if (!view.lit)
                             continue;
                         bounce.edges.push_back(e);
@@ -1223,11 +1449,14 @@ PathEnd::PathEnd(const Buildings& buildings, const Vec3& point, bool source, con
     // the diffracted searches would otherwise solve and then refuse is a
     // point its end cannot see.
     const bool prove = options.prune && options.diffraction;
+    std::vector<View> seen;
     views_.resize(tree_.edges.size());
     for (std::size_t i = 0; i < tree_.edges.size(); i++)
     {
         const PointImage& image = tree_.images[i];
-        views_[i].resize(2 * tree_.edges[i].size());
+        Views& views = views_[i];
+        views.at.assign(2 * tree_.edges[i].size(), Views::hidden);
+        seen.clear();
         for (std::size_t k = 0; k < tree_.edges[i].size(); k++)
         {
             const Edge& edge = buildings.edges()[tree_.edges[i][k]];
@@ -1238,11 +1467,29 @@ PathEnd::PathEnd(const Buildings& buildings, const Vec3& point, bool source, con
                 double from = 0.0, to = edge.length;
                 const bool visible = !prove || (floor == 1 && source && !options.source_reflections)
                         || visible_stretch(buildings, edge, point, image.facades, floor == 1, from, to);
-                views_[i][2 * k + floor] = view_from(edge, floor ? below(image.point) : image.point, visible, from, to,
-                        on_surface() && image.facades.empty());
+                // Fading takes points a hair hidden (trace), by their places.
+                if (!visible && !(options.fade_reach > 0.0))
+                    continue;
+                views.at[2 * k + static_cast<std::size_t>(floor)] = static_cast<std::uint32_t>(seen.size());
+                seen.push_back(view_from(edge, floor ? below(image.point) : image.point, visible, from, to,
+                        on_surface()));
             }
         }
+        views.seen.assign(seen.begin(), seen.end());
     }
+}
+
+std::vector<char> PathEnd::images_with(const PathEnd& partner) const
+{
+    std::vector<char> has(tree_.images.size(), 1);
+    if (tree_walls_.size() == walls_.size())
+        return has; // it reflects in its own walls only
+    for (std::size_t i = 0; i < has.size(); i++)
+        for (const std::size_t f : tree_.images[i].facades)
+            if (!std::binary_search(walls_.begin(), walls_.end(), f)
+                    && !std::binary_search(partner.walls_.begin(), partner.walls_.end(), f))
+                has[i] = 0;
+    return has;
 }
 
 PointSourceField::PointSourceField(const Buildings& buildings, const Vec3& source, const Vec3& microphone,
@@ -1254,8 +1501,10 @@ PointSourceField::PointSourceField(const Buildings& buildings, const Vec3& sourc
     , reliefs_(options.reliefs)
     , edge_source_threads_(options.edge_source_threads)
 {
-    const PathEnd source_end(buildings, source, true, options, edges_near(buildings, microphone, options.radius));
-    const PathEnd microphone_end(buildings, microphone, false, options, edges_near(buildings, source, options.radius));
+    const PathEnd source_end(buildings, source, true, options, edges_near(buildings, microphone, options.radius),
+            facades_near(buildings, {microphone}, options.radius));
+    const PathEnd microphone_end(buildings, microphone, false, options, edges_near(buildings, source, options.radius),
+            source_end.walls());
     finish(buildings, source_end, microphone_end, options);
 }
 
@@ -1275,14 +1524,87 @@ void PointSourceField::finish(const Buildings& buildings, const PathEnd& source,
         const PointPathOptions& options)
 {
     trace(buildings, source, microphone, options);
+    drop_doubled_at_bends(buildings);
     const auto pairs = options.tilted_step_split ? tilted_pairs() : std::vector<std::pair<std::size_t, std::size_t>>();
     apply_profile(buildings, source.point(), microphone.point(), options);
     for (PointRay& ray : rays_)
     {
         ray.source_surface = source.surface();
         ray.microphone_surface = microphone.surface();
+        if (ray.profile || ray.path.size() < 2)
+            continue;
+        // A leg along an end's own surface has no partner off it, unless the
+        // two ends lie on one surface and the ray runs along it from end to
+        // end: the source's partner is then the ray's.
+        const Vec3& first = ray.path[1];
+        const Vec3& last = ray.path[ray.path.size() - 2];
+        ray.source_on_face = ray.source_on_face || source.in_surface_plane(first);
+        ray.microphone_on_face = ray.microphone_on_face || microphone.in_surface_plane(last);
+        if (ray.path.size() == 2 && ray.source_on_face && ray.microphone_on_face
+                && buildings.support(0.5 * (source.point() + microphone.point())).kind
+                        != Buildings::Support::Kind::none)
+            ray.source_on_face = false;
     }
     split_tilted_steps(buildings, source, pairs, microphone.point(), options);
+}
+
+// Where a run bends the other way (least_at_bend), both pieces have a point for
+// one path, a hair apart: the longer goes.
+void PointSourceField::drop_doubled_at_bends(const Buildings& buildings)
+{
+    if (!buildings.bent())
+        return;
+    constexpr double hair = 0.03; // m: a tenth of a wavelength at 1 kHz
+    std::vector<std::size_t> order;
+    const auto& edges = buildings.edges();
+    const auto by_a_bend = [&](std::size_t e) {
+        return edges[e].onward.dot(edges[e].onward) > 0.0 || edges[e].beyond[0] > 0.0;
+    };
+    for (std::size_t i = 0; i < rays_.size(); i++)
+        if ((rays_[i].wedges == 1 && by_a_bend(rays_[i].edge_source.edges[0]))
+                || (rays_[i].wedges == 2
+                        && (by_a_bend(rays_[i].edge_source.edges[0]) || by_a_bend(rays_[i].edge_source.edges[1]))))
+            order.push_back(i);
+    std::stable_sort(order.begin(), order.end(),
+            [&](std::size_t a, std::size_t b) { return rays_[a].length < rays_[b].length; });
+    std::vector<char> gone(rays_.size(), 0);
+    const auto one_path = [&](const PointRay& a, const PointRay& b) {
+        if (a.wedges != b.wedges || a.facades != b.facades || a.roof_facades != b.roof_facades || a.between != b.between
+                || a.between_floor != b.between_floor || a.path.size() != b.path.size()
+                || a.floor != b.floor || std::isnan(a.source_plane) != std::isnan(b.source_plane))
+            return false;
+        for (int k = 0; k < a.floor; k++)
+            if (a.floor_bounce[static_cast<std::size_t>(k)].microphone
+                    != b.floor_bounce[static_cast<std::size_t>(k)].microphone)
+                return false;
+        bool any = false;
+        for (int w = 0; w < a.wedges; w++)
+        {
+            const std::size_t e = a.edge_source.edges[w], f = b.edge_source.edges[w];
+            if (e != f && !buildings.at_one_bend(e, f))
+                return false;
+            any = any || e != f;
+        }
+        return any;
+    };
+    for (std::size_t i = 0; i < order.size(); i++)
+        for (std::size_t j = i + 1; !gone[order[i]] && j < order.size(); j++)
+        {
+            const PointRay &a = rays_[order[i]], &b = rays_[order[j]];
+            if (b.length - a.length > hair)
+                break;
+            if (one_path(a, b))
+                gone[order[j]] = 1;
+        }
+    std::size_t kept = 0;
+    for (std::size_t i = 0; i < rays_.size(); i++)
+        if (!gone[i])
+        {
+            if (kept != i)
+                rays_[kept] = std::move(rays_[i]);
+            kept++;
+        }
+    rays_.erase(rays_.begin() + static_cast<std::ptrdiff_t>(kept), rays_.end());
 }
 
 void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_end, const PathEnd& microphone_end,
@@ -1308,18 +1630,27 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
     for (const PathEnd* end : {&source_end, &microphone_end})
         if (!std::includes(end->candidates().begin(), end->candidates().end(), near_edges.begin(), near_edges.end()))
             throw std::invalid_argument("a PathEnd was traced without the edges near the end it is paired with");
+    if (!std::includes(source_end.tree_walls().begin(), source_end.tree_walls().end(), microphone_end.walls().begin(),
+                microphone_end.walls().end())
+            || !std::includes(microphone_end.tree_walls().begin(), microphone_end.tree_walls().end(),
+                    source_end.walls().begin(), source_end.walls().end()))
+        throw std::invalid_argument("a PathEnd was traced without the walls near the end it is paired with");
+    // The images this pair has of either end's: the others' edges are left
+    // out here, which keeps them from every diffracted search.
+    const std::vector<char> source_has = source_end.images_with(microphone_end),
+                            microphone_has = microphone_end.images_with(source_end);
     const auto& edges = buildings.edges();
     thread_local std::vector<char> is_near;
     is_near.resize(edges.size(), 0);
     for (std::size_t e : near_edges)
         is_near[e] = 1;
-    auto keep = [&](const PathEnd& end, std::vector<std::vector<std::size_t>>& kept,
+    auto keep = [&](const PathEnd& end, const std::vector<char>& has, std::vector<std::vector<std::size_t>>& kept,
                         std::vector<std::vector<std::uint32_t>>& at) {
         const ImageTree& tree = end.tree();
         kept.assign(tree.edges.size(), {});
         at.assign(tree.edges.size(), {});
         for (std::size_t i = 0; i < tree.edges.size(); i++)
-            for (std::size_t k = 0; k < tree.edges[i].size(); k++)
+            for (std::size_t k = 0; has[i] && k < tree.edges[i].size(); k++)
                 if (is_near[tree.edges[i][k]])
                 {
                     kept[i].push_back(tree.edges[i][k]);
@@ -1328,8 +1659,8 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
     };
     std::vector<std::vector<std::size_t>> src_edges, mic_edges;
     std::vector<std::vector<std::uint32_t>> src_at, mic_at;
-    keep(source_end, src_edges, src_at);
-    keep(microphone_end, mic_edges, mic_at);
+    keep(source_end, source_has, src_edges, src_at);
+    keep(microphone_end, microphone_has, mic_edges, mic_at);
     // Each end's roof bounces' edges near this pair (PathEnd::bounces), by
     // their places in the bounce's list.
     auto keep_bounces = [&](const PathEnd& end, std::vector<std::vector<std::uint32_t>>& at) {
@@ -1354,13 +1685,14 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
     const Vec3& source = source_end.point();
     const Vec3& microphone = microphone_end.point();
     const int source_floors = options.source_reflections ? 2 : 1;
-    // An end on a wall, a level roof or a slope is reached along the face of an edge
-    // of that surface by a leg straight from the wedge, with no facade
-    // between: end_face, that face (edge_face) or -1, its floor image's off
-    // the floor (on a wall's face too).  Its leg is then on the face, every
-    // other end's strictly in the air (end_air).
-    const auto end_face = [](const PathEnd& end, const Edge& e, const std::vector<std::size_t>& facades, int floor) {
-        return end.on_surface() && facades.empty() ? edge_face(e, floor ? below(end.point()) : end.point()) : -1;
+    // An end on a wall, a level roof or a slope is reached along the face of
+    // an edge of that surface: end_face, that face (edge_face) or -1, of the
+    // end's image as the edge sees it.  A mirror square to the surface -- a
+    // wall beside it, the floor or a level roof under a wall -- leaves the
+    // image on the face.  Its leg is then on the face, every other end's
+    // strictly in the air (end_air).
+    const auto end_face = [](const PathEnd& end, const Edge& e, const Vec3& image) {
+        return end.on_surface() ? edge_face(e, image) : -1;
     };
     const auto end_air = [](const Edge& e, const Vec3& v, int face) { return face >= 0 || air(e, v, false); };
     // A leg along the face an end lies on whose wedge's other leg runs along
@@ -1368,6 +1700,10 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
     // the end's own rays over the face already carry, and no ray.
     const auto doubles_back = [](const Edge& e, int face, const Vec3& other) {
         return face >= 0 && edge_face(e, other) == face;
+    };
+    // Two pieces of one straight edge are no pair of edges.
+    const auto one_edge = [&](std::size_t e1, std::size_t e2) {
+        return buildings.edge_run(e1).first == buildings.edge_run(e2).first;
     };
     const bool fading = options.fade_reach > 0.0;
     // Roofs (options.roofs): the buildings whose boxes meet a box in plan,
@@ -1404,9 +1740,10 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
     };
 
     // Specular rays.
-    for (const PointImage& image : mic.images)
+    for (std::size_t j = 0; j < mic.images.size(); j++)
     {
-        if (image.facades.size() > options.max_reflections)
+        const PointImage& image = mic.images[j];
+        if (!microphone_has[j] || image.facades.size() > options.max_reflections)
             continue;
         for (int floor = 0; floor < 2; floor++)
         {
@@ -1452,9 +1789,10 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
     }
     // Specular rays off a roof below both ends, in place of the floor.
     if (options.roofs)
-        for (const PointImage& image : mic.images)
+        for (std::size_t j = 0; j < mic.images.size(); j++)
         {
-            if (image.facades.size() + 1 > options.max_reflections)
+            const PointImage& image = mic.images[j];
+            if (!microphone_has[j] || image.facades.size() + 1 > options.max_reflections)
                 continue;
             for (std::uint32_t b : buildings_along({source, microphone}, image.facades))
             {
@@ -1598,11 +1936,12 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
                     continue;
                 const Vec3 n = plane.normal();
                 // Each side's images on the plane's air side.
-                const auto gather = [&](const std::vector<PointImage>& images, std::vector<Candidate>& out) {
+                const auto gather = [&](const std::vector<PointImage>& images, const std::vector<char>& has,
+                                            std::vector<Candidate>& out) {
                     out.clear();
                     for (std::size_t k = 0; k < images.size(); k++)
                     {
-                        if (images[k].facades.size() + 1 > options.max_reflections)
+                        if (!has[k] || images[k].facades.size() + 1 > options.max_reflections)
                             continue;
                         for (int fl = 0; fl < 2; fl++)
                         {
@@ -1613,8 +1952,8 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
                         }
                     }
                 };
-                gather(source_images, source_side);
-                gather(mic.images, microphone_side);
+                gather(source_images, source_has, source_side);
+                gather(mic.images, microphone_has, microphone_side);
                 for (const Candidate& a : source_side)
                     for (const Candidate& c : microphone_side)
                     {
@@ -1700,16 +2039,21 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
                         // end stands in for it in every check, within the reach.
                         const bool past = (options.edge_source || options.edge_ends) && !fading
                                 && past_true_end(edge, t);
-                        const double tq = past ? std::clamp(t, 0.0, edge.length) : t;
+                        const Vec3 pa = fa ? below(a.point) : a.point, pb = fb ? below(b.point) : b.point;
+                        const bool bend = !fading && by_bend(edge, t, pa, pb);
+                        const double tq = past || bend ? std::clamp(t, 0.0, edge.length) : t;
                         // Fading keeps points a hair hidden, which the
                         // visibility proof would drop.
                         if (fading ? t < 0.0 || t > edge.length
                                    : !va.visible || !vb.visible || tq < std::max(va.from, vb.from)
                                         || tq > std::min(va.to, vb.to))
                             continue;
-                        const Vec3 pa = fa ? below(a.point) : a.point, pb = fb ? below(b.point) : b.point;
                         const Vec3 q = edge.start + tq * edge.direction;
                         if (q.z < 0.0 || buildings.buried(q))
+                            continue;
+                        // On the floor, a bounce before the edge and one after
+                        // it are the same ray.
+                        if (fa && q.z < 1e-9)
                             continue;
                         const Vec3 keller = edge.start + t * edge.direction;
                         if (past
@@ -1717,8 +2061,8 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
                                         options.edge_source ? options.edge_source_reach : options.end_reach))
                             continue;
                         const Vec3 in = pa - q, out = pb - q;
-                        const int on_a = end_face(source_end, edge, a.facades, fa);
-                        const int on_b = end_face(microphone_end, edge, b.facades, fb);
+                        const int on_a = end_face(source_end, edge, pa);
+                        const int on_b = end_face(microphone_end, edge, pb);
                         // Past an end, UTD's end wave goes wherever the end sees
                         // (onto_air); the edge-source integral keeps the wedge's.
                         const bool vertex = past && !options.edge_source;
@@ -1748,7 +2092,7 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
                                 if (traced && !options.fade_traced)
                                     return !buildings.blocked(p, r, floor);
                                 return leg_edges(buildings, p, r, floor, options.fade_reach,
-                                        m == 0 ? edge.building : buildings.facade_building(facades[count - m]),
+                                        m == 0 ? buildings.building_at(e, tq) : buildings.facade_building(facades[count - m]),
                                         m == count ? no_building : buildings.facade_building(facades[count - 1 - m]),
                                         start, chain, pending);
                             };
@@ -1785,7 +2129,7 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
                         if (fb)
                             add_floor_bounce(ray, q, pb, true);
                         ray.wedges = 1;
-                        ray.wedge[0] = {wedge_angles(edge.n, theta, theta0), sin_beta,
+                        ray.wedge[0] = {end_wedge_angles(edge, theta, theta0, {on_a, on_b}, pa, pb), sin_beta,
                                 s_in_k * s_out_k * sin_beta / (s_in_k + s_out_k), false};
                         if (options.edge_ends && !fading)
                         {
@@ -1884,7 +2228,7 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
                             // Past an end, the end stands in for the Keller
                             // point in every check (the loop above has why).
                             const bool past = options.edge_ends && past_true_end(edge, t);
-                            const double tq = past ? std::clamp(t, 0.0, edge.length) : t;
+                            const double tq = past || by_bend(edge, t, pa, pb) ? std::clamp(t, 0.0, edge.length) : t;
                             if (!va.visible || !vb.visible || tq < std::max(va.from, vb.from)
                                     || tq > std::min(va.to, vb.to))
                                 continue;
@@ -1897,8 +2241,8 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
                                             && !(q.z > buildings.footprints()[static_cast<std::size_t>(sb)].top + 1e-9)))
                                 continue;
                             const Vec3 in = pa - q, out = pb - q;
-                            const int on_a = sa < 0 ? end_face(source_end, edge, a.facades, sa == floor_side) : -1;
-                            const int on_b = sb < 0 ? end_face(microphone_end, edge, b.facades, sb == floor_side) : -1;
+                            const int on_a = end_face(source_end, edge, pa);
+                            const int on_b = end_face(microphone_end, edge, pb);
                             // Past an end, the end wave goes wherever the end sees
                             // (onto_air).
                             if ((!past
@@ -1944,7 +2288,7 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
                                 ray.source_plane
                                         = sa == floor_side ? 0.0 : buildings.footprints()[static_cast<std::size_t>(sa)].top;
                             ray.wedges = 1;
-                            ray.wedge[0] = {wedge_angles(edge.n, theta, theta0), sin_beta,
+                            ray.wedge[0] = {end_wedge_angles(edge, theta, theta0, {on_a, on_b}, pa, pb), sin_beta,
                                     s_in_k * s_out_k * sin_beta / (s_in_k + s_out_k), false};
                             if (options.edge_ends)
                             {
@@ -2050,7 +2394,7 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
                         // Past an end, the end stands in for the Keller point
                         // in every check (the first loop has why).
                         const bool past = options.edge_ends && past_true_end(edge, t);
-                        const double tq = past ? std::clamp(t, 0.0, edge.length) : t;
+                        const double tq = past || by_bend(edge, t, pa, pb) ? std::clamp(t, 0.0, edge.length) : t;
                         if (!va.visible || !vb.visible || tq < std::max(va.from, vb.from)
                                 || tq > std::min(va.to, vb.to))
                             continue;
@@ -2059,8 +2403,8 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
                                 || (past && !end_within_reach(pa, pb, q, keller, options.end_reach)))
                             continue;
                         const Vec3 in = pa - q, out = pb - q;
-                        const int on_a = slope_at_source ? -1 : end_face(source_end, edge, {}, other_floor);
-                        const int on_b = slope_at_source ? end_face(microphone_end, edge, {}, other_floor) : -1;
+                        const int on_a = slope_at_source ? -1 : end_face(source_end, edge, pa);
+                        const int on_b = slope_at_source ? end_face(microphone_end, edge, pb) : -1;
                         // Past an end, the end wave goes wherever the end sees
                         // (onto_air).
                         if ((!past
@@ -2118,7 +2462,7 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
                         }
                         ray.roof_facades = {buildings.roof_facade(sl.building)};
                         ray.wedges = 1;
-                        ray.wedge[0] = {wedge_angles(edge.n, theta, theta0), sin_beta,
+                        ray.wedge[0] = {end_wedge_angles(edge, theta, theta0, {on_a, on_b}, pa, pb), sin_beta,
                                 s_in_k * s_out_k * sin_beta / (s_in_k + s_out_k), false};
                         if (options.edge_ends)
                         {
@@ -2158,7 +2502,7 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
             Vec3 point; // the end's image through its chain, after the floor or not
             Vec3 mirrored;
         };
-        const auto slope_images = [&](const Ends& end) {
+        const auto slope_images = [&](const Ends& end, const std::vector<char>& has) {
             std::vector<SlopeImage> out;
             thread_local std::vector<std::uint32_t> near_b;
             buildings.near_box(std::min(source.x, microphone.x) - options.radius,
@@ -2170,7 +2514,7 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
             {
                 for (int fl = 0; fl < 2; fl++)
                 {
-                    if (end.images[i].facades.size() + 1 + fl > options.max_edge_reflections)
+                    if (!has[i] || end.images[i].facades.size() + 1 + fl > options.max_edge_reflections)
                         continue;
                     const Vec3 pt = fl ? below(end.images[i].point) : end.images[i].point;
                     for (const std::uint32_t b : near_b)
@@ -2191,8 +2535,8 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
             }
             return out;
         };
-        const std::vector<SlopeImage> source_slope_images = slope_images(src);
-        const std::vector<SlopeImage> microphone_slope_images = slope_images(mic);
+        const std::vector<SlopeImage> source_slope_images = slope_images(src, source_has);
+        const std::vector<SlopeImage> microphone_slope_images = slope_images(mic, microphone_has);
         std::vector<Vec3> to_source, to_microphone;
         std::vector<std::size_t> reversed_chain;
         // A plain image's edges some floor of it sees, with their plan boxes:
@@ -2271,7 +2615,7 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
                             if (!keller_point(va.along, va.off, vb.along, vb.off, t))
                                 continue;
                             const bool past = options.edge_ends && past_true_end(edge, t);
-                            const double tq = past ? std::clamp(t, 0.0, edge.length) : t;
+                            const double tq = past || by_bend(edge, t, pa, pb) ? std::clamp(t, 0.0, edge.length) : t;
                             if (!va.visible || !vb.visible || tq < std::max(va.from, vb.from)
                                     || tq > std::min(va.to, vb.to))
                                 continue;
@@ -2280,7 +2624,7 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
                                     || (past && !end_within_reach(pa, pb, q, keller, options.end_reach)))
                                 continue;
                             const Vec3 in = pa - q, out = pb - q;
-                            const int on_plain = end_face(plain_path_end, edge, chain_b, fo);
+                            const int on_plain = end_face(plain_path_end, edge, plain_image);
                             const int on_a = slope_at_source ? -1 : on_plain;
                             const int on_b = slope_at_source ? on_plain : -1;
                             if ((!past
@@ -2352,7 +2696,7 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
                             ray.facades.insert(ray.facades.end(), later.begin(), later.end());
                             ray.roof_facades = {buildings.roof_facade(sl.building)};
                             ray.wedges = 1;
-                            ray.wedge[0] = {wedge_angles(edge.n, theta, theta0), sin_beta,
+                            ray.wedge[0] = {end_wedge_angles(edge, theta, theta0, {on_a, on_b}, pa, pb), sin_beta,
                                     s_in_k * s_out_k * sin_beta / (s_in_k + s_out_k), false};
                             if (options.edge_ends)
                             {
@@ -2428,7 +2772,7 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
     // The floor is always a candidate, last.  Worked out once a field for each
     // pair met, into one pool: a pair's ways are `between_count` from
     // `between`.  A way (Via) holds what the source's reach test reads, the
-    // first edge's view of the mirrored second, and `reach`, twice_pair's
+    // ranges of the mirrored second about the first, and `reach`, twice_pair's
     // record of which of the pair's last source ends reached its first edge
     // that way; the mirrored edge and the rest of the pair's geometry
     // (Between) are formed the first time a source end reaches by it, which
@@ -2447,10 +2791,11 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
         bool floor = false;
         std::uint8_t reach = 0;
         std::uint32_t full = PairTable::Met::no_list;
-        Side on1;
+        Reach on1;
     };
-    thread_local std::vector<Via> vias;
-    thread_local std::vector<Between> betweens;
+    thread_local Pool<Via> vias;
+    thread_local Pool<Between> betweens;
+    thread_local std::vector<Via> found;
     thread_local std::vector<std::uint32_t> nearby;
     vias.clear();
     betweens.clear();
@@ -2461,34 +2806,26 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
     // without listing the cells' entries, deduplicating and sorting them.
     const auto between_of = [&](PairTable::Met& met, std::size_t e1, std::size_t e2) -> Via* {
         if (met.between != PairTable::Met::no_list)
-            return vias.data() + met.between;
-        assert(vias.size() < PairTable::Met::no_list);
-        met.between = static_cast<std::uint32_t>(vias.size());
+            return vias.at(met.between);
+        found.clear();
         const Edge& g1 = edges[e1];
         const Edge& g2 = edges[e2];
         const Vec3 ends[4] = {g1.start, g1.start + g1.length * g1.direction, g2.start,
                 g2.start + g2.length * g2.direction};
-        double x0 = ends[0].x, x1 = x0, y0 = ends[0].y, y1 = y0, z0 = ends[0].z, z1 = z0;
-        for (const Vec3& e : ends)
-        {
-            x0 = std::min(x0, e.x);
-            x1 = std::max(x1, e.x);
-            y0 = std::min(y0, e.y);
-            y1 = std::max(y1, e.y);
-            z0 = std::min(z0, e.z);
-            z1 = std::max(z1, e.z);
-        }
-        const double grow = std::max({x1 - x0, y1 - y0, 1.0});
-        // The facade's other tests, its ends' fronts once known.
+        const auto z = std::minmax({ends[0].z, ends[1].z, ends[2].z, ends[3].z});
+        const PairReach reach(buildings, e1, e2);
+        // The facade's other tests, its ends' fronts once known, in its own
+        // frame: a mirror in it keeps the distance along it.
         const auto consider = [&](std::uint32_t f, bool fronts) {
             const Facade& facade = buildings.facades()[f];
-            if (facade.top < z0 - Buildings::contact || facade.bottom > z1 + Buildings::contact)
+            if (facade.top < z.first - Buildings::contact || facade.bottom > z.second + Buildings::contact)
                 return;
-            double side[4];
+            const Buildings::FacadeFrame& frame = buildings.frame(f);
+            double side[4], along[4];
             bool front1 = false, front2 = false, all = true;
             for (int k = 0; k < 4; k++)
             {
-                side[k] = facade_side(facade, ends[k]);
+                side[k] = frame.side(ends[k]);
                 (k < 2 ? front1 : front2) |= side[k] > Buildings::contact;
                 all = all && side[k] > Buildings::contact;
             }
@@ -2496,30 +2833,29 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
                 return;
             if (all)
             {
-                const double fx = facade.x1 - facade.x0, fy = facade.y1 - facade.y0, f2 = fx * fx + fy * fy;
+                for (int k = 0; k < 4; k++)
+                    along[k] = (ends[k].x - frame.x0) * frame.ax + (ends[k].y - frame.y0) * frame.ay;
                 double lo = std::numeric_limits<double>::infinity(), hi = -lo;
                 for (int k = 0; k < 2; k++)
                     for (int l = 2; l < 4; l++)
                     {
-                        const Vec3 m = mirror_in(facade, ends[l]);
-                        const double w = side[k] / (side[k] + side[l]);
-                        const double u = ((ends[k].x + w * (m.x - ends[k].x) - facade.x0) * fx
-                                                 + (ends[k].y + w * (m.y - ends[k].y) - facade.y0) * fy)
-                                / f2;
+                        const double u = along[k] + side[k] / (side[k] + side[l]) * (along[l] - along[k]);
                         lo = std::min(lo, u);
                         hi = std::max(hi, u);
                     }
-                if (hi < -1e-9 || lo > 1.0 + 1e-9)
+                if (hi < -Buildings::contact || lo > frame.length + Buildings::contact)
                     return;
             }
+            if (!reach.near(facade.x0, facade.y0, facade.x1, facade.y1))
+                return;
             Via via;
             via.facade = f;
-            via.on1 = side_of(g1, mirrored_line(facade, g2));
-            vias.push_back(via);
+            via.on1 = Reach(side_of(g1, mirrored_line(facade, g2)));
+            found.push_back(via);
         };
         PlanGrid::Cells cells;
         const Buildings::FacadesInBox in_box
-                = buildings.facades_in_box(x0 - grow, x1 + grow, y0 - grow, y1 + grow, cells);
+                = buildings.facades_in_box(reach.box[0], reach.box[1], reach.box[2], reach.box[3], cells);
         const std::size_t box_cells = std::size_t(cells.ib - cells.ia + 1) * (cells.jb - cells.ja + 1);
         if (in_box == Buildings::FacadesInBox::cells && 8 * box_cells < buildings.facade_grid_size())
         {
@@ -2540,25 +2876,26 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
         }
         Via floor;
         floor.floor = true;
-        floor.on1 = side_of(g1, floor_mirrored_line(g2));
-        vias.push_back(floor);
-        met.between_count = static_cast<std::uint32_t>(vias.size() - met.between);
-        return vias.data() + met.between;
+        floor.on1 = Reach(side_of(g1, floor_mirrored_line(g2)));
+        found.push_back(floor);
+        met.between = vias.start(found.size());
+        for (const Via& v : found)
+            vias.push(v);
+        met.between_count = static_cast<std::uint32_t>(found.size());
+        return vias.at(met.between);
     };
-    // A way's Between, formed the first time.  A reference lasts until the
-    // next call.
+    // A way's Between, formed the first time.
     const auto formed = [&](Via& via, std::size_t e1, std::size_t e2) -> const Between& {
         if (via.full == PairTable::Met::no_list)
         {
-            assert(betweens.size() < PairTable::Met::no_list);
-            via.full = static_cast<std::uint32_t>(betweens.size());
+            via.full = betweens.start(1);
             Edge mirror = via.floor ? floor_mirrored_edge(edges[e2])
                                     : mirrored_edge(buildings.facades()[via.facade], edges[e2]);
-            EdgePair pair = edge_pair(edges[e1], mirror, via.on1);
+            const EdgePair pair = edge_pair(edges[e1], mirror);
             const bool air = !inside_solid(edges[e1], mirror) && !inside_solid(mirror, edges[e1]);
-            betweens.push_back({via.floor ? Buildings::no_facade : via.facade, std::move(mirror), pair, via.floor, air});
+            betweens.push({via.floor ? Buildings::no_facade : via.facade, std::move(mirror), pair, via.floor, air});
         }
-        return betweens[via.full];
+        return *betweens.at(via.full);
     };
     std::vector<Vec3> to_source, to_microphone, across;
     // One end's side of a twice-diffracted ray as its edge sees it: an image
@@ -2634,7 +2971,9 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
         // would refuse after the solve.  A margin of 1e-6 of the edge leaves
         // the boundary's cases to the solve.  Half the solved candidates fall
         // outside on DigiCity's field, at a dozen evaluations of the map each.
-        if (!pair.parallel)
+        const bool bends = buildings.bent()
+                && (g1.onward.dot(g1.onward) > 0.0 || h2.onward.dot(h2.onward) > 0.0);
+        if (!pair.parallel && !bends)
         {
             // Along the second edge, at x: the first edge's Keller point,
             // that point about the second edge's line, and the slope.
@@ -2673,9 +3012,12 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
                     || (slope1(from_source.to + margin1, slope) && slope < 0.0))
                 return;
         }
+        // From the second edge's middle, or off it where the first one's line
+        // crosses it there, a point the map has no value at: the wall of an L's
+        // notch halfway along its front.
         double t1 = 0.0, t2 = 0.5 * h2.length, first = 0.0, x1 = 0.0;
         bool converged = pair.parallel && parallel_stationary(g1, h2, pa, pb, t2);
-        bool ok = converged || map(t2, first, x1);
+        bool ok = converged || map(t2, first, x1) || map(t2 = off_middle * h2.length, first, x1);
         for (int iteration = 0; iteration < 100 && ok && !converged; iteration++)
         {
             // x1 is the map of t2.
@@ -2711,6 +3053,32 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
         // The point's two parameters as the alternation leaves them:
         // the first edge's from t2, the second's from that.
         ok = map(t2, t1, t2);
+        if (ok && bends && (t1 > g1.length || t2 > h2.length))
+        {
+            // Past a join of a run that bends: the least path held to the two
+            // pieces, by each in turn, and whether it is least at the join.
+            double a = 0.0, b = std::clamp(t2, 0.0, h2.length), along, off;
+            for (int turn = 0; turn < 50; turn++)
+            {
+                pair.on1.at(b, along, off);
+                if (!keller_point(from_source.along, from_source.off, along, off, t1))
+                    return;
+                a = std::clamp(t1, 0.0, g1.length);
+                pair.on2.at(a, along, off);
+                if (!keller_point(along, off, from_microphone.along, from_microphone.off, t2))
+                    return;
+                const double held = std::clamp(t2, 0.0, h2.length);
+                const bool still = std::abs(held - b) < 1e-10;
+                b = held;
+                if (still)
+                    break;
+            }
+            const Vec3 at1 = g1.start + a * g1.direction, at2 = h2.start + b * h2.direction;
+            if (by_bend(g1, t1, pa, at2))
+                t1 = a;
+            if (by_bend(h2, t2, at1, pb))
+                t2 = b;
+        }
         if (!ok || t1 < from_source.from || t1 > from_source.to || t2 < from_microphone.from
                 || t2 > from_microphone.to)
             return;
@@ -2719,6 +3087,10 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
         const Vec3 q1 = g1.start + t1 * g1.direction, q2 = h2.start + t2 * h2.direction;
         const Vec3 q2_real = via != nullptr ? g2.start + t2 * g2.direction : q2;
         if (q1.z < 0.0 || q2_real.z < 0.0)
+            return;
+        // Along the floor, a bounce before the edges and one after them are
+        // the same ray.
+        if (A.floor && std::max(q1.z, q2_real.z) < 1e-9)
             return;
         if (via != nullptr && !via->floor)
         {
@@ -2738,8 +3110,7 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
         // doubled by that face, and wedge 2's coefficient, its
         // incident and reflected boundaries coinciding at grazing,
         // would double it again.
-        const EndFaces ends {A.bounce != nullptr ? -1 : end_face(source_end, g1, *A.facades, A.floor),
-                via == nullptr && B.bounce == nullptr ? end_face(microphone_end, h2, *B.facades, B.floor) : -1};
+        const EndFaces ends {end_face(source_end, g1, pa), end_face(microphone_end, g2, pb_real)};
         if (!end_air(g1, normal_part(g1, in1), ends.source)
                 || !air_or_face(g1, normal_part(g1, mid))
                 || !air_or_face(h2, normal_part(h2, -1.0 * mid))
@@ -2805,7 +3176,7 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
         ray.path.push_back(q2_real);
         ray.path.insert(ray.path.end(), to_microphone.begin(), to_microphone.end());
         ray.path.push_back(microphone);
-        if (options.shared_face && std::abs(g1.direction.dot(h2.direction)) > 1.0 - 1e-9)
+        if (options.shared_face && std::abs(g1.direction.dot(h2.direction)) > nearly_parallel)
         {
             // The plane normal to the edges: x from edge 1 toward
             // edge 2, z into the air off the face they share, or
@@ -2820,17 +3191,19 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
             // its faces that is does not matter.
             SharedFaceTerm term;
             bool pair = false;
+            if (ray.wedge[1].grazing && !in_air(g1.angle(normal_part(g1, x + 1e-3 * z)), g1.n, false))
+                z = -1.0 * z;
             if (ray.wedge[1].grazing)
             {
-                if (!in_air(g1.angle(normal_part(g1, x + 1e-3 * z)), g1.n, false))
-                    z = -1.0 * z;
                 term.face = {width, g1.n, h2.n};
                 pair = true;
             }
             else
             {
+                // Which turns z to the line's open side.
                 pair = via == nullptr
-                        && tilted_pair(buildings, g1, h2, q1, width, x, z, term.face);
+                        && tilted_pair(buildings, g1, h2, q1 + 0.5 * mid.dot(g1.direction) * g1.direction, width, x, z,
+                                term.face);
                 ray.tilted = pair;
             }
             const Vec3 sa = pa - q1, sb = pb - q1;
@@ -2838,6 +3211,21 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
             term.sz = sa.dot(z);
             term.rx = sb.dot(x);
             term.rz = sb.dot(z);
+            if (ray.wedge[1].grazing)
+            {
+                // An end in the face's plane past its edge: one on a surface
+                // is reached along the plane by the far edge's own ray, as an
+                // end above it is, and one in the open by none (end_air), as
+                // one below.
+                const auto off_plane = [](double x, double z, bool on_surface) {
+                    if (on_surface)
+                        return std::abs(z) <= Buildings::contact ? 2e-9 * std::max(std::abs(x), 1.0) : z;
+                    const double hair = 1e-9 * std::abs(x);
+                    return std::abs(z) < hair ? -hair : z;
+                };
+                term.sz = off_plane(term.sx, term.sz, source_end.on_surface());
+                term.rz = off_plane(term.rx - width, term.rz, microphone_end.on_surface());
+            }
             term.sin_beta = ray.wedge[0].sin_beta;
             if (pair && shared_face_applies(term.face, term.sx, term.sz, term.rx, term.rz))
             {
@@ -2861,7 +3249,6 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
         const bool known = options.prune && met.from == from;
         if (known && !met.any)
             return;
-        const EdgePair& direct = met.pair;
         // The ray straight between the edges, then by each facade
         // between them, the second edge mirrored in it (h2) and
         // the microphone's image with it: the path unfolds about
@@ -2872,7 +3259,7 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
         for (std::size_t way = 0; way < ways; way++)
         {
             Via* way_via = way > 0 ? middle + (way - 1) : nullptr;
-            const Side& on1 = way_via != nullptr ? way_via->on1 : direct.on1;
+            const Reach& on1 = way_via != nullptr ? way_via->on1 : met.on1;
             // Which of the source's ends can reach the first edge's
             // segment, and the microphone's the second's: the pre-checks
             // for one end do not depend on the other's.  A mirror keeps
@@ -2900,9 +3287,8 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
                     continue;
                 any_way = true;
             }
-            // twice() does not form a Between, so `via` lasts it.
             const Between* via = way_via != nullptr ? &formed(*way_via, e1, e2) : nullptr;
-            const EdgePair& pair = via != nullptr ? via->pair : direct;
+            const EdgePair& pair = via != nullptr ? via->pair : pairs.pair(met, edges, e1, e2);
             // A way on which either edge lies wholly inside the other's solid
             // (inside_solid): twice() would refuse every stationary point it
             // found there, its leg between the edges in neither's air.  Asked
@@ -2953,7 +3339,7 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
                 for (const std::uint32_t k2 : mic_live[jb])
                 {
                     const std::size_t e2 = mic.edges[j][k2];
-                    if (e1 == e2)
+                    if (one_edge(e1, e2))
                         continue;
                     image_ends(mic, j, k2, 2, bs);
                     twice_pair(e1, e2, as, source_floors, bs, 2, {SourceEnds::image, ends_index(i), k1});
@@ -2987,7 +3373,7 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
                     for (const std::uint32_t ko : other_live[io])
                     {
                         const std::size_t eo = other.edges[o][ko];
-                        if (eo == er)
+                        if (one_edge(eo, er))
                             continue;
                         image_ends(other, o, ko, other_floors, plain);
                         // The source's plain ends are the main loop's, so
@@ -3015,7 +3401,7 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
                 for (const std::uint32_t km : mic_bounce_at[rm])
                 {
                     const std::size_t em = at_microphone.edges[km];
-                    if (em == es)
+                    if (one_edge(em, es))
                         continue;
                     bs[0] = {at_microphone.image, &at_microphone.views[km], &bare, 0, &at_microphone};
                     // The source's bounce, as in the bounce loop above.
@@ -3056,7 +3442,7 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
                     q[i] = g[i]->start + t[i] * g[i]->direction;
                     open = q[i].z >= 0.0 && !buildings.buried(q[i]);
                 }
-                const EndFaces ends {end_face(source_end, *g.front(), {}, fa), end_face(microphone_end, *g.back(), {}, fb)};
+                const EndFaces ends {end_face(source_end, *g.front(), pa), end_face(microphone_end, *g.back(), pb)};
                 for (std::size_t i = 0; i < n && open; i++)
                 {
                     const Edge& e = *g[i];
@@ -3141,27 +3527,25 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
         std::vector<std::uint32_t>& blocks = cache.blocks;
         const Edge& g1 = edges[e1];
         const Edge& g3 = edges[e3];
-        const Vec3 ends[4] = {g1.start, g1.start + g1.length * g1.direction, g3.start,
-                g3.start + g3.length * g3.direction};
-        double x0 = ends[0].x, x1 = x0, y0 = ends[0].y, y1 = y0;
-        for (const Vec3& e : ends)
-        {
-            x0 = std::min(x0, e.x);
-            x1 = std::max(x1, e.x);
-            y0 = std::min(y0, e.y);
-            y1 = std::max(y1, e.y);
-        }
-        const double grow = std::max({x1 - x0, y1 - y0, 1.0});
-        buildings.near_box(x0 - grow, x1 + grow, y0 - grow, y1 + grow, blocks);
+        const PairReach reach(buildings, e1, e3);
+        const auto in_reach = [&](std::size_t e) {
+            const std::array<Vec3, 2> ends = buildings.run_ends(e);
+            return reach.near(ends[0].x, ends[0].y, ends[1].x, ends[1].y);
+        };
+        buildings.near_box(reach.box[0], reach.box[1], reach.box[2], reach.box[3], blocks);
         std::sort(blocks.begin(), blocks.end());
         for (const std::uint32_t building : blocks)
-            for (std::size_t e2 = buildings.edge_begin(building); e2 < buildings.edge_begin(building + 1); e2++)
+            for (const std::size_t e2 : buildings.edges_of(building))
             {
                 const Edge& g2 = edges[e2];
-                if (e2 != e1 && e2 != e3 && !(roofs_only && g2.vertical) && !meet(g1, g2) && !meet(g2, g3)
-                        && sees_air(g2, g1) && sees_air(g2, g3) && sees_air(g1, g2) && sees_air(g3, g2))
+                if (!one_edge(e2, e1) && !one_edge(e2, e3) && !(roofs_only && g2.vertical)
+                        && in_reach(e2) && !meet(buildings, e1, e2) && !meet(buildings, e2, e3) && sees_air(g2, g1)
+                        && sees_air(g2, g3) && sees_air(g1, g2) && sees_air(g3, g2))
                     list.push_back(e2);
             }
+        // An edge along two buildings is in both's.
+        std::sort(list.begin(), list.end());
+        list.erase(std::unique(list.begin(), list.end()), list.end());
         return list;
     };
     std::vector<Vec3> to_third_source, to_third_microphone;
@@ -3181,17 +3565,15 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
                 {
                     const std::size_t e3 = mic.edges[j][k3];
                     const Edge& g3 = edges[e3];
-                    if (e1 == e3 || (roofs_only && g3.vertical))
+                    if (one_edge(e1, e3) || (roofs_only && g3.vertical))
                         continue;
                     for (const std::size_t e2 : middle_of(e1, e3))
                     {
                         const Edge& g2 = edges[e2];
                         // g2's points about g1's and g3's lines, and theirs
-                        // about g2's (by index: the table's references last
-                        // until its next index()).
-                        const std::uint32_t i12 = pairs.index(edges, e1, e2), i32 = pairs.index(edges, e3, e2);
-                        const EdgePair& p12 = pairs.at(i12).pair;
-                        const EdgePair& p32 = pairs.at(i32).pair;
+                        // about g2's.
+                        const EdgePair& p12 = pairs.pair(edges, e1, e2);
+                        const EdgePair& p32 = pairs.pair(edges, e3, e2);
                         bool reach_source[2] = {true, true}, reach_microphone[2] = {true, true};
                         if (options.prune)
                         {
@@ -3231,7 +3613,7 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
                                 };
                                 double t1 = 0.0, t3 = 0.0, t2 = 0.5 * g2.length, x1 = 0.0;
                                 bool converged = false;
-                                bool ok = map(t2, t1, t3, x1);
+                                bool ok = map(t2, t1, t3, x1) || map(t2 = off_middle * g2.length, t1, t3, x1);
                                 for (int iteration = 0; iteration < 100 && ok && !converged; iteration++)
                                 {
                                     if (std::abs(x1 - t2) < 1e-10)
@@ -3269,13 +3651,13 @@ void PointSourceField::trace(const Buildings& buildings, const PathEnd& source_e
                                 const Vec3 pa = fa ? below(a.point) : a.point, pb = fb ? below(b.point) : b.point;
                                 const Vec3 q1 = g1.start + t1 * g1.direction, q2 = g2.start + t2 * g2.direction,
                                            q3 = g3.start + t3 * g3.direction;
-                                if (q1.z < 0.0 || q2.z < 0.0 || q3.z < 0.0)
+                                if (q1.z < 0.0 || q2.z < 0.0 || q3.z < 0.0
+                                        || (fa && std::max({q1.z, q2.z, q3.z}) < 1e-9))
                                     continue;
                                 const Vec3 in1 = pa - q1, m12 = q2 - q1, m23 = q3 - q2, out3 = pb - q3;
                                 if (m12.norm() < 1e-6 || m23.norm() < 1e-6)
                                     continue;
-                                const EndFaces ends {end_face(source_end, g1, a.facades, fa),
-                                        end_face(microphone_end, g3, b.facades, fb)};
+                                const EndFaces ends {end_face(source_end, g1, pa), end_face(microphone_end, g3, pb)};
                                 if (!end_air(g1, normal_part(g1, in1), ends.source)
                                         || !air_or_face(g1, normal_part(g1, m12))
                                         || !air_or_face(g2, normal_part(g2, -1.0 * m12))
@@ -3356,8 +3738,10 @@ PointRay twice_diffracted_ray(const Edge& g1, const Edge& g2, const Vec3& pa, co
                                      : 1.0 / std::sqrt(s1 * s2 * s3 * (s1 + s2 + s3));
     ray.wedges = 2;
     // Wedge 1's observer is wedge 2.
-    ray.wedge[0] = {wedge_angles(g1.n, theta_1, theta0_1), sb1, s1 * s2 * sb1 / (s1 + s2), false};
-    ray.wedge[1] = {wedge_angles(g2.n, theta_2, theta0_2), sb2, s2 * s3 * sb2 / (s2 + s3), grazing};
+    ray.wedge[0] = {end_wedge_angles(g1, theta_1, theta0_1, {ends.source, -1}, pa, q2), sb1,
+            s1 * s2 * sb1 / (s1 + s2), false};
+    ray.wedge[1] = {end_wedge_angles(g2, theta_2, theta0_2, {-1, ends.microphone}, q1, pb), sb2,
+            s2 * s3 * sb2 / (s2 + s3), grazing};
     ray.source_on_face = source_on_face;
     ray.microphone_on_face = microphone_on_face;
     return ray;
@@ -3411,7 +3795,10 @@ PointRay chain_diffracted_ray(const std::vector<const Edge*>& g, const Vec3& pa,
         // sin(beta) by the leg on the source's side for the first edge, as
         // thrice_diffracted_ray takes it, and by the leg leaving the rest.
         const double sb = i == 0 ? normal_part(e, leg[0]).norm() / s[0] : normal_part(e, leg[i + 1]).norm() / s[i + 1];
-        const WedgeTerm term {wedge_angles(e.n, theta, theta0), sb, s[i] * s[i + 1] * sb / (s[i] + s[i + 1]),
+        const EndFaces here {i == 0 ? ends.source : -1, i + 1 == n ? ends.microphone : -1};
+        const WedgeTerm term {
+                end_wedge_angles(e, theta, theta0, here, i == 0 ? pa : q[i - 1], i + 1 == n ? pb : q[i + 1]),
+                sb, s[i] * s[i + 1] * sb / (s[i] + s[i + 1]),
                 i > 0 && leaves && arrives};
         if (i < 3)
             ray.wedge[i] = term;
@@ -3840,6 +4227,40 @@ bool end_ratios(const Edge& g1, const Edge& g2, const Vec3& source, const Vec3& 
 
 } // namespace
 
+namespace {
+
+// An end of a twice-diffracted ray in the plane of one of its edge's faces,
+// turned off that plane by a ten-thousandth of a radian for the edge-source
+// integral.  Past the face, a wave along it from the other edge has its
+// boundary there: the directivity's peak, as narrow as the angle off the
+// plane, holds half that wave, and narrower than about 1e-5 rad the
+// quadrature steps over it (20 dB low in the plane itself, against the
+// full-wave reference).  Which side: the end's own, and in the plane the side
+// the ray set takes it on (end_air) -- out over the face for one on a
+// surface, whose rays along it are traced, and below it for one in the open.
+Vec3 off_face_planes(const Edge& e, const Vec3& p, bool on_surface)
+{
+    const Vec3 v = e.project(p).normal;
+    const double hair = 1e-4 * v.norm();
+    for (int face = 0; face < 2; face++)
+    {
+        const Vec3& out = face == 0 ? e.air : e.air1;
+        const double off = v.dot(out);
+        if (std::abs(off) >= hair)
+            continue;
+        if (beyond_face(e, face, p - off * out))
+        {
+            const bool above = off > (on_surface ? -Buildings::contact : 0.0);
+            return p + ((above ? hair : -hair) - off) * out;
+        }
+        if (on_surface && std::abs(off) <= Buildings::contact)
+            return p + (hair - off) * out;
+    }
+    return p;
+}
+
+} // namespace
+
 std::vector<std::complex<double>> edge_source_factors(const Buildings& buildings, const PointRay& ray,
         const std::vector<double>& wavenumbers)
 {
@@ -3890,7 +4311,9 @@ std::vector<std::complex<double>> edge_source_factors(const Buildings& buildings
     EdgeSourceTerm t_unfolded = t;
     if (mirrored)
         t_unfolded.microphone = mirror_in(*between, t.microphone);
-    const EdgeSourceTerm& u = t_unfolded;
+    EdgeSourceTerm& u = t_unfolded;
+    u.source = off_face_planes(g1, u.source, ray.source_surface != PointRay::no_surface);
+    u.microphone = off_face_planes(g2, u.microphone, ray.microphone_surface != PointRay::no_surface);
     // The weights: the transition parameters' least, per unit wavenumber, and
     // the least path excess of each edge's ends (the other edge's point
     // free) and of a partner's boundary point.
@@ -4035,9 +4458,11 @@ double shared_face_transition_rate(const SharedFaceTerm& t)
         const double s = std::hypot(along, off);
         rate = std::min(rate, t.sin_beta * s * w / (s + w) * (1.0 - along / s));
     };
-    if (t.sx < 0.0)
+    // Each end the aperture takes, one on the wall under its edge too
+    // (forward_weight).
+    if (t.sx < Buildings::contact)
         end(-t.sx, t.sz);
-    if (t.rx > w)
+    if (t.rx > w - Buildings::contact)
         end(t.rx - w, t.rz);
     return rate;
 }
@@ -4387,6 +4812,59 @@ std::vector<std::complex<double>> profile_factors(const PointRay& ray, const std
     return out;
 }
 
+namespace {
+
+// How far a straight wall goes on from (x, y) along (dx, dy), a unit vector,
+// by sides of flat-roofed buildings of one top that start there and run within
+// a degree of it: a terrace's front, house by house, the houses added to
+// `row`.  At least `enough` where it goes on that far.
+double wall_beyond(const Buildings& buildings, double x, double y, double dx, double dy, double top, double enough,
+        std::vector<std::size_t>& row)
+{
+    const double near = 10.0 * Buildings::contact, parallel = std::cos(pi / 180.0);
+    std::vector<std::uint32_t> at;
+    double run = 0.0;
+    while (run < enough)
+    {
+        at.clear();
+        buildings.near_box(x - near, x + near, y - near, y + near, at);
+        double longest = 0.0, end_x = x, end_y = y;
+        std::size_t next = 0;
+        for (const std::uint32_t b : at)
+        {
+            const Footprint& f = buildings.footprints()[b];
+            if (std::abs(f.top - top) > 1e-6 || !f.roof.empty())
+                continue;
+            const auto ring = [&](const std::vector<double>& rx, const std::vector<double>& ry) {
+                for (std::size_t i = 0, m = rx.size(), j = m - 1; i < m; j = i++)
+                    for (const auto& [p, q] : {std::pair(i, j), std::pair(j, i)})
+                    {
+                        const double sx = rx[q] - rx[p], sy = ry[q] - ry[p], side = std::hypot(sx, sy);
+                        if (std::hypot(rx[p] - x, ry[p] - y) > near || sx * dx + sy * dy < parallel * side
+                                || side <= longest)
+                            continue;
+                        longest = side;
+                        next = b;
+                        end_x = rx[q];
+                        end_y = ry[q];
+                    }
+            };
+            ring(f.x, f.y);
+            for (const Ring& h : f.holes)
+                ring(h.x, h.y);
+        }
+        if (!(longest > near))
+            break;
+        row.push_back(next);
+        run += longest;
+        x = end_x;
+        y = end_y;
+    }
+    return run;
+}
+
+} // namespace
+
 void PointSourceField::apply_profile(const Buildings& buildings, const Vec3& source, const Vec3& microphone,
         const PointPathOptions& options)
 {
@@ -4396,15 +4874,20 @@ void PointSourceField::apply_profile(const Buildings& buildings, const Vec3& sou
     const double D = std::hypot(px, py);
     if (!(D > 0.0))
         return;
-    // The buildings the plan line from the source to the microphone crosses,
-    // each over one stretch of it, entering and leaving through one side
-    // each: (t at entry, t at exit, building, the two sides' directions and
-    // where along them the line crosses, as the distance to their nearer end).
+    // A side the plan line from the source to the microphone crosses: where
+    // along the line, its two ends and its direction from the first.
+    struct Hit
+    {
+        double t, ax, ay, bx, by, ex, ey;
+    };
+    // The blocks the line crosses, each over one stretch of it, entered and
+    // left through one side each: a building, or several of one top that the
+    // line passes between by a party wall, or along one; and once the row is
+    // taken, the houses its walls go on by.
     struct Crossing
     {
-        double t0, t1;
-        std::size_t building;
-        double ex[2], ey[2], margin[2];
+        Hit in, out;
+        std::vector<std::size_t> buildings;
     };
     std::vector<Crossing> crossings;
     std::vector<std::uint32_t> near;
@@ -4413,10 +4896,6 @@ void PointSourceField::apply_profile(const Buildings& buildings, const Vec3& sou
     for (const std::uint32_t b : near)
     {
         const Footprint& f = buildings.footprints()[b];
-        struct Hit
-        {
-            double t, ex, ey, margin;
-        };
         std::vector<Hit> hits;
         auto ring = [&](const std::vector<double>& rx, const std::vector<double>& ry) {
             for (std::size_t i = 0, m = rx.size(), j = m - 1; i < m; j = i++)
@@ -4428,10 +4907,10 @@ void PointSourceField::apply_profile(const Buildings& buildings, const Vec3& sou
                     continue;
                 const double t = ((ax - source.x) * sy - (ay - source.y) * sx) / den;
                 const double v = ((ax - source.x) * py - (ay - source.y) * px) / den;
-                if (t < 0.0 || t > 1.0 || v < 0.0 || v > 1.0)
+                if (t < 0.0 || t > 1.0 || v < -1e-12 || v > 1.0 + 1e-12)
                     continue;
                 const double len = std::hypot(sx, sy);
-                hits.push_back({t, sx / len, sy / len, std::min(v, 1.0 - v) * len});
+                hits.push_back({t, ax, ay, bx, by, sx / len, sy / len});
             }
         };
         ring(f.x, f.y);
@@ -4440,25 +4919,52 @@ void PointSourceField::apply_profile(const Buildings& buildings, const Vec3& sou
         if (hits.empty())
             continue;
         std::sort(hits.begin(), hits.end(), [](const Hit& a, const Hit& c) { return a.t < c.t; });
+        // Through a vertex in line, two sides of one wall are crossed at once.
+        hits.erase(std::unique(hits.begin(), hits.end(),
+                           [&](const Hit& a, const Hit& c) {
+                               return (c.t - a.t) * D < Buildings::contact
+                                       && std::abs(a.ex * c.ey - a.ey * c.ex) < 1e-6;
+                           }),
+                hits.end());
         // One stretch, both ends outside, a flat roof: otherwise no row.
         if (hits.size() != 2 || !f.roof.empty())
             return;
-        crossings.push_back({hits[0].t, hits[1].t, b, {hits[0].ex, hits[1].ex}, {hits[0].ey, hits[1].ey},
-                {hits[0].margin, hits[1].margin}});
+        crossings.push_back({hits[0], hits[1], {b}});
     }
     if (crossings.size() < 2)
         return;
-    std::sort(crossings.begin(), crossings.end(), [](const Crossing& a, const Crossing& c) { return a.t0 < c.t0; });
-    // Every crossed side parallel to the first's, within a degree.
-    const double ex = crossings[0].ex[0], ey = crossings[0].ey[0];
-    double margin = std::numeric_limits<double>::infinity();
-    for (const Crossing& c : crossings)
-        for (int s = 0; s < 2; s++)
+    std::sort(crossings.begin(), crossings.end(), [](const Crossing& a, const Crossing& c) {
+        return a.in.t < c.in.t || (a.in.t == c.in.t && a.out.t < c.out.t);
+    });
+    // Buildings of one top the line passes between by a party wall, or runs
+    // between along one, are one block to it.
+    std::size_t last = 0;
+    for (std::size_t i = 1; i < crossings.size(); i++)
+    {
+        Crossing& block = crossings[last];
+        Crossing& c = crossings[i];
+        const auto same = [&](double s, double t) { return std::abs(s - t) * D < 10.0 * Buildings::contact; };
+        const bool one_top = std::abs(buildings.footprints()[c.buildings[0]].top
+                                     - buildings.footprints()[block.buildings[0]].top) <= 1e-6;
+        const bool on = same(c.in.t, block.out.t), beside = same(c.in.t, block.in.t) && same(c.out.t, block.out.t);
+        if (one_top && (on || beside))
         {
-            if (std::abs(c.ex[s] * ey - c.ey[s] * ex) > std::sin(pi / 180.0))
-                return;
-            margin = std::min(margin, c.margin[s]);
+            block.buildings.push_back(c.buildings[0]);
+            if (on)
+                block.out = c.out;
         }
+        else if (++last != i)
+            crossings[last] = std::move(c);
+    }
+    crossings.resize(last + 1);
+    if (crossings.size() < 2)
+        return;
+    // Every crossed side parallel to the first's, within a degree.
+    const double ex = crossings[0].in.ex, ey = crossings[0].in.ey;
+    for (const Crossing& c : crossings)
+        for (const Hit& h : {c.in, c.out})
+            if (std::abs(h.ex * ey - h.ey * ex) > std::sin(pi / 180.0))
+                return;
     // u across the sides, from the source toward the microphone.
     double ux = -ey, uy = ex;
     if (ux * px + uy * py < 0.0)
@@ -4471,9 +4977,9 @@ void PointSourceField::apply_profile(const Buildings& buildings, const Vec3& sou
     for (const Crossing& c : crossings)
     {
         ProfileBlock b;
-        b.u0 = u_of(source.x + c.t0 * px, source.y + c.t0 * py);
-        b.u1 = u_of(source.x + c.t1 * px, source.y + c.t1 * py);
-        b.h = buildings.footprints()[c.building].top;
+        b.u0 = u_of(source.x + c.in.t * px, source.y + c.in.t * py);
+        b.u1 = u_of(source.x + c.out.t * px, source.y + c.out.t * py);
+        b.h = buildings.footprints()[c.buildings[0]].top;
         if (!blocks.empty() && b.u0 < blocks.back().u1 - 1e-9)
             return;
         blocks.push_back(b);
@@ -4519,9 +5025,27 @@ void PointSourceField::apply_profile(const Buildings& buildings, const Vec3& sou
     const auto off_vertical = [&](double run, double z, double h) {
         return z <= h ? 90.0 : std::atan2(std::max(run, 0.0), z - h) * 180.0 / pi;
     };
-    const double w = smooth((40.0 - std::min(e_source, e_microphone)) / 15.0) * smooth((margin / D - 0.1) / 0.1)
+    const double by_elevation = smooth((40.0 - std::min(e_source, e_microphone)) / 15.0)
             * smooth(off_vertical(blocks.front().u0, source.z, blocks.front().h) / 15.0)
             * smooth(off_vertical(u_m - blocks.back().u1, microphone.z, blocks.back().h) / 15.0);
+    if (!(by_elevation > 0.0))
+        return;
+    // The line's clearance of the row's nearest end, along each crossed wall,
+    // which goes on from house to house: as far as the weight asks, and as the
+    // row's rays, which run between the ends' places along it, may stray.
+    const double v_m = px * ex + py * ey, reach = std::max(0.2 * D, std::abs(v_m));
+    double margin = std::numeric_limits<double>::infinity();
+    for (Crossing& c : crossings)
+        for (const Hit& h : {c.in, c.out})
+        {
+            const double x = source.x + h.t * px, y = source.y + h.t * py;
+            const double to_a = std::hypot(x - h.ax, y - h.ay), to_b = std::hypot(x - h.bx, y - h.by);
+            const double top = buildings.footprints()[c.buildings[0]].top;
+            margin = std::min({margin,
+                    to_a + wall_beyond(buildings, h.ax, h.ay, -h.ex, -h.ey, top, reach - to_a, c.buildings),
+                    to_b + wall_beyond(buildings, h.bx, h.by, h.ex, h.ey, top, reach - to_b, c.buildings)});
+        }
+    const double w = by_elevation * smooth((margin / D - 0.1) / 0.1);
     if (!(w > 0.0))
         return;
     ProfileProblem forward, backward;
@@ -4546,7 +5070,8 @@ void PointSourceField::apply_profile(const Buildings& buildings, const Vec3& sou
     // by 3 dB over the street, where the march alone is 1.7 dB rms.
     std::vector<std::size_t> roofs;
     for (const Crossing& c : crossings)
-        roofs.push_back(buildings.roof_facade(c.building));
+        for (const std::size_t b : c.buildings)
+            roofs.push_back(buildings.roof_facade(b));
     const double tol = 1e-6 * std::max(1.0, D);
     const auto on_row = [&](const Vec3& q) {
         const double u = u_of(q.x, q.y);
@@ -4566,7 +5091,9 @@ void PointSourceField::apply_profile(const Buildings& buildings, const Vec3& sou
     const auto row_wall = [&](std::size_t f) {
         const Facade& w = buildings.facades()[f];
         const std::size_t b = buildings.facade_building(f);
-        if (std::none_of(crossings.begin(), crossings.end(), [&](const Crossing& c) { return c.building == b; }))
+        if (std::none_of(crossings.begin(), crossings.end(), [&](const Crossing& c) {
+                return std::find(c.buildings.begin(), c.buildings.end(), b) != c.buildings.end();
+            }))
             return false;
         const double u0 = u_of(w.x0, w.y0), u1 = u_of(w.x1, w.y1);
         if (std::abs(u0 - u1) > tol)
@@ -4608,7 +5135,6 @@ void PointSourceField::apply_profile(const Buildings& buildings, const Vec3& sou
     // One ray for each part: its path the part's taut string, each corner
     // along the edges in proportion to its distance along the string (the
     // ray unfolds to a straight line), its length that line's.
-    const double v_m = (microphone.x - source.x) * ex + (microphone.y - source.y) * ey;
     const auto solutions = std::make_shared<ProfileSolutions>();
     std::vector<PointRay> parts;
     for (int part = 0; part < 4; part++)
@@ -4700,7 +5226,6 @@ void PointSourceField::split_tilted_steps(const Buildings& buildings, const Path
     // own end does not hold them, and the edges it was traced with: the two
     // sides' feet usually have the same.
     std::optional<PathEnd> retraced;
-    std::vector<std::size_t> retraced_near;
     for (const auto& [e1, e2] : pairs)
     {
         const Edge& g1 = edges[e1];
@@ -4807,15 +5332,16 @@ void PointSourceField::split_tilted_steps(const Buildings& buildings, const Path
             const Vec3 at = foot + ((side == 0 ? 1.0 : -1.0) * TiltedStepSplit::eps) * n;
             try
             {
-                const PathEnd end(buildings, at, false, plain, source.near());
-                const std::vector<std::size_t> near_edges = joined(source.near(), end.near());
-                const bool shared = std::includes(source.candidates().begin(), source.candidates().end(),
-                        near_edges.begin(), near_edges.end());
-                if (!shared && !(retraced && retraced_near == end.near()))
-                {
-                    retraced.emplace(buildings, s, true, plain, end.near());
-                    retraced_near = end.near();
-                }
+                const PathEnd end(buildings, at, false, plain, source.near(), source.walls());
+                const auto covers = [&](const PathEnd& from) {
+                    return std::includes(from.candidates().begin(), from.candidates().end(), end.near().begin(),
+                                   end.near().end())
+                            && std::includes(from.tree_walls().begin(), from.tree_walls().end(), end.walls().begin(),
+                                    end.walls().end());
+                };
+                const bool shared = covers(source);
+                if (!shared && !(retraced && covers(*retraced)))
+                    retraced.emplace(buildings, s, true, plain, end.near(), end.walls());
                 PointSourceField field(buildings, shared ? source : *retraced, end, plain);
                 for (PointRay& ray : field.rays_)
                 {

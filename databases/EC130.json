@@ -1,0 +1,26 @@
+{
+    "Main Rotor": {
+        "radius": "5.345",
+        "tip speed": "214.884",
+        "blades": "3",
+        "solidity": "0.063",
+        "inertia": "950",
+        "maximum rotor speed": "111"
+    },
+    "Tail Rotor": {
+        "radius": "0.5",
+        "tip speed": "200",
+        "blades": "10",
+        "solidity": "0.4",
+        "ducted": true
+    },
+    "Atmosphere": {
+        "density": "1.06",
+        "temperature": "285"
+    },
+    "Vehicle": {
+        "weight": "1950",
+        "drag": "0.747",
+        "takeoff power": "536.0"
+    }
+}

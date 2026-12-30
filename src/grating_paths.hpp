@@ -47,8 +47,9 @@ struct GratingRay
 {
     // The band it carries energy in, and that energy, |p|^2 for a unit source
     // (1/r^2 in free field), before the source's own level along `launch`;
-    // and the phase the floor's and a plate's coefficients give it, radians,
-    // besides its length's.
+    // and its phase besides its length's, radians: 2 pi m x / period, x along
+    // the relief where it meets it, and the floor's and a plate's
+    // coefficients'.
     std::size_t band = 0;
     double energy = 0.0;
     double phase = 0.0;

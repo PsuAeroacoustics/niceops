@@ -399,9 +399,10 @@ TEST_CASE("the --stability classes are TA Luft's power laws, named either way",
         double exponent;
         bool inversion;
     };
-    // TA Luft (1986): m = 0.42, 0.35, 0.22, 0.20, 0.15, 0.09 for I to V.
-    const Expected classes[] = {{"I", "F", 0.42, true}, {"II", "E", 0.35, true},
-            {"III/1", "D", 0.22, false}, {"III/2", "C", 0.20, false}, {"IV", "B", 0.15, false},
+    // TA Luft (1986), Annex C no. 11: m = 0.42, 0.37, 0.28, 0.22, 0.20, 0.09
+    // for I to V.
+    const Expected classes[] = {{"I", "F", 0.42, true}, {"II", "E", 0.37, true},
+            {"III/1", "D", 0.28, false}, {"III/2", "C", 0.22, false}, {"IV", "B", 0.20, false},
             {"V", "A", 0.09, false}};
     for (const auto& expected : classes)
     {
