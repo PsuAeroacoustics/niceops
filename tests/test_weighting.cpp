@@ -8,9 +8,11 @@
 
 #include <cmath>
 #include <limits>
+#include <random>
 #include <utility>
 #include <vector>
 
+#include "util/lanes_math.hpp"
 #include "weighting.hpp"
 
 using namespace niceops;
@@ -162,4 +164,81 @@ TEST_CASE("C-weighting matches IEC 61672-1", "[weighting]")
     check_close(10.0 * std::log10(gains[1]), c_weighting(50.0), 1e-12);
     // A band at 50 Hz, 30 dB down under A, is 1.3 dB down under C.
     check_close(10.0 * std::log10(gains[1]), -1.300, 0.001);
+}
+
+TEST_CASE("two lanes' powers and levels are libm's to round-off, and libm's outside their range", "[weighting][lanes]")
+{
+    constexpr double ln10_over_10 = 0.23025850929940456840;
+    constexpr double inf = std::numeric_limits<double>::infinity(), nan = std::numeric_limits<double>::quiet_NaN();
+    constexpr double epsilon = std::numeric_limits<double>::epsilon();
+    std::mt19937_64 random(3);
+    std::uniform_real_distribution<double> any(-3030.0, 3030.0), level(-200.0, 200.0), small(-1.0, 1.0);
+    double worst_power = 0.0, worst_level = 0.0;
+    for (int trial = 0; trial < 200000; trial++)
+    {
+        const double x[2] = {trial % 2 == 0 ? any(random) : small(random), level(random)};
+        const Lanes power = power_of_level(Lanes {x[0], x[1]});
+        for (int lane = 0; lane < 2; lane++)
+        {
+            const double expected = std::exp(x[lane] * ln10_over_10);
+            worst_power = std::max(worst_power, std::fabs(power[lane] / expected - 1.0));
+        }
+        // Any size, and near 1, where the logarithm goes through 0.
+        const double r[2] = {std::pow(10.0, any(random) / 10.5), 1.0 + 0.3 * small(random)};
+        const Lanes decibels = level_of_power(Lanes {r[0], r[1]});
+        for (int lane = 0; lane < 2; lane++)
+        {
+            const double expected = 10.0 * std::log10(r[lane]);
+            worst_level = std::max(worst_level, std::fabs(decibels[lane] - expected) / std::max(std::fabs(expected), 1.0));
+        }
+    }
+    INFO("worst " << worst_power / epsilon << " and " << worst_level / epsilon << " epsilon");
+    CHECK(worst_power < 4.0 * epsilon);
+    CHECK(worst_level < 4.0 * epsilon);
+
+    const auto same = [](double a, double b) { return a == b || (std::isnan(a) && std::isnan(b)); };
+    for (const double odd : {nan, inf, -inf, 5000.0, -5000.0, 3041.0, -3041.0, 0.0, -1.0, 1e-310, 1e308})
+        for (const bool first : {true, false})
+        {
+            const int lane = first ? 0 : 1;
+            const Lanes x {first ? odd : 7.0, first ? 7.0 : odd};
+            CHECK(same(power_of_level(x)[lane], std::exp(odd * ln10_over_10)));
+            CHECK(same(level_of_power(x)[lane], 10.0 * std::log10(odd)));
+        }
+}
+
+TEST_CASE("weighted_level is the plain sum over the bands with a gain, wherever they start and end", "[weighting][lanes]")
+{
+    // The sum pairs bands; an odd one, a gap, an empty band or an excluded one that holds
+    // no number must not change what it says.
+    std::mt19937_64 random(4);
+    std::uniform_real_distribution<double> level(-120.0, 140.0), unit(0.0, 1.0);
+    for (int trial = 0; trial < 20000; trial++)
+    {
+        const std::size_t n = random() % 34;
+        std::vector<double> levels(n), gains(n), ratios(n);
+        double plain = 0.0, scaled = 0.0;
+        for (std::size_t band = 0; band < n; band++)
+        {
+            gains[band] = random() % 5 == 0 ? 0.0 : unit(random);
+            ratios[band] = 4.0 * unit(random);
+            levels[band] = random() % 6 == 0 ? -1000.0 : level(random);
+            if (gains[band] == 0.0)
+                levels[band] = ratios[band] = std::numeric_limits<double>::quiet_NaN();
+            else
+            {
+                plain += gains[band] * std::pow(10.0, levels[band] / 10.0);
+                scaled += gains[band] * ratios[band] * std::pow(10.0, levels[band] / 10.0);
+            }
+        }
+        const double got = weighted_level(levels.data(), gains);
+        const double got_scaled = weighted_level(levels.data(), gains, ratios.data());
+        if (plain == 0.0)
+        {
+            REQUIRE(got == -std::numeric_limits<double>::infinity());
+            continue;
+        }
+        check_close(got, 10.0 * std::log10(plain), 1e-12 * std::max(1.0, std::fabs(got)));
+        check_close(got_scaled, 10.0 * std::log10(scaled), 1e-12 * std::max(1.0, std::fabs(got_scaled)));
+    }
 }

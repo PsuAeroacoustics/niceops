@@ -201,6 +201,12 @@ than 1 dB out:
 | fixed 512 | 0.47% | 0.07% |
 | 32 + 8 per hop, capped at 512 (used) | 2.9% | 0.01% |
 
+On a footprint: the demo track in `example_inversion.csv`, 143 nodes, against 8,192 samples. 1.2 m
+microphones are 0.33 dB rms off, 2.1 dB at most, 5 nodes over 1 dB; flush ones 0.41 dB rms, 3.5 dB
+at most, 3 nodes. The errors are 27–47 dB under the footprint's maximum. In `example_windy.csv` they
+are under 0.001 dB. Refining sampled extrema gave 0.19–0.28 dB at 1.2 m and nothing for flush
+microphones, so the sampling stands.
+
 Scaling the sample count with the hops costs 4–8% of a stratified run.
 
 **Geometry checks.** On a linear profile `stratified` reproduces the linear model's closed
@@ -310,14 +316,77 @@ behind its design and constants:
   on a log law and 10 dB on day 284.
 - **Cramped bands.** For a 30–50 ft source under a weak upwind gradient, every band to 500 Hz
   has its boundary within two diffraction lengths of the source. The table alone put the whole
-  path 2–5 dB under the PE, which matched straight rays. Without the creeping-wave loss in the
-  blend, a 30 m source in the linear lapse sat 6 dB under the PE at 250 Hz. Keeping the ray
-  model into the shadow was worse deep in it (day-286 PE matrix, 50–160 Hz: 5.7 dB rms against
-  5.1). The cramped rule costs the lapse case 0.1 dB rms at 200–630 Hz; day 284's PE cases do
-  not move.
-- **The day-286 PE matrix** past 1,000 ft, after the near-source boundary and cramped-band
-  rules: `stratified` against the PE went from 9.5 to 7.5 dB rms at 200–630 Hz, from 11.7 to
-  9.2 at 800–2,000 Hz, and from 5.4 to 5.1 at 50–160 Hz.
+  path 2–5 dB under the PE. The choice is between the ray model up to the boundary, blended to the
+  table past it, and the residue series at the source's own height. rms against the PE, the ray
+  model → the series, over grass (variable porosity 200), sources at 5–30 m,
+  flush and 1.2 m microphones, 300–1,200 m out, where the PE is within 20 dB of straight rays:
+
+  | upwind | 63–125 Hz | 250–500 Hz | 1–2 kHz |
+  | --- | --- | --- | --- |
+  | linear gradient, −0.02 /s | 1.8 → 0.1 | 2.8 → 0.7 | 2.8 → 0.5 |
+  | log law, 4 kt | 6.9 → 6.2 | 6.4 → 6.4 | 5.6 → 5.6 |
+  | log law, 10 kt | 5.5 → 5.2 | 4.5 → 4.4 | 5.2 → 5.2 |
+  | six day-284 profiles, sources 20 and 60 ft | 6.0 → 5.6 | 3.5 → 3.5 | 4.3 → 4.3 |
+
+  Flights say otherwise where the profile is a log law. SEL rms, plate microphones, everything else
+  the same, change with the 95% interval over runs:
+
+  | | mic-runs | ray model | series | change |
+  | --- | --- | --- | --- | --- |
+  | R44 approaches, measured profiles | 585 | 1.50 dB | 1.57 | +0.07 [+0.04, +0.11] |
+  | the same, 0–5° | 45 | 3.35 | 3.72 | +0.37 |
+  | day 284, `--wind` | 729 | 1.64 | 1.65 | +0.01 [0.00, +0.03] |
+  | the same, 5–10° | 71 | 2.69 | 2.78 | +0.09 |
+  | day 284, measured profiles, nose on the heading | 729 | 1.55 | 1.56 | +0.002 |
+  | R44 approaches, `--refraction linear` | 585 | 1.39 | 1.39 | 0.00 |
+  | day 284, `--refraction linear` | 729 | 2.01 | 2.00 | −0.005 [−0.009, −0.001] |
+
+  So the series is taken only as far as a path sees one gradient: the PE table's first row, and
+  every path of `--refraction linear`. The log laws and day 284 keep the ray model.
+- **The day-286 PE matrix**, all five source heights (100–1,640 ft), flush and 1.2 m, past
+  1,000 ft, `stratified` against the PE, dB rms:
+
+  | | 50–160 Hz | 200–630 Hz | 800–2,000 Hz |
+  | --- | --- | --- | --- |
+  | current, last profile of each run | 4.0 | 5.0 | 4.8 |
+  | current, the runs' two earlier profiles | 4.6 | 4.8 | 5.0 |
+  | with no limit on a tube's defocusing, last profile | 4.2 | 5.1 | 4.8 |
+  | the same, two earlier profiles | 4.7 | 4.9 | 5.0 |
+  | with that and the ground term at grazing in every shadow, last profile | 4.8 | 7.5 | 9.2 |
+
+  The last row is how a source in the fastest air of its path (330 and 660 ft here, past about
+  7,000 ft) used to be taken: a ground term in its grazing null, 32–42 dB under the PE in the
+  mean over those points.
+- **The limit on a tube's defocusing.** On 16 measured profiles picked because rays there spread
+  without limit (sources 100–300 ft up, flush microphones to 8,000 ft, 63–1,000 Hz), `stratified`
+  minus the PE, rms / mean dB, by the limit:
+
+  | | none | 15 dB | 10 dB | 6 dB |
+  | --- | --- | --- | --- | --- |
+  | the 3,719 points it moves | 12.4 / −8.0 | 10.3 / −5.6 | 8.9 / −2.0 | 8.9 / +1.9 |
+  | every point within 20 dB of straight rays | 9.5 | 7.7 | 6.2 | 5.6 |
+
+  On the day-286 matrix 6 dB is worse than 10 above 200 Hz, by 0.15–0.2 dB. The limit moves no
+  flight score of the B407's two days or the R44's and R66's approaches: at most 0.05 dB at a
+  microphone.
+- **Noise in a sounding's lowest meters.** A level 0.3–3 m up, 0.05–1 m/s faster than the ground,
+  over an upwind shear; sources at 10 and 40 m, 63 Hz – 4 kHz, to 1.5 km. rms against the PE
+  where it is within 25 dB of straight rays, by the vertical phase the limiting ray gathers under
+  that level at 1 kHz:
+
+  | | flush, under 1 rad | flush, over | 1.2 m, under | 1.2 m, over |
+  | --- | --- | --- | --- | --- |
+  | no ground-grazing boundary | 8.0 | 10.8 | 13.9 | 11.6 |
+  | boundary kept (the rule under 1 rad) | 6.5 | 7.1 | 6.7 | 8.7 |
+  | profile's tangent carried down from the level | 6.8 | 8.2 | 7.7 | 8.9 |
+
+  No case of the day-284 and day-286 matrices has a level that thin, so none moves. Keeping the
+  boundary under every faster level instead costs the day-286 matrix 0.2, 0.4 and 0.6 dB by band
+  group.
+- **The linear fit's 1 m nodes.** Against 0.1 m nodes on `example_windy.csv`, the demo footprint
+  moves by at most 0.02 dB rms and 0.11 dB, `linear` and `stratified`, flush and 1.2 m. A hover
+  at 10–100 ft over 88 microphones moves by 0.05–0.25 dB rms (`linear`) and 0.03–0.12 dB
+  (`stratified`), most, 1.3 dB, 800 ft upwind of a 33 ft hover.
 - **Plates.** The plate over bare ground, K, varies by under 0.1 dB from 0.5° to 10° of
   elevation near grazing. It is about 0 dB up to 1 kHz, +0.9 dB at 2 kHz, +2.6 at 4 kHz and +7
   at 8 kHz, and varies with azimuth by ±1 to ±2.5 dB.
@@ -346,26 +415,27 @@ point receivers.
 
 | class (case-bands) | legacy | resolved (series) | resolved (straight) |
 | --- | --- | --- | --- |
-| linear lapse (336) | 3.38 / −0.06 | 1.39 / +0.30 | 2.97 / +1.23 |
+| linear lapse (336) | 1.39 / +0.30 | 1.39 / +0.30 | 2.97 / +1.23 |
 | log law, upwind (322) | 4.77 / −1.75 | 3.70 / +0.74 | 4.13 / +1.03 |
-| log law + shear, upwind (167) | 6.73 / −2.71 | 4.25 / −0.20 | 4.82 / +0.16 |
-| log law, crosswind (= adiabatic lapse) (336) | 4.01 / −0.89 | 0.73 / +0.04 | 2.66 / +1.18 |
+| log law + shear, upwind (167) | 6.73 / −2.71 | 4.24 / −0.20 | 4.82 / +0.16 |
+| log law, crosswind (= adiabatic lapse) (336) | 0.73 / +0.04 | 0.73 / +0.04 | 2.66 / +1.18 |
 | downwind (504) | unchanged | unchanged | unchanged |
-| **synthetic, pooled (1833)** | **5.30 / −0.74** | **4.24 / +0.25** | 4.70 / +0.82 |
+| **synthetic, pooled (1833)** | **3.73 / −0.25** | **3.13 / +0.42** | 3.73 / +0.99 |
 | R44 day 229 (300) | 6.58 / −2.81 | 5.19 / −0.47 | 5.70 / +0.28 |
-| B407 day 284 (748) | 5.67 / −2.42 | 5.16 / +0.03 | 5.18 / +0.10 |
+| B407 day 284 (748) | 5.62 / −2.40 | 5.12 / +0.06 | 5.13 / +0.11 |
 | calibration cases (96) | 4.28 / −1.93 | 3.02 / −0.18 | 3.02 / −0.17 |
-| **measured, pooled (1144)** | **5.82 / −2.48** | **5.03 / −0.12** | 5.18 / +0.12 |
+| **measured, pooled (1144)** | **5.79 / −2.47** | **4.99 / −0.10** | 5.15 / +0.13 |
 
 (rms / mean of model minus PE, dB.) Resampling whole profiles, the change in pooled rms is
-−1.06 dB [−1.71, −0.61] on the synthetic set and −0.79 [−1.16, −0.41] on the measured one.
+−0.59 dB [−1.06, −0.13] on the synthetic set and −0.80 [−1.17, −0.41] on the measured one. On a
+linear lapse the two models are one, and the crosswind cases are one.
 
 - **R44 run 229355**, 20 ft source, flush receiver, 1 kHz, at 1000, 1250 and 1500 ft: the PE
   gives −13.6, −17.3 and −20.1 dB; legacy −18.6, −28.2 and −28.9; resolved −14.2, −18.0 and
   −21.7. There the layered boundary is at 446 ft and the fit's at 1306 ft, and the PE's onset
   follows the fit's.
-- **A linear −0.02 /s lapse**, 20 ft source, flush: resolved is within 0.3 dB of the PE from
-  800 to 2000 ft at 500 Hz and 1 kHz; legacy is up to 17 dB low.
+- **A linear −0.02 /s lapse**, 20 ft source, flush: either is within 0.3 dB of the PE from
+  800 to 2000 ft at 500 Hz and 1 kHz.
 - **Decay from the resolved profile's tangent** (kept as `niceops_pe_compare --tangent_decay`)
   is worse on every upwind class: log law upwind 3.93 → 5.35 dB rms, log law with shear
   4.50 → 5.64, with the ray's cramped ground term.
@@ -418,6 +488,11 @@ predicted minus measured, dB:
 | 25 runs, 200–630 Hz | −0.1 | −15.5 | −10.7 | −7.2 | −5.0 | |
 | 25 runs, 800–2,000 Hz | −7.6 | −20.6 | −20.6 | −20.7 | −18.9 | |
 | 5 runs, sources under 150 ft at 3–6 kft, 50–630 Hz | +1.0 to +1.6 | −11.5 to −13.3 | | | −2.5 to −4.5 | +0.3 to +2.5 |
+
+The 25 runs' `stratified` column, and with it the choice of frames, is from a build that took every
+shadow's ground term at grazing. On the same frames the current one gives −6.1, −11.0 and
+−21.8 dB. On the frames where it is itself 10 dB under straight rays (1.6%) it is −10.0, −11.0 and
+−20.1 dB off.
 
 None moves the SEL: the exposure within 10 dB of each microphone's measured peak is unchanged to
 0.02 dB under every option. What they leave:
@@ -544,6 +619,16 @@ it does not bound the error everywhere, and its reference is not a measurement.
 - **Faddeeva fast paths.** The asymptotic series and the Taylor table agree with Weideman's
   series within 1e-11.
 
+### Band-center absorption
+
+Absorption is taken at each band's center frequency. Against integrating it over the band with the
+local slope of the spectrum, on level-pass spheres of four aircraft, two ranges of elevation and three
+atmospheres, that costs the A-weighted level at most 0.013 dB at 600 m, 0.021 at 1500 m and 0.039 at
+3600 m, always low. Single high bands lose more, a white band at 610 m, 293 K and 50 % humidity by
+0.4 dB at 4 kHz, 0.9 at 5 kHz and 9.5 at 10 kHz, and at 20 % humidity by 2.4 dB at 4 kHz. So it bears
+on band outputs and on EPNL's top bands, not on SEL or LAmax. Part of it cancels, since PANAM takes
+the measurements back to the sphere by the same rule; changing one side alone would add error.
+
 ### Ground classes
 
 `--ground_classes` on the demo track, over 14,400 1.2 m pole microphones at the demo grid's
@@ -600,6 +685,24 @@ variable-porosity grass (200 kPa·s/m²), against the same microphones all on gr
   750) score worse in every group. About 6 dB of the scatter is not ground effect: the 9.14 m
   pairs, which should differ by under 1.5 dB, differ by −12 to +7 dB from run to run, so these
   data show the classes help at 1.2 m but cannot place the uniform class's limit.
+
+### The mean ground plane and relief away from the microphone
+
+`--terrain` less a flat run, SEL, for a level pass of the B407 with 1.2 m pole microphones on flat
+ground to its side, the relief elsewhere (the rolling ground runs under them too) and no path screened:
+
+| Terrain | Track 100 m up | Track 200 m up |
+| --- | --- | --- |
+| 15 m valley under the track, microphones 150, 300, 500, 900 m out | +2.67, +1.90, +1.18, −0.61 dB | +2.86, +2.67, +2.26, +1.73 dB |
+| rolling ground, 5 m amplitude, 400 m wavelength, the same microphones | +1.48, −0.02, +0.76, −0.78 dB | +1.97, +0.09, +1.61, +1.64 dB |
+| 25 m valley, microphones 150 to 900 m out | −0.35 to +2.80 dB | +1.85 to +2.93 dB |
+| 5 or 10 m berm 60 m from the nearest microphone, at that microphone | +2.4 dB | +2.8 dB |
+
+A 5 m valley gives −0.84 to +2.60 dB, and a 3 m berm 24 m wide 0.05 dB at most. Flush plates move by
+−0.08 to +0.62 dB over the valleys. Without a ground model the change is at most 0.06 dB, so it is the
+ground term's. The flat answer is the right one over the valleys: the reflection is within meters of the
+microphone, and a line fitted only to the nearest 60 m returns every valley case to within 0.11 dB of
+flat. NICEOPS keeps the whole path's plane, as CNOSSOS-EU and NORAH2 do.
 
 ### Terrain screening
 
@@ -1146,7 +1249,7 @@ the rule reaches ground microphones. Against the cascade, on DigiCity's field 1.
 microphones) with the loudspeaker at its hover spot 2 m up, it moves 4.3% of the microphones by more
 than 0.1 dB and none by more than 0.38; with a source 12 m up, 25% by more than 0.1 dB and up to
 4.4 dB, the rays grazing along a container's wall between its corners. The four measured
-microphones move by 0.04 dB at most, and microphone 7's error stays −4.1 dB mean, 5.3 rms. On EDGE
+microphones move by 0.04 dB at most, and microphone 7's error stays −4.1 dB mean, 5.2 rms. On EDGE
 only UE20's and UE27's rays move, by 0.38 dB at most in a band, and no score moves at two decimals.
 Where an end passes over its own edge, from before the wall or roof to over it, the pair goes back
 to the cascade; the level steps there by up to 1.8 dB at 125 Hz with the end low over the edge, as
@@ -1261,6 +1364,37 @@ widths) made a run's band levels worse, as above. They are not in the model. One
 block alone, and two touching (a step up or down, no street), are left to the cascades: 0.16 dB
 rms for the block, 0.62 and 1.99 for the steps, which the profile field does not better (0.65 and
 2.03 in two dimensions).
+
+**At an obtuse corner.** A block 8 m high whose wall turns by 20° at a corner, 12 m each way, the
+source 18 m from the corner and 4 m up, 12 microphones in front of the other wall 1.5 m up, against
+the full-wave reference (`niceops_fdtd_field`) at 63, 125 and 250 Hz: 0.16 dB rms with the source
+38° off the first wall's line and 0.14 at 42°. With the shared face's end point taking the mirror's
+coefficient, which has a pole at 40°, it was 2.45 and 1.84, 7.4 at worst.
+
+**Deep streets.** The default two reflections on each side of an edge (`--max_edge_reflections`,
+`--max_twice_reflections`) are enough for a source well above the roofs and too few for a low one over
+a street narrower than the roofs are high. On a 3 x 3 grid of blocks, the default less six
+reflections, mean level by the source's elevation:
+
+| Streets | 1-5° | 5-15° | 15-30° | 30-60° |
+| --- | --- | --- | --- | --- |
+| 4 m | −3.3 dB | −2.7 | −1.2 | −0.06 |
+| 12 m | −0.7 | −0.3 | −0.04 | −0.01 |
+
+More is not always better: against the full-wave reference in two 3 m gaps, single bands were 3-11 dB
+low at the default and within 3 dB at four, and at eight one overshot by 5 dB.
+
+**The jump split and reciprocity.** `--tilted_step_split` looks for the step from the microphone's side
+only, so exchanging the source and the microphone over touching blocks of unequal height moves the
+level: over 400 random pairs, 0.01 dB median, 0.27 at the 90th percentile, 2.66 at most. Without it the
+exchange agrees to round-off.
+
+**Terraced houses.** A row given as touching houses of one height is the row of long blocks: three
+rows 9 m high and 10 m deep, 12 m streets, sources 60 and 120 m out at 12 and 25 m, microphones 16 m
+behind the last at 1.5 and 8 m, 63-500 Hz, 32 band levels against boundary elements averaged over
+each band. As long blocks, −0.15 dB mean, 0.62 rms, −1.42 worst; the same rows cut into 8 m or 30 m
+houses give the same levels to 0.01 dB. Judged house by house, whose party walls then ended the row
+under the line, they kept the cascades: +6.8 mean, 9.4 rms, +17.4 worst.
 
 **Dip.** A touching roof lower than both its neighbors takes the profile field as a street does
 (THEORY §6.5). Blocks 10, 8 and 10 m high touching over 30 m, rigid ground, boundary elements with
@@ -1384,8 +1518,23 @@ a column up to the source, 0.1 dB at most where the profile has weight.
 - **In a run.** `niceops --buildings` on the demo approach: SELs within 1e-6 dB of the CPU's, with
   the states sampled and with every state evaluated. `niceops_point_field` over every fifth of its
   source positions, the shared faces sampled on both: band levels within 0.04 dB.
-- **The levels** differ from the CPU's by what the CPU's cutoff leaves out, the pairs whose sinc
-  has fallen below 1/30, which the integral keeps:
+- **Rays that cancel.** Single precision holds a sum of energies to about 1e-7 of the energies
+  summed, so what is left of rays that cancel is lost in it. Sources from the floor to 5 m up over
+  ground of σ = 20, 200 and 2000 kPa s/m², microphones on the floor and 1.2 m up at 50 to 1200 m,
+  five bands from 250 Hz to 16 kHz, by the level re free field, worst difference from the CPU:
+
+  | Level re free field | Open ground (up to 8 rays, integrated) | Blocks beside the path (more, by pairs) |
+  | --- | --- | --- |
+  | above −40 dB | 1e-4 dB | 0.015 dB |
+  | −40 to −50 dB | 2e-4 | 0.11 |
+  | −50 to −60 dB | 4e-4 | 0.66 |
+  | −60 to −70 dB | 0.0012 | 2.1 |
+  | below −70 dB | 0.019 | noise, or −300 dB |
+
+  A band that far down is some way below the others at the microphone; where it matters, take
+  `--no-gpu`. The cone's and the energy sums, which `niceops --buildings` takes, go by pairs.
+- **The levels** otherwise differ from the CPU's by what the CPU's cutoff leaves out, the pairs whose
+  sinc has fallen below 1/30, which the integral keeps:
 
 | Case | Band levels | Median | 99th percentile | Worst |
 | --- | --- | --- | --- | --- |
@@ -1538,12 +1687,12 @@ hemi-anechoic room, rigid floor, receivers on the floor mostly in the buildings'
 given its loudspeaker's measured directivity at its emission angle and the air's absorption,
 summed coherently over the band; pairs at least 15 dB over noise whose repeats agree to 0.5 dB,
 1.6-20 kHz at model scale; one gain per loudspeaker fitted, the archive's being undocumented),
-the two are close: 4.04 and 4.07 dB rms over 1124 band levels, 4.30 and 4.33 over the 845 in
+the two are close: 4.06 and 4.09 dB rms over 1124 band levels, 4.32 and 4.35 over the 845 in
 shadow. At model scale the buildings are many wavelengths long, so their ends matter little, and
 what is left is not diffraction's form. Read with the archive's UE06 and UE07 measurements swapped,
 as the full-wave runs suggest ([below](#edges-scale-models-against-the-fdtd); not confirmed), the
-two models are 3.77 and 3.76 dB rms over all, 3.96 and 3.94 in shadow. The floor-source rows in UE06 and UE07 are 2.88 and 2.66 dB rms by
-UTD and 2.12 and 2.53 by the edge source, against the FDTD's 2.30 and 2.32.
+two models are 3.74 and 3.76 dB rms over all, 3.91 and 3.94 in shadow. The floor-source rows in UE06 and UE07 are 2.41 and 2.11 dB rms by
+UTD and 2.28 and 2.27 by the edge source, against the FDTD's 2.22 and 2.31.
 
 **Continuity.** On 20 of the sweep's lines (3771 positions, the loudspeaker at hover spot 5 only),
 `--edge_source` left 30 steps of more than 1 dB where the model without it left 31 (9.1 and
@@ -1701,6 +1850,13 @@ sum loses the floor's doubling at the flush microphones (up to 3 dB). The cone c
 coherent sum does (0.200 s against 0.202 s for the rays from three states to 22 microphones on 14
 threads, at 15 m), the interval 2.7 times that; the measured sum 1.4 times.
 
+**The cone's sums below zero.** The default cone is not a positive-definite kernel
+([THEORY §6.5](THEORY.md#65-urban-receivers)), and a sub-band whose sum comes out below zero is
+taken as silent. Over random source and microphone pairs among blocks of buildings, 50 Hz to 2 kHz,
+that was 0.2-0.9% of the sub-bands at 100-500 m, 0.03% nearer, and a whole band in about one in a
+thousand at 150-400 m. Against a Gaussian coherency that also falls to a half at 1°, which has no
+such sums, the demo approach's SELs differ by −0.01 to +0.11 dB.
+
 #### Scattering walls (point source)
 
 `niceops_point_field --scattering` (`DiffuseFacades::point_energy`). A source and microphone
@@ -1792,7 +1948,7 @@ With the corrugation's coefficients microphone 7 rises by 1.0-7.7 dB from 800 Hz
 −7.8 → −2.9 dB, 5 kHz −10.4 → −2.7). Below 630 Hz nothing moves, so the shortfall at 200-250 Hz
 (−3.4 dB) stays. This table, and the relief table's DigiCity row below, were measured on the model
 as it stood for these studies: its specular row is within 0.1 dB of the current one ([DigiCity
-below](#a-loudspeaker-among-buildings-nlr-drone-digicity): −4.1 dB mean, 5.3 rms, −10.5 to +1.3).
+below](#a-loudspeaker-among-buildings-nlr-drone-digicity): −4.1 dB mean, 5.2 rms, −10.5 to +1.2).
 
 **Reliefs as gratings** (`--relief`, `--facade_relief`; THEORY §6.5). The same scenes with each
 relief's grating orders (`tools/profile_scattering.py --orders`: the sawtooth 3.72 m long, the ribs
@@ -1804,12 +1960,12 @@ predicted − measured):
 
 | Scene | Measured | FDTD | Random-incidence s(f) | Orders | Lambert at incidence | Hybrid (default) |
 | --- | --- | --- | --- | --- | --- | --- |
-| UE24, sawtooth (64 pairs) | −1.03 | −1.35 (−0.20 / 1.25) | −0.22 (+0.81 / 1.48) | −1.50 (−0.47 / 1.26) | −0.25 (+0.78 / 1.46) | −0.74 (+0.29 / 1.25) |
+| UE24, sawtooth (64 pairs) | −1.03 | −1.35 (−0.20 / 1.25) | −0.22 (+0.81 / 1.48) | −1.50 (−0.47 / 1.27) | −0.25 (+0.78 / 1.46) | −0.74 (+0.29 / 1.25) |
 | UE25, ribs (64) | −1.11 | −0.92 (+0.24 / 1.60) | −0.02 (+1.09 / 1.85) | −0.50 (+0.61 / 1.59) | −0.05 (+1.05 / 1.80) | −0.23 (+0.88 / 1.70) |
-| UE26, both (64) | −1.62 | −1.16 (−0.29 / 1.60) | −0.10 (+1.52 / 2.25) | −2.01 (−0.40 / 1.66) | −0.16 (+1.46 / 2.16) | −0.75 (+0.87 / 1.80) |
-| UE28, in sight (72) | +0.23 | | +0.03 (−0.20 / 0.77) | +0.01 (−0.22 / 0.70) | +0.02 (−0.21 / 0.76) | +0.01 (−0.22 / 0.70) |
-| UE28, shadow (22) | +0.40 | | +0.03 (−0.36 / 0.60) | +0.06 (−0.34 / 0.58) | +0.08 (−0.32 / 0.56) | +0.06 (−0.34 / 0.58) |
-| DigiCity microphone 7 | | | −2.33 / 2.93 | −3.26 / 4.15 | −1.76 / 2.46 | −1.91 / 2.64 |
+| UE26, both (64) | −1.62 | −1.16 (−0.29 / 1.60) | −0.10 (+1.52 / 2.25) | −2.01 (−0.40 / 1.66) | −0.15 (+1.46 / 2.16) | −0.75 (+0.87 / 1.80) |
+| UE28, in sight (72) | +0.23 | | +0.03 (−0.20 / 0.77) | +0.01 (−0.22 / 0.71) | +0.03 (−0.21 / 0.76) | +0.01 (−0.22 / 0.71) |
+| UE28, shadow (22) | +0.40 | | 0.00 (−0.39 / 0.64) | 0.00 (−0.40 / 0.64) | +0.02 (−0.38 / 0.62) | 0.00 (−0.39 / 0.63) |
+| DigiCity microphone 7 | | | −2.37 / 2.96 | −3.22 / 4.14 | −1.80 / 2.50 | −1.93 / 2.68 |
 
 In the canyon the orders carry the relief's redirection, and their error is the FDTD's: what the
 sawtooth sends out along the canyon or back is lost to the microphones, where Lambert's law returns
@@ -1999,9 +2155,8 @@ microphones, source at 60 m) they move 236 of 810 band levels by more than 0.1 d
 measurable cost. Over DigiCity's flat containers (20 drone positions, 5632 points, 17 bands) they
 move 1.6% of the band levels by more than 0.1 dB, at most 3.1 dB, mean +0.0004 dB, for 6% more
 time (122 to 130 s). On EDGE they move only UE07's drone rows, the drone over a low roof between
-taller ones, and those the wrong way by a little: against the FDTD 2.27 to 2.31 dB rms by UTD and
-0.67 to 0.75 by the edge source (where they take UTD), against the measurements 2.30 to 2.35 and
-1.11 to 1.18; `--no_twice_roofs` gives the rows without them to the hundredth. With a roof at both ends --
+taller ones, and those little: against the FDTD 1.21 to 1.17 dB rms by UTD and 0.63 to 0.62 by the
+edge source (where they take UTD); `--no_twice_roofs` gives the rows without them. With a roof at both ends --
 a drone over the suburb, 21 microphones 1.5 m over its roofs -- they add 0.5% more rays and move
 the band levels by 0.078 dB at most (mean −0.0006 dB), for 5% more time; the street microphones
 not at all (`a twice-diffracted ray reflects in a roof at each end` holds their length to image
@@ -2028,6 +2183,75 @@ aperture's limit against the cascade. At the exact point the compilers are 0.55 
 field there is up to 6 dB off its neighbors 1 µm away: rays grazing exactly along the plane are
 admitted there and nowhere else.
 
+#### The same blocks cut up
+
+Whole buildings against the same solid entered as several that share sides: 120 random districts of
+one to three blocks, flat and gabled, at random headings, one source and one microphone at street
+level each, seven bands from 63 Hz to 4 kHz, walls and floor reflecting 0.9, without the row's
+profile field. The levels cut up less those whole, dB:
+
+| The cut | rms | largest |
+| --- | --- | --- |
+| On a diagonal | 0.0000 | 0.000 |
+| Across, at a random place | 0.0026 | 0.063 |
+| Lengthwise (a gable at its ridge) | 0.0027 | 0.054 |
+| In four about an inner point | 0.0032 | 0.063 |
+| Not cut, with vertices in line on every side | 0.0037 | 0.063 |
+
+The same as a map gives them: the 120 districts with flat roofs only, each building's coordinates off
+by up to 5.5 mm on their own (a rounding to 1e-7 degrees or a centimeter), read from a CSV. The levels
+less the exact whole's, dB, with the outlines as given and as the reader tidies them:
+
+| The cut | As given, rms | largest | Tidied, rms | largest |
+| --- | --- | --- | --- | --- |
+| Not cut, with vertices in line on every side | 2.23 | 33.4 | 0.020 | 0.15 |
+| In two | 2.11 | 35.0 | 0.032 | 0.59 |
+| In three, at a T-junction | 1.32 | 10.4 | 0.129 | 3.42 |
+| Not cut, no vertex added (the rounding itself) | | | 0.033 | 0.43 |
+
+The 3.42 dB is one microphone's 125 Hz band, 44 dB down, where the moved corners alone, uncut, give
+the same.
+
+#### Curved fronts and round towers
+
+The point-source model against `niceops_fdtd_field` (8 cells a wavelength, rigid): 6 m high blocks 8 m
+deep on an arc, drawn in pieces, the source 14 m in front and 3 m up, 18 microphones 1.5 m up at 9 and
+16 m behind. Model − FDTD, mean / rms, dB, with the pieces' roof edges one edge (the model) and with
+ends at each bend:
+
+| Arc's radius, turn, piece | 63 Hz | 125 Hz | 250 Hz | ends at each bend: 63 | 125 | 250 Hz |
+| --- | --- | --- | --- | --- | --- | --- |
+| 100 m, 24°, 4° | −1.5 / 1.6 | −0.5 / 0.7 | 0.0 / 0.3 | −2.7 / 3.2 | −2.8 / 3.6 | −2.5 / 3.9 |
+| 40 m, 60°, 1.9° | −0.9 / 1.0 | −1.0 / 1.3 | −1.6 / 2.0 | −2.7 / 3.7 | −7.7 / 8.0 | −10.7 / 10.9 |
+| 40 m, 60°, 5.5° | −1.1 / 1.2 | −1.1 / 1.4 | −1.7 / 2.1 | −2.5 / 2.8 | −5.2 / 5.3 | −5.0 / 5.3 |
+| 40 m, 60°, 12° | −1.2 / 1.3 | −1.2 / 1.5 | −1.4 / 1.7 | −1.9 / 2.1 | −3.1 / 3.7 | −3.2 / 3.9 |
+| 20 m, 100°, 3.4° | 0.0 / 0.6 | −0.5 / 1.5 | −0.3 / 2.7 | 0.0 / 1.2 | −1.9 / 3.5 | −2.2 / 4.6 |
+| 20 m, 100°, 8.3° | −0.5 / 1.0 | −0.8 / 1.8 | −1.1 / 2.6 | −0.5 / 1.4 | −2.5 / 3.5 | −2.9 / 4.3 |
+| 12 m, 150°, 10° | −2.2 / 4.0 | −1.4 / 3.5 | −2.4 / 4.2 | −2.3 / 4.5 | −2.8 / 4.8 | −4.3 / 5.5 |
+
+The 16 degrees up to which pieces are one edge were chosen on these seven, among limits of 2 to 31
+degrees; no curved front has been held out. At six microphones at roof height the one edge is nearer
+at 125 and 250 Hz in four of the seven, level or farther in one band or both in three, and farther at
+63 Hz in all (2.7 to 4.5 dB rms against 1.2 to 4.1). That is UTD's: with `--edge_source`
+three of them (5.5°, 3.4° and 8.3°) are within 0.3 to 1.6 dB rms there in every band.
+
+**The plane-wave tables** at 61 microphones behind four of the crescents, six directions, against the
+point-source model with its source 3 km off: 0.9 to 2.5 dB rms from 125 Hz to 1 kHz, where a straight
+terrace gives 0.7 to 1.3. Before the join had its paths, the front in pieces of 1.9 degrees gave 15,
+some microphones having no ray.
+
+**Round towers are not modeled well drawn round.** Against the FDTD of a tower of 48 sides, 8 m in
+radius and 6 m high, 18 microphones on the ground behind it (rms, 63 / 125 / 250 Hz):
+
+| Drawn for the model in | 8 sides | 12 | 16 | 24 | 48 |
+| --- | --- | --- | --- | --- | --- |
+| rms, dB | 1.8 / 2.0 / 3.6 | 7.3 / 4.2 / 4.2 | 11.6 / 6.1 / 7.8 | 10.4 / 8.2 / 11.0 | 15.6 / 14.8 / 15.7 |
+
+Of 36 sides and 16 m high, eight sides give 1.8 / 1.7 / 2.4 and 24 sides 64 to 65, some microphones
+having no ray at all; of 40 sides and 20 m in radius, eight sides 2.8 / 3.1 / 4.8 and 24 sides 10.2 /
+5.1 / 9.1. Eight was chosen on these three, among 6 to 24. What is missing
+is the wave that creeps round the wall, a little at each of many corners.
+
 #### Microphones on roofs and walls
 
 A source or a microphone lying on a wall or a flat roof (THEORY §6.5, "Ends on a surface"), against
@@ -2052,6 +2276,25 @@ source on it, within 0.155 dB of a hair above it, the largest at 125 Hz beyond t
 same backscatter (the ridge's wave down the slope, off the eave and back). In the plane-wave
 tables a receiver on a wall is one a hair off it, the wall's rays traced, to 0.001 dB over rigid
 walls in every direction, either side of grazing included.
+
+Where the surface has another beside it, in an L's court or over the notch in its roof, the
+last leg may reflect in the other wall or cross the gap in the surface's own plane. Against the
+full-wave reference (`niceops_fdtd_field`, 63-500 Hz, rigid), dB rms, the microphones on the
+surface and 0.1 mm off it:
+
+| Scene | Band levels | On it | A hair off it |
+| --- | --- | --- | --- |
+| On the walls of an L's court | 40 | 1.29 | 1.24 |
+| The same, both ends behind the building | 20 | 7.00 | 6.99 |
+| On an L's roof, the source beyond its notch | 44 | 2.74 | 2.28 |
+| On a wall in line with another across a passage, six reflections at an edge | 48 | 3.53 | 3.81 |
+
+The deep shadow's 7 dB is the model's either way, and at six reflections as at two. The passage
+needs its reflections: at the default two it is 6.3 and 7.1 dB. What is left between the columns is
+the backscatter along the face again. In the
+plane-wave tables, over an L's court with the edges unending, the microphone on a wall is the one
+10 µm off it to 0.001 dB in 288 directions and five bands; judged on the last edge's own faces alone
+it is 1.4-3.0 dB off at the 90th percentile and 14.6 at worst.
 
 **Tables over roofs.** A plane-wave table for a microphone 3 m over a flat roof, 2 m over a slope,
 or lying on either, is the point-source field of a source 10⁸ m off along the wave, relative to
@@ -2084,17 +2327,24 @@ receivers each, on the floor). Model − FDTD over every band level, mean and rm
 | UE00 (one row 0.49 m high), floor | rigid, 3 mm | −0.25, 0.36 (−1.0 to 0.0) | −0.20, 0.34 | Over one long row the model is the full-wave field |
 | UE00, drone | | +0.02, 0.06 (−0.1 to +0.1) | +0.01, 0.05 | |
 | UE23 (deep canyon), floor | walls 0.05, 4 mm, 90 ms; line of sight | −0.25, 0.38 (−0.8 to +0.4) | −0.25, 0.38 | With 12 reflections −0.3 to +0.6: a canyon's field is right with orders enough |
-| UE06 (five houses, the middle tall), floor | rigid, 3 mm | −0.02, 1.33 (−2.8 to +2.6) | −0.67, 1.00 (−1.6 to +2.3) | The low roofs' notches reflect between their edges: R2-R4 each within 1.35 dB rms; behind the tall house −1.1 dB by UTD, −0.1 with the edge source (below) |
-| UE06, drone | | +0.48, 2.07 (−3.9 to +5.1) | −0.10, 1.21 | |
-| UE07 (the middle low), floor | | −0.21, 2.91 (−8.6 to +4.2) | −0.48, 2.55 (−7.5 to +4.9) | |
-| UE07, drone | | −0.20, 2.31 (−9.4 to +3.3) | −0.01, 0.75 (−1.6 to +1.9) | A 1 m roof edge between taller houses: its ends count; the low roof reflects |
+| UE06 (five houses, the middle tall), floor | rigid, 3 mm | −0.74, 1.30 (−3.2 to +1.5) | −0.55, 0.99 (−1.6 to +2.3) | The low roofs' notches reflect between their edges: R2-R4 each within 1.6 dB rms; behind the tall house −1.1 dB by UTD, −0.1 with the edge source (below) |
+| UE06, drone | | −0.41, 1.21 (−2.2 to +3.4) | +0.09, 1.12 | |
+| UE07 (the middle low), floor | | −0.40, 1.65 (−4.4 to +2.4) | −0.50, 1.98 (−7.5 to +2.9) | |
+| UE07, drone | | −0.61, 1.17 (−2.5 to +2.5) | −0.03, 0.62 (−1.6 to +1.2) | A 1 m roof edge between taller houses: its ends count; the low roof reflects |
 | UE13 (two rows, the first higher), floor | walls 0.05, 4 mm, 90 ms | −1.01, 2.61 (−7.6 to +1.6) | −0.99, 2.60 | Behind the second row (R3), the row's profile field: +1.07, 1.14 |
 | | | between the rows: −1.71, 2.95 (−7.6 to +0.7) | −1.67, 2.93 | The reflections between the rows after the roof, two each side; the floor's null at 5 kHz |
 | UE12 (two rows of one height), floor | walls 0.05, 4 mm, 90 ms | −0.68, 1.66 (−4.0 to +1.4) | −0.66, 1.66 | Behind the second row (R3), the row's profile field: −1.00, 1.73 (−4.0 to +0.4) |
 | UE14 (one house 0.96 by 1 m), floor | rigid, 3 mm | +0.09, 0.84 (−2.1 to +1.7) | +0.06, 0.74 (−2.0 to +1.7) | A house a few wavelengths long: its edges' ends count, which UTD takes |
 | UE14, drone | | +0.10, 0.45 (−1.0 to +1.2) | −0.01, 0.22 (−0.8 to +0.4) | From above too, the house's ends count |
 | UE12, drone | | +0.21, 0.35 (−0.3 to +0.8) | +0.21, 0.35 | From above, one edge to each receiver: the model is the field |
-| UE13, drone | | +0.29, 0.37 (−0.2 to +0.9) | +0.27, 0.37 | |
+| UE13, drone | | +0.33, 0.40 (−0.2 to +0.9) | +0.32, 0.39 | |
+
+Receivers 3 and 4 of UE06 and UE07 stand exactly in the plane of the wall between the middle house
+and the next, where the model's field steps: the ray set of one side or of the other. They are
+taken on the wall's air side (THEORY §6.5, "Ends on a surface"). A tenth of a millimeter to the
+other side the four rows, in the table's order, are 1.28, 1.46, 1.83 and 1.22 dB rms by UTD and
+1.00, 1.42, 1.82 and 1.06 by the edge source. In the plane itself, with rays of both sides or of
+neither, they were 1.28, 1.85, 3.08 and 1.36 and 1.00, 1.34, 1.82 and 1.09.
 
 Behind both rows (R3 in UE12 and UE13) the row's profile field stands in for the cascades over
 the roofs' edges ("Over a row of roofs" in [A point source among
@@ -2140,20 +2390,20 @@ loudspeaker and band from the line-of-sight pairs, as above). Measured − predi
 | UE00, floor | 32, shadow | +0.05 dB mean, 1.78 rms | +0.30, 1.96 | +0.26, 1.96 |
 | UE00, drone | 32, shadow | −0.07, 0.62 | −0.09, 0.62 | −0.10, 0.62 |
 | UE23, floor | 28, line of sight | +0.39, 0.86 | +0.39, 0.84 | +0.39, 0.84 |
-| UE06 (read swapped), floor | 32, shadow | −1.26, 2.30 | −1.23, 2.88 | −0.39, 2.12 |
-| UE06 (read swapped), drone | 31, shadow | −0.05, 0.75 | −0.50, 2.35 | +0.17, 1.35 |
-| UE07 (read swapped), floor | 32, shadow | −0.98, 2.32 | −0.77, 2.66 | −0.56, 2.53 |
-| UE07 (read swapped), drone | 32, shadow | −0.22, 1.18 | −0.03, 2.35 | −0.20, 1.18 |
-| UE06 (as labeled), floor | 32, shadow | −2.01, 5.04 | −1.99, 5.31 | −1.15, 4.61 |
-| UE06 (as labeled), drone | 32, shadow | +2.45, 3.86 | +1.97, 3.63 | +2.63, 3.99 |
-| UE07 (as labeled), floor | 32, shadow | −0.23, 4.25 | −0.02, 4.04 | +0.19, 4.18 |
-| UE07 (as labeled), drone | 31, shadow | −2.72, 4.09 | −2.50, 4.05 | −2.74, 3.97 |
+| UE06 (read swapped), floor | 32, shadow | −1.11, 2.22 | −0.36, 2.41 | −0.55, 2.28 |
+| UE06 (read swapped), drone | 31, shadow | +0.02, 0.68 | +0.49, 1.28 | −0.01, 1.13 |
+| UE07 (read swapped), floor | 32, shadow | −1.01, 2.31 | −0.60, 2.11 | −0.53, 2.27 |
+| UE07 (read swapped), drone | 32, shadow | −0.22, 1.17 | +0.39, 1.39 | −0.17, 1.04 |
+| UE06 (as labeled), floor | 32, shadow | −1.86, 4.98 | −1.12, 4.97 | −1.30, 4.68 |
+| UE06 (as labeled), drone | 32, shadow | +2.52, 3.91 | +2.93, 4.10 | +2.45, 4.06 |
+| UE07 (as labeled), floor | 32, shadow | −0.26, 4.25 | +0.15, 4.21 | +0.22, 4.38 |
+| UE07 (as labeled), drone | 31, shadow | −2.72, 4.09 | −2.07, 3.73 | −2.72, 4.12 |
 | UE13, floor (walls 0.05, 90 ms) | 26, shadow | +2.00, 4.84 | +2.97, 6.06 | +2.94, 6.06 |
 | UE12, floor (walls 0.05, 90 ms) | 27, shadow | +1.14, 3.58 | +1.59, 4.80 | +1.57, 4.80 |
 | UE12, drone | 21, shadow | +0.37, 1.13 | −0.01, 1.09 | −0.01, 1.09 |
 | UE14, floor | 32, shadow | −0.05, 1.34 | −0.14, 1.60 | −0.11, 1.48 |
 | UE14, drone | 24, shadow | +0.16, 0.74 | +0.02, 0.97 | +0.15, 0.73 |
-| UE13, drone | 28, shadow | −0.20, 1.58 | −0.60, 1.63 | −0.59, 1.64 |
+| UE13, drone | 28, shadow | −0.19, 1.57 | −0.65, 1.65 | −0.64, 1.66 |
 
 Behind the second row of both UE12 and UE13 the measurement is louder than the full-wave field of
 the LoD1 rows, by 3-5 dB at 1.6-2.5 kHz and more above (+4.4 dB mean in UE12, +8.5 in UE13); that
@@ -2161,25 +2411,25 @@ is not explained.
 
 The drone's runs are the cleanest test, the source far from the floor and from anything that
 might be under it: over UE00, UE06 and UE07 (the last two read swapped) the full-wave field is
-the measurement to 0.6, 0.8 and 1.2 dB rms, band by band. Where one edge brings the drone's sound
+the measurement to 0.6, 0.7 and 1.2 dB rms, band by band. Where one edge brings the drone's sound
 to each receiver -- UE00, UE12, UE13 -- the ray model is as good; over UE06 and UE07, where the
-paths cross several houses' edges and ends, UTD is 2.3 and 2.3 and the edge source 1.4 and 1.1. As labeled, the full-wave field
-misses UE06 and UE07 by 3.9 and 4.1 dB rms and the ray model by 3.6 and 4.0, so the full-wave
-field favors the swap. The ray model's floor-source rows favor it too (UE06 2.9 swapped against
-5.3 as labeled, UE07 2.7 against 4.0 dB rms).
+paths cross several houses' edges and ends, UTD is 1.3 and 1.4 and the edge source 1.1 and 1.0. As labeled, the full-wave field
+misses UE06 and UE07 by 3.9 and 4.1 dB rms and the ray model by 4.1 and 3.7, so both favor the
+swap. The ray model's floor-source rows favor it too (UE06 2.4 swapped against 5.0 as labeled,
+UE07 2.1 against 4.2 dB rms).
 
 In UE06 the FDTD's strongest arrival behind the tall house is a reflection off the low neighbor's
 roof and the next tall house's side wall, a corner whose double reflection misses its wall by 1.4 cm
 and so arrives at about half its strength. It meets that roof between two edges. Without a
 reflection between two edges (`--max_between_reflections 0`) the model is 5.7 dB low at the
 receiver farther behind (R2) and 2.3 dB low at the nearer (R1); with it, R2-R4 are each within
-1.35 dB rms. At R1 the model's ray reflects 3 cm inside the wall's end, where the FDTD has it at about
+1.6 dB rms. At R1 the model's ray reflects 3 cm inside the wall's end, where the FDTD has it at about
 half: its partner would diffract at the tall house's corner, which meets the low roof's front edge
 at a vertex. The front edge's end there is that vertex's wave, which UTD takes (THEORY §6.5, "An
 edge's ends"): R1 is −1.1 dB mean (1.7 rms) by UTD. With `--edge_source` the ray takes the integral
 unfolded about the wall, over the front edge as far as it runs: R1 is −0.1 dB mean (1.1 rms) and
-the scene 1.0 dB rms. Over EDGE's 13 runs, 396 band levels, UTD is 1.55 dB rms against the FDTD
-and the edge source 1.24.
+the scene 1.0 dB rms. Over EDGE's 13 runs, 396 band levels, UTD is 1.17 dB rms against the FDTD
+and the edge source 1.14.
 
 What is left after the FDTD is mostly the floor source itself. Its own floor reflection makes a
 null where the path over the first roof leaves at θ, near c / (4 h sin θ) (h = 29 mm): 4.9 kHz in
@@ -2232,6 +2482,20 @@ same run unsampled:
   integral's.
 - **Cost**, 14 threads on an M4 Pro (the development build, asserts on): 3.2 s with `--no-gpu`,
   1.2 s with the rays formed and summed on the GPU, against 0.3 s for the run without buildings.
+
+**The paths' reach** (`--path_radius`, 150 m). Random districts of 36 blocks 30-45 m wide and
+6-24 m high on a 60 m grid, source up to 45 m and microphone up to 3 m high, seven bands from 63 Hz to
+4 kHz, one pair a district, against the same with every wall and edge within reach:
+
+| The pair's distance | Pairs | rms | Pairs over 1 dB in some band | Exchanging the ends, rms (largest) |
+| --- | --- | --- | --- | --- |
+| Under 150 m | 60 | 0.18 dB | 2 | 0.0002 dB (0.003) |
+| 150-290 m | 80 | 0.78 dB | 13 | 0.0003 dB (0.007) |
+
+In a suburb of 64 gable houses (10 by 15 m, eaves 6 m, ridge 9 m, 25 m apart; 162 microphones 1.5 m
+up, 125 Hz to 2 kHz), exchanging the ends moves the 810 band levels by 0.002 dB rms (0.05 at most)
+for a source 1.5 m up in a street and by 0.004 (0.04) for one 60 m up. With each ray's walls taken
+only near the end on their side of an edge the first was 0.63 dB (10.4).
 
 **Fast modes** (`--path_radius`, `--no_profile_pe`), against the default model, per microphone
 for one fixed source, with a flat source spectrum A-weighted. The time is the trace and the
@@ -2513,40 +2777,184 @@ intervals come from a bootstrap that resamples whole runs.
 NICEOPS minus the measured 10 dB-down SEL over each aircraft's approaches, station atmosphere,
 with the shipped database:
 
-| Database | Spheres | Approaches | Median / rms |
-| --- | --- | --- | --- |
-| AS350 | 96 | day 291, 1328 mic-runs | +0.70 / 1.49 dB |
-| Be206L3 | 110 | day 279, 906 mic-runs | +0.24 / 1.50 |
-| EC130 | 112 | day 298, 1025 mic-runs | +0.70 / 2.70 |
-| RO-44 | 83 | day 229, 585 mic-runs | +0.04 / 1.16 |
-| RO-66 | 88 | day 236, 876 mic-runs | +0.87 / 1.56 |
-| S-76D | 70 | 2019, days 197–198, 826 mic-runs | +1.61 / 2.71 |
+| Database | Spheres | Approaches | Median / rms | With `--refraction stratified` |
+| --- | --- | --- | --- | --- |
+| AS350 | 97 | day 291, 1328 mic-runs | +0.71 / 1.49 dB | +0.76 / 1.45 dB |
+| B407 | 117 | day 286, 1112 mic-runs | +0.23 / 1.14 | +0.38 / 1.23 |
+| Be206L3 | 107 | day 279, 906 mic-runs | +0.20 / 1.50 | +0.17 / 1.48 |
+| EC130 | 104 | day 298, 1025 mic-runs | +0.85 / 2.66 | +0.75 / 2.63 |
+| RO-44 | 81 | day 229, 585 mic-runs | +0.32 / 1.18 | +0.25 / 1.48 |
+| RO-66 | 89 | day 236, 876 mic-runs | +0.67 / 1.50 | +0.60 / 1.28 |
+| S-76D | 72 | 2019, days 197–198, 830 mic-runs | +1.77 / 3.24 | +1.56 / 2.97 |
 
-- **Every aircraft over-predicts at low elevation.** The AS350 is +1.59 / 2.29 dB at 5–10° of
-  elevation, and carries a +0.6 dB bias overhead. The RO-44 is 1.94 dB rms at 0–5° and 1.23 dB
-  at 5–10°.
+- **Every other table that reads a shipped database was scored with the files these replaced**,
+  unless it says otherwise: the refraction and source-option tables, and [the
+  S-76D's](#the-s-76d-at-coyle-field-2019). On the approaches above, with one build, the new files
+  change the rms by −0.20 dB on the RO-66, −0.14 on the B407, −0.05 on the EC130, +0.05 on the S-76D
+  and at most 0.01 on the others.
+- **At low elevation the approaches are over-predicted.** Mean / rms at 5–10° of elevation: AS350
+  +1.75 / 2.27 dB, B407 +0.85 / 1.70, Be206L3 +1.37 / 2.21, RO-44 +0.94 / 1.60, RO-66 +2.24 / 2.78.
+  Above 20° the means are +0.02 to +0.59. At 0–5° the RO-44 (45 mic-runs) reads −0.15 / 1.43, and
+  with `--refraction stratified` −2.19 / 3.28. On its windy day the validation study's B407 mean at
+  5–10° is +4.8 dB with straight rays. The altitude test's AS350 SD1 is low at Salton Sea, by 1.81
+  dB at 5–10° and 1.90 at 10–15°.
+- **Filing the spheres at the effective path angle makes them agree with each other better.** Each
+  measured sphere's A-weighted level under the aircraft (|φ| ≤ 60°, θ 30–150°), predicted by
+  blending the others at its condition, is off by 1.31 dB rms over 584 spheres, against 1.35 with
+  the same runs filed at the geometric angle; the S-76D's by 1.92 against 2.10. Most of its flights
+  gained or lost some speed: its median sphere moves by 0.53° of path angle, the others' by
+  0.13–0.36°. The gain is the angle's: tilting the spheres' axes as well changes nothing the S-76D's
+  flights can resolve (0.1 dB), and rests on the definition.
+- **The largest change of SEL over half a degree of path angle**, on steady passes at 150 m with
+  seven observers within 300 m, every 5 kt from −12° to +8°, is 2.6 dB for the S-76D (110 kt, −6.5
+  to −6°), 2.4 for the EC130 (70 kt, −7 to −6.5°), 2.2 for the RO-44, 2.0 for the B407, 1.9 for the
+  AS350 and 1.8 for the Be206L3 and RO-66.
 - **EC130.** The day-298 approaches have no ambient run, so their measured SEL carries the
-  background and cannot be filtered on SNR. Read its rms, not its median.
-- **AS350 and RO-44** were scored on approaches flown on a day that also gave spheres (days 291
-  and 229).
-- **The B407** is scored on day 286 in
-  [Source options](#source-options-blend-and-load-factor-law). Its hover's two measured rings
-  score 2.8 dB held-out rms (18–25° below the horizon) and 5 dB (0.5–3°, in
-  ground effect). Nothing measures 3–17° or the region under the aircraft.
-- **Coverage.** On the demo grid, the B407 database's levels come 0.94% from unmeasured cells at
-  the median observer and 31% at the 95th percentile. The builder's SNR gate drops the
-  5–10 kHz bands in about half the measured cells, 0.4% of the lower hemisphere's energy.
+  background and cannot be filtered on SNR. Read its rms, not its median. Ten of the 23 were flown
+  in a deliberate slip, which the database leaves out: they read +1.99 / 2.91 dB, and the other 13
+  −0.18 / 2.46.
+- **Runs flown in a deliberate slip are not in the databases** (seven of the EC130's descents, two
+  of the AS350's). Five of the EC130's stood 2 to 3.9 dB rms from what their neighbors predict; its
+  spheres predict each other to 1.17 dB rms, against 1.40 with the slip runs among them. Most of that
+  is the slip runs' own error: the spheres that stay go from 1.22 to 1.19. Its 13 approaches without
+  slip go from 2.56 to 2.46 dB rms, and its ten in a slip from 2.89 to 2.91.
+- **Nor are runs that were aborted or that the crew noted as bad**: one of the B407's, three of the
+  Be206L3's and two each of the RO-44's and S-76D's. The approaches score the same with and without
+  them, to 0.01 dB. Steady passes at 150 m move by 0.08–0.15 dB rms, and by 3.8 dB at most, on the
+  Be206L3 at 85 kt and −3.5°.
+- **RO-44 and RO-66** are scored with the ground at each microphone's own height; two lists of
+  Eglin's board heights disagree by up to 11.7 ft.
+- **Days shared with the database.** No approach scored here is in a database, but some were flown
+  on a day that gave spheres, so the aircraft, its weight and the air were the same. Spheres from the
+  approaches' days, of all the database's: AS350 32 of 97, B407 26 of 117 (16 of them descents),
+  Be206L3 15 of 107, EC130 14 of 104, RO-44 35 of 81, RO-66 10 of 89 and S-76D 5 of 72.
+- **The B407** is also scored on day 286 in [Source
+  options](#source-options-blend-and-load-factor-law).
+- **Coverage.** On the demo grid, the B407 database's levels come 6.4% from unmeasured cells at the
+  median observer and 58% at the 95th percentile. A cell counts as measured only within 20° of a
+  sample; by the looser rule of the files these replaced the shares were 1.0% and 31%. The builder's
+  SNR gate drops the 5–10 kHz bands in about half the measured cells, 0.4% of the lower hemisphere's
+  energy.
 
 How these scores compare with earlier builds of the same databases is in
 [HISTORY](HISTORY.md#the-2017-noise-abatement-databases).
 
+### The databases' hovers
+
+The 2017 aircraft flew hovers over the center of a 500 ft half circle of 13 ground boards, at four
+headings. Their recordings, depropagated by PANAM as the flight spheres are, against each database's
+hover sphere in the same directions: hover minus measured, A-weighted over 50 Hz–5 kHz, mean / rms
+in dB.
+
+| Database | Below the horizon | Runs | Hover from the slowest level pass | Corrected by the measured hovers | The same, each heading left out |
+| --- | --- | --- | --- | --- | --- |
+| B407 | 15–30° | 8 | −4.6 / 5.6 | **−0.3 / 3.0** | — / 2.8 per band |
+| Be206L3 | 19–30° | 8 | −3.8 / 5.0 | **+0.1 / 2.5** | +0.7 / 3.3 |
+| EC130 | 20–24° | 8 | −2.7 / 4.3 | **−0.2 / 1.8** | −0.2 / 2.3 |
+| RO-44 | 32–88° | 7 | −3.0 / 3.4 | **0.0 / 1.6** | +0.1 / 1.7 |
+| RO-66 | 25–85° | 10 | −3.9 / 4.6 | **+0.1 / 2.4** | +0.4 / 2.6 |
+| B407, in ground effect | 0.5–3° | 7 | +2.3 / 5.5 | **+0.7 / 5.3** | — / 5 per band |
+| RO-66, in ground effect | 1–3° | 8 | −1.0 / 4.3 | **−0.3 / 3.8** | 0.0 / 4.0 |
+| Be206L3, in ground effect | 2–3° | 8 | +1.4 / 6.4 | **+1.7 / 6.5** (this ring not fitted) | +0.4 / 6.2 (if fitted) |
+| EC130, in ground effect | 1–2° | 8 | −0.3 / 2.7 | **−0.2 / 2.7** (not fitted) | +0.3 / 3.0 (if fitted) |
+| RO-44, in ground effect | 1–3° | 8 | +0.2 / 5.2 | **+0.4 / 5.2** (not fitted) | −0.1 / 4.5 (if fitted) |
+
+Bold is what is shipped. The corrected column is scored on the hovers that made the correction; the
+last column is the fair test, though each fit's Fourier order (0 to 4) was picked by that same
+score. The AS350's and S-76D's hovers cannot be checked, and stay synthesized.
+
+- **The synthesized hovers are quiet in the middle bands**: by 1–6 dB from 315 to 1600 Hz on the
+  Be206L3, RO-44 and RO-66, 2–6 dB from 200 Hz to 1.25 kHz on the EC130 (which is also 2–4 dB loud
+  at 2.5–5 kHz), and about 7 dB from 315 to 1250 Hz on the B407. The RO-44's and RO-66's error does
+  not turn with azimuth, and varies by under 2 dB from 30° below the horizon to under the aircraft.
+  The EC130's hover is loudest behind and to port, which a level pass averaged fore to aft cannot
+  give.
+- **Flown through NICEOPS** as trajectories (SEL, station or card air), the hovers out of ground
+  effect read, synthesized and then as shipped, on the hovers that made the corrections: Be206L3
+  −3.9 / 5.0 dB to −0.2 / 2.2 (104 mic-runs), EC130 −1.8 / 3.6 to 0.0 / 1.5 (100), RO-44 −2.2 / 2.6
+  to +0.3 / 1.4 (85), RO-66 −3.3 / 3.9 to +0.1 / 2.0 (130). The B407 reads −0.2 / 2.9 (104).
+- **The approaches pay a little for it.** An approach's last seconds blend the hover with the 38–45
+  kt spheres, and the Be206L3 and RO-66 were too loud there before. Same runs and station air, with
+  the synthesized and then the shipped hover (interval of the change over runs, 95%):
+
+| | Be206L3 | EC130 | RO-44 | RO-66 |
+| --- | --- | --- | --- | --- |
+| All microphones, rms | 1.43 → 1.50 | 2.67 → 2.66 | 1.14 → 1.18 | 1.47 → 1.50 |
+| Change | +0.04 to +0.09 | −0.02 to −0.00 | +0.01 to +0.07 | +0.02 to +0.05 |
+| With `--refraction stratified` | 1.42 → 1.48 | 2.64 → 2.63 | 1.48 → 1.48 | 1.25 → 1.28 |
+| Under 12° of elevation and 45 kt, mean / rms | +2.2 / 2.9 → +2.5 / 3.2 (38 mic-runs) | +1.4 / 6.2 → +1.5 / 6.1 (12) | +0.4 / 1.6 → +0.6 / 1.7 (118) | +2.4 / 2.8 → +2.7 / 3.0 (37) |
+| Under 30 kt, mean / rms | +2.4 / 3.1 → +3.0 / 3.6 (51) | −5.6 / 8.0 → −5.2 / 7.6 (5) | +0.3 / 1.5 → +0.7 / 1.6 (77) | +1.7 / 2.5 → +2.5 / 2.9 (27) |
+
+  Speeds are the ground speed at the closest approach to the microphone. So a hover at its measured
+  level does not remove the low-elevation excess of slow approaches; it adds to it. The measured
+  hovers are shipped all the same: the synthesized ones were 3–4 dB low for a static operation, and
+  the excess is not the hover's. No database holds a decelerating or flaring condition, which may be
+  what is missing.
+- **The ring in ground effect is mostly the ground.** The B407's and Be206L3's levels there carry
+  one pattern by microphone, whatever the heading: 3–9 dB over the mean to the north and south, 3–9
+  dB under it to the west (400–1250 Hz; correlation 0.94 between the two aircraft). At the other
+  site the RO-44's and RO-66's patterns correlate at 0.93. It bounds what a correction fitted there
+  can say about the source at the horizon, so it is fitted only on the B407 and RO-66. On the EC130
+  it does not improve the A-weighted level of a heading left out; on the RO-44 it does, but makes
+  the refracted approaches worse (1.49 to 1.59 dB rms, before the spheres were filed at the
+  effective angle).
+- **Headings.** The Be206L3's and EC130's azimuths come from the flight card's headings, because the
+  recorded heading drifts from them, by up to 185° and 24°. On the Be206L3 the recorded heading
+  gives 2.8–2.9 dB held-out rms by heading where the card's gives 3.3, but is the worse of the two
+  between repeated cards, so its azimuth pattern is uncertain. Its level is not.
+- **RO-66's weather** is its flight card's (75.4 °F, 88.6% humidity) with an assumed pressure. From
+  70% to 95% its error moves by 0.02 dB in A-weighted level and by about 1 dB at 5 kHz.
+- **The RO-44's were not still hovers**: 530–640 ft up, up to 350 ft off the center, drifting at
+  medians of 2–7 kt. One more, at a median of 11 kt, is left out.
+
+### An error budget
+
+Where the squared error of SEL lies, over ten sets of the validation study: the 2017 approaches and
+steady runs, the R44's turns, and the altitude test's AS350 SD1 at its three sites (database built
+from other flights at Amedee). Microphones on the survey datum, the study's fitted ground. *Bias* is
+the set's mean, *repeats* the scatter between runs of one card at one microphone, and *pattern* what
+is left: the systematic error over direction, speed and angle, with whatever differed between cards.
+Mean squares are in dB²; layered is `--refraction stratified` on the measured profile.
+
+| Set | Mic-runs | rms, straight | rms, layered | Bias² | Repeats | Pattern | Error² below 20° |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| B407 approaches, day 286, calm | 1084 | 1.11 dB | 1.20 dB | 0.14 | 0.31 | 0.79 | 34 % |
+| B407 steady, day 284, windy | 713 | 2.33 | 1.63 | 0.45 | 0.60 | 4.35 | 80 % |
+| Be206L3 approaches | 883 | 1.44 | 1.44 | 0.08 | 0.68 | 1.32 | 55 % |
+| AS350 approaches | 1211 | 1.30 | 1.24 | 0.63 | 0.42 | 0.64 | 54 % |
+| R44 approaches | 585 | 1.24 | 1.89 | 0.10 | 0.40 | 1.04 | 60 % |
+| R44 turns | 4988 | 1.21 | 1.22 | 0.26 | 0.51 | 0.69 | 7 % |
+| R66 approaches | 874 | 1.36 | 1.21 | 0.59 | 0.33 | 0.92 | 63 % |
+| AS350 SD1, Amedee | 2150 | 0.93 | 0.91 | 0.05 | 0.66 | 0.16 | 40 % |
+| AS350 SD1, Salton Sea | 4563 | 1.37 | 1.39 | 0.45 | 0.60 | 0.84 | 28 % |
+| AS350 SD1, Sweetwater | 3628 | 1.65 | 1.62 | 1.10 | 0.90 | 0.72 | 31 % |
+| Mean of the sets, straight | | | | 0.39 | 0.54 | 1.15 | 45 % |
+| Mean of the sets, layered | | | | 0.39 | 0.54 | 1.03 | 43 % |
+
+The shares are straight rays' unless the row says otherwise.
+
+- **Repeats are a quarter of the error**, 0.55 to 0.95 dB of standard deviation. A steady-condition
+  model cannot do better than that on one run, though it is an upper estimate of the floor: it holds
+  weather and track differences too. The SD1 at Amedee is nearly there. Read a gain of a few
+  hundredths of a decibel against it.
+- **Half is pattern**, and it sits at low elevation: microphones below 20° are 24 % of the rows and
+  45 % of the squared error, those below 12° are 12 % and 32 %.
+- **Refraction is worth its cost on one set.** Layered rays gain 0.7 dB on the windy day, 0.15 dB on
+  the R66, nothing much elsewhere, and lose 0.65 dB on the R44 approaches. The windy day is not
+  independent of the model: the flush microphone's boundary constant
+  ([Shadow-transition calibration](#shadow-transition-calibration)) was placed with PE runs on that
+  day's profiles, and the limit on the scattering strength
+  ([Turbulent scattering strength](#turbulent-scattering-strength)) is read from 65 of its
+  microphone-runs. Its measured levels did not enter the constant. A second windy day has not been
+  scored, which is one reason refraction stays off by default.
+
 ### The S-76D at Coyle Field (2019)
 
 The 2019 Noise Abatement test flew the S-76D over 39 flush ground plates at Coyle Field, NJ. Its
-database is built from every steady run, three climbs among them. The approach cards are held
-out: PANAM refuses them by name. Coyle has no pole and plate pairs to fit a ground to, so these
-scores take Amedee's (variable porosity, σ 200 kPa s/m²). NICEOPS minus the measured 10 dB-down
-SEL, station atmosphere, plates:
+database is built from every steady run its flight cards do not fault, three climbs among them. The
+approach cards are held out: PANAM refuses them by name. Coyle has no pole and plate pairs to fit a
+ground to, so these scores take Amedee's (variable porosity, σ 200 kPa s/m²). NICEOPS minus the
+measured 10 dB-down SEL, station atmosphere, plates:
 
 | Set | Runs | Mic-runs | Mean | MAE |
 | --- | --- | --- | --- | --- |
@@ -2656,7 +3064,7 @@ microphone):
 | --- | --- | --- | --- | --- |
 | Day 286 approaches, `station_plate`, shipped B407 (25 runs, 1111 mics) | SEL | 1.26 dB | +0.47 [+0.37, +0.57] | +0.24 [+0.02, +0.48] |
 | | LAmax | 1.94 dB | +0.45 [+0.32, +0.60] | +0.34 [+0.18, +0.50] |
-| Day 284 steady runs, `stratified_plate`, `min2_no284` (16 runs, 729 mics) | SEL | 1.69 dB | +0.14 [+0.03, +0.23] | +0.42 [+0.17, +0.66] |
+| Day 284 steady runs, `stratified_plate`, `min2_no284` (16 runs, 729 mics) | SEL | 1.70 dB | +0.14 [+0.03, +0.23] | +0.41 [+0.16, +0.65] |
 | | LAmax | 2.99 dB | −0.38 [−0.61, −0.19] | −0.15 [−0.43, +0.13] |
 
 The barycentric blend is the best of the three on SEL on both days; nearest is worse on every
@@ -2683,6 +3091,85 @@ much (nearest +0.6 dB on day 286, aam +0.03), but single microphones move by up 
 
 The evidence is modest and mixed, so the default stays one-sided.
 
+**The load-factor law above 1 g** is tested by the R44's held-out turns alone: 124 runs, banked up to
+30° (n = 1.16; the median run has 0.44 dB of 20 lg n). Mean / MAE / rms of the SEL error are
++0.51 / 0.91 / 1.21 dB with the law, and +0.19 / 0.78 / 1.09 with a third of it (0.34, the slope of
+the repeated runs above). Nearly all of that gain is the shift of the mean, which another cause could
+share. The error grows with 20 lg n by 0.78 dB per dB [0.25, 1.34] when speed and path angle are
+fitted with it, and by 0.24 [−0.30, +0.78] when the day is too, which is no evidence against the law.
+Nothing tests it at a higher load factor, or on another aircraft.
+
+### Noise in the track's acceleration
+
+The effective path angle and the load factor are formed at every state from the track's own
+acceleration columns, unsmoothed. Against the same track with its acceleration averaged over 1 s, the
+effective angle has these rms differences (states above 20 kt; an average over 2 s adds 0.03–0.05°):
+
+| Tracks | Median | Largest | Load factor, median sd |
+| --- | --- | --- | --- |
+| Shipped, 84 | 0.50° | 1.65° | 0.019 |
+| 2017 AS350, 38 | 0.87° | 1.52° | 0.048 |
+| 2017 RO-66, 37 | 1.11° | 1.62° | 0.062 |
+| 2017 Be206L3, 35 | 0.88° | 1.45° | 0.031 |
+| 2017 RO-44, 40 | 1.10° | 1.25° | 0.046 |
+| 2017 EC130, 43 | 1.11° | 16.6° | 0.038 |
+
+The EC130's largest is one run (298265) whose recorded velocities are at fault, changing by up to
+83 g; its next is 1.63°. At the median track the angle's mean moves by 0.02° or less (0.08° or less on
+the shipped tracks), and the smoothed columns give the angle of the velocities' own rate of change to
+0.02° rms.
+
+The approaches scored with the shipped databases, smoothed less recorded, SEL rms over every
+microphone with the runs resampled for the 95% interval (`station_plate`):
+
+| Aircraft | rms, recorded | Averaged over 2 s | The same, no load-factor law |
+| --- | --- | --- | --- |
+| AS350 | 1.48 dB | −0.073 [−0.091, −0.054] | 0.000 [−0.014, +0.013] |
+| Be206L3 | 1.47 | −0.009 [−0.020, +0.004] | |
+| EC130 | 2.71 | +0.001 [−0.003, +0.005] | |
+| RO-44 | 1.15 | −0.022 [−0.037, −0.007] | −0.014 [−0.029, +0.001] |
+| RO-66 | 1.55 | −0.057 [−0.070, −0.041] | +0.002 [−0.009, +0.016] |
+| S-76D | 3.19 | −0.030 [−0.041, −0.020] | |
+
+- **The path angle's noise costs nothing measurable.** Without the load-factor law
+  (`--max_load_factor 1`) the smoothing changes no aircraft's score.
+- **What there is comes from the one-sided load-factor law**, which adds level above 1 g and takes
+  none off below, and so turns noise in the load factor into level: 0.01–0.15 dB of median SEL. The
+  smoothing lowers the databases that already over-predict. Along refracted rays the RO-44,
+  which does not over-predict, gets 0.018 dB worse [0.001, 0.035].
+
+The acceleration is therefore used as recorded. A WGS84 track has the opposite fault. Ten tracks fed back
+as positions alone, with the default `--path_smoothing`, give an angle within 0.1° rms
+of its own 1 s average but 0.8–2.5° rms from the recorded one, because the fit leaves out real changes of
+speed; at 1 ft of smoothing the four tried are within 0.8°. Positions from an inertial solution are
+smoother than a plain GPS's, so this is no case for a smaller default
+([Trajectory smoothing](#trajectory-smoothing)).
+
+### Scaling the source with the air's density
+
+A sphere's level is used as it is in thinner or denser air than it was measured in. Adding
+20 lg(ρ/ρ<sub>build</sub>), as a thickness source at one tip speed would have, was tried on the
+altitude test's AS350 SD1 (straight rays, SEL, database from Amedee) and **not adopted**:
+
+| Site | Without, bias / MAE | With, bias / MAE |
+| --- | --- | --- |
+| Amedee | +0.22 / 0.73 dB | +0.23 / 0.68 dB |
+| Salton Sea | −0.49 / 0.91 | +0.32 / 0.94 |
+| Sweetwater | +1.06 / 1.38 | +0.11 / 0.98 |
+| pooled MAE | 1.047 | 0.897, change [−0.30, −0.01] over flights |
+
+- With the 2017 AS350 database at its own density the pooled MAE goes the other way, 1.187 to
+  1.22 dB.
+- At 45° of elevation and above, where the ground matters least, it gains nothing (0.92 to 0.91 dB).
+- Three sites are three densities and three grounds, and cannot part the two.
+- Within a flight, at one card and microphone, the error does move with the air's density, by
+  −2.6 ± 0.15 dB per dB of 20 lg ρ: more than twice the law, so temperature, through the tip Mach
+  number, or the time of day is in it.
+
+Expect about a decibel of bias when a database is used at a density well away from its own.
+`--condition_density atmosphere` is not this correction: it raises C<sub>T</sub>, and so the level,
+in thin air, where the measurements are quieter.
+
 ### The sphere's nose
 
 On day 284 (16 held-out runs, 729 microphones, `min2_no284`), every run flew west with the wind
@@ -2691,7 +3178,7 @@ On day 284 (16 held-out runs, 729 microphones, `min2_no284`), every run flew wes
 
 | Configuration | SEL rms, `velocity` | SEL rms, `heading` | Change [95% CI] | 5–10° elevation |
 | --- | --- | --- | --- | --- |
-| `stratified_plate`, day 284 | 1.69 dB | 1.54 dB | −0.15 [−0.28, −0.02] | 3.02 → 2.26 |
+| `stratified_plate`, day 284 | 1.70 dB | 1.55 dB | −0.14 [−0.27, −0.02] | 3.00 → 2.23 |
 | `station_plate`, day 284 | 2.35 dB | 2.19 dB | −0.17 [−0.28, −0.03] | 5.76 → 5.22 |
 | `station_plate`, day 286 (calm) | 1.26 dB | 1.24 dB | −0.02 [−0.05, +0.01] | 1.83 → 1.69 |
 
@@ -2761,6 +3248,32 @@ field at the plates (predicted less measured, mean / rms dB, over segments and p
     and +0.38 / 1.31;
   - its 10 mph samples from −1.07 / 3.06 and −4.24 / 7.78 to −0.53 / 2.09 and −1.76 / 3.95.
 
+### Effective flat-plate drag area
+
+The vehicle files' `drag` is fitted from each aircraft's level runs: the mean fuselage pitch
+attitude over the array, corrected for the run's mean along-track acceleration, against
+μ²/2C<sub>W</sub>, θ = θ<sub>s</sub> − (f/A) μ²/2C<sub>W</sub> (Greenwood, Sim and Boyd, AHS Forum
+72, 2016; panam's `fit_flat_plate_drag`), with μ on true airspeed (the LIDAR wind at the aircraft's
+height, or the ground stations' where the LIDAR was dead) and C<sub>W</sub> at each run's recorded
+weight and air.
+
+| Aircraft | f, m² (95 %) | Level runs | Pitch residual |
+| --- | --- | --- | --- |
+| RO-44 | 0.40 (0.36–0.45); 0.27 with its one outlying run kept | 17 | 0.32° |
+| RO-66 | 0.38 (0.36–0.41) | 31 | 0.31° |
+| Be206L3 | 0.69 (0.62–0.76) | 29 | 0.42° |
+| B407 | 0.67 (0.60–0.74) | 28 | 0.48° |
+| EC130 | 0.75 (0.62–0.87) | 31 | 0.74° |
+| AS350 B3, with an external cargo basket | 1.05 (0.88–1.22) | 25 | 0.70° |
+| S-76D, gear up | 2.44 (2.06–2.81) | 25 | 0.93° |
+
+f is an attitude-fit parameter: anything else in the pitch balance that scales with
+μ²/C<sub>W</sub>, such as a stabilizer's moment or hub stiffness, is folded into it. The S-76D's
+fit, which moves to 1.98 m² without its runs below 55 kt, is not used, and its vehicle file keeps
+the placeholder. The AS350 B3's basket makes it a different airframe from the AS350 SD1 of the
+altitude-variation test, whose fit was 0.67 m². Steady descents follow the relation with as little
+scatter but sit 0.5–1.4° nose-down of the level fit with a steeper slope, so they are not fitted.
+
 ### Speed reference
 
 On the 2017 approaches, taking the velocity through the air (`--speed_reference air`) instead of
@@ -2781,16 +3294,16 @@ direction turned by the 13.6° declination, taken as 2 m high. Station winds wer
 | Atmosphere | day 284, windy (16 steady runs, `min2_no284`, 729 mic-runs) | day 286, calm (25 approaches, 1111 mic-runs) |
 | --- | --- | --- |
 | straight rays, station air | 2.35 dB | 1.26 dB |
-| measured profile (LIDAR and balloon) | 1.69 dB | 1.35 dB |
-| `--wind`, station speed read as knots | **1.62 dB** | **1.25 dB** |
-| `--wind`, station speed read as mph | **1.60 dB** | **1.25 dB** |
-| `--wind`, knots, z₀ = 0.09 m | 1.71 dB | |
-| `--wind --stability II` | 2.22 dB | |
-| `--wind --stability IV` | 1.57 dB | |
+| measured profile (LIDAR and balloon) | 1.70 dB | 1.36 dB |
+| `--wind`, station speed read as knots | **1.64 dB** | **1.24 dB** |
+| `--wind`, station speed read as mph | **1.61 dB** | **1.24 dB** |
+| `--wind`, knots, z₀ = 0.09 m | 1.74 dB | |
+| `--wind --stability II` | 2.38 dB | |
+| `--wind --stability IV` | 1.70 dB | |
 
 - On the windy day the surface wind alone recovers all of what the measured profile gains over
-  straight rays, and a little more: −0.07 dB against the measured profile, [−0.19, +0.05]. The
-  gain is at the low-elevation microphones, 5.76 → 2.65 dB rms at 5–10°. On the calm day it
+  straight rays, and a little more: −0.06 dB against the measured profile. The gain is at the
+  low-elevation microphones, 5.76 → 2.69 dB rms at 5–10°. On the calm day it
   does no harm.
 - **The profile's discretization.** Refining the levels from 16 to 64 a decade moves the day-284
   results by 0.006 dB rms, 0.105 dB at most; the remainder is the stratified model's arrival
@@ -2798,8 +3311,12 @@ direction turned by the 13.6° declination, taken as 2 m high. Station winds wer
   lengths, is linear in the built profile. Filling it with the log law (levels at 1.5, 2, 3, 5
   and 7 z₀) moves day 284 by 0.014 dB rms and 0.15 dB at most; dropping every level below 1 m
   moves it by 0.046 dB rms, 0.30 dB at most.
-- **Stability classes are unvalidated.** Class II comes nearly back to straight rays: its
-  inversion and shear deepen the upwind shadow, −3.3 dB median at 5–10°. A separate trial of
+- **Stability classes are unvalidated, and TA Luft's exponents score worse here than the smaller
+  ones they replaced**: 2.38 dB against 2.22 for class II (0.37 for 0.35) and 1.70 against 1.57
+  for class IV (0.20 for 0.15). They are kept because they are the cited standard's, not because
+  the day supports them. Class II is no better than straight rays: its inversion and shear deepen
+  the upwind shadow, −4.4 dB in the mean at 5–10°. Class IV is 1.4 dB low there, against 0.5 for the
+  neutral log law, for its larger exponent's shear. A separate trial of
   class II's exponent with a +3 K/100 m inversion, driven by the LIDAR's 46 ft wind, scored
   1.90 dB where the log law through that wind scored 1.72. One day, scored after the fact,
   cannot choose a class.
@@ -2823,8 +3340,9 @@ under 20° of veer):
   down the log law, it predicts the station cups (2 m, near-neutral runs) to +0.03 m/s (rms 0.37)
   where the study's 0.1 ft gives +0.54 (0.59); the cups alone imply 0.47 m. With it, the R44's
   `stratified_plate` SEL rms at 0–5° falls 4.60 → 4.13 dB [−0.63, −0.31], and over all its
-  mic-runs 1.77 → 1.66 (straight rays: 1.16,
-  [Shipped databases](#shipped-databases-approach-scores-per-aircraft)).
+  mic-runs 1.77 → 1.66 (straight rays: 1.16). That was scored with the ground at z = 0; at the
+  microphones' own heights the study's 0.1 ft gives 3.35 and 1.50 dB, and 0.34 m has not been
+  scored.
 - **Amedee, Salton Sea, Sweetwater**: no run meets the screen (the bulk Richardson number's
   median is +2.0 at Amedee), so the fit is refused. Relaxed screens give values the stability
   decides, not the surface: at Eglin the apparent z₀ runs from the search's lower bound (Ri < −1)
@@ -2910,31 +3428,38 @@ elsewhere in this file are in [Wind profile and stability](#wind-profile-and-sta
 
 | set | mic-runs | `stratified_plate` rms | resolved rms | Δrms [95% CI] |
 | --- | --- | --- | --- | --- |
-| R44 approaches, all | 585 | 1.84 | 1.53 | −0.31 [−0.42, −0.19] |
-| R44 approaches, 0–5° | 45 | 4.74 (mean −3.89) | 3.55 (mean −2.88) | −1.19 [−1.55, −0.73] |
-| R44 approaches, 5–10° | 118 | 2.09 | 1.70 | −0.38 [−0.63, −0.12] |
-| B407 day 284, all | 729 | 1.69 | 1.78 | +0.09 [+0.02, +0.16] |
-| B407 day 284, < 10° | 73 | 2.98 (mean +1.00) | 3.42 (mean +2.32) | +0.44 [+0.03, +0.75] |
-| B407 day 286, all | 1111 | 1.35 | 1.36 | +0.00 [−0.00, +0.01] |
-| B407 day 286, < 10° | 62 | 1.91 | 1.94 | +0.03 [−0.06, +0.11] |
-| R66 approaches, all | 874 | 1.37 | 1.41 | +0.04 [+0.02, +0.05] |
-| R66 approaches, < 10° | 99 | 1.99 | 2.13 | +0.15 [+0.10, +0.20] |
-| R44 turns (held out), all | 4992 | 1.55 | 1.56 | +0.00 [+0.00, +0.00] |
-| R44 turns, < 10° | 11 | 0.94 | 0.90 | −0.04 [−0.07, +0.00] |
+| R44 approaches, all | 585 | 1.50 | 1.36 | −0.14 [−0.18, −0.11] |
+| R44 approaches, 0–5° | 45 | 3.35 (mean −2.37) | 2.75 (mean −1.83) | −0.60 [−0.75, −0.44] |
+| R44 approaches, 5–10° | 118 | 1.76 | 1.57 | −0.18 [−0.27, −0.08] |
+| B407 day 284, all | 729 | 1.70 | 1.78 | +0.08 [−0.01, +0.15] |
+| B407 day 284, < 10° | 73 | 2.96 (mean +0.71) | 3.34 (mean +2.17) | +0.38 [−0.08, +0.74] |
+| B407 day 286, all | 1111 | 1.36 | 1.36 | +0.00 [−0.00, +0.00] |
+| B407 day 286, < 10° | 62 | 1.91 | 1.92 | +0.01 [−0.01, +0.03] |
+| R66 approaches, all | 874 | 1.45 | 1.48 | +0.03 [+0.02, +0.03] |
+| R66 approaches, < 10° | 99 | 2.50 | 2.59 | +0.09 [+0.07, +0.12] |
+| R44 turns (held out), all | 4992 | 1.56 | 1.56 | +0.00 [+0.00, +0.00] |
+| R44 turns, < 10° | 11 | 0.89 | 0.86 | −0.03 [−0.06, +0.01] |
 
-The R44 rows were scored on the RO-44 database before its frame-bearing rebuild
-([HISTORY](HISTORY.md#the-2017-noise-abatement-databases)), so their `stratified_plate` column
-differs from the Eglin scores in [Wind profile and stability](#wind-profile-and-stability). The R66
-rows' 874 mic-runs are the 876 of [Shipped databases](#shipped-databases-approach-scores-per-aircraft)
-less the two whose recording cut the flyover short, which this table's gates also drop.
+**Eglin's scores rest on the ground's height.** Half its microphones stand 5–7 ft below the
+survey's z = 0, and the rest from 18 ft below it to 6 ft above. With the ground at z = 0, as it
+was, the same runs score (straight rays / measured profile) 1.16 / 1.77 dB on the R44's approaches
+and 1.54 / 1.36 on the R66's; with it at each microphone, 1.17 / 1.50 and 1.68 / 1.45. The R66 is
+worse for it, by 0.5 dB rms at 5–10°, and louder there (+2.0 dB in the mean, from +1.3). Two of
+the boards' heights are disputed by 11.7 ft between the survey's two lists. Straight rays still
+beat the measured profile on the R44.
 
-- On the R44 it matches the per-run PE propagation tables (1.47 dB overall and 3.51 at 0–5°)
-  with no table.
+The R66 rows' 874 mic-runs are the 876 of [Shipped
+databases](#shipped-databases-approach-scores-per-aircraft) less the two whose recording cut the
+flyover short, which this table's gates also drop.
+
+- On the R44 it does better than the per-run PE propagation tables did with the ground at z = 0
+  (1.47 dB overall and 3.51 at 0–5°), with no table.
 - It fails the windy day's do-no-harm gate (day 284 below 10°: rms ≤ 3.15, mean +1.00 ± 0.3,
   Δ upper bound ≤ +0.15; all ≤ 1.75). That is the strong-wind over-reach seen against the PE,
   and it is why the option stays opt-in.
-- With per-microphone offsets removed, the R44 rms goes 1.13 → 1.02 (0–5°: 1.82 → 1.33). The
-  approaches' offset of microphones 1, 2 and 4 as a group is not propagation and does not move.
+- With per-microphone offsets removed (and the ground at z = 0, as in the next item), the R44 rms
+  goes 1.13 → 1.02 (0–5°: 1.82 → 1.33). The approaches' offset
+  of microphones 1, 2 and 4 as a group is not propagation and does not move.
 - `--cramped_ground straight` scores the same on day 284 (3.44 below 10°). `--shadow_phase` 0.5,
   as a sensitivity only, gives 3.24 there (mean +2.00) and 1.58 on the R44 approaches (3.79 at
   0–5°). The boundary placement, not the cramped field, is what moves it.
@@ -2998,6 +3523,28 @@ Their height above each plane follows the decimeter-scale relief and the grid's 
 feet. For a sloped site, see [Sensitivity studies](#sensitivity-studies).
 
 ### LAmax, TA and EPNL against the 2017 measurements
+
+**LAmax reads low.** Over the ten sets of the [error budget](#an-error-budget), with straight rays, the
+mean LAFmax error is −0.15 to −1.93 dB on nine and +0.17 on the tenth (Sweetwater), where the mean SEL
+error is +0.22 to +1.05 dB on eight and negative on two (the R44 approaches, −0.32, and Salton Sea,
+−0.67). Two causes are known:
+
+- **The prediction does not fluctuate.** About its own smooth curve near the maximum the measured
+  0.1 s level scatters by 0.7–2.1 dB, the predicted by 0.25–0.34, and a fast maximum takes the
+  highest of the fluctuations. Smoothing both over about 1 s removes most of the bias:
+
+  | 456 mic-runs of 32 runs | LAFmax bias | both over about 1 s |
+  | --- | --- | --- |
+  | B407, calm | −0.13 dB | +0.22 dB |
+  | B407, windy | −0.45 | +0.43 |
+  | AS350 | −0.90 | −0.05 |
+  | R66 | −0.98 | +0.04 |
+  | Be206L3 | −2.19 | −0.76 |
+
+- **The blend of spheres flattens the peak**
+  ([Source options](#source-options-blend-and-load-factor-law)).
+
+No constant is added for it: the gap runs from nothing to 2 dB between sets.
 
 **LAmax.** On the four detail runs (`station_plate` on 286270 and 286277, `stratified_plate` on
 284205 and 284211, 188 microphones):
@@ -3089,26 +3636,85 @@ predicted minus measured:
 
 | Model | Mean | Rms | Range |
 | --- | --- | --- | --- |
-| `niceops_point_field` | −4.1 dB | 5.3 dB | −10.5 to +1.3 dB |
+| `niceops_point_field` | −4.1 dB | 5.2 dB | −10.5 to +1.2 dB |
 | NLR's CNOSSOS-EU model (as published) | −12.9 dB | 13.3 dB | −19.9 to −7.3 dB |
 
-Below 1 kHz the prediction is within 3.6 dB in every band. It is 8.1–10.5 dB short
+Below 1 kHz the prediction is within 3.7 dB in every band. It is 8.1–10.5 dB short
 at 1.25–1.6 kHz and 5 kHz. Most of what reaches microphone 7 is diffracted once at a vertical
 corner after one or two reflections off a stack's wall: the strongest ray, a third of the energy
 with its floor partner, reflects off that wall and diffracts at the south-east stack's corner, and
 the next at the bar's own end. Without that wall's stack microphone 7 drops by 8–22 dB. Double diffraction over the bar or around its end is 8–15 dB weaker,
 and the cascade gives the same result here as the shared-face form. Walls rigid or absorbing 0.1, a
 floor absorbing 0.1, the source 0.2 m higher, or calibration on fewer microphones each move the
-mean by 0.4 dB at most. Allowing only one reflection either side of an edge loses 1.9 dB, and three
+mean by 0.4 dB at most. Allowing only one reflection either side of an edge loses 1.8 dB, and three
 gain nothing. Over 60 reconstructions with the figure's scale within 3% and every container group
-and microphone within 0.28 m, the mean ranges from −5.2 to −2.9 dB (10–90%).
+and microphone within 0.28 m, the mean ranges from −5.2 to −3.0 dB (10–90%).
 
 The shortfall at 1–2 kHz is larger than that spread. The corrugated walls scatter: with the
-corrugation's own s(f), computed from its profile and not fitted, the error comes to −2.3 dB mean,
-2.9 rms, and the 1.25 kHz and 5 kHz bands to within 3 dB
+corrugation's own s(f), computed from its profile and not fitted, the error comes to −2.4 dB mean,
+3.0 rms, and the 1.25 kHz and 5 kHz bands to within 3 dB
 ([Scattering walls (point source)](#scattering-walls-point-source)). A run takes the same field with
 `--facade_scattering_spectrum`. The source is not omnidirectional above about 500 Hz and is
 calibrated in other directions, which has not been measured here.
+
+### Operational checks
+
+`niceops_procedure --flight_check`'s power build-up ([THEORY §12](THEORY.md#12-operational-checks-of-a-procedure)),
+run with the Robinson flight manuals' rotor geometry and the type certificates' power ratings, against
+the manuals' autorotation figures (gross weight assumed at its maximum, since the manuals do not state
+it, so these bracket the model rather than pin it):
+
+| Point (90 % rotor speed, as the manuals give it) | Model / published, constant blade drag (0.008) | Blade drag from loading (as run) |
+| --- | --- | --- |
+| R44, minimum rate of descent, 55 kt | 0.79 | 0.87 |
+| R44, glide ratio at 55 kt | 1.28 | 1.16 |
+| R44, best glide ratio, 90 kt | 1.48 | 1.36 |
+| R66, minimum rate of descent, 60 kt | 0.86 | 0.93 |
+| R66, glide ratio at 60 kt | 1.19 | 1.10 |
+| R66, best glide ratio, 90 kt | 1.26 | 1.17 |
+
+The model's autorotation is too gentle at every speed: it is short of the manuals' sink by about
+10 kW (0.08 of hover power) at the minimum-descent speed on the R44, and by about three times that at
+90 kt, a shortfall that grows roughly as V³ (nonuniform inflow, compressibility, the fuselage's real
+drag polar). The blades' loading closes about a third of it: at 90 % rotor speed they work at a
+higher C<sub>T</sub>/σ, and so at a higher section drag. A trimmed blade-element model with stall adds
+no more in a descent than in level flight (about 4 kW on the R44 at 80 kt): the inboard sections that
+stall in a descent's upflow dissipate little. The manuals' figures are rounded ("about") and their
+weight is not stated, so these bracket the model rather than pin it. Climbs and approaches under power
+read at 74–99 % and under 70 % of takeoff power over the 2017 test runs, and no run comes within 1.5
+times the vortex-ring boundary.
+
+**Replayed through the check.** The 2017 runs' card segments (1658 runs over seven types, track glitches
+left out), written as tracks and checked at each run's weight, air density and measured wind:
+
+| | Constant blade drag | Blade drag from loading (as run) | Constant, drag doubled (a test, not adopted) |
+| --- | --- | --- | --- |
+| Closest approach to the vortex-ring boundary | 1.56 times it | 1.56 times it | 1.56 times it |
+| Runs whose negative power would overspeed the rotor | 83 (5 %) | 72 (4.3 %) | 11 (0.7 %) |
+| Lowest engine power, fraction of hover power | -0.24 | -0.26 | -0.22 |
+
+The vortex-ring refusal refuses no flown run. The overspeed check would have refused 72, all with the
+rotor in fact inside its limits, so the power estimate reads low by up to a quarter of hover power, at
+63-95 kt (median 78 kt) in descents and mild decelerations, where parasite power dominates. Steady
+descents also pitch 0.5-1.4 degrees further nose-down than the level-flight drag fit predicts, for every
+type, which that fit's model (the path angle cancelling out of the attitude) does not allow: the fit
+leaves out a pitching moment that depends on the airframe's angle of attack, and so misreads drag.
+Fitted with that moment the drag areas move by -12 to +25 %, so the drag is not what is missing. Nor is
+the fuselage's crossflow drag, f + S<sub>x</sub> sin² α<sub>f</sub>, the one airframe term that grows in a
+descent: fitted to the same attitudes it explains less than the moment on all six 2017 types, and asks
+for crossflow areas of 4-16 m², more than the airframes' planforms. Vertical air motion of 1 m/s is
+about 0.09 of hover power on the R44, and the runs that read most negative are the ones most likely
+flown in sinking air, so part of the gap may not be the model's. An overspeed is warned of, not
+refused.
+
+**How far past it the flown runs go**, as the route search's overspeed margin m<sub>Ω</sub>
+([THEORY §12.2](THEORY.md#122-margins-for-a-route-search); 0 at the limit, negative past it), over the
+same 1658 runs in their measured wind: 72 below 0; the 1st, 2nd and 5th percentiles -3.13, -1.08 and
+0.38; the least -11.9 (EC130B4, a steep descent). By type, the share below 0 and the least margin: R44
+10 of 221 (-3.3), R66 8 of 220 (-2.4), B206L3 21 of 208 (-7.3), B407 8 of 219 (-1.4), EC130B4 17 of 262
+(-11.9), AS350B3 8 of 230 (-3.5), S-76D none of 298 (least +0.27). In calm air the counts are nearly the
+same (71); in the 10 kt tailwind 102 go below 0. The runs below 0 are descents (D cards, 36) and
+decelerating approaches (A cards, 35).
 
 ## Sensitivity studies
 
@@ -3157,6 +3763,10 @@ range-dependent source fit would confound descent state drift with path loss.
   for `--wind` are a reading of the data report, not a measurement.
 - **The PE's still-air deep shadow** (40–80 dB down) is not physical, and deep in shadows neither
   ray model is right: the floor holds them 25–35 dB above it.
+- **LAmax** reads about 1 dB low on average, by nothing to 2 dB
+  ([LAmax, TA and EPNL](#lamax-ta-and-epnl-against-the-2017-measurements)).
+- **The source does not change with the air's density or temperature**
+  ([Scaling the source with the air's density](#scaling-the-source-with-the-airs-density)).
 - **Turbulent scattering** fitted to pole and board pairs is ten times what the SEL supports.
 - **EPNL** is compared only to 5 kHz, where the measured frames stop, with no pseudo-tone
   exclusion; predicted spectra carry less tone correction than measured.
@@ -3190,5 +3800,8 @@ range-dependent source fit would confound descent state drift with path loss.
     mansard's), the cascade is 3-4 dB rms off the exact field.
   - The FDTD's staircase makes it no reference for a sloped roof at cells of 1.5 mm or
     coarser at EDGE's scale.
-- **Source coverage.** Every aircraft over-predicts at low elevation; the B407 hover between 3°
-  and 17° below the horizon, and under the aircraft, is an interpolation.
+- **Source coverage.** At low elevation most aircraft are over-predicted ([approach
+  scores](#shipped-databases-approach-scores-per-aircraft)). Every 2017 hover but the AS350's is
+  [corrected by measured hovers](#the-databases-hovers), but between the measured rings, and below
+  the higher one where it was heard only at 18–30° (B407, Be206L3, EC130), it is an extrapolation.
+  The AS350's and S-76D's hovers are synthesized and unchecked.

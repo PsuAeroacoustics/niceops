@@ -2,7 +2,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numeric>
 #include <random>
+#include <set>
 #include <vector>
 
 #include "building_paths.hpp"
@@ -119,7 +121,7 @@ TEST_CASE("a point of an edge proved hidden is hidden", "[point_paths]")
     for (const Case& c : cases)
     {
         const std::vector<std::size_t> near = edges_near(*c.city, c.point, 150.0);
-        const ImageTree tree = image_tree(*c.city, c.point, 150.0, 2, 20000, true, near);
+        const ImageTree tree = image_tree(*c.city, c.point, facades_near(*c.city, {c.point}, 150.0), 2, 20000, true, near);
         for (std::size_t i = 0; i < tree.images.size(); i++)
         {
             const std::size_t order = std::max<std::size_t>(tree.images[i].facades.size(), 1);
@@ -212,4 +214,97 @@ TEST_CASE("a footprint that is not convex is cut into convex pieces", "[building
         }
         CHECK(std::abs(total - area(f)) < 1e-9 * area(f));
     }
+}
+
+// The image tree leaves out a wall only where no path to it is open: over
+// random blocks and gables of 3 to 40 m, every chain of one or two walls a
+// path runs along from anywhere, with a bounce on the floor or a roof or not,
+// is an image.  So is every chain whose legs cut buildings by half a meter at
+// most, a detour under 0.5 m, where --fade takes that reach.  Sampled at 20 places a wall, as it once was, the walls of a tower
+// over a lower house's roof were not.
+TEST_CASE("the image tree has every chain of walls a path takes", "[edge_visibility][buildings]")
+{
+    std::mt19937 rng(31);
+    std::uniform_real_distribution<double> u(0.0, 1.0);
+    std::size_t open = 0, over = 0, missing = 0, images = 0, all = 0, faded = 0, faded_missing = 0;
+    for (int scene = 0; scene < 18; scene++)
+    {
+        std::vector<Footprint> district;
+        for (int i = 0; i < 2; i++)
+            for (int j = 0; j < 3; j++)
+            {
+                const double x = 30.0 * i + 8.0 * u(rng), y = 28.0 * j + 8.0 * u(rng);
+                const double w = 8.0 + 10.0 * u(rng), d = 8.0 + 9.0 * u(rng), top = 3.0 + 37.0 * u(rng) * u(rng);
+                Footprint f = ring({x, x + w, x + w, x}, {y, y, y + d, y + d}, top);
+                if (scene % 3 == 2 && (i + j) % 2 == 0)
+                    f.roof = {{0.0, 0.8, top - 0.8 * y}, {0.0, -0.8, top + 0.8 * (y + d)}};
+                district.push_back(f);
+            }
+        const Buildings city(district);
+        for (Footprint& f : district)
+        {
+            f.x = {f.x[0] + 0.5, f.x[1] - 0.5, f.x[2] - 0.5, f.x[3] + 0.5};
+            f.y = {f.y[0] + 0.5, f.y[1] + 0.5, f.y[2] - 0.5, f.y[3] - 0.5};
+            f.top -= 0.5;
+            for (RoofPlane& p : f.roof)
+                p.c -= 0.5;
+        }
+        const Buildings less(district);
+        const LegTest cuts = [&](std::size_t, const Vec3& a, const Vec3& b) { return !less.blocked(a, b, true); };
+        const auto place = [&](double highest) {
+            for (;;)
+            {
+                const Vec3 p(-20.0 + 90.0 * u(rng), -20.0 + 120.0 * u(rng), 0.5 + highest * u(rng));
+                if (!city.buried(p))
+                    return p;
+            }
+        };
+        const Vec3 point = place(scene % 2 == 0 ? 3.0 : 45.0);
+        std::vector<std::size_t> walls(city.facades().size());
+        std::iota(walls.begin(), walls.end(), 0);
+        const ImageTree tree = image_tree(city, point, walls, 2, 20000, true, {});
+        const ImageTree fading = image_tree(city, point, walls, 2, 20000, true, {}, 0, 0.5);
+        std::set<std::vector<std::size_t>> found, found_fading;
+        for (const PointImage& image : tree.images)
+            found.insert(image.facades);
+        for (const PointImage& image : fading.images)
+            found_fading.insert(image.facades);
+        images += found.size();
+        all += 1 + walls.size() * walls.size();
+        for (int k = 0; k < 600; k++)
+        {
+            const Vec3 from = place(k % 2 == 0 ? 3.0 : 45.0);
+            for (const std::size_t a : walls)
+                for (std::size_t b = 0; b <= walls.size(); b++)
+                {
+                    std::vector<std::size_t> chain {a};
+                    if (b < walls.size())
+                        chain.push_back(b);
+                    bool some = false;
+                    for (const bool floor : {false, true})
+                        some = some || folded_path_open(city, from, point, chain, floor);
+                    for (std::size_t r = 0; r < city.size(); r++)
+                        if (city.footprints()[r].roof.empty() && city.footprints()[r].top < std::min(from.z, point.z)
+                                && folded_roof_path_open(city, from, point, chain, r))
+                        {
+                            some = true;
+                            over++;
+                        }
+                    open += some;
+                    missing += some && found.count(chain) == 0;
+                    const bool cut = folded_path_open(city, from, point, chain, false, nullptr, cuts)
+                            || folded_path_open(city, from, point, chain, true, nullptr, cuts);
+                    faded += cut && !some;
+                    faded_missing += cut && found_fading.count(chain) == 0;
+                }
+        }
+    }
+    INFO(open << " paths, " << over << " off roofs, " << images << " of " << all << " images");
+    REQUIRE(open > 2000);
+    REQUIRE(over > 10);
+    REQUIRE(missing == 0);
+    REQUIRE(faded > 100);
+    REQUIRE(faded_missing == 0);
+    // And it proves most of the others hidden.
+    REQUIRE(images < all / 5);
 }

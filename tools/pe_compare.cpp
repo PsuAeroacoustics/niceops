@@ -109,6 +109,8 @@ try
     const double dr_out = (step > 0.0 ? step * unit.to_meters : r_max / 100.0);
 
     auto profile = read_atmosphere_profile(atmosphere_file, unit, 0.0);
+    if (const auto problem = profile_falls_short(profile, std::max(z_s, z_r), unit, "--source_height or --receiver_height is"); !problem.empty())
+        warn(problem);
     if (!profile.has_pressure())
         profile = profile.with_hydrostatic_pressure(reference_pressure);
     const double sound_speed = profile.at(0.0).sound_speed();

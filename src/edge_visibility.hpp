@@ -49,4 +49,22 @@ bool prism_planes(const Footprint& f, double z_low, const Buildings::FacadeFrame
 bool visible_stretch(const Buildings& buildings, const Edge& edge, const Vec3& end,
         const std::vector<std::size_t>& facades, bool below_floor, double& from, double& to);
 
+// Whether the part [t0, t1] of facade `wall` can be the next reflection of a
+// path that comes from `apex` -- a point, or its image through the facades met
+// so far, `last` the latest of them (facades().size() for none).  It errs one
+// way only, toward true: false means every leg from `last` (or the point) to
+// that part passes through a building.  The proof is on the wall's top line.
+// Among vertical walls a path's height falls to one horizontal bounce at most
+// (the floor, a level roof) and rises from it, so on any leg it runs under the
+// straight line from the apex to the wall's top in the same vertical plane;
+// buildings being filled from the floor up, one that blocks the line blocks the
+// path.  So the points of the top line a building hides are an interval, and
+// the wall is out of sight where the intervals cover it.  `last` bounds the
+// line as well: the path leaves it no higher than its top, so the line may come
+// down to there, and from an apex above it the path has come down to the wall's
+// top within a distance of it.  `slack` (m) lets a leg pass that far inside a
+// building, for --fade.
+bool wall_visible(const Buildings& buildings, Vec3 apex, std::size_t last, std::size_t wall, double t0, double t1,
+        double slack = 0.0);
+
 } // namespace niceops

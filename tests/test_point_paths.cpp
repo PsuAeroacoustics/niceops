@@ -369,10 +369,10 @@ TEST_CASE("the point-source field is reciprocal", "[point_paths]")
             // The path drawn is the ray: it runs from the source to the
             // microphone through its points (a bounce on the floor between two
             // edges among them), and off the floor's mirror it is as long as
-            // the ray.
+            // the ray.  An end in a wall's plane is a hair before it.
             REQUIRE(ray.path.size() >= 2);
-            REQUIRE((ray.path.front() - s).norm() == 0.0);
-            REQUIRE((ray.path.back() - m).norm() == 0.0);
+            REQUIRE((ray.path.front() - s).norm() < 1e-5);
+            REQUIRE((ray.path.back() - m).norm() < 1e-5);
             REQUIRE(ray.path.size()
                     == 2 + ray.facades.size() + static_cast<std::size_t>(ray.wedges) + (ray.between_floor ? 1 : 0));
             if (ray.floor == 0)
@@ -898,6 +898,32 @@ TEST_CASE("rays off a roof are reciprocal and leave along minus their length's g
         checked++;
     }
     CHECK(checked >= 3);
+}
+
+TEST_CASE("a specular ray off a roof leaves toward the source's image in the roof", "[point_paths]")
+{
+    // The bounce stands at the roof's height, 6 m, not on the floor: seen from
+    // the source the ray leaves toward the microphone mirrored in z = 6, and that is
+    // minus its length's gradient.  A launch mirrored in z = 0 reads the sphere
+    // several degrees too low.
+    const Buildings city({box(-20.0, -20.0, 20.0, 20.0, 6.0)});
+    const Vec3 s(-9.0, 2.0, 21.0), m(8.0, -3.0, 9.0);
+    const PointSourceField field(city, s, m);
+    std::size_t checked = 0;
+    for (const PointRay& ray : field.rays())
+    {
+        if (ray.wedges != 0 || ray.roof_facades.empty())
+            continue;
+        const Vec3 image(m.x, m.y, 2.0 * 6.0 - m.z), expected = (image - s).normalized();
+        REQUIRE(ray.length == Catch::Approx((image - s).norm()).epsilon(1e-12));
+        const double h = 1e-4;
+        const Vec3 launch = point_ray_launch(ray);
+        CHECK((launch - expected).norm() < 1e-12);
+        const auto length = [&](const Vec3& from) { return (image - from).norm(); };
+        CHECK(std::abs(launch.z + (length(s + Vec3(0.0, 0.0, h)) - length(s - Vec3(0.0, 0.0, h))) / (2.0 * h)) < 1e-6);
+        checked++;
+    }
+    CHECK(checked == 1);
 }
 
 TEST_CASE("a far point source is the plane wave", "[point_paths]")
@@ -2171,6 +2197,191 @@ TEST_CASE("an end at the line between the edges keeps the shared face's limit", 
     }
 }
 
+namespace {
+
+struct CornerCase
+{
+    double x, y;
+    std::vector<double> levels;
+};
+
+} // namespace
+
+// In front of a wall that turns by 20 degrees, so of two walls met at a
+// 160-degree corner: around the block's far corner the pair takes the shared
+// face's mirror (double_wedge.cpp, mirrored_weights), whose end correction is
+// the end's own Keller coefficient.  The mirror's own angle meets the other
+// face's boundary where the source stands 40 degrees off the wall's line and
+// the coefficient has a pole there: the level 300 m off rose 14 dB.  Against
+// the full-wave reference (niceops_fdtd_field, dB re the source at 1 m) at 38
+// and 42 degrees it was 2.5 and 1.8 dB rms off, and is 0.2.
+TEST_CASE("around an obtuse corner the shared face keeps the end's own coefficient", "[point_paths]")
+{
+    const double b = 20.0 * pi / 180.0;
+    Footprint f;
+    f.x = {-12.0 * std::cos(b), 0.0, 12.0, 12.0, -12.0 * std::cos(b)};
+    f.y = {12.0 * std::sin(b), 0.0, 0.0, 12.0, 12.0};
+    f.top = 8.0;
+    const Buildings city({f});
+    const std::vector<double> bands {63.0, 125.0, 250.0};
+    const std::vector<double> reflection(city.facades().size() * bands.size(), 1.0);
+    const auto levels = [&](const Vec3& s, const Vec3& m) {
+        const PointSourceField field(city, s, m);
+        std::vector<double> out(bands.size());
+        field.band_levels(reflection, 1.0, bands, 343.2, out.data());
+        return out;
+    };
+    const std::vector<std::pair<double, std::vector<CornerCase>>> sets {{38.0,
+            {{14, -2, {-20.40, -35.97, -22.57}},
+            {20, -2, {-23.79, -29.49, -26.26}},
+            {14, -5, {-27.31, -22.62, -26.91}},
+            {20, -5, {-30.89, -20.69, -24.45}},
+            {14, -10, {-23.92, -24.81, -26.93}},
+            {20, -10, {-20.21, -21.23, -25.76}}}},
+        {42.0,
+            {{14, -2, {-20.81, -31.92, -23.50}},
+            {20, -2, {-24.42, -27.41, -26.30}},
+            {14, -5, {-23.46, -26.49, -23.74}},
+            {20, -5, {-31.41, -22.36, -27.96}},
+            {14, -10, {-26.82, -22.41, -25.16}},
+            {20, -10, {-20.44, -24.00, -25.72}}}}};
+    for (const auto& [degrees, cases] : sets)
+    {
+        const double a = degrees * pi / 180.0;
+        double square = 0.0;
+        for (const CornerCase& c : cases)
+        {
+            const auto got = levels(Vec3(-18.0 * std::cos(a), -18.0 * std::sin(a), 4.0), Vec3(c.x, c.y, 1.5));
+            for (std::size_t i = 0; i < bands.size(); i++)
+                square += std::pow(got[i] - c.levels[i], 2);
+        }
+        const double rms = std::sqrt(square / (3.0 * cases.size()));
+        INFO(degrees << " degrees: " << rms << " dB rms");
+        CHECK(rms < 0.4);
+    }
+    // Through the pole, from far away.
+    std::vector<double> before;
+    for (double degrees : {39.0, 39.5, 39.9, 40.1, 40.5, 41.0})
+    {
+        const double a = degrees * pi / 180.0;
+        const auto got = levels(Vec3(-300.0 * std::cos(a), -300.0 * std::sin(a), 60.0), Vec3(20.0, -5.0, 1.5));
+        for (std::size_t i = 0; i < bands.size() && !before.empty(); i++)
+        {
+            INFO(degrees << " degrees, " << bands[i] << " Hz");
+            CHECK(std::abs(got[i] - before[i]) < 0.7);
+        }
+        before = got;
+    }
+}
+
+// A block surveyed a millimeter or a centimeter out of square is the square
+// block: its opposite edges take the shared face as parallel ones do.  Taken
+// only within 1.3 mm in 30 m, the level behind it jumped by up to 1.1 dB.
+TEST_CASE("a block a little out of square is the square one", "[point_paths]")
+{
+    const std::vector<double> bands {63.0, 125.0, 250.0, 500.0, 1000.0};
+    const auto levels = [&](double askew, const Vec3& s, const Vec3& m) {
+        Footprint f = box(0.0, 0.0, 30.0, 10.0, 8.0);
+        f.y[2] += askew;
+        const Buildings city({f});
+        const std::vector<double> reflection(city.facades().size() * bands.size(), 1.0);
+        std::vector<double> out(bands.size());
+        PointSourceField(city, s, m).band_levels(reflection, 1.0, bands, 343.2, out.data());
+        return out;
+    };
+    double worst = 0.0;
+    for (const Vec3& s : {Vec3(12.0, -30.0, 3.0), Vec3(20.0, -60.0, 12.0), Vec3(5.0, -40.0, 9.0)})
+        for (const Vec3& m : {Vec3(15.0, 14.0, 1.5), Vec3(10.0, 25.0, 1.5), Vec3(18.0, 14.0, 7.8)})
+        {
+            const auto square = levels(0.0, s, m), out = levels(2e-3, s, m);
+            for (std::size_t i = 0; i < bands.size(); i++)
+                worst = std::max(worst, std::abs(out[i] - square[i]));
+        }
+    INFO("worst " << worst << " dB");
+    CHECK(worst < 0.03);
+}
+
+// What is tried between two edges -- the facades a ray may reflect in, the
+// middle edge of a triple diffraction -- is judged by plan distance alone, so
+// the field is the same with the district turned or mirrored, with a building
+// far away added (the plan grids take their cells from the whole district),
+// and with a wall made of pieces: a vertex in line, a house in two halves.
+TEST_CASE("the ray set does not turn on the axes, the grid or a wall's pieces", "[point_paths]")
+{
+    const std::vector<double> bands {125.0, 500.0, 2000.0};
+    struct Block
+    {
+        double x, y, w, d, top;
+    };
+    const std::vector<Block> blocks {
+            {0, 0, 14, 9, 7}, {20, 3, 9, 16, 9}, {-4, 16, 15, 8, 6}, {17, 26, 14, 10, 8}, {38, 8, 8, 12, 10}};
+    // How: 0 as it stands, 1 and 2 turned, 3 mirrored and turned, 4 with a
+    // vertex in line on every side, 5 each block in two halves, 6 with a
+    // large building 9 km off.
+    const auto levels = [&](int how, const Vec3& s, const Vec3& m) {
+        const double angle = how == 1 ? 42.0 * pi / 180.0 : how == 2 || how == 3 ? 1.9 : 0.0;
+        const double c = std::cos(angle), sn = std::sin(angle), flip = how == 3 ? -1.0 : 1.0;
+        const auto turn = [&](double x, double y) {
+            return std::pair(c * x - sn * flip * y, sn * x + c * flip * y);
+        };
+        const auto place = [&](const std::vector<std::pair<double, double>>& corners, double top) {
+            Footprint f;
+            f.top = top;
+            for (const auto& [x, y] : corners)
+            {
+                const auto p = turn(x, y);
+                f.x.push_back(p.first);
+                f.y.push_back(p.second);
+            }
+            return f;
+        };
+        std::vector<Footprint> city;
+        for (const Block& b : blocks)
+        {
+            const double x0 = b.x, x1 = b.x + b.w, xm = b.x + 0.375 * b.w;
+            const double y0 = b.y, y1 = b.y + b.d, ym = b.y + 0.625 * b.d;
+            if (how == 5)
+            {
+                city.push_back(place({{x0, y0}, {xm, y0}, {xm, y1}, {x0, y1}}, b.top));
+                city.push_back(place({{xm, y0}, {x1, y0}, {x1, y1}, {xm, y1}}, b.top));
+            }
+            else if (how == 4)
+                city.push_back(place(
+                        {{x0, y0}, {xm, y0}, {x1, y0}, {x1, ym}, {x1, y1}, {xm, y1}, {x0, y1}, {x0, ym}}, b.top));
+            else
+                city.push_back(place({{x0, y0}, {x1, y0}, {x1, y1}, {x0, y1}}, b.top));
+        }
+        if (how == 6)
+            city.push_back(place({{9000, 9000}, {9600, 9000}, {9600, 9600}, {9000, 9600}}, 8.0));
+        const Buildings buildings(city);
+        const auto ps = turn(s.x, s.y), pm = turn(m.x, m.y);
+        const std::vector<double> reflection(buildings.facades().size() * bands.size(), 0.9);
+        std::vector<double> out(bands.size());
+        PointSourceField(buildings, Vec3(ps.first, ps.second, s.z), Vec3(pm.first, pm.second, m.z))
+                .band_levels(reflection, 1.0, bands, 343.2, out.data());
+        return out;
+    };
+    std::vector<double> worst(7, 0.0);
+    for (const auto& [s, m] : {std::pair(Vec3(-30.0, -20.0, 4.0), Vec3(16.0, 21.0, 1.5)),
+                 std::pair(Vec3(-25.0, 40.0, 12.0), Vec3(33.0, 5.0, 1.5)),
+                 std::pair(Vec3(60.0, 45.0, 3.0), Vec3(-6.0, 12.0, 1.5)),
+                 std::pair(Vec3(10.0, -45.0, 20.0), Vec3(14.5, 30.0, 1.5)),
+                 std::pair(Vec3(70.0, -10.0, 6.0), Vec3(3.0, 12.0, 3.0))})
+    {
+        const auto as_is = levels(0, s, m);
+        for (int how = 1; how <= 6; how++)
+        {
+            const auto other = levels(how, s, m);
+            for (std::size_t i = 0; i < bands.size(); i++)
+                worst[how] = std::max(worst[how], std::abs(other[i] - as_is[i]));
+        }
+    }
+    INFO("turned " << worst[1] << " and " << worst[2] << ", mirrored " << worst[3] << ", vertices in line " << worst[4]
+                   << ", halves " << worst[5] << ", a building far off " << worst[6] << " dB");
+    for (double w : worst)
+        CHECK(w < 0.01);
+}
+
 // The diffracted paths ruled out before they are solved or checked are only
 // those that could not have been rays: among DigiCity's containers, a block
 // of a district, and a grid of blocks of mixed heights over several of
@@ -2239,14 +2450,16 @@ TEST_CASE("a field from ends traced once is the pair's own", "[point_paths]")
     const std::vector<Vec3> sources {{70.0, 70.0, 30.0}, {70.0, 30.0, 5.0}, {300.0, 300.0, 40.0}};
     const std::vector<Vec3> microphones {{30.0, 70.0, 1.5}, {110.0, 150.0, 1.5}, {350.0, 380.0, 1.2}};
     const std::vector<std::size_t> near_sources = edges_near(blocks, sources, options.radius),
-                                   near_microphones = edges_near(blocks, microphones, options.radius);
+                                   near_microphones = edges_near(blocks, microphones, options.radius),
+                                   source_walls = facades_near(blocks, sources, options.radius),
+                                   microphone_walls = facades_near(blocks, microphones, options.radius);
     std::size_t compared = 0;
     for (const Vec3& s : sources)
     {
-        const PathEnd source(blocks, s, true, options, near_microphones);
+        const PathEnd source(blocks, s, true, options, near_microphones, microphone_walls);
         for (const Vec3& m : microphones)
         {
-            const PathEnd microphone(blocks, m, false, options, near_sources);
+            const PathEnd microphone(blocks, m, false, options, near_sources, source_walls);
             const PointSourceField alone(blocks, s, m, options);
             const PointSourceField shared(blocks, source, microphone, options);
             REQUIRE(alone.rays().size() == shared.rays().size());
@@ -2260,14 +2473,16 @@ TEST_CASE("a field from ends traced once is the pair's own", "[point_paths]")
         }
     }
     REQUIRE(compared > 1000);
-    // An end traced without the edges near its partner is refused.
-    const PathEnd lonely(blocks, sources[2], true, options, {});
-    const PathEnd far_microphone(blocks, microphones[0], false, options, near_sources);
+    // An end traced without the edges or the walls near its partner is refused.
+    const PathEnd lonely(blocks, sources[2], true, options, {}, microphone_walls);
+    const PathEnd walled(blocks, sources[2], true, options, near_microphones);
+    const PathEnd far_microphone(blocks, microphones[0], false, options, near_sources, source_walls);
     REQUIRE_THROWS_AS(PointSourceField(blocks, lonely, far_microphone, options), std::invalid_argument);
+    REQUIRE_THROWS_AS(PointSourceField(blocks, walled, far_microphone, options), std::invalid_argument);
     // So are ends in the wrong roles, ends traced with other options, and
     // partners out of order.
-    const PathEnd source(blocks, sources[0], true, options, near_microphones);
-    const PathEnd microphone(blocks, microphones[0], false, options, near_sources);
+    const PathEnd source(blocks, sources[0], true, options, near_microphones, microphone_walls);
+    const PathEnd microphone(blocks, microphones[0], false, options, near_sources, source_walls);
     REQUIRE_THROWS_AS(PointSourceField(blocks, microphone, source, options), std::invalid_argument);
     PointPathOptions other = options;
     other.max_edge_reflections = 1;
@@ -2803,4 +3018,138 @@ TEST_CASE("the edge source's end ratios hold for coupled edges, and each band is
         }
     }
     REQUIRE(checked >= 2);
+}
+
+// A curved block in eleven pieces, the front of a crescent: its edges are one
+// each, as the wave sees them.  With ends at every bend the shadow behind was
+// 5.3 dB rms too deep; the full-wave reference is niceops_fdtd_field's, the
+// microphones 1.5 m up behind it (Hz: 63, 125, 250).
+TEST_CASE("a crescent's edges go on round its bends", "[point_paths]")
+{
+    struct Heard
+    {
+        double x, y, level[3];
+    };
+    const std::vector<Heard> reference {
+            {-11, -17, {-45.26, -43.81, -45.50}},
+            {-9, -17, {-43.12, -45.08, -46.86}},
+            {-7, -17, {-43.59, -45.35, -47.71}},
+            {-5, -17, {-44.41, -46.27, -47.68}},
+            {-3, -17, {-50.10, -44.98, -47.72}},
+            {-1, -17, {-44.51, -45.86, -47.58}},
+            {1, -17, {-43.37, -45.67, -48.13}},
+            {3, -17, {-47.36, -45.19, -47.84}},
+            {5, -17, {-46.41, -44.60, -47.77}},
+            {7, -17, {-42.42, -44.40, -47.16}},
+            {9, -17, {-44.90, -42.97, -46.99}},
+            {11, -17, {-41.43, -42.93, -45.58}},
+            {-10, -24, {-45.24, -44.93, -44.45}},
+            {-6, -24, {-43.57, -46.71, -45.40}},
+            {-2, -24, {-41.30, -45.03, -45.83}},
+            {2, -24, {-43.45, -45.49, -46.18}},
+            {6, -24, {-41.91, -44.56, -44.91}},
+            {10, -24, {-41.91, -42.30, -44.64}}};
+    Footprint block;
+    block.top = 6.0;
+    const int pieces = 11;
+    const auto corner = [&](double radius, int i) {
+        const double a = (-30.0 + 60.0 * i / pieces) * pi / 180.0;
+        block.x.push_back(radius * std::sin(a));
+        block.y.push_back(radius * std::cos(a) - 40.0);
+    };
+    for (int i = 0; i <= pieces; i++)
+        corner(40.0, i);
+    for (int i = pieces; i >= 0; i--)
+        corner(32.0, i);
+    const Buildings city({block});
+    const std::vector<double> low {63.0, 125.0, 250.0};
+    double sum = 0.0;
+    for (const Heard& h : reference)
+    {
+        std::vector<double> out(3);
+        PointSourceField(city, Vec3(2.0, 14.0, 3.0), Vec3(h.x, h.y, 1.5))
+                .band_levels(std::vector<double>(city.facades().size() * 3, 1.0), 1.0, low, 340.0, out.data());
+        for (int b = 0; b < 3; b++)
+            sum += (out[static_cast<std::size_t>(b)] - h.level[b]) * (out[static_cast<std::size_t>(b)] - h.level[b]);
+    }
+    const double rms = std::sqrt(sum / (3.0 * static_cast<double>(reference.size())));
+    INFO(rms << " dB rms");
+    REQUIRE(rms < 1.8);
+}
+
+// Where a terrace bends by a degree or two, the point a path would have on one
+// house's eaves can fall on the next's, and on the next's on the first's: the
+// path is by the join, and was lost, 8 dB low over a hand's breadth.  Bent the
+// other way both have it, and it counted twice.
+TEST_CASE("a path by a terrace's bend is there once", "[point_paths]")
+{
+    const std::vector<double> bands {250.0, 1000.0, 4000.0};
+    const auto terrace = [&](double bend) {
+        const double a = bend * pi / 180.0, half = 0.5 * a, w = 10.0;
+        const double x[4] = {-7.5 - 15.0 * std::cos(a), -7.5, 7.5, 7.5 + 15.0 * std::cos(a)};
+        const double y[4] = {-15.0 * std::sin(a), 0.0, 0.0, -15.0 * std::sin(a)};
+        const double nx[4] = {-std::sin(a), -std::sin(half), std::sin(half), std::sin(a)};
+        const double ny[4] = {std::cos(a), std::cos(half), std::cos(half), std::cos(a)};
+        std::vector<Footprint> houses;
+        for (int i = 0; i < 3; i++)
+        {
+            const auto depth = [&](int k) { return k == 1 || k == 2 ? w / std::cos(half) : w; };
+            Footprint f;
+            f.x = {x[i], x[i + 1], x[i + 1] + depth(i + 1) * nx[i + 1], x[i] + depth(i) * nx[i]};
+            f.y = {y[i], y[i + 1], y[i + 1] + depth(i + 1) * ny[i + 1], y[i] + depth(i) * ny[i]};
+            f.top = 8.0;
+            houses.push_back(f);
+        }
+        return Buildings(houses);
+    };
+    const Buildings straight = terrace(0.0);
+    for (const double bend : {-1.9, -0.5, 0.5, 1.0})
+    {
+        const Buildings bent = terrace(bend);
+        double worst = 0.0;
+        for (double x = -20.0; x < 20.01; x += 0.2)
+        {
+            std::vector<double> out[2] = {std::vector<double>(3), std::vector<double>(3)};
+            for (int k = 0; k < 2; k++)
+            {
+                const Buildings& city = k == 0 ? straight : bent;
+                PointSourceField(city, Vec3(-3.0, -40.0, 6.0), Vec3(x, 45.0, 1.5))
+                        .band_levels(std::vector<double>(city.facades().size() * 3, 0.95), 0.95, bands, 340.0,
+                                out[k].data());
+            }
+            for (std::size_t b = 0; b < 3; b++)
+                worst = std::max(worst, std::abs(out[1][b] - out[0][b]));
+        }
+        INFO("bend " << bend << ": " << worst << " dB from straight");
+        CHECK(worst < 1.2 * std::abs(bend) + 0.2);
+    }
+}
+
+// A ray's walls are those near either of its ends, whichever is the source:
+// over blocks farther apart than the radius, exchanging the two changes
+// nothing.  Each end's tree once took the walls near itself alone, so that a
+// wall beside one end reflected nothing on the other's side of an edge: up to
+// 22 dB between the two here.
+TEST_CASE("a far source and its microphone exchange", "[point_paths]")
+{
+    std::vector<Footprint> district;
+    for (int i = 0; i < 5; i++)
+        for (int j = 0; j < 2; j++)
+            district.push_back(box(50.0 * i + 3.0 * j, 32.0 * j, 50.0 * i + 33.0 - 2.0 * i, 32.0 * j + 19.0,
+                    7.0 + 5.0 * ((3 * i + 2 * j) % 4)));
+    const Buildings city(district);
+    PointPathOptions options;
+    options.radius = 70.0;
+    for (const auto& [source, microphone] : {std::pair {Vec3(221.0, 0.0, 20.0), Vec3(6.0, 22.0, 1.5)},
+                 std::pair {Vec3(214.0, -3.0, 22.0), Vec3(127.0, 61.0, 1.5)},
+                 std::pair {Vec3(73.0, 62.0, 13.0), Vec3(200.0, 47.0, 1.5)}})
+    {
+        const PointSourceField there(city, source, microphone, options), back(city, microphone, source, options);
+        REQUIRE(there.rays().size() > 100);
+        REQUIRE(there.rays().size() == back.rays().size());
+        const std::vector<double> a = levels(city, source, microphone, 0.9, 0.9, options),
+                                  b = levels(city, microphone, source, 0.9, 0.9, options);
+        for (std::size_t k = 0; k < a.size(); k++)
+            REQUIRE(a[k] == Catch::Approx(b[k]).margin(1e-6));
+    }
 }

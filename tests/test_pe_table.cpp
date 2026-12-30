@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <string>
 #include <vector>
 
 #include "atmosphere_profile.hpp"
@@ -104,6 +105,45 @@ TEST_CASE("a still table does not depend on the turbulence options", "[pe_table]
     request.turbulence_z = {0.0, 100.0};
     request.turbulence_gamma = {1e-5, 1e-6};
     CHECK_THROWS(build_pe_table(request));
+}
+
+TEST_CASE("bearings with one profile share its marches, and only those", "[pe_table]")
+{
+    // Three bearings: the second's profile is the first's, the third's differs in one last bit.
+    auto request = windy_request();
+    request.bearings = {45.0, 135.0, 225.0};
+    request.bands = {125.0};
+    request.admittance.resize(1);
+    request.samples = 1;
+    request.max_range = 300.0;
+    auto profile = request.c_by_bearing.front();
+    auto other = profile;
+    other[1] = std::nextafter(other[1], 1e9);
+    request.c_by_bearing = {profile, profile, other};
+    std::string said;
+    const auto listen = [&](const std::string& text) { said = text; };
+    const auto shared = build_pe_table(request, listen);
+    INFO(said);
+    CHECK(said.find("4 marches (2 bearings x 2 receiver heights; 1 more bearings have the profile") == 0);
+    // Each bearing is the table of that bearing alone.
+    std::vector<double> alone;
+    for (const auto& c : {profile, profile, other})
+    {
+        auto one = request;
+        one.bearings = {0.0};
+        one.c_by_bearing = {c};
+        const auto values = build_pe_table(one, listen);
+        CHECK(said.find("2 marches (1 bearings x 2 receiver heights) x") == 0);
+        alone.insert(alone.end(), values.begin(), values.end());
+    }
+    CHECK(same_bits(shared, alone));
+    // Turbulence gives every march its own screens.
+    request.gamma_t = 1e-5;
+    const auto turbulent = build_pe_table(request, listen);
+    CHECK(said.find("6 marches (3 bearings x 2 receiver heights) x") == 0);
+    const std::size_t each = turbulent.size() / 3;
+    CHECK_FALSE(std::equal(turbulent.begin(), turbulent.begin() + static_cast<std::ptrdiff_t>(each),
+            turbulent.begin() + static_cast<std::ptrdiff_t>(each)));
 }
 
 TEST_CASE("a screen scaled by a strength profile has each height's variance", "[pe_turbulence]")

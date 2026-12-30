@@ -57,6 +57,16 @@ struct FdtdSolid
 // solids continue into a PML under a domain without one.
 std::vector<FdtdSolid> fdtd_solids(const std::vector<Footprint>& footprints);
 
+// How a grid of cells of `cell` holds a solid, their faces at multiples of it
+// from `origin`: by its cells, those whose centers lie in it.
+enum class FdtdGridding
+{
+    resolved,
+    thin,   // nowhere two cells across in plan, or one cell tall: its thickness is the grid's
+    missing // no cell at all: the march does not see it
+};
+FdtdGridding fdtd_gridding(const FdtdSolid& solid, const Vec3& origin, double cell);
+
 struct FdtdSetup
 {
     double cell = 0.004;           // m
@@ -147,7 +157,9 @@ struct FdtdRecording
     double band_level(std::size_t receiver, double band, std::size_t used = 0,
             const double* attenuation = nullptr) const;
     // How much the band's level moves without the recording's last tenth, dB:
-    // whether the run lasted long enough for it.
+    // whether the run lasted long enough for it.  The tenth is one step at
+    // least; a run that ends before the pulse arrives moves nothing (check
+    // pulse_delay and the distance).
     double truncation_db(std::size_t receiver, double band) const;
 };
 

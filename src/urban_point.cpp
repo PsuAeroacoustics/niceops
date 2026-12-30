@@ -192,8 +192,9 @@ void partially_coherent_energies(const PointSourceField& field, const std::vecto
     // Every pair: its rays, the distance between their launches as an angle
     // (the chord in degrees: within a few hundredths of a degree of the angle
     // while the decay has not run its course, and with it the decay is a
-    // positive-definite kernel on the sphere), that to the decay's exponent,
-    // and the turns its wrap adds (-1, 0 or +1).
+    // positive-definite kernel on the sphere; the cone is not one either way,
+    // so its sum can come out below zero), that to the decay's exponent, and
+    // the turns its wrap adds (-1, 0 or +1).
     auto& first = scratch.first;
     auto& second = scratch.second;
     auto& degrees = scratch.degrees;
@@ -345,7 +346,20 @@ void partially_coherent_energies(const PointSourceField& field, const std::vecto
                             for (std::size_t q = 0; q < pairs; q++)
                             {
                                 mean[q] = coherence.mean(centre, degrees[q]);
-                                if (mean[q] > 0.0)
+                                if (!(mean[q] > 0.0))
+                                    continue;
+                                // Without the variance, which takes every
+                                // pair, the live ones move to the front: the
+                                // sums then read them in order (live[q] = q).
+                                if (variance == nullptr)
+                                {
+                                    mean[kept] = mean[q];
+                                    first[kept] = first[q];
+                                    second[kept] = second[q];
+                                    live[kept] = static_cast<std::uint32_t>(kept);
+                                    kept++;
+                                }
+                                else
                                     live[kept++] = static_cast<std::uint32_t>(q);
                             }
                             live.resize(kept);
@@ -476,9 +490,50 @@ void partially_coherent_energies(const PointSourceField& field, const std::vecto
                 double sum = 0.0;
                 for (std::size_t i = 0; i < n; i++)
                     sum += re[i] * re[i] + im[i] * im[i];
-                if (variance == nullptr)
+                // Each weighted term is formed on its own and then added, here
+                // and below alike: written as one expression, a compiler may
+                // fuse the two in one of the loops and not in another, and the
+                // sums would differ in their last bit.
+                if (variance == nullptr && !rotates)
+                {
+                    // term() without a rotor, a block of pairs at a time and
+                    // without a branch, so that it vectorizes; added in order,
+                    // so that the sum is the plain loop's.
+                    constexpr std::size_t block = 256;
+                    std::array<double, block> terms;
+                    const double *L = length.data(), *R = re.data(), *I = im.data(), *S = sine.data(),
+                                 *C = cosine.data();
+                    auto add_pairs = [&](auto pair_at) {
+                        for (std::size_t begin = 0; begin < live.size(); begin += block)
+                        {
+                            const std::size_t m = std::min(block, live.size() - begin);
+                            for (std::size_t k = 0; k < m; k++)
+                            {
+                                const std::size_t q = pair_at(begin + k), i = first[q], j = second[q];
+                                const double x = half * (L[i] - L[j]), x2 = x * x, size = std::abs(x);
+                                const double series = 1.0
+                                        + x2 * (-1.0 / 6.0 + x2 * (1.0 / 120.0 + x2 * (-1.0 / 5040.0 + x2 / 362880.0)));
+                                const double sin_d = S[i] * C[j] - C[i] * S[j];
+                                const double quotient = sin_d / x;
+                                const double p = R[i] * R[j] + I[i] * I[j];
+                                const double t = 2.0 * (size < 0.1 ? series : quotient) * p;
+                                terms[k] = mean[q] * (size > 30.0 ? 0.0 : t);
+                            }
+                            for (std::size_t k = 0; k < m; k++)
+                                sum += terms[k];
+                        }
+                    };
+                    if (cone)
+                        add_pairs([](std::size_t k) { return k; });
+                    else
+                        add_pairs([&](std::size_t k) { return std::size_t {live[k]}; });
+                }
+                else if (variance == nullptr)
                     for (std::uint32_t q : live)
-                        sum += mean[q] * term(q, false).real();
+                    {
+                        const double t = mean[q] * term(q, false).real();
+                        sum += t;
+                    }
                 else
                 {
                     const double weight = (s.g2 - s.g1) / (centre * half_band - centre / half_band);
@@ -487,7 +542,8 @@ void partially_coherent_energies(const PointSourceField& field, const std::vecto
                         if (mean[q] == 0.0 && slot[q] < 0)
                             continue;
                         const std::complex<double> t = term(q, slot[q] >= 0);
-                        sum += mean[q] * t.real();
+                        const double weighted = mean[q] * t.real();
+                        sum += weighted;
                         if (slot[q] >= 0)
                         {
                             const std::complex<double> c = weight * root_spread[q] * t;
@@ -495,6 +551,8 @@ void partially_coherent_energies(const PointSourceField& field, const std::vecto
                         }
                     }
                 }
+                // Below zero only by the cone, where rays it holds coherent in
+                // turn, but not first with last, cancel (THEORY 6.5).
                 energy[3 * band + static_cast<std::size_t>(part)] = std::max(sum, 0.0);
                 if (variance != nullptr && part == 2)
                 {
@@ -552,7 +610,7 @@ std::shared_ptr<const UrbanDistrict> UrbanDistrict::read(const std::string& file
     }
     catch (const std::invalid_argument& e)
     {
-        throw std::runtime_error(std::string(e.what()) + " (counting buildings from 1 in file order)");
+        throw std::runtime_error(std::string(e.what()) + " (counting buildings from 1 in file order, but for any left out)");
     }
     d.reflection.resize(d.city.facades().size());
     for (std::size_t f = 0; f < d.reflection.size(); f++)
@@ -563,6 +621,8 @@ std::shared_ptr<const UrbanDistrict> UrbanDistrict::read(const std::string& file
     d.paths.tilted_step_split = input.tilted_step_split;
     if (input.path_radius > 0.0)
         d.paths.radius = input.path_radius;
+    d.paths.max_edge_reflections = input.max_edge_reflections;
+    d.paths.max_twice_reflections = input.max_twice_reflections;
     d.paths.edge_source = input.edge_source;
     if (!input.scattering_file.empty())
         d.scattering_spectrum = read_scattering_spectrum(input.scattering_file, input.units);
@@ -821,7 +881,9 @@ std::size_t UrbanDistrict::levels(const Database& database, const std::vector<Da
     for (std::size_t k = 0; k < ns; k++)
         sources[k] = states[k].position;
     const std::vector<std::size_t> near_sources = edges_near(city, sources, paths.radius),
-                                   near_microphones = edges_near(city, microphones, paths.radius);
+                                   near_microphones = edges_near(city, microphones, paths.radius),
+                                   source_walls = facades_near(city, sources, paths.radius),
+                                   microphone_walls = facades_near(city, microphones, paths.radius);
     const unsigned workers = std::max(1u, threads);
     const std::size_t block = std::max<std::size_t>(64, 4 * workers);
 
@@ -1070,7 +1132,9 @@ std::size_t UrbanDistrict::levels(const Database& database, const std::vector<Da
             g.floor = [&](double sin_grazing, double leg, std::size_t b) {
                 const auto q = spherical_reflection_coefficient(sin_grazing, pi * bands[b] * leg / sound_speed,
                         floor.admittance[3 * b + 1], floor.boundary_loss);
-                return std::complex<double>(q[0], q[1]);
+                // The roughness's coherent part, as floor_factors takes it.
+                const double x = 2.0 * pi * bands[b] / sound_speed * floor.roughness * sin_grazing;
+                return std::exp(-2.0 * x * x) * std::complex<double>(q[0], q[1]);
             };
         else
             g.floor = [&](double, double, std::size_t) { return std::complex<double>(std::sqrt(floor.reflection)); };
@@ -1195,6 +1259,8 @@ std::size_t UrbanDistrict::levels(const Database& database, const std::vector<Da
     for (std::size_t b = 0; b < nb; b++)
         parts[b] = sub_bands(bands[b], sound_speed);
     std::vector<std::unique_ptr<PathEnd>> microphone_ends(nm);
+    // The ends whose image search stopped short (ImageTree::truncated).
+    std::vector<char> source_cut(ns, 0), microphone_cut(nm, 0);
     std::vector<std::size_t> held_microphones, group_microphones, missing_microphones;
     auto evaluate_pairs = [&](const std::vector<std::pair<std::size_t, std::size_t>>& todo, std::vector<Pair>& out) {
         out.assign(todo.size(), Pair {});
@@ -1227,8 +1293,11 @@ std::size_t UrbanDistrict::levels(const Database& database, const std::vector<Da
             source_ends.resize(block_states.size());
             parallel_chunks(block_states.size(), workers, [&](std::size_t begin, std::size_t end) {
                 for (std::size_t k = begin; k < end; k++)
+                {
                     source_ends[k] = std::make_unique<PathEnd>(
-                            city, sources[block_states[k]], true, paths, near_microphones);
+                            city, sources[block_states[k]], true, paths, near_microphones, microphone_walls);
+                    source_cut[block_states[k]] = source_ends[k]->tree().truncated;
+                }
             });
             work.resize(last - first);
             std::iota(work.begin(), work.end(), first);
@@ -1253,7 +1322,8 @@ std::size_t UrbanDistrict::levels(const Database& database, const std::vector<Da
                         {
                             const std::size_t m = missing_microphones[k];
                             microphone_ends[m] = std::make_unique<PathEnd>(
-                                    city, microphones[m], false, paths, near_sources);
+                                    city, microphones[m], false, paths, near_sources, source_walls);
+                            microphone_cut[m] = microphone_ends[m]->tree().truncated;
                         }
                     });
                     held_microphones.swap(group_microphones);
@@ -1326,6 +1396,15 @@ std::size_t UrbanDistrict::levels(const Database& database, const std::vector<Da
             stream->finish();
     };
 
+    const auto warn_cut = [&] {
+        const auto cut_sources = std::count(source_cut.begin(), source_cut.end(), 1);
+        const auto cut_microphones = std::count(microphone_cut.begin(), microphone_cut.end(), 1);
+        if (cut_sources + cut_microphones > 0)
+            warn("--buildings: the search for wall reflections stopped at ", paths.max_images, " images for ",
+                    cut_sources, " of ", ns, " source positions and ", cut_microphones, " of ", nm,
+                    " microphones, and their highest orders are left out; a smaller --path_radius searches less.");
+    };
+
     if (!(state_tolerance > 0.0) || ns < 3)
     {
         // Every state, a block at a time.
@@ -1341,6 +1420,7 @@ std::size_t UrbanDistrict::levels(const Database& database, const std::vector<Da
             for (std::size_t i = 0; i < todo.size(); i++)
                 store(todo[i].first, todo[i].second, out[i]);
         }
+        warn_cut();
         return ns * nm;
     }
 

@@ -24,9 +24,23 @@ scattered (φ, θ) channels of dBA level and EAA excess-attenuation factor.
 - Free functions (`bracket`, `periodic_bilinear_interp`, `lookup_angles`, the geometry helpers)
   are exported in the header so the unit tests can reach them.
 - **Only φ has a period (360).** A θ outside [θ_first, θ_last] goes through `wrap_bracket` to
-  the cell (last, first), whose fraction then falls outside [0, 1]: a mild extrapolation that
-  leans on the θ_first node. That is D's `periodic_bilinear_interp`, which `GridAxis::locate`
-  reproduces; leave it unless the goldens are being regenerated.
+  the cell (last, first), and `GridAxis::locate` holds the nearer end node there. D's
+  `periodic_bilinear_interp` extrapolated through the two, with weights outside [0, 1]; where an empty
+  corner dropped out, the rest could sum to nearly nothing and a band's level to infinity
+  ([HISTORY](../HISTORY.md#past-the-last-theta-node)). An axis that reaches 0° and 180°, as every shipped
+  database's does, never gets there.
+- **At a hole of a load-factor database the load factor is dropped with the sphere.** In a blend over
+  C_T each vertex carries its own thrust layer, so leaving out an empty sphere's vertices shifts the
+  interpolated load factor as well as the sphere: up to 0.66 dB in a cell between the 1.0 and 1.1 g
+  layers, 0.3 dB at an observer, and 5e-7 dB where nothing is empty. Of the shipped files only
+  `S-76D_load_factors.nod`, the demo's, has such holes, so correcting it here would move the demo
+  golden for one file; a rebuild without holes removes it.
+- **A sphere that is empty in a direction hands its weight on, all of it**, so a state sitting on it
+  takes the others' level, which can step by 15 dB within 0.01° of path angle where one simplex or
+  the next supplies the rest ([HISTORY](../HISTORY.md#the-shipped-databases-rebuilt)). Filling the
+  holes is the builder's work (PANAM); here the run warns (`warn_of_empty_directions`, over the
+  observers within 10 dB of the loudest, which keeps quiet about the demo's few holes at its grid's
+  edge).
 
 **The loader's guards:**
 
@@ -38,11 +52,13 @@ scattered (φ, θ) channels of dBA level and EAA excess-attenuation factor.
   layout, the first three in full. None of the shipped databases trips it; `B407_M3`'s 934
   zero channels are written zeros, not unreached cells.
 - **`condition_origin` is read per group** (`Database::origin`, `origin_weights`): panam's
-  `measured`, `extended_flight_path_angle` or `synthesized_hover`. Absent is measured, so the
-  shipped databases that predate it, the goldens' among them, run as before; any other value is
-  refused. The run's warning counts states whose blend puts less than half its weight on measured
+  `measured`, `extended_flight_path_angle` or `synthesized_hover`. Absent is measured (and not reported as such: `records_origins`), so a
+  database that predates it runs as before; any other value is
+  refused. Every shipped database records it. The run's warning counts states whose blend puts less than half its weight on measured
   spheres, other than states on the synthesized hover itself (weight 0.99 or more), which a
-  hovering trajectory is meant to use. The threshold is a majority, not fitted. On the 2019 S-76D
+  hovering trajectory is meant to use. Where a database records none, `likely_origins` guesses for that warning alone: three spheres or more sharing an
+  end of the path-angle range exactly, and more than twice as many as share any inner angle, or an
+  advance ratio of 0; of a database computed on a grid of angles it guesses nothing. The threshold is a majority, not fitted. On the 2019 S-76D
   build (58 measured spheres, 62 extended, 3 synthesized hovers) it warns on 21 of the 31
   approaches, whose flare and climb-out over the array lie between the measured conditions (21
   to 1164 states each; 12% of the approaches' blend weight is extended), and on none of the 39
@@ -54,8 +70,12 @@ scattered (φ, θ) channels of dBA level and EAA excess-attenuation factor.
 - **The suspect-cell screen** (`screen_suspect_cells`) runs once the grid and spectra are filled.
   It warns by default and changes nothing, so the default path is untouched; `--mask_suspect_cells`
   floors the entries to `no_energy_floor_db`. Each condition is screened on its own, spread over up
-  to eight threads and joined in condition order, which the warning and the CSV list them in; on
-  one thread the band medians took 15% of a spectral database's load. Things to keep:
+  to eight threads and joined in condition order, which the warning and the CSV list them in; the
+  band medians are most of a spectral database's load. Things to keep:
+  - **The band median is skipped where more than half the bands lie within the margin of the
+    largest**: the median then does too, so no band can stand the margin above it. The count uses the
+    test's own subtraction, so rounding cannot part the two
+    (`the band screen flags what the median says, however the bands lie`).
   - **The rules and margins were measured** ([FIDELITY](../FIDELITY.md#database-screen)): a dBA
     cell against the median of its sphere's reached cells (40 dB), a band against the median of
     its own cell's bands (45 dB, excess only). The sound files reach 29.1 and 35.9 dB.
@@ -84,9 +104,10 @@ scattered (φ, θ) channels of dBA level and EAA excess-attenuation factor.
 **Exported spheres:**
 
 - **An exported sphere carries the root the loader interprets**
-  (`Database::Sphere::speed_reference`, `tip_speed`, `rotor_radius`, `vehicle_weight_newtons`,
-  written at the root where the source had them), so it reloads as air- or ground-referenced as
-  its source was.
+  (`Database::Sphere::speed_reference`, `path_angle_reference`, `tip_speed`, `rotor_radius`, `vehicle_weight_newtons`,
+  written at the root where the source had them), so it reloads as air- or ground-referenced, and
+  as effective or geometric, as its source was. An AAM file gets no `flight_path_angle_reference`:
+  AAM reads at the geometric angle, which a steady condition's effective angle is.
 - `--export_sphere` and `--export_aam` refuse an output that is the database being read (they
   write with `NC_CLOBBER`).
 - `interpolate_sphere` warns when the requested condition is outside the envelope (`blend_at`
@@ -233,6 +254,16 @@ the sources only in format 2. Things to keep:
   Degenerate cases fall back to `sphere_frame`'s whole frame, not a half-built one. A level
   flight-path database matches the same data labeled level to 1e-9, not to the bit: the two
   frames normalize in a different order.
+- **`flight_path_angle_reference` changes no number.** The angle a state is looked up at is
+  `state_condition`'s, from `--qsam`, and the axes are `source_state`'s, tilted with the load factor
+  whatever `--qsam` says. The attribute only says which database the default matches, so an
+  `effective` file loads in a NICEOPS that does not know it.
+  - `check_path_angle_reference` (`src/state_condition.cpp`) is the one warning, for `niceops`,
+    `niceops_route` (once, at setup) and `niceops_procedure --check`. It is silent on a geometric or
+    unmarked database, whose default runs would otherwise all warn.
+  - `an accelerating state reads the steady flight at its effective path angle` pins the
+    convention the builder files by: the level of a maneuver is that of steady flight at γ_e turned
+    with n̂, in both frames.
 - **Lossless absorption is one member, `absorption_start_`** (the sphere radius, or 0), used by
   `eval` and `eval_spectrum`. For the default it is the radius, so the expressions are the old
   ones to the bit. Inside the sphere a lossless level is the surface's absorbed over the radius,
@@ -472,7 +503,8 @@ Abatement flight test by panam (`noise_abatement_2017.build_all`, then
 `build_empirical_database`). The validation harness keeps the recipes (`spheres/rebuild.py`,
 `spheres/hover_sphere.py`, `spheres/release_database.py`, `spheres/rebuild_database.py`).
 
-- **What each file records at its root:** `speed_reference`, the build atmosphere, and
+- **What each file records at its root:** `speed_reference`, `flight_path_angle_reference` where
+  the spheres are filed at the effective angle (absent is geometric), the build atmosphere, and
   `hover_source` when the hover was synthesized from a sphere outside the build; per group,
   `DOPPLER_SHIFT_REMOVED` and `coverage`.
 - **B407 flight spheres** are depropagated along curved rays through each run's own atmosphere,
@@ -488,12 +520,50 @@ Abatement flight test by panam (`noise_abatement_2017.build_all`, then
     azimuthal order fades toward the nadir as cos^m.
   - Nothing measures 3–17 degrees or the region under the aircraft, so the hover there is an
     interpolation. The low ring is the noisier of the two (5 dB held-out rms against 2.8).
-- **AS350, Be206L3, EC130, RO-44 and RO-66** take the B407's flight recipe and its
-  de-Dopplerized hover source, but no hover correction. Only the B407's hovers are tracked: the
-  AS350 flew the same hover cards on day 292, but the dataset has no tracking file for them.
-  Their hover is the slowest level pass averaged fore to aft (AS350 run 289151, Be206L3 277103,
-  EC130 298295, RO-44 229395, RO-66 234520). No approach card is in any of them, because each
-  aircraft's approaches are its validation set.
+- **AS350, Be206L3, EC130, RO-44 and RO-66** take the B407's flight recipe and its de-Dopplerized
+  hover source. The source runs are AS350 289151, Be206L3 277103, EC130 298295, RO-44 229395 and
+  RO-66 234520. No approach card is in any of them, because each aircraft's approaches are its
+  validation set.
+- **Whose hovers are corrected.** Every 2017 aircraft flew the B407's hover card. The harness fits
+  each correction in PANAM's own levels, with no NICEOPS run inside it (`hover/README.md`,
+  `hover/refit_hovers.py`), and `spheres/measured_hovers.py` applies them; `hover_correction` at the
+  root says which.
+  - Out of ground effect: Be206L3 (day 279, Fourier order 2 in azimuth), EC130 (day 297, order 4),
+    RO-44 (day 230) and RO-66 (day 231), one offset per band each. The B407's (day 283) is an older
+    fit through NICEOPS.
+  - In ground effect: the B407 and RO-66 only. At grazing the levels follow the microphone, not the
+    azimuth from the nose, alike on two aircraft at each site: that ring measures the ground there
+    more than the source. The other three have fits that are kept and not applied, so their
+    correction fades to none from 17.5 to 3 degrees.
+  - They make the approaches slightly worse (up to 0.06 dB rms) and are shipped for the static
+    operations they describe ([FIDELITY](../FIDELITY.md#the-databases-hovers)). Do not judge a hover
+    by the approaches.
+  - **A correction is measured minus synthesized, so it belongs to one hover source.** Rebuild the
+    source and the fit has to be made again; the harness refuses another run's, and warns when the
+    same run's levels changed. The B407's records no source to check against.
+  - AS350 (day 292) has recordings and no tracks, and the S-76D neither.
+  - The tracked headings of the Be206L3 and EC130 drift from the card's, by up to 185 and 24
+    degrees, smoothly and also on the ground, so the card's own headings are used. The EC130's
+    microphones 2 and 3 are left out of two runs that overloaded them.
+  - The tracks' heights read 9 ft (EC130), 15 ft (RO-44) and about 30 ft (RO-66) low on the ground,
+    and are shifted.
+  - RO-66's day has no station file: its flight card lists 75.4 F and 88.6% humidity. PANAM's
+    fallback of 20% puts 11–15 dB too much at 4–5 kHz.
+- **The spheres are filed at the effective path angle**, in axes tilted with the mean acceleration
+  of the stretch each is built from ([THEORY 2.1](../THEORY.md)). PANAM's
+  `flight_path_angle_reference='geometric'` gives the former spheres to the bit. AAM and NORAH2
+  products need geometric spheres.
+- **S-76D 176125 is built and left out** (`excluded_spheres`): its path angle changes by 4.5 degrees
+  within its window, which no one label mends.
+- **Spheres from slip cards are built and left out** (`excluded_spheres`; the harness's `SLIP_CARDS`):
+  nine, seven of them the EC130's. The database has axes for speed, path angle and load, none for
+  slip, so such a sphere is read as an ordinary descent and stands up to 3.9 dB rms off its
+  neighbors.
+- **So are the runs the flight cards record as aborted or bad** (the harness's `EXCLUDED_SPHERES`):
+  a steady stretch is not enough to keep one. Choose a run by its card, never by how badly its sphere
+  fits: others stand 3–4 dB off with no known fault, and stay. Read the card's own workbook, not the
+  reference list made from it: on the S-76D's day 198 the list's comments are shifted, so it condemns
+  198547 for the next run's fault.
 - **Sphere builds need each site's frame bearing.** The harness's stratified rays must use the
   track frame's own +x bearing, not one bearing for every aircraft: the Eglin layout, where
   RO-44 and RO-66 flew, runs along 140°. Predictions are unaffected by this, since they fit

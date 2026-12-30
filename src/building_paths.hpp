@@ -107,6 +107,10 @@ struct BuildingRay
     std::vector<std::size_t> facades;
     int floor = 0;
     bool diffracted = false;
+    // Whether the ray's last leg runs along the surface the microphone lies
+    // on: from an edge whose wedge has it as a face, or over a gap in it
+    // (BuildingReceiver::surface_factor).
+    bool on_face = false;
     std::size_t edge = 0;
     // A diffracted ray's departure and arrival in the edge's own angle, as
     // wedge_angles takes them: the coefficient is wanted at every sub-band's
@@ -139,6 +143,10 @@ std::vector<std::size_t> orientations_near(const Buildings& buildings, const Vec
 // `points`, ascending: the edges a ray from or to there may diffract at.
 std::vector<std::size_t> edges_near(const Buildings& buildings, const Vec3& point, double radius);
 std::vector<std::size_t> edges_near(const Buildings& buildings, const std::vector<Vec3>& points, double radius);
+
+// The unit normal, into the air, of the wall, roof or slope `on` that the
+// point p lies on (Buildings::support); zero for none.
+Vec3 surface_normal(const Buildings& buildings, const Buildings::Support& on, const Vec3& p);
 
 // A specular ray traced back from a point: the facades it reflected in, the
 // point's side first, how far it went to its last reflection, and where that
@@ -176,10 +184,11 @@ struct PointImage
 };
 
 // The images of a point through which a ray can reach it, found by beam
-// tracing in plan view: breadth first over the facades within `radius`, to
+// tracing: breadth first over the facades `near` (ascending), to
 // `max_order` reflections and at most `max_images` images, each carrying the
-// part of its last facade through which the point can be reached; a further
-// facade counts only where it lies in that beam, and of `candidate_edges` an
+// part of its last facade through which the point can be reached in plan; a
+// further facade counts only where it lies in that beam and is not proved
+// hidden (wall_visible; `fade_reach` is PointPathOptions'), and of `candidate_edges` an
 // image keeps those whose plan crosses it -- an image of more than
 // `edge_order` reflections none, for a caller that diffracts nothing so deep.
 // The point itself is the first.
@@ -189,9 +198,11 @@ struct ImageTree
     std::vector<std::vector<std::size_t>> edges;
     bool truncated = false; // stopped at max_images
 };
-ImageTree image_tree(const Buildings& buildings, const Vec3& point, double radius, std::size_t max_order,
-        std::size_t max_images, bool beams, const std::vector<std::size_t>& candidate_edges,
-        std::size_t edge_order = static_cast<std::size_t>(-1));
+ImageTree image_tree(const Buildings& buildings, const Vec3& point, const std::vector<std::size_t>& near,
+        std::size_t max_order, std::size_t max_images, bool beams, const std::vector<std::size_t>& candidate_edges,
+        std::size_t edge_order = static_cast<std::size_t>(-1), double fade_reach = 0.0);
+// The facades within `radius` (m, in plan) of any of `points`, ascending.
+std::vector<std::size_t> facades_near(const Buildings& buildings, const std::vector<Vec3>& points, double radius);
 
 // Whether a ray from `from` reaches `point` (or, below the floor, its floor
 // image) by reflecting in `facades` (the point's side first): the unfolded
@@ -325,8 +336,8 @@ private:
     };
     std::vector<Roof> roofs_;
     // A ray's factor from the surface, R its amplitude reflection: 1 + R, or
-    // (1 + R) / 2 where the ray's last wedge has the surface as a face; 1 off
-    // every surface.
+    // (1 + R) / 2 where the ray arrives along it (on_face); 1 off every
+    // surface.
     double surface_factor(const BuildingRay& ray, double r) const;
 };
 
@@ -360,5 +371,11 @@ std::vector<double> building_gains(const BuildingReceiver& receiver, const Urban
 // The facades the run evaluates for a microphone: those within `radius`
 // (horizontal, m) whose outer face looks at it.
 std::vector<std::size_t> facing_facades(const Buildings& buildings, const Vec3& microphone, double radius);
+
+// The upright surfaces a path among the buildings must cross wherever it
+// passes through one: their facades, by index, then a wall under each ridge
+// and hip of the pitched roofs, inside the building.  A path in through one
+// slope and out through another crosses no facade, and always such a wall.
+std::vector<Facade> facades_and_ridges(const Buildings& buildings);
 
 } // namespace niceops

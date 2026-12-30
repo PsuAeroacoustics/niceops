@@ -1,0 +1,70 @@
+{
+  "start": {
+    "lat": 40.0,
+    "lon": -75.16,
+    "alt_ft": 800,
+    "speed_kt": 125,
+    "course_deg": 90
+  },
+  "ground_alt_ft": 0,
+  "landing": {
+    "lat": 40.0,
+    "lon": -75.0,
+    "alt_ft": 0,
+    "course_deg": 90,
+    "hover_height_ft": 50,
+    "hover_s": 5
+  },
+  "fixes": {
+    "count": 1,
+    "corridor_m": 1500
+  },
+  "ranges": {
+    "alt_ft": [
+      2000,
+      2600
+    ],
+    "speed_kt": [
+      110,
+      135
+    ],
+    "approach_speed_kt": [
+      55,
+      75
+    ],
+    "approach_angle_deg": [
+      4,
+      9
+    ],
+    "final_m": [
+      2000,
+      4000
+    ],
+    "intercept_m": [
+      2500,
+      5000
+    ],
+    "deceleration_kt_per_s": [
+      0.8,
+      2.0
+    ]
+  },
+  "limits": {
+    "bank_deg": 20
+  },
+  "check_winds": [
+    "5kt,180"
+  ],
+  "metric": {
+    "kind": "energy_mean",
+    "level": "sel"
+  },
+  "observers": "route_points.csv",
+  "search": {
+    "seed": 1,
+    "evaluations": 96,
+    "finalists": 1,
+    "polish": 0,
+    "sensitivity": 0
+  }
+}

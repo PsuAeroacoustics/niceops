@@ -2,6 +2,7 @@
 """Which tests a change needs, for CI.
 
     ci_select.py CHANGED_FILES BUILD_DIR OUT_TESTS
+    ci_select.py --jobs CHANGED_FILES
 
 CHANGED_FILES lists the paths the push or pull request changed, one per line, or holds the word
 ALL. BUILD_DIR is the configured (not yet built) build: the tests' commands come from its
@@ -13,10 +14,16 @@ names, one per line, to OUT_TESTS, and prints to stdout, for $GITHUB_OUTPUT:
     targets=<the CMake targets those tests and their fixtures' setups run>
 
 A change to the library, the build, the CI or anything this script does not know runs everything.
-A change to one binary's own source (src/niceops.cpp, tools/<name>.cpp, tests/check_*.cpp, the
+A change to one binary's own source (src/niceops_main.cpp, tools/<name>.cpp, tests/check_*.cpp, the
 Catch2 sources) runs the tests that call that binary, the tests reading what those write (fixtures,
 followed transitively), and builds only the targets they need. A golden file runs the tests that
-name it. Documentation runs nothing (the workflow's paths-ignore usually stops it earlier).
+name it. A binary that no test calls is built all the same. Documentation and Python run nothing here.
+
+--jobs prints which of the workflow's jobs the change needs, before anything is configured:
+
+    build=true|false    the C++ build and its tests: any path not in IGNORED
+    python=true|false   the Python tools' tests
+    gpu=true|false      the macOS build of the GPU backend
 """
 import json
 import re
@@ -27,6 +34,26 @@ IGNORED = [
     r'^docs/', r'\.md$', r'^reports/', r'^research_notes/', r'^LICENSE$', r'^[^/]*batch\.sh$',
     r'^tools/[^/]*\.py$', r'^tests/[^/]*\.py$', r'^\.claude/', r'^\.gitignore$',
 ]
+
+# The Python tests' own subjects: the tools and tests in Python.
+PYTHON = [r'^tools/[^/]*\.py$', r'^tests/[^/]*\.py$']
+
+# What the GPU backend is, and the CPU code its kernels restate and its tests hold it to
+# (tests/test_gpu.cpp). niceops.cpp and the tools only choose between the two.
+GPU = [r'^src/gpu/', r'^tests/test_gpu\.cpp$',
+       r'^src/(canyon_wave|fdtd|point_paths|urban_point|wedge|double_wedge|facade_relief|source_coherence)\.[ch]pp$']
+WORKFLOW = [r'^\.github/']
+
+
+def jobs(changed):
+    """{job: whether the changed paths need it}."""
+    every = changed == ['ALL']
+
+    def any_of(patterns):
+        return every or any(re.search(p, path) for path in changed for p in patterns + WORKFLOW)
+
+    return {'build': every or any(not any(re.search(p, path) for p in IGNORED) for path in changed),
+            'python': any_of(PYTHON), 'gpu': any_of(GPU)}
 
 
 def executables(cmake_lists):
@@ -67,9 +94,17 @@ def load_tests(build):
     return tests
 
 
+def read_changed(path):
+    return [line.strip() for line in open(path) if line.strip()]
+
+
 def main():
+    if sys.argv[1] == '--jobs':
+        for job, needed in jobs(read_changed(sys.argv[2])).items():
+            print(f'{job}={str(needed).lower()}')
+        return
     changed_path, build, out_path = sys.argv[1:4]
-    changed = [line.strip() for line in open(changed_path) if line.strip()]
+    changed = read_changed(changed_path)
     tests = load_tests(build)
 
     def props(t, key):
@@ -146,8 +181,8 @@ def main():
         if not more:
             break
         run |= more
-    targets = set().union(*(uses(by_name[n]) for n in run)) if run else set()
-    write(sorted(selected), 'subset' if selected else 'none', targets)
+    targets = binaries.union(*(uses(by_name[n]) for n in run))
+    write(sorted(selected), 'subset' if targets else 'none', targets)
 
 
 if __name__ == '__main__':
