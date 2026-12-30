@@ -210,7 +210,9 @@ run found (61.70 dB, -3.14 dB from the Volpe-style baseline):
 - **Seconds per evaluation follow the feasible share**: an infeasible candidate costs milliseconds, a
   scored one about 0.25 s.
 
-The data and scripts are in the MCP prototype's scenario (`mcp/scenarios/east-hampton/route/benchmark`).
+The studies on this page flew a scenario kept on the branch `mcp-prototype`, under
+`mcp/scenarios/east-hampton`: `route/` in a path below is that scenario's. This one is its
+`route/benchmark`.
 
 ## Stages after the search
 

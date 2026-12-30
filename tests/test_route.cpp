@@ -601,7 +601,7 @@ TEST_CASE("the speed-change margins refuse most routes that miss a fix's speed, 
     turned_back.speed = {50.0 * knot, 140.0 * knot};
     auto less_bank = turned_back;
     less_bank.bank = 15.0 * deg_to_rad;
-    auto four_fixes = read_route_problem("mcp/scenarios/east-hampton/route/brief1.json");
+    auto four_fixes = read_route_problem("tests/data/route_problem_long_arrival.json");
     four_fixes.fixes = 4;
     struct Sampled
     {
