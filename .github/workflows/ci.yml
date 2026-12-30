@@ -54,7 +54,6 @@ jobs:
       files: ${{ steps.list.outputs.files }}
       build: ${{ steps.list.outputs.build }}
       python: ${{ steps.list.outputs.python }}
-      gpu: ${{ steps.list.outputs.gpu }}
 
     steps:
     - uses: actions/checkout@v4
@@ -242,52 +241,3 @@ jobs:
 
     - name: The tools' tests
       run: .venv/bin/python tests/test_fidelity_tools.py
-
-  gpu:
-    # The Metal backend, which no Linux runner compiles, on a change to it or to
-    # the CPU code its kernels restate.
-    needs: changes
-    if: needs.changes.outputs.gpu == 'true'
-    runs-on: macos-latest
-    name: GPU backend (macOS)
-
-    steps:
-    - uses: actions/checkout@v4
-
-    - name: Install dependencies
-      run: brew install netcdf ccache
-
-    - name: Restore the compiler cache
-      uses: actions/cache/restore@v4
-      with:
-        path: .ccache
-        key: ccache-${{ runner.os }}-${{ github.sha }}
-        restore-keys: ccache-${{ runner.os }}-
-
-    - name: Build
-      run: |
-        cmake -S . -B build -DCMAKE_BUILD_TYPE=$BUILD_TYPE -DNICEOPS_ASSERTS=ON -DNICEOPS_PLOTTING=OFF \
-              -DNICEOPS_LTO=OFF -DNICEOPS_GPU=METAL \
-              -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_C_COMPILER_LAUNCHER=ccache
-        cmake --build build -j$(sysctl -n hw.ncpu) --target niceops_unit_tests niceops niceops_point_field \
-              niceops_fdtd_field niceops_urban_table golden_compare
-
-    - name: Save the compiler cache
-      uses: actions/cache/save@v4
-      with:
-        path: .ccache
-        key: ccache-${{ runner.os }}-${{ github.sha }}
-
-    - name: Hold the GPU to the CPU
-      # Where the runner has no Metal device every [gpu] case is skipped, which
-      # Catch2 reports as status 4: the backend was compiled, and the tests that
-      # run it cannot be.
-      run: |
-        status=0
-        build/niceops_unit_tests "[gpu]" || status=$?
-        if [ $status = 4 ]; then
-          echo "::warning::no Metal device on this runner: the backend was compiled but not run"
-          exit 0
-        fi
-        [ $status = 0 ] || exit $status
-        ctest --test-dir build --output-on-failure -j$(sysctl -n hw.ncpu) -R gpu

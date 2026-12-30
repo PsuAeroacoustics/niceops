@@ -36,8 +36,6 @@ still to be tested. From that list `.github/ci_select.py --jobs` chooses the job
   that reached a binary some other way (through a file another program wrote, say) needs a fixture to
   be found.
 - **Python tools**, for the Python in `tools/` and `tests/`: `tests/test_fidelity_tools.py`.
-- **GPU backend (macOS)**, for `src/gpu` and the CPU code its kernels restate: the Metal build, the
-  `[gpu]` cases and `ctest -R gpu`. On a runner without a Metal device it only compiles, and warns.
 
 `tests/test_ci_select.py` holds the two scripts to this and runs in the first job, with
 `tests/check_docs.cmake`. `.github/workflows/sanitizers.yml` runs the unit tests under ASan and UBSan

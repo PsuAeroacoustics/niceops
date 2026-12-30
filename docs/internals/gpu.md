@@ -165,12 +165,11 @@ band's middle), then `band_pair_sum` and `band_quadrature` over their problems.
   PML slab cell, the recording). Otherwise the default marches on the CPU and says so, and
   `--gpu` (`FdtdSetup::gpu_required`) is refused with the reason; `FdtdRecording::gpu` says which
   ran.
-- **CI's main job builds no GPU backend.** It runs on Linux without ROCm, where `NICEOPS_GPU=AUTO` is
-  `OFF`. `point_field_gpu_refused` and `buildings_gpu_refused` cover the disabled backend there;
-  everything else here is tested only on a Mac or a machine with an AMD (or NVIDIA) GPU (`[gpu]`,
-  `point_field_gpu_*`, `buildings_gpu_*`). A macOS job does that for Metal, for a change to `src/gpu` or to the CPU code the kernels restate (`GPU` in
-  `.github/ci_select.py`), and only compiles where its runner has no Metal device: still run them on
-  a Mac, and on an AMD GPU, before a merge.
+- **CI builds no GPU backend.** It runs on Linux without ROCm, where `NICEOPS_GPU=AUTO` is `OFF`.
+  `point_field_gpu_refused` and `buildings_gpu_refused` cover the disabled backend there; everything
+  else here is tested only on a Mac or a machine with an AMD (or NVIDIA) GPU (`[gpu]`,
+  `point_field_gpu_*`, `buildings_gpu_*`): run them on both a Mac and an AMD GPU before a merge. A
+  hosted macOS runner is no substitute: it may have no Metal device, where it can only compile.
 
 ## The CUDA backend
 
