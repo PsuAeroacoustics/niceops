@@ -66,6 +66,23 @@ enum class AzimuthReference
 std::optional<AzimuthReference> parse_azimuth_reference(const std::string& name);
 const char* to_string(AzimuthReference reference);
 
+// Which flight path angle a database's spheres are filed at, and which axes they
+// are in: `effective`, the velocity's angle to the plane normal to the mean
+// acceleration plus gravity's reaction, with that plane's axes -- a state's own
+// under --qsam (THEORY 2.1 and 2.4); or `geometric`, the angle to the horizontal
+// in level axes.  They differ only where the aircraft that made a sphere was
+// accelerating.  Recorded at the root as the text attribute
+// flight_path_angle_reference; see Database::path_angle_reference().
+enum class PathAngleReference
+{
+    geometric,
+    effective,
+};
+
+// "geometric" or "effective"; nullopt for anything else.
+std::optional<PathAngleReference> parse_path_angle_reference(const std::string& name);
+const char* to_string(PathAngleReference reference);
+
 // Where a sphere's operating condition came from, as panam records it in each
 // group's text attribute condition_origin: measured in flight, extended to a
 // steeper or shallower flight path angle than any measured one, or a hover
@@ -859,6 +876,8 @@ public:
         SpeedReference speed_reference = SpeedReference::ground;
         // Unset where the source recorded none, so the export does not claim one.
         std::optional<AzimuthReference> azimuth_reference;
+        // Likewise unset where the source recorded none.
+        std::optional<PathAngleReference> path_angle_reference;
         double tip_speed = std::numeric_limits<double>::quiet_NaN();
         double rotor_radius = std::numeric_limits<double>::quiet_NaN();
         double vehicle_weight_newtons = std::numeric_limits<double>::quiet_NaN();
@@ -984,6 +1003,14 @@ public:
     const std::optional<AzimuthReference>& recorded_azimuth_reference() const
     {
         return azimuth_reference_;
+    }
+
+    // Which flight path angle the spheres are filed at, as the root attribute
+    // flight_path_angle_reference records it.  Absent means geometric, which is
+    // how every database before the attribute was built.
+    PathAngleReference path_angle_reference() const
+    {
+        return path_angle_reference_.value_or(PathAngleReference::geometric);
     }
 
     // Whether the database carries per-band spectra alongside the overall level.
@@ -1323,6 +1350,7 @@ private:
     double air_density_ = std::numeric_limits<double>::quiet_NaN();
     SpeedReference speed_reference_ = SpeedReference::ground;
     std::optional<AzimuthReference> azimuth_reference_;
+    std::optional<PathAngleReference> path_angle_reference_;
     bool upper_hemisphere_measured_ = false;
     std::optional<BuildAtmosphere> build_atmosphere_;
     std::optional<double> build_temperature_, build_pressure_;

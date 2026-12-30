@@ -265,6 +265,22 @@ SpeedReference read_speed_reference(int ncid)
     return *reference;
 }
 
+// The root attribute flight_path_angle_reference, nullopt when absent (which
+// the Database reads as geometric).
+std::optional<PathAngleReference> read_path_angle_reference(int ncid)
+{
+    const auto text = read_root_text(ncid, "flight_path_angle_reference");
+    if (!text)
+        return std::nullopt;
+    const auto reference = parse_path_angle_reference(*text);
+    if (!reference)
+    {
+        input_error("The database attribute flight_path_angle_reference is '", *text,
+                "'; expected 'geometric' or 'effective'.");
+    }
+    return reference;
+}
+
 // The root attribute azimuth_reference, nullopt when absent (which the
 // Database reads as the track).
 std::optional<AzimuthReference> read_azimuth_reference(int ncid)
@@ -418,6 +434,20 @@ std::optional<AzimuthReference> parse_azimuth_reference(const std::string& name)
 const char* to_string(AzimuthReference reference)
 {
     return reference == AzimuthReference::heading ? "heading" : "track";
+}
+
+std::optional<PathAngleReference> parse_path_angle_reference(const std::string& name)
+{
+    if (name == "geometric")
+        return PathAngleReference::geometric;
+    if (name == "effective")
+        return PathAngleReference::effective;
+    return std::nullopt;
+}
+
+const char* to_string(PathAngleReference reference)
+{
+    return reference == PathAngleReference::effective ? "effective" : "geometric";
 }
 
 std::optional<ConditionOrigin> parse_condition_origin(const std::string& name)
@@ -1313,6 +1343,7 @@ Database::Database(const std::string& datafile_path, const DatabaseLoadOptions& 
         air_density_ = root_value;
     speed_reference_ = read_speed_reference(file_ncid);
     azimuth_reference_ = read_azimuth_reference(file_ncid);
+    path_angle_reference_ = read_path_angle_reference(file_ncid);
     // The frame the spheres are in.  NICEOPS's, PANAM's and NORAH2's is level:
     // theta from the nose projected into the tip-path plane, which is horizontal
     // in steady flight.  AAM's and WOPWOP's is the flight path's, pitched by the
@@ -1443,6 +1474,10 @@ Database::Database(const std::string& datafile_path, const DatabaseLoadOptions& 
     info("Database flight conditions are referred to the ", to_string(speed_reference_), ".");
     info("Database sphere azimuth is measured from the ", to_string(azimuth_reference()),
             azimuth_reference_ ? "." : " (the file does not say; the track is the default).");
+    // A multirotor's axes have no path angle: its climb ratio is along the thrust always.
+    if (condition_axes_ != ConditionAxes::multirotor)
+        info("Database flight path angles are ", to_string(path_angle_reference()),
+                path_angle_reference_ ? "." : " (the file does not say; geometric is the default).");
 
     auto group_ids = get_group_ids(file_ncid);
     // Every field below is filled from the loop over these groups.  With none,
@@ -3882,6 +3917,7 @@ Database::Sphere Database::interpolate_sphere(double advance_ratio, double fligh
     sphere.radius = sphere_radius_;
     sphere.speed_reference = speed_reference_;
     sphere.azimuth_reference = azimuth_reference_;
+    sphere.path_angle_reference = path_angle_reference_;
     sphere.tip_speed = tip_speed_;
     sphere.coherence = coherence_record_;
     sphere.rotor_rpm = rotor_rpm_;
@@ -4836,6 +4872,12 @@ void write_sphere(const Database::Sphere& sphere, const std::string& path)
                          azimuth.c_str()),
                 "writing azimuth_reference");
     }
+    if (sphere.path_angle_reference)
+    {
+        const std::string angle = to_string(*sphere.path_angle_reference);
+        nc_check(nc_put_att_text(file, NC_GLOBAL, "flight_path_angle_reference", angle.size(), angle.c_str()),
+                "writing flight_path_angle_reference");
+    }
     // The frame the sphere is in, as it came from its database, and whether its
     // levels absorb from the hub: an export reloads as its source would read.
     const std::string frame = to_string(sphere.sphere_frame);
@@ -5182,8 +5224,14 @@ void write_aam_sphere(const Database::Sphere& sphere, const std::string& path, d
     nc_check(nc_put_var_float(file, amplitude_var, amplitude.data()), "writing AMPLITUDE");
 
     nc_check(guard.close(), "closing " + path);
+    // AAM reads FLIGHT_PATH_ANGLE to the horizontal.  An exported condition is a
+    // steady one, where the effective angle is that angle and the sphere's axes are
+    // level, so an effective database needs no conversion and the file, no record.
     log("Wrote AAM sphere to ", path, " (", rows.size(), " x ", sphere.thetas.size(),
-            " x ", bands.size(), ").");
+            " x ", bands.size(), ").",
+            sphere.path_angle_reference == PathAngleReference::effective
+                    ? " Its database's path angles are effective; in the steady flight it stands for, that is the "
+                      "geometric angle AAM reads." : "");
 }
 
 void Database::self_test(const std::string& datafile_path)

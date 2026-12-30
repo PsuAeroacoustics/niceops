@@ -2144,7 +2144,25 @@ add_test(NAME docs_render_on_github COMMAND ${CMAKE_COMMAND} -P tests/check_docs
 add_test(NAME synthetic_database COMMAND make_synthetic_database integrated/synthetic.nod WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 add_test(NAME synthetic_database_lossless COMMAND make_synthetic_database integrated/synthetic_lossless.nod --lossless 1 WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 add_test(NAME synthetic_database_rotors COMMAND make_synthetic_database integrated/synthetic_rotors.nod --rotors 1 WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
-set_tests_properties(synthetic_database synthetic_database_lossless synthetic_database_rotors PROPERTIES FIXTURES_SETUP synthetic_databases)
+add_test(NAME synthetic_database_effective COMMAND make_synthetic_database integrated/synthetic_effective.nod --path_angle effective WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(synthetic_database synthetic_database_lossless synthetic_database_rotors synthetic_database_effective PROPERTIES FIXTURES_SETUP synthetic_databases)
+# A database whose spheres are filed at the effective flight path angle: its levels are what the same spheres
+# give unmarked, the manifest says so, and --no-qsam, which reads the other angle, warns, in niceops_procedure
+# --check too. On a database that does not say, --no-qsam is silent.
+set(PATH_ANGLE_RUN niceops -v databases/B407.json --humidity 20 --gridstep 2000 -L warn -t tracks/S-76D/197426AC.csv)
+add_test(NAME path_angle_effective_run COMMAND ${PATH_ANGLE_RUN} -d integrated/synthetic_effective.nod -o integrated/path_angle_effective.csv --manifest integrated/path_angle_effective.json WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+add_test(NAME path_angle_unmarked_run COMMAND ${PATH_ANGLE_RUN} -d integrated/synthetic.nod -o integrated/path_angle_unmarked.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(path_angle_effective_run path_angle_unmarked_run PROPERTIES FIXTURES_REQUIRED synthetic_databases FIXTURES_SETUP path_angle_runs FAIL_REGULAR_EXPRESSION "effective angle")
+add_test(NAME path_angle_effective_is_the_default_run COMMAND ${CMAKE_COMMAND} -E compare_files integrated/path_angle_effective.csv integrated/path_angle_unmarked.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+add_test(NAME path_angle_in_manifest COMMAND ${CMAKE_COMMAND} -E cat integrated/path_angle_effective.json WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(path_angle_effective_is_the_default_run path_angle_in_manifest PROPERTIES FIXTURES_REQUIRED path_angle_runs)
+set_tests_properties(path_angle_in_manifest PROPERTIES PASS_REGULAR_EXPRESSION "\"flight_path_angle_reference\": \"effective\"")
+add_test(NAME path_angle_no_qsam_warns COMMAND ${PATH_ANGLE_RUN} --no-qsam -d integrated/synthetic_effective.nod -o integrated/path_angle_no_qsam.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+add_test(NAME path_angle_no_qsam_unmarked COMMAND ${PATH_ANGLE_RUN} --no-qsam -d integrated/synthetic.nod -o integrated/path_angle_no_qsam_unmarked.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+add_test(NAME path_angle_procedure_check_warns COMMAND niceops_procedure tests/data/procedure_envelope.json -o integrated/path_angle_procedure.csv --check integrated/synthetic_effective.nod --vehicle databases/B407.json --no-qsam WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(path_angle_no_qsam_warns path_angle_no_qsam_unmarked path_angle_procedure_check_warns PROPERTIES FIXTURES_REQUIRED synthetic_databases)
+set_tests_properties(path_angle_no_qsam_warns path_angle_procedure_check_warns PROPERTIES PASS_REGULAR_EXPRESSION "--no-qsam takes each state's flight path angle to the horizontal, but integrated/synthetic_effective\\.nod files its spheres at the effective angle")
+set_tests_properties(path_angle_no_qsam_unmarked PROPERTIES FAIL_REGULAR_EXPRESSION "effective angle")
 # A hover over two blocks, a microphone on a roof among the five: plain with the phase interval; the measured
 # coherence's interval; the floor's impedance and roughness with walls whose relief's shares vary with
 # incidence; levels lossless from the hub; turbulence filling the shadows,

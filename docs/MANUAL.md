@@ -130,7 +130,7 @@ is a physical quantity, given here in meters with its value in feet.
 
 | Option | Meaning |
 | --- | --- |
-| `-q`, `--qsam` / `--no-qsam` | Take the flight path angle relative to the tip-path plane (Q-SAM), rather than to the horizontal. On by default. |
+| `-q`, `--qsam` / `--no-qsam` | Take the flight path angle relative to the tip-path plane (Q-SAM), rather than to the horizontal. On by default ([Path angle reference](#path-angle-reference)). |
 | `--blend` | How a state picks its spheres: `barycentric` (default), `nearest` or `aam` ([Choosing spheres](#choosing-spheres-blending-and---blend)). |
 | `--max_load_factor` | Largest load factor, g, that a `fixed_load_factor` database's load-factor law is taken to. Default 2. Above it the correction is held, and the run counts the states. |
 | `--load_factor_correction` | `one_sided` (default): the law applies above 1 g only. `two_sided`: below 1 g too ([The load-factor law below 1 g](#the-load-factor-law-below-1-g)). |
@@ -541,7 +541,8 @@ their hovers read about 1 to 5 dB low 20° or more below the horizon
 ([FIDELITY](FIDELITY.md#the-databases-hovers)): treat a static operation with them as a low estimate.
 No approach was used to build any of them: the
 approaches are the validation set ([FIDELITY](FIDELITY.md#shipped-databases-approach-scores-per-aircraft)).
-Each file records its build at the root (`speed_reference`, the build atmosphere, `hover_source`)
+Each file records its build at the root (`speed_reference`, `flight_path_angle_reference` where
+the spheres are filed at the effective angle, the build atmosphere, `hover_source`)
 and `DOPPLER_SHIFT_REMOVED` and `coverage` per group. The spheres keep the measured,
 Doppler-shifted spectra, and NICEOPS applies no frequency shift. The rebuilds are in
 [HISTORY](HISTORY.md#the-2017-noise-abatement-databases).
@@ -753,6 +754,26 @@ the state's own hover rotor speed, as the share of it the database records.
   `thrust_coefficient_density = run` (its axes are formed with each condition's own air).
 - `--condition_density vehicle` places the states with the vehicle file's density and warns that
   v_h and M_h then move by the ratio of the two densities.
+
+### Path angle reference
+
+A state that speeds up, slows down or turns is looked up at its *effective* path angle, the angle of
+its velocity to the tip-path plane, and the sphere is tilted with that plane. A database says in a
+root attribute `flight_path_angle_reference` which angle its own spheres are filed at:
+
+- **`effective`**: the same angle, with the spheres' directions measured from the same tilted axes.
+  Use the default, `--qsam`. `--no-qsam` takes the angle to the horizontal and so reads the wrong
+  spheres in any maneuver; `niceops`, `niceops_route` and `niceops_procedure --check` warn of it.
+- **`geometric`**, or no attribute: the angle to the horizontal, as if each sphere's flight had been
+  steady. The default still suits the states flown. What it costs is an offset in each sphere whose
+  own flight was not steady: 3° of path angle for each kt/s it was gaining or losing. Nothing in the
+  file says how much that was, so there is no warning.
+- Any other value is refused. The log says which it is, and `--manifest` records it.
+
+`--no-qsam` changes the angle only: the sphere tilts with the load factor either way. Databases on
+multirotor axes have no path angle, and none of this touches them. `--export_sphere` carries the
+attribute on. `--export_aam` needs none: an exported condition is steady, where the two angles are
+one.
 
 ### Speed reference
 
@@ -2075,7 +2096,8 @@ its altitude until it is that far from its fix (along the leg), then makes the f
   reports the states the database would clamp on each axis (advance ratio, path angle, C<sub>T</sub>)
   or hold at `--max_load_factor` (default 2 g, as in niceops), with the stretches of time they
   span, so a procedure can be kept inside its database before any acoustics run. `--no-qsam`
-  matches niceops's `--no-qsam`. Without `--vehicle` it takes the vehicle the database records,
+  matches niceops's `--no-qsam`, and warns with it
+  ([Path angle reference](#path-angle-reference)). Without `--vehicle` it takes the vehicle the database records,
   as niceops does without `-v`. A vehicle file that disagrees with the database is refused as
   niceops refuses it, and `--accept_vehicle_mismatch` maps the states anyway. The procedure is calm, so the database's speed reference makes
   no difference. How much of the footprint those states carry is what `--provenance_file`

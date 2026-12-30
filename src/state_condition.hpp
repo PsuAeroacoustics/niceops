@@ -104,6 +104,12 @@ unsigned condition_flags(const StateCondition& condition, const Blend& blend)
 void check_vehicle(const dimensional_data& vehicle, const Database& database, const std::string& vehicle_path,
         bool accept_mismatch);
 
+// --no-qsam looks a state up at its angle to the horizontal, which an
+// "effective" database's spheres are not filed at (PathAngleReference): warns,
+// naming the database.  The other way round, --qsam on a geometric database, is
+// silent: every database was one before the attribute.
+void check_path_angle_reference(const Database& database, const std::string& database_name, bool qsam);
+
 // The vehicle a database records at its root (rotor radius and tip speed,
 // weight, and the air density its weight coefficient was formed with), with the
 // temperature and pressure it was built in but not its humidity; nullopt unless

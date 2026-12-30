@@ -508,6 +508,45 @@ TEST_CASE("azimuth_reference is read from the database root and survives export"
     REQUIRE(std::string(to_string(AzimuthReference::track)) == "track");
 }
 
+TEST_CASE("flight_path_angle_reference is read from the database root and survives export", "[sphere_database][export]")
+{
+    // Absent is geometric, as every database built before the attribute was.
+    const Database source(legacy_database);
+    REQUIRE(source.path_angle_reference() == PathAngleReference::geometric);
+    const auto sphere = source.interpolate_sphere(0.15, -4.0, 0.006);
+    REQUIRE_FALSE(sphere.path_angle_reference.has_value());
+    const auto path = (std::filesystem::temp_directory_path() / "niceops_path_angle_reference.nod").string();
+    const auto with_attribute = [&](const char* value) {
+        write_sphere(sphere, path);
+        int ncid = 0;
+        REQUIRE(nc_open(path.c_str(), NC_WRITE, &ncid) == NC_NOERR);
+        REQUIRE(nc_redef(ncid) == NC_NOERR);
+        REQUIRE(nc_put_att_text(ncid, NC_GLOBAL, "flight_path_angle_reference", std::strlen(value), value) == NC_NOERR);
+        REQUIRE(nc_close(ncid) == NC_NOERR);
+    };
+
+    // An export of a database that records nothing records nothing.
+    write_sphere(sphere, path);
+    REQUIRE_FALSE(Database(path).interpolate_sphere(0.15, -4.0, 0.006).path_angle_reference.has_value());
+    for (const auto reference : {PathAngleReference::effective, PathAngleReference::geometric})
+    {
+        with_attribute(to_string(reference));
+        const Database reloaded(path);
+        REQUIRE(reloaded.path_angle_reference() == reference);
+        // And re-exported, it carries the attribute on.
+        const auto copy = (std::filesystem::temp_directory_path() / "niceops_path_angle_copy.nod").string();
+        write_sphere(reloaded.interpolate_sphere(0.15, -4.0, 0.006), copy);
+        const Database again(copy);
+        CHECK(again.path_angle_reference() == reference);
+        CHECK(again.interpolate_sphere(0.15, -4.0, 0.006).path_angle_reference == reference);
+        std::filesystem::remove(copy);
+    }
+    with_attribute("tip_path_plane");
+    REQUIRE_THROWS_WITH(Database(path), Catch::Matchers::ContainsSubstring(
+            "flight_path_angle_reference is 'tip_path_plane'; expected 'geometric' or 'effective'"));
+    std::filesystem::remove(path);
+}
+
 TEST_CASE("a database records its sphere frame, and an unknown one is refused", "[sphere_database]")
 {
     // NICEOPS's sphere is level, as PANAM's and NORAH2's are; AAM's and WOPWOP's are in
@@ -3193,6 +3232,98 @@ TEST_CASE("a flight-path database in level flight reads as the same data labeled
     REQUIRE(largest > 0.01);
     std::filesystem::remove(level_path);
     std::filesystem::remove(path_path);
+}
+
+TEST_CASE("an accelerating state reads the steady flight at its effective path angle, turned with its thrust axis",
+        "[sphere_database][format2]")
+{
+    // What an "effective" database's spheres are (flight_path_angle_reference): the
+    // state's thrust axis turned upright, velocity and observer with it, is a steady
+    // flight whose geometric path angle is the state's effective one.  So the two must
+    // read the same level, through every way a run reads a sphere, in either frame.
+    const std::vector<std::array<double, 4>> conditions
+            = {{0.1, -20.0, test_ct_reference, 0.0}, {0.4, -20.0, test_ct_reference, 0.0},
+                {0.1, 20.0, test_ct_reference, 0.0}, {0.4, 20.0, test_ct_reference, 0.0}};
+    const std::vector<double> phis = {-150.0, -90.0, -30.0, 30.0, 90.0, 150.0};
+    const std::vector<double> thetas = {0.0, 45.0, 90.0, 135.0, 180.0};
+    const auto level = [&](std::size_t condition, std::size_t cell) {
+        const double phi = phis[cell / thetas.size()] * pi / 180.0, theta = thetas[cell % thetas.size()] * pi / 180.0;
+        return 90.0 + 0.4 * conditions[condition][1] + 10.0 * conditions[condition][0] + 8.0 * std::cos(theta)
+                + 5.0 * std::sin(theta) * std::sin(phi) - 3.0 * std::sin(theta) * std::cos(phi);
+    };
+    const auto path = write_shared_grid_test_database("niceops_effective_state.nod", conditions, true, true, 30.48, level,
+            false, {500.0, 2000.0},
+            [&](std::size_t condition, std::size_t cell, std::size_t band) { return level(condition, cell) - 3.0 * band; },
+            phis, thetas);
+    dimensional_data vehicle;
+    vehicle.tip_speed = 200.0;
+    vehicle.radius = 6.0;
+    vehicle.rho = 1.2;
+    vehicle.weight = test_ct_reference * vehicle.rho * vehicle.tip_speed * vehicle.tip_speed * pi * 36.0;
+    // Slowing down in level flight; speeding up in a climb; a level left turn; a descending, slowing right turn.
+    const double motions[4][6] = {{45.0, 0.0, 0.0, -0.15, 0.0, 0.0}, {40.0, 10.0, 3.0, 0.12, 0.03, 0.02},
+            {50.0, 0.0, 0.0, 0.0, 0.45, 0.0}, {30.0, -20.0, -4.0, -0.1, -0.35, 0.05}};
+    for (const char* frame : {"level", "flight_path"})
+    {
+        set_root_text(path, "sphere_frame", frame);
+        const Database database(path);
+        for (const auto& m : motions)
+        {
+            State state {};
+            state.vx = m[0];
+            state.vy = m[1];
+            state.vz = m[2];
+            state.nx = m[3];
+            state.ny = m[4];
+            state.nz = 1.0 + m[5];
+            derive_flight_parameters(state, vehicle);
+            const Vec3 velocity(m[0], m[1], m[2]), thrust(state.nx, state.ny, state.nz);
+            // The turn taking the thrust axis to the vertical: rows of any right-handed triad on it.
+            const Vec3 a = Vec3(0.3, 1.0, 0.1).cross(thrust).normalized(), b = thrust.cross(a);
+            const auto upright = [&](const Vec3& v) { return Vec3(a.dot(v), b.dot(v), thrust.dot(v)); };
+            State steady {};
+            const Vec3 u = upright(velocity);
+            steady.vx = u.x;
+            steady.vy = u.y;
+            steady.vz = u.z;
+            steady.nz = 1.0;
+            derive_flight_parameters(steady, vehicle);
+            CHECK(std::fabs(steady.fpa - state.fpa_e) < 1e-9);
+            // One thrust, so that the load factor is not in the comparison.
+            const auto source = [&](const State& s, bool qsam) {
+                const auto c = state_condition(s, database, qsam, 2.0, {});
+                const auto nose = nose_direction(s, std::nullopt);
+                return database.source_state(Vec3(0.0, 0.0, 0.0), Vec3(nose[0], nose[1], nose[2]),
+                        Vec3(s.nx, s.ny, s.nz), c.advance_ratio, c.flight_path_angle, test_ct_reference);
+            };
+            const auto flown = source(state, true), reference = source(steady, true), geometric = source(state, false);
+            double worst = 0.0, off = 0.0;
+            for (double x = -400.0; x <= 400.0; x += 100.0)
+                for (double y = -350.0; y <= 350.0; y += 100.0)
+                {
+                    const Vec3 observer(x, y, -120.0), turned = upright(observer);
+                    const double here = database.level_at_observer(observer, flown);
+                    worst = std::max(worst, std::fabs(here - database.level_at_observer(turned, reference)));
+                    off = std::max(off, std::fabs(here - database.level_at_observer(observer, geometric)));
+                    double bands[2], expected[2];
+                    database.spectrum_along(flown, observer.normalized(), bands, 0, 2);
+                    database.spectrum_along(reference, turned.normalized(), expected, 0, 2);
+                    for (int k = 0; k < 2; k++)
+                        worst = std::max(worst, std::fabs(bands[k] - expected[k]));
+                }
+            CHECK(worst < 1e-9);
+            // The path angle to the horizontal is another condition (a level turn's is the same one).
+            if (std::fabs(state.fpa - state.fpa_e) > 1.0)
+                CHECK(off > 0.4);
+        }
+    }
+    // A left turn's rotor leans left, so the ground straight below is to port of its axis, by the bank.
+    const auto bank = lookup_angles(sphere_frame(Vec3(50.0, 0.0, 0.0), Vec3(0.0, std::tan(0.5), 1.0)), Vec3(0.0, 0.0, -1.0));
+    CHECK(std::fabs(bank[0] + 0.5 * 180.0 / pi) < 1e-9);
+    // And slowing down tips it back, nose up, so that point is behind the axis.
+    const auto slowing = lookup_angles(sphere_frame(Vec3(50.0, 0.0, 0.0), Vec3(-std::tan(0.1), 0.0, 1.0)), Vec3(0.0, 0.0, -1.0));
+    CHECK(std::fabs(slowing[1] - (90.0 + 0.1 * 180.0 / pi)) < 1e-9);
+    std::filesystem::remove(path);
 }
 
 TEST_CASE("lossless sphere levels absorb from the hub, others from the sphere", "[sphere_database][format2]")

@@ -124,6 +124,7 @@ def list_data() -> dict:
             "condition_ranges": s.get("condition_ranges"),
             "condition_origin_counts": s.get("condition_origin_counts"),
             "speed_reference": s["root_attributes"].get("speed_reference"),
+            "flight_path_angle_reference": s["root_attributes"].get("flight_path_angle_reference", "geometric"),
         })
     out["vehicles"] = [rel(p) for p in sorted(config.DATA_DIRS["databases"].glob("*.json"))]
     tracks = {}

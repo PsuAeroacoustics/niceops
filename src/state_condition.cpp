@@ -149,6 +149,15 @@ void check_vehicle(const dimensional_data& vehicle, const Database& database, co
     }
 }
 
+void check_path_angle_reference(const Database& database, const std::string& database_name, bool qsam)
+{
+    if (qsam || database.multirotor() || database.path_angle_reference() != PathAngleReference::effective)
+        return;
+    warn("--no-qsam takes each state's flight path angle to the horizontal, but ", database_name, " files its spheres "
+            "at the effective angle, to the tip-path plane (flight_path_angle_reference): a state that speeds up, slows "
+            "down or turns reads the wrong spheres.");
+}
+
 std::optional<dimensional_data> database_vehicle(const Database& database, const std::string& name)
 {
     // A database records its vehicle when it records the air density (panam

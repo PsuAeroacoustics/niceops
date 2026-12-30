@@ -78,6 +78,11 @@ the ground velocity, so a wind changes nothing unless `--speed_reference air` wi
 given, which then mixes references against a ground-built database
 **[doc MANUAL: Speed reference]**. On a 15 kt day the air reference moves mu by 5-10 % **[doc]**.
 
+`flight_path_angle_reference` (in `list_data`; absent means `geometric`) says whether the spheres are
+filed at the effective path angle, to the tip-path plane, or at the angle to the horizontal. Runs look
+states up at the effective angle by default; leave `--no-qsam` off, above all on an `effective`
+database **[doc MANUAL: Path angle reference]**.
+
 ## The nose
 
 The sphere's nose follows the velocity by default; with a crosswind or in a hover the heading

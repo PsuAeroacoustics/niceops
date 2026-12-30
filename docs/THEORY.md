@@ -85,6 +85,25 @@ w = \begin{cases} 0, & \lvert\mathbf{u}\rvert \le u_0 \\ \sigma^2 (3 - 2\sigma),
 \sigma = \frac{\lvert\mathbf{u}\rvert - u_0}{u_1 - u_0}, \qquad u_0 = 1\ \mathrm{kt}, \quad u_1 = 3\ \mathrm{kt}.
 $$
 
+**The angle the spheres are filed at.** The flight that made a sphere was seldom quite steady
+itself. The database's root attribute `flight_path_angle_reference` says how that was treated:
+
+- `effective`: PANAM forms $\hat{\mathbf{n}}$ for the stretch of flight each sphere is built from,
+  with $\mathbf{a}$ the slope of a line fitted to each component of the velocity over it. It files
+  the sphere at the Q-SAM angle above of the stretch's mean velocity, and takes the emission
+  directions in the axes of §2.4. A state and a sphere are then placed by one definition.
+- `geometric`, or no attribute: the sphere is filed at the mean velocity's angle to the horizontal,
+  in level axes, as if the stretch were steady.
+
+For the same $\mathbf{u}$ and $\mathbf{a}$ the two angles are related by
+
+$$
+\sin\gamma_\mathrm{eff} = \frac{1}{n}\left(\sin\gamma_\mathrm{geo} + \frac{\mathbf{u}\cdot\mathbf{a}}{\lvert\mathbf{u}\rvert\,g}\right),
+$$
+
+so near level flight a speed that grows by 1 kt/s adds 3.0° to the effective angle. The angle a
+state is looked up at is set by `--qsam` alone, not by the attribute.
+
 **The density.** By default (`--condition_density vehicle`) $\rho$ is the vehicle file's density
 in every case, including when `--temperature` or `--pressure` sets the propagation atmosphere.
 `--condition_density atmosphere` forms $C_T$ with the run's air at the state's height $z$
@@ -311,7 +330,9 @@ corner with no data after the blend is dropped from the bilinear interpolation i
 and the other corners' weights are renormalized.
 
 **The frame.** In steady flight $\hat{\mathbf{n}}$ is vertical and the nose horizontal, so the
-sphere is level, as PANAM's spheres and NORAH2's hemispheres are. AAM's sphere is fixed to the
+sphere is level, as NORAH2's hemispheres are and PANAM's `geometric` spheres are taken to be. A
+sphere of an `effective` database (§2.1) is measured in these same axes, tilted with its own flight's
+$\hat{\mathbf{n}}$. AAM's sphere is fixed to the
 body, whose pitch is the deck's angle of attack plus the flight path angle; with AOA 0 its
 nose is the velocity, the level frame pitched nose-up by $\gamma$. PANAM pitches measured spheres
 to level as it builds. A database whose root `sphere_frame` is `flight_path` (WOPWOP's predicted

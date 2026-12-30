@@ -2,7 +2,7 @@
 // CTest cases whose goldens must not move when a shipped database is rebuilt
 // (CMakeLists.txt, synthetic_*, tones_sum_*).
 //
-//   make_synthetic_database OUT.nod [--lossless 0|1] [--rotors 0|1]
+//   make_synthetic_database OUT.nod [--lossless 0|1] [--rotors 0|1] [--hole 0|1] [--path_angle NAME]
 //
 // Five conditions of advance ratio and flight path angle at one thrust
 // coefficient, a 10 degree grid over the whole sphere, and the 24 one-third-octave
@@ -20,6 +20,15 @@
 // (-60 dB): the source tests/data/tones_expected.py sums on its own.  Its
 // `rotors` and `directivity` restate the ones here; change both.
 //
+// --hole 1 leaves the sphere at mu = 0.2, gamma = 0 (sphere 4) with no level
+// anywhere below the rotor, as a pass the array never heard would.
+//
+// --path_angle NAME records flight_path_angle_reference = NAME.
+//
+// It records neither its spheres' origins (condition_origin) nor the air density
+// its weight coefficient was formed with, so no whole vehicle: the cases that
+// need a database without them read it, since every shipped one has both.
+//
 // Exits nonzero with the first failure on stderr.
 
 #include <netcdf.h>
@@ -30,6 +39,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <iostream>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -131,7 +141,8 @@ void put_text(int group, const char* name, const std::string& value)
 
 int main(int argc, char* argv[])
 {
-    bool lossless = false, with_rotors = false, usage = argc < 2 || argc % 2 != 0;
+    std::string path_angle;
+    bool lossless = false, with_rotors = false, hole = false, usage = argc < 2 || argc % 2 != 0;
     for (int i = 2; i + 1 < argc; i += 2)
     {
         const std::string key = argv[i], value = argv[i + 1];
@@ -139,12 +150,17 @@ int main(int argc, char* argv[])
             lossless = value == "1";
         else if (key == "--rotors")
             with_rotors = value == "1";
+        else if (key == "--hole")
+            hole = value == "1";
+        else if (key == "--path_angle")
+            path_angle = value;
         else
             usage = true;
     }
     if (usage)
     {
-        std::cerr << "usage: make_synthetic_database OUT.nod [--lossless 0|1] [--rotors 0|1]\n";
+        std::cerr << "usage: make_synthetic_database OUT.nod [--lossless 0|1] [--rotors 0|1] [--hole 0|1] "
+                     "[--path_angle NAME]\n";
         return 2;
     }
     const std::filesystem::path out = argv[1];
@@ -192,6 +208,8 @@ int main(int argc, char* argv[])
         const int one = 1;
         check(nc_put_att_int(file, NC_GLOBAL, "sphere_levels_lossless", NC_INT, 1, &one), "sphere_levels_lossless");
     }
+    if (!path_angle.empty())
+        put_text(file, "flight_path_angle_reference", path_angle);
     if (with_rotors)
     {
         put_text(file, "sources", "left,right,tail");
@@ -219,13 +237,16 @@ int main(int argc, char* argv[])
         put(group, scalar(group, "advance_ratio", NC_DOUBLE), c.mu);
         put(group, scalar(group, "flight_path_angle", NC_DOUBLE), c.gamma);
         put(group, scalar(group, "thrust_coefficient", NC_DOUBLE), 0.004335);
+        const bool holed = hole && c.mu == 0.2;
         std::vector<double> amplitude, dba;
         for (std::size_t k = 0; k < channels; k++)
         {
             double energy = 0.0;
             for (const double f : bands)
             {
-                amplitude.push_back(with_rotors ? -60.0 : band_level(f, forward[k], starboard[k], up[k], c));
+                amplitude.push_back(holed && up[k] < 0.0 ? -std::numeric_limits<double>::infinity()
+                                : with_rotors            ? -60.0
+                                                         : band_level(f, forward[k], starboard[k], up[k], c));
                 energy += std::pow(10.0, 0.1 * (amplitude.back() + a_weighting(f)));
             }
             dba.push_back(10.0 * std::log10(energy));

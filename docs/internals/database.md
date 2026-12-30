@@ -104,9 +104,10 @@ scattered (φ, θ) channels of dBA level and EAA excess-attenuation factor.
 **Exported spheres:**
 
 - **An exported sphere carries the root the loader interprets**
-  (`Database::Sphere::speed_reference`, `tip_speed`, `rotor_radius`, `vehicle_weight_newtons`,
-  written at the root where the source had them), so it reloads as air- or ground-referenced as
-  its source was.
+  (`Database::Sphere::speed_reference`, `path_angle_reference`, `tip_speed`, `rotor_radius`, `vehicle_weight_newtons`,
+  written at the root where the source had them), so it reloads as air- or ground-referenced, and
+  as effective or geometric, as its source was. An AAM file gets no `flight_path_angle_reference`:
+  AAM reads at the geometric angle, which a steady condition's effective angle is.
 - `--export_sphere` and `--export_aam` refuse an output that is the database being read (they
   write with `NC_CLOBBER`).
 - `interpolate_sphere` warns when the requested condition is outside the envelope (`blend_at`
@@ -253,6 +254,16 @@ the sources only in format 2. Things to keep:
   Degenerate cases fall back to `sphere_frame`'s whole frame, not a half-built one. A level
   flight-path database matches the same data labeled level to 1e-9, not to the bit: the two
   frames normalize in a different order.
+- **`flight_path_angle_reference` changes no number.** The angle a state is looked up at is
+  `state_condition`'s, from `--qsam`, and the axes are `source_state`'s, tilted with the load factor
+  whatever `--qsam` says. The attribute only says which database the default matches, so an
+  `effective` file loads in a NICEOPS that does not know it.
+  - `check_path_angle_reference` (`src/state_condition.cpp`) is the one warning, for `niceops`,
+    `niceops_route` (once, at setup) and `niceops_procedure --check`. It is silent on a geometric or
+    unmarked database, whose default runs would otherwise all warn.
+  - `an accelerating state reads the steady flight at its effective path angle` pins the
+    convention the builder files by: the level of a maneuver is that of steady flight at γ_e turned
+    with n̂, in both frames.
 - **Lossless absorption is one member, `absorption_start_`** (the sphere radius, or 0), used by
   `eval` and `eval_spectrum`. For the default it is the radius, so the expressions are the old
   ones to the bit. Inside the sphere a lossless level is the surface's absorbed over the radius,
@@ -492,7 +503,8 @@ Abatement flight test by panam (`noise_abatement_2017.build_all`, then
 `build_empirical_database`). The validation harness keeps the recipes (`spheres/rebuild.py`,
 `spheres/hover_sphere.py`, `spheres/release_database.py`, `spheres/rebuild_database.py`).
 
-- **What each file records at its root:** `speed_reference`, the build atmosphere, and
+- **What each file records at its root:** `speed_reference`, `flight_path_angle_reference` where
+  the spheres are filed at the effective angle (absent is geometric), the build atmosphere, and
   `hover_source` when the hover was synthesized from a sphere outside the build; per group,
   `DOPPLER_SHIFT_REMOVED` and `coverage`.
 - **B407 flight spheres** are depropagated along curved rays through each run's own atmosphere,

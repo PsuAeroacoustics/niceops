@@ -1200,3 +1200,9 @@ cells are within 0.5 dB, and the peak levels differ by 0.07 dB.
   angle: one step from a centimeter up to the ground was 6 dB at 150 m and 12.6 dB at 900 m downwind on
   `example_windy.csv`. States at or under an observer's ground are now taken as on it, within 0.1 dB of
   the levels a centimeter up. Tracks that stay above every observer's ground are unchanged.
+- **A database says which path angle its spheres are filed at** (`flight_path_angle_reference`), and
+  PANAM can now file them at the effective angle, in axes tilted with the load factor, as NICEOPS has
+  always read them. It had filed every sphere at the geometric angle in level axes, so a sphere whose
+  flight was gaining or losing speed stood 3° of path angle off for each kt/s. NICEOPS's own numbers do
+  not change, and `--no-qsam` warns on a database filed at the effective angle. What the rebuilt
+  databases change is in [FIDELITY](FIDELITY.md#shipped-databases-approach-scores-per-aircraft).

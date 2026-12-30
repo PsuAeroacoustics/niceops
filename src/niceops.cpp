@@ -8126,6 +8126,7 @@ static int run_program(int argc, char* argv[], const niceops::RunHooks* hooks)
     options.geodetic.path_smoothing = path_smoothing;
 
     Database& database = load_front();
+    check_path_angle_reference(database, front_database, qsam);
 
     // Trajectory path_index's job and options, as the -t list and the per-trajectory
     // lists give them (the operations file's additions are made by the loop).
@@ -8214,6 +8215,7 @@ static int run_program(int argc, char* argv[], const niceops::RunHooks* hooks)
                 // database that failed to open would let a later trajectory naming
                 // the same file skip the load and run on nothing.
                 cached = databases.try_emplace(key, database_files[path_index], database_load).first;
+                check_path_angle_reference(cached->second, database_files[path_index], qsam);
                 if (databases.size() > 1)
                     info(databases.size(), " databases held in memory.");
                 if (auto& request = manifest_request())
