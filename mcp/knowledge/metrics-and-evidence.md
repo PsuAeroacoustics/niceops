@@ -26,14 +26,15 @@ From FIDELITY "Shipped databases: approach scores per aircraft" (NICEOPS minus m
 
 | Database | Median / rms |
 | --- | --- |
-| AS350 | +0.70 / 1.49 dB |
-| Be206L3 | +0.24 / 1.50 |
-| EC130 | +0.70 / 2.70 (read its rms: no ambient run) |
-| RO-44 | +0.04 / 1.16 |
-| RO-66 | +0.87 / 1.56 |
-| S-76D | +1.61 / 2.71 (approaches, 2019) |
+| AS350 | +0.71 / 1.49 dB |
+| B407 | +0.23 / 1.14 |
+| Be206L3 | +0.20 / 1.50 |
+| EC130 | +0.85 / 2.66 (read its rms: no ambient run, and ten of 23 approaches flown in a slip) |
+| RO-44 | +0.31 / 1.18 |
+| RO-66 | +0.67 / 1.50 |
+| S-76D | +1.77 / 3.24 (approaches, 2019) |
 
-- **Every aircraft over-predicts at low elevation** (e.g. AS350 +1.59 / 2.29 dB at 5-10 deg
+- **Every aircraft over-predicts at low elevation** (e.g. AS350 +1.75 / 2.27 dB at 5-10 deg
   elevation) **[doc FIDELITY]**.
 - **The S-76D approach error is the flare and climb-out**, between the database's measured
   conditions; steady descents score -0.74 to +0.33 dB mean, 1.3 dB MAE held out **[doc FIDELITY:

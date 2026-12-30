@@ -21,9 +21,9 @@ The spheres keep the measured, Doppler-shifted spectra; NICEOPS applies no frequ
 | Database | Spheres stored | Of them measured | Speed range stored (approx.) | Notes |
 | --- | --- | --- | --- | --- |
 | B407_fixed_load_factor | 179 | 118 (3 synthesized hover, 58 extended path angle) | 0-135 kt | **The reference and most validated** **[doc]**. Hover corrected by measured hovers at 0.5-3 deg and 18-25 deg below the horizon: treat 3-17.5 deg and under the aircraft as interpolation **[doc MANUAL: Shipped databases]**. |
-| AS350_fixed_load_factor | 144 | 99 (3, 42) | 0-114 kt | B407 recipe, hover synthesized and unchecked **[doc]**. |
+| AS350_fixed_load_factor | 142 | 97 (3, 42) | 0-114 kt | B407 recipe, hover synthesized and unchecked **[doc]**. |
 | Be206L3_fixed_load_factor | 171 | 110 (3, 58) | 0-118 kt | B407 recipe, hover corrected at 19-30 deg **[doc]**. |
-| EC130_fixed_load_factor | 170 | 111 (3, 56) | 0-132 kt | the same, at 20-24 deg |
+| EC130_fixed_load_factor | 163 | 104 (3, 56) | 0-132 kt | the same, at 20-24 deg |
 | RO-44_fixed_load_factor | 126 | 83 (3, 40) | 0-110 kt | the same, at 32-88 deg (Robinson R44) |
 | RO-66_fixed_load_factor | 154 | 89 (3, 62) | 0-130 kt | the same, at 25-85 and 1-3 deg (Robinson R66) |
 | S-76D_fixed_load_factor | 161 | 74 (3, 84) | 0-155 kt | 2019 Coyle Field test: level 45-155 kt, descents to -9.1 deg, climbs +16 to +20 deg. Hover synthesized and unchecked. Its approaches' flare and climb-out lie between these conditions **[doc MANUAL: Shipped databases]**. |

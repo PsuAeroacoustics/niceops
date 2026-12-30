@@ -1217,9 +1217,11 @@ goldens regenerated with them.
   and 237713, and S-76D 176127, 177222 and 177234. Left out for other faults: B407 285236 (its track
   is 66 ft below the microphones) and EC130 298268 (its track contradicts the sound). Fourteen runs
   came in, and nineteen moved to another stretch.
+- **Runs flown in a deliberate slip are left out**, a condition the database's axes do not describe:
+  EC130 298260, 298261, 298266, 298267, 299314, 299315 and 299316, and AS350 291278 and 291279.
 - **The spheres are filed at the effective path angle**, in axes tilted with the flight's own mean
   acceleration, as NICEOPS looks a state up. They had been filed at the angle to the horizontal. The
-  median sphere moves by 0.14° (AS350) to 0.53° (S-76D), and the largest by 2.9°. `--no-qsam` now
+  median sphere moves by 0.13° (AS350) to 0.53° (S-76D), and the largest by 2.9°. `--no-qsam` now
   reads these databases at the wrong angle, and warns.
 - **Four more hovers are corrected by measured ones**: the Be206L3's, EC130's, RO-44's and RO-66's,
   as the B407's was. Out of ground effect they had read 3 to 4 dB low. A static operation, and an
@@ -1238,8 +1240,8 @@ goldens regenerated with them.
   `--coverage_file` reports more from unmeasured cells (B407 on the demo grid: 6.4% at the median
   observer, 1.0% before).
 - **The approach scores**, median / rms in dB with station air, one NICEOPS build: AS350 +0.70 /
-  1.49 to +0.70 / 1.48, B407 +0.33 / 1.28 to +0.23 / 1.14, Be206L3 +0.23 / 1.50 to +0.20 / 1.50,
-  EC130 +0.68 / 2.71 to +0.82 / 2.71, RO-44 +0.19 / 1.17 to +0.31 / 1.18, RO-66 +0.91 / 1.70 to
+  1.49 to +0.71 / 1.49, B407 +0.33 / 1.28 to +0.23 / 1.14, Be206L3 +0.23 / 1.50 to +0.20 / 1.50,
+  EC130 +0.68 / 2.71 to +0.85 / 2.66, RO-44 +0.19 / 1.17 to +0.31 / 1.18, RO-66 +0.91 / 1.70 to
   +0.67 / 1.50, S-76D +1.78 / 3.19 to +1.77 / 3.24.
 - **What moved.** The demo's SEL by 0.36 dB rms and 2.7 dB at most, its LAmax by up to 4.9 dB. The
   B407's goldens by 2.8 dB at most, at one 52 dB corner of a grid under a duct, and by 1.5 dB behind

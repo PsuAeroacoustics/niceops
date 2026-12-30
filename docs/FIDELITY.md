@@ -2779,10 +2779,10 @@ with the shipped database:
 
 | Database | Spheres | Approaches | Median / rms | With `--refraction stratified` |
 | --- | --- | --- | --- | --- |
-| AS350 | 99 | day 291, 1328 mic-runs | +0.70 / 1.48 dB | +0.75 / 1.44 dB |
+| AS350 | 97 | day 291, 1328 mic-runs | +0.71 / 1.49 dB | +0.76 / 1.45 dB |
 | B407 | 118 | day 286, 1112 mic-runs | +0.23 / 1.14 | +0.39 / 1.23 |
 | Be206L3 | 110 | day 279, 906 mic-runs | +0.20 / 1.50 | +0.17 / 1.48 |
-| EC130 | 111 | day 298, 1025 mic-runs | +0.82 / 2.71 | +0.72 / 2.67 |
+| EC130 | 104 | day 298, 1025 mic-runs | +0.85 / 2.66 | +0.75 / 2.63 |
 | RO-44 | 83 | day 229, 585 mic-runs | +0.31 / 1.18 | +0.24 / 1.48 |
 | RO-66 | 89 | day 236, 876 mic-runs | +0.67 / 1.50 | +0.60 / 1.28 |
 | S-76D | 74 | 2019, days 197–198, 830 mic-runs | +1.77 / 3.24 | +1.56 / 2.97 |
@@ -2790,27 +2790,33 @@ with the shipped database:
 - **Every other table that reads a shipped database was scored with the files these replaced**,
   unless it says otherwise: the refraction and source-option tables, and [the
   S-76D's](#the-s-76d-at-coyle-field-2019). On the approaches above, with one build, the new files
-  change the rms by −0.20 dB on the RO-66, −0.14 on the B407, +0.05 on the S-76D and at most 0.01 on
-  the others.
+  change the rms by −0.20 dB on the RO-66, −0.14 on the B407, −0.05 on the EC130, +0.05 on the S-76D
+  and at most 0.01 on the others.
 - **At low elevation the approaches are over-predicted.** Mean / rms at 5–10° of elevation: AS350
-  +1.76 / 2.29 dB, B407 +0.85 / 1.70, Be206L3 +1.37 / 2.21, RO-44 +0.94 / 1.60, RO-66 +2.24 / 2.78.
+  +1.75 / 2.27 dB, B407 +0.85 / 1.70, Be206L3 +1.37 / 2.21, RO-44 +0.94 / 1.60, RO-66 +2.24 / 2.78.
   Above 20° the means are +0.02 to +0.58. At 0–5° the RO-44 (45 mic-runs) reads −0.15 / 1.43, and
   with `--refraction stratified` −2.19 / 3.28. On its windy day the validation study's B407 mean at
   5–10° is +4.8 dB with straight rays. The altitude test's AS350 SD1 is low at Salton Sea, by 1.81
   dB at 5–10° and 1.90 at 10–15°.
 - **Filing the spheres at the effective path angle makes them agree with each other better.** Each
   measured sphere's A-weighted level under the aircraft (|φ| ≤ 60°, θ 30–150°), predicted by
-  blending the others at its condition, is off by 1.35 dB rms over 601 spheres, against 1.41 with
+  blending the others at its condition, is off by 1.31 dB rms over 592 spheres, against 1.38 with
   the same runs filed at the geometric angle; the S-76D's by 1.92 against 2.24. Most of its flights
   gained or lost some speed: its median sphere moves by 0.53° of path angle, the others' by
-  0.14–0.34°. The gain is the angle's: tilting the spheres' axes as well changes nothing the S-76D's
+  0.13–0.34°. The gain is the angle's: tilting the spheres' axes as well changes nothing the S-76D's
   flights can resolve (0.1 dB), and rests on the definition.
 - **The largest change of SEL over half a degree of path angle**, on steady passes at 150 m with
   seven observers within 300 m, every 5 kt from −12° to +8°, is 2.6 dB for the S-76D (110 kt, −6.5
-  to −6°), 2.5 for the EC130 (70 kt, −7 to −6.5°), 2.2 for the RO-44, 2.0 for the B407 and Be206L3,
+  to −6°), 2.4 for the EC130 (70 kt, −7 to −6.5°), 2.2 for the RO-44, 2.0 for the B407 and Be206L3,
   1.9 for the AS350 and 1.8 for the RO-66.
 - **EC130.** The day-298 approaches have no ambient run, so their measured SEL carries the
-  background and cannot be filtered on SNR. Read its rms, not its median.
+  background and cannot be filtered on SNR. Read its rms, not its median. Ten of the 23 were flown
+  in a deliberate slip, which the database leaves out: they read +1.99 / 2.91 dB, and the other 13
+  −0.18 / 2.46.
+- **Runs flown in a deliberate slip are not in the databases** (seven of the EC130's descents, two
+  of the AS350's). Their spheres stood apart from their neighbors: without them the EC130's are
+  predicted by each other to 1.17 dB rms, against 1.40 with them, and its 13 approaches without slip
+  go from 2.56 to 2.46 dB rms.
 - **RO-44 and RO-66** are scored with the ground at each microphone's own height; two lists of
   Eglin's board heights disagree by up to 11.7 ft.
 - **Days shared with the database.** No approach scored here is in a database, but some were flown
