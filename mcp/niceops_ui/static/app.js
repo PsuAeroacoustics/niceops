@@ -91,10 +91,73 @@ function handle(ev) {
       const pct = ev.total ? ` ${Math.round(100 * ev.progress / ev.total)}%` : "";
       setStatus(`Working: ${ev.name}${pct}${ev.message ? " (" + ev.message + ")" : ""}`);
       break; }
-    case "route": drawRoutes(ev.run_id); break;
+    case "route": drawRoutesOnce(ev.run_id); followJobs(); break;
+    case "job": jobSeen[ev.job_id] ??= "running"; followJobs(); break;
     case "ui_action": addMsg("note", esc(ev.text) + " (the assistant will be told)"); break;
     case "error": addMsg("error", esc(ev.text)); break;
     case "done": setStatus(""); $("#send").disabled = false; break;
+  }
+}
+
+// ---------- background jobs ----------
+// Read from the server's job folders, so a page opened again shows the searches an earlier one started.
+const jobSeen = {};  // job id -> its last status here
+let jobTimer = null;
+const JOB_WHAT = { plan_route: "Route search", run_analysis: "Analysis", sensitivity: "Sensitivity study" };
+function ago(s) { return s < 90 ? `${Math.round(s)} s` : s < 5400 ? `${Math.round(s / 60)} min` : `${fmt(s / 3600)} h`; }
+function jobRow(j) {
+  const what = `<b>${esc(JOB_WHAT[j.function] || j.function)}</b> ${esc(j.name)}`;
+  if (j.status !== "running") return `${what}: ${esc(j.outcome || j.error || j.status)}`;
+  const pct = Math.round(100 * (j.progress || 0));
+  return `${what} <progress max="100" value="${pct}"></progress> ${pct}% · ${esc(j.message || "")} · ${ago(j.elapsed_s)}`;
+}
+async function followJobs() {
+  clearTimeout(jobTimer);
+  let list = [];
+  try { list = (await api("/api/jobs")).jobs; } catch (e) { jobTimer = setTimeout(followJobs, 10000); return; }
+  const running = list.filter((j) => j.status === "running");
+  const box = $("#jobs");
+  box.hidden = !running.length;
+  box.innerHTML = "";
+  for (const j of running) {
+    const div = document.createElement("div");
+    div.className = "job";
+    div.innerHTML = `${jobRow(j)} <button>Stop</button>`;
+    const stop = div.querySelector("button");
+    stop.onclick = async () => {  // twice, since what it found is lost; a browser dialog would hold up the page
+      if (stop.textContent === "Stop") { stop.textContent = "Stop and lose its results?"; clearTimeout(jobTimer); jobTimer = setTimeout(followJobs, 6000); return; }
+      try { await api(`/api/jobs/${encodeURIComponent(j.job_id)}/cancel`, { method: "POST" }); } catch (e) { addMsg("error", esc(e.message)); }
+      followJobs();
+    };
+    box.appendChild(div);
+  }
+  for (const j of list) {
+    const before = jobSeen[j.job_id];
+    jobSeen[j.job_id] = j.status;
+    if (before === "running" && j.status !== "running") await jobEnded(j).catch(() => {});  // the next poll must come
+  }
+  drawSearches(list.filter((j) => j.function === "plan_route" && j.status === "finished" && j.run_id && j.has_routes));
+  if (running.length) jobTimer = setTimeout(followJobs, 3000);
+}
+async function jobEnded(j) {
+  if (j.status !== "cancelled") addMsg("note", `${jobRow(j)} (the assistant will be told)`);
+  if (state.sid) await api(`/api/sessions/${state.sid}/jobs/${encodeURIComponent(j.job_id)}/ended`, { method: "POST" }).catch(() => {});
+  if (j.status !== "finished") return;
+  if (j.function === "plan_route") { if (j.run_id && j.has_routes) drawRoutesOnce(j.run_id); return; }
+  await refreshRuns();
+  // A comparison on the map stays, unless this is the rerun the planner asked for in the editor.
+  if (j.function === "run_analysis" && j.run_id && (state.byId[j.run_id] || {}).has_grid
+      && (state.view.mode === "single" || state.rerunJob === j.job_id)) setView({ mode: "single", a: j.run_id }, false);
+}
+function drawSearches(list) {
+  const box = $("#searches");
+  box.innerHTML = list.length ? "<h3>Route searches</h3>" : "";
+  for (const j of list) {
+    const div = document.createElement("div");
+    div.className = "job";
+    div.innerHTML = `${jobRow(j)} <button>Show on the map</button>`;
+    div.querySelector("button").onclick = () => { drawRoutes(j.run_id); $("#drawer").hidden = true; };
+    box.appendChild(div);
   }
 }
 
@@ -269,10 +332,16 @@ async function drawFixes(id) {
 
 // A plan_route search's finalists (route 1 boldest) over the baseline (dashed gray); stays until the next search.
 const ROUTE_COLORS = ["#1b9e77", "#7570b3", "#d95f02", "#e7298a", "#66a61e", "#e6ab02"];
+let routeSeq = 0, routesDrawn = null;
+// By itself a search is drawn once, though both the assistant's result and the job's end say it is there.
+function drawRoutesOnce(id) { if (routesDrawn !== id) return drawRoutes(id); }
 async function drawRoutes(id) {
-  OVER.routes.clearLayers();
+  const seq = ++routeSeq;
+  routesDrawn = id;
   try {
-    const r = await api(`/api/routes/${id}`);
+    const r = await api(`/api/routes/${encodeURIComponent(id)}`);
+    if (seq !== routeSeq) return;  // another was asked for meanwhile
+    OVER.routes.clearLayers();
     const key = r.metric && r.metric.kind === "max" ? "max_db" : "energy_mean_db";
     if (r.baseline) {
       L.polyline(r.baseline.coordinates.map(([lon, lat]) => [lat, lon]), { color: "#555", weight: 2, dashArray: "6 5" })
@@ -282,15 +351,28 @@ async function drawRoutes(id) {
     for (const f of r.finalists.slice().reverse()) {
       const ch = f.change_from_baseline ? `${f.change_from_baseline[key] >= 0 ? "+" : ""}${fmt(f.change_from_baseline[key], 1)} dB, ` +
         `${f.change_from_baseline.time_s >= 0 ? "+" : ""}${fmt(f.change_from_baseline.time_s, 0)} s against the baseline` : "";
+      const draft = (f.version || "").startsWith("as searched");
       const binding = f.binding.length ? `<br>held by: ${esc(f.binding.join("; "))}` : "";
       L.polyline(f.coordinates.map(([lon, lat]) => [lat, lon]),
-        { color: ROUTE_COLORS[(f.rank - 1) % ROUTE_COLORS.length], weight: f.rank === 1 ? 4 : 2.5, opacity: f.rank === 1 ? 0.95 : 0.7 })
-        .bindTooltip(`Route ${f.rank}: ${fmt(f.score[key], 1)} dB, ${fmt(f.time_s, 0)} s${ch ? "<br>" + ch : ""}${binding}`)
+        { color: ROUTE_COLORS[(f.rank - 1) % ROUTE_COLORS.length], weight: f.rank === 1 ? 4 : 2.5, opacity: f.rank === 1 ? 0.95 : 0.7,
+          dashArray: draft ? "10 6" : null })
+        .bindTooltip(`Route ${f.rank}: ${fmt(f.score[key], 1)} dB, ${fmt(f.time_s, 0)} s${ch ? "<br>" + ch : ""}${binding}${draft ? "<br>Breaks a limit once rounded: not ready to publish" : ""}`)
+        .addTo(OVER.routes);
+    }
+    if (r.closest) {
+      const over = (r.closest.places || []).filter((p) => p.limit_db !== null && p.route_db > p.limit_db)
+        .map((p) => `${p.name} ${fmt(p.route_db - p.limit_db)} dB over its limit`);
+      L.polyline(r.closest.coordinates.map(([lon, lat]) => [lat, lon]), { color: "#b2182b", weight: 3, dashArray: "2 6" })
+        .bindTooltip(`Breaks a limit: the nearest route to holding them<br>${esc(over.join("; "))}`)
         .addTo(OVER.routes);
     }
     const all = OVER.routes.getLayers();
     if (all.length) { map.fitBounds(L.featureGroup(all).getBounds().pad(0.1)); mapMessage(""); }
-    addMsg("note", `Route search ${esc(id)}: ${r.finalists.length} finalists on the map (layer "${OVER_NAMES.routes}").`);
+    const drafts = r.finalists.filter((f) => (f.version || "").startsWith("as searched")).map((f) => f.rank);
+    addMsg("note", r.finalists.length
+      ? `Route search: ${r.finalists.length} route${r.finalists.length > 1 ? "s" : ""} on the map (layer "${OVER_NAMES.routes}").` +
+        (drafts.length ? ` Route ${drafts.join(" and ")} (dashed) breaks a limit once rounded: not ready to publish.` : "")
+      : `Route search: ${esc(r.outcome || "no route found")}.${r.closest ? " The nearest one is dotted red on the map; it is not a route to fly." : ""}`);
   } catch (e) { addMsg("error", `Could not draw the route search: ${esc(e.message)}`); }
 }
 
@@ -767,6 +849,13 @@ $("#rerun-btn").onclick = async () => {
   try {
     const base = $("#editor").dataset.run;
     const r = await api(`/api/sessions/${state.sid}/actions/rerun`, { method: "POST", body: JSON.stringify({ run_id: base, procedure: proc, wind: $("#ed-wind").value.trim() || null }) });
+    if (r.status === "running" && r.job_id) {
+      $("#editor-status").textContent = "A long run: it goes on in the background, and its footprint is shown when it ends.";
+      state.rerunJob = r.job_id;
+      jobSeen[r.job_id] ??= "running";
+      followJobs();
+      return;
+    }
     $("#editor-status").textContent = `Done: ${r.run_id} (${r.status}, ${r.wall_time_s} s)`;
     await refreshRuns();
     $("#drawer").hidden = true;
@@ -786,6 +875,9 @@ async function newSession() {
     $("#session-info").title = `session ${s.session_id}`;
     state.source = new EventSource(`/api/sessions/${s.session_id}/events`);
     state.source.onmessage = (m) => handle(JSON.parse(m.data));
+    setStatus("");  // the last conversation may have ended in the middle of a call, whose job goes on
+    $("#send").disabled = false;
+    followJobs();
   } catch (e) { $("#session-info").textContent = "No session: " + e.message; addMsg("error", esc(e.message)); }
 }
 $("#composer").onsubmit = async (e) => {
@@ -806,6 +898,7 @@ $("#new-session").onclick = newSession;
   $("#scenario").innerHTML = `<option value="">(none)</option>` + scenarios.map((s) => `<option>${esc(s)}</option>`).join("");
   $("#scenario").onchange = (e) => loadScenario(e.target.value);
   await refreshRuns();
+  followJobs();
   // ?view=1 shows results without a conversation; ?runs=a[,b] shows a run, or b minus a; ?scenario=name
   const q = new URLSearchParams(location.search);
   const scen = q.get("scenario") || (scenarios.includes("east-hampton") ? "east-hampton" : "");

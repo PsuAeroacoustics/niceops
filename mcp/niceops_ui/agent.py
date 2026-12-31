@@ -18,10 +18,15 @@ from .providers import Provider, ToolCall, ToolResult
 UI_PREAMBLE = """\
 You are an engineering analyst helping an airport or heliport planner study the community noise of
 helicopter operations with NICEOPS, through the tools below. The planner sees your messages in a
-chat and, beside it, a map and charts of the runs you make; refer to runs by their run_id. The
-planner may also act in the interface (choose runs to compare, edit a procedure and rerun it);
+chat and, beside it, a map and charts of the runs you make. The planner may also act in the interface (choose runs to compare, edit a procedure and rerun it);
 those actions reach you as notes at the start of their next message. Results you produce are
 computationally evaluated candidates, not approved flight procedures.
+
+The planner knows the site and its neighbors, not NICEOPS or acoustics. Lead with the answer in plain
+words: who gets quieter, who gets louder, what it costs in time, and how sure it is. Put tables after that
+and keep them short. Say "sound exposure level (SEL), the noise of the whole flyover" the first time, and never
+show option names, file paths, run ids or job ids unless asked: call a run by what it is ("today's flight",
+"route 1"), and put it on the map with show_on_map. Ask at most one or two short questions at a time.
 """
 
 MAX_TOOL_TURNS = 60
@@ -36,6 +41,7 @@ class AgentSession:
         self.pending_notes: list[str] = []
         self.busy = False
         self.runs: list[str] = []
+        self.jobs_told: set[str] = set()  # background jobs whose end this conversation has heard of
         log_dir.mkdir(parents=True, exist_ok=True)
         self.log_path = log_dir / f"{self.id}.jsonl"
         self.system = UI_PREAMBLE + "\n" + bridge.instructions
@@ -57,6 +63,10 @@ class AgentSession:
         """A UI action the agent should hear about at the start of the user's next message."""
         self.pending_notes.append(description)
         self._log({"type": "ui_action", "text": description})
+
+    def job_heard(self, job_id: str) -> None:
+        self.jobs_told.add(job_id)
+        self.pending_notes = [n for n in self.pending_notes if not n.startswith(f"the background job {job_id} ")]
 
     async def send(self, text: str) -> None:
         if self.busy:
@@ -126,22 +136,40 @@ class AgentSession:
 
     async def _emit_result(self, call_id: str | None, name: str, outcome: ToolOutcome) -> None:
         """The events of one tool result: the result itself, and the run or the route search it made."""
-        data = outcome.data()
+        given = outcome.data()
+        name, data = _made_by(name, given)
+        if isinstance(given, dict) and given.get("job_id") and given.get("status") != "running":
+            self.job_heard(given["job_id"])  # the assistant has its result: the page need not tell it
         run_id = data.get("run_id") if isinstance(data, dict) else None
         await self.emit({"type": "tool_result", "id": call_id, "name": name, "is_error": outcome.is_error,
                          "summary": _summarize(name, data, outcome), "images": [d for _, d in outcome.images],
                          "run_id": run_id})
-        if name == "run_analysis" and run_id:
+        if isinstance(data, dict) and data.get("job_id") and data.get("status") == "running":
+            await self.emit({"type": "job", "job_id": data["job_id"]})
+            return
+        if name == "run_analysis" and run_id and run_id not in self.runs:
             self.runs.append(run_id)
             await self.emit({"type": "run", "run_id": run_id, "status": data.get("status")})
-        if name == "plan_route" and run_id and data.get("finalists"):
+        if name == "plan_route" and run_id and (data.get("finalists") or data.get("closest")):
             await self.emit({"type": "route", "run_id": run_id})
+
+
+def _made_by(name: str, data) -> tuple[str, object]:
+    """The tool a result is of, and the result: job_status hands over that of the call that started the job."""
+    if name == "job_status" and isinstance(data, dict) and isinstance(data.get("result"), dict):
+        return data.get("function") or name, data["result"]
+    return name, data
 
 
 def _summarize(name: str, data, outcome) -> str:
     """One line for the chat's tool log; the full result is in the session log."""
     if outcome.is_error:
         return outcome.text[:300]
+    if isinstance(data, dict) and data.get("job_id") and "elapsed_s" in data:  # a job, not its result
+        what = f"{data.get('name')}: {data.get('status')} after {data['elapsed_s']} s"
+        if data.get("status") == "running":
+            return f"{what}, {100 * (data.get('progress') or 0):.0f} % ({data.get('message')}); it goes on in the background"
+        return what + (f": {data['error']}" if data.get("error") else "")
     if not isinstance(data, dict):
         return (outcome.text or ("image" if outcome.images else ""))[:200]
     if name == "run_analysis":
@@ -151,10 +179,10 @@ def _summarize(name: str, data, outcome) -> str:
         return f"exit {data.get('exit_status')}; {s.get('duration_s', '?')} s, {s.get('ground_distance_km', '?')} km"
     if name == "plan_route":
         f = (data.get("finalists") or [{}])[0]
-        ch = (f.get("change_from_baseline") or {})
+        ch = f.get("change_from_baseline")
         if not f:
-            return f"{data.get('run_id')}: exit {data.get('exit_status')}, no finalists"
-        return (f"{data.get('run_id')}: {len(data.get('finalists'))} finalists in {data.get('wall_s')} s; route 1 "
-                f"{ch.get('energy_mean_db', float('nan')):+.1f} dB, {ch.get('time_s', float('nan')):+.0f} s against the baseline")
+            return f"{data.get('run_id')}: {data.get('outcome') or 'no finalists'}"
+        return (f"{data.get('run_id')}: {len(data.get('finalists'))} finalists in {data.get('wall_s')} s"
+                + (f"; route 1 {ch['energy_mean_db']:+.1f} dB, {ch['time_s']:+.0f} s against the baseline" if ch else ""))
     keys = list(data)[:6]
     return "returned " + ", ".join(keys)

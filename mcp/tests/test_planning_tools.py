@@ -230,8 +230,9 @@ def test_plan_route_returns_finalists_whose_tracks_run_and_the_ui_draws_them():
     assert out["exit_status"] == 0, out
     assert out["finalists"] and out["finalists"][0]["rank"] == 1
     f = out["finalists"][0]
-    assert f["track"].endswith("route_1.csv") and "published" in f and "binding" in f
-    assert (config.REPO / f["track"]).exists() or (config.RUNS / out["run_id"] / "route" / "route_1.csv").exists()
+    name = "route_1_published.csv" if f["version"].startswith("published") else "route_1.csv"
+    assert f["track"].endswith(name) and "binding" in f
+    assert (config.REPO / f["track"]).exists() or (config.RUNS / out["run_id"] / "route" / name).exists()
     hist = route_plan.route_history(out["run_id"])
     assert hist["rows"] and hist["rows"][-1]["evaluation"] >= 24
     from niceops_ui import geo

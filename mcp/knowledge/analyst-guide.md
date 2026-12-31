@@ -28,6 +28,9 @@ neighbors or a clamp to the nearest edge **[doc MANUAL: Choosing spheres]**.
 
 ## The steps
 
+For "find a quieter route", follow `guide/route-planning` instead: the search builds and checks the procedures
+itself.
+
 1. **Frame the question** with the planner: the decision, aircraft and loading, operating
    constraints, the places that matter (expert guidance `expert/framing-and-comparing`).
 2. **Check the aircraft has a database** (`list_data`). AW139 and B205 have flight tracks and

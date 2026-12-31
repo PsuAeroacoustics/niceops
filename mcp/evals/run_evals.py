@@ -22,6 +22,7 @@ import concurrent.futures as cf
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 import time
@@ -48,6 +49,24 @@ def prompt_of(case: Path) -> str:
     return m.group(1).strip()
 
 
+def stop_jobs(runs: Path) -> int:
+    """Stop the background jobs a session left running, which outlive it by design: they would take the next
+    session's threads. How many there were."""
+    stopped = 0
+    for path in runs.glob("jobs/*/job.json"):
+        if (path.parent / "result.json").exists():
+            continue
+        try:
+            pid = json.loads(path.read_text())["pid"]
+            running = subprocess.run(["ps", "-o", "command=", "-p", str(pid)], capture_output=True, text=True).stdout
+            if str(path.parent) in running:  # still that job, not another program with its number
+                os.killpg(pid, signal.SIGTERM)
+                stopped += 1
+        except (OSError, KeyError, json.JSONDecodeError):
+            pass  # ended meanwhile
+    return stopped
+
+
 def run_one(case: Path, tier: str, model: str, batch_dir: Path, threads: int, timeout_s: int, frozen: bool) -> dict:
     out = batch_dir / f"{case.stem}__{tier}"
     work = out / "workdir"
@@ -72,6 +91,7 @@ def run_one(case: Path, tier: str, model: str, batch_dir: Path, threads: int, ti
         status, stdout, stderr = proc.returncode, proc.stdout, proc.stderr
     except subprocess.TimeoutExpired as e:
         status, stdout, stderr = "timeout", (e.stdout or b"").decode() if isinstance(e.stdout, bytes) else (e.stdout or ""), ""
+    stopped = stop_jobs(out / "runs")
     (out / "transcript.jsonl").write_text(stdout)
     if stderr:
         (out / "stderr.txt").write_text(stderr)
@@ -92,7 +112,7 @@ def run_one(case: Path, tier: str, model: str, batch_dir: Path, threads: int, ti
     (out / "tool_calls.json").write_text(json.dumps(calls, indent=1))
     meta = {"case": case.stem, "tier": tier, "model": model, "exit_status": status,
             "wall_time_s": round(time.time() - t0, 1), "tool_calls": len(calls),
-            "num_turns": result.get("num_turns"), "cost_usd": result.get("total_cost_usd"),
+            "jobs_stopped": stopped, "num_turns": result.get("num_turns"), "cost_usd": result.get("total_cost_usd"),
             "is_error": result.get("is_error"), "prompt": prompt, "command": cmd[:1] + ["-p", "<prompt>"] + cmd[3:]}
     (out / "meta.json").write_text(json.dumps(meta, indent=1))
     return meta

@@ -112,6 +112,12 @@ def read_population(path: Path, population_field: str | None = None) -> dict:
     return {"kind": "points", "items": items, "note": None}
 
 
+def vertex_mean(q: dict) -> tuple[float, float]:
+    """A polygon item's position where the file gives no internal point: its outer vertices' mean."""
+    v = np.vstack([np.asarray(p[0], dtype=float) for p in q["polygons"]])
+    return float(v[:, 1].mean()), float(v[:, 0].mean())
+
+
 def _ring_area_m2(ring: np.ndarray, lat0: float) -> float:
     x = ring[:, 0] * M_PER_DEG_LAT * math.cos(math.radians(lat0))
     y = ring[:, 1] * M_PER_DEG_LAT

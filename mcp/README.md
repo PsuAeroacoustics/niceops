@@ -55,7 +55,9 @@ claude mcp add niceops --env NICEOPS_MCP_KNOWLEDGE=expert -- /path/to/NICEOPS/mc
 | `NICEOPS_MCP_KNOWLEDGE` | `expert` | What knowledge is served: `tools` (none), `docs` (README, MANUAL, THEORY, FIDELITY, HISTORY), `guidance` (+ `knowledge/*.md`), `expert` (+ `knowledge/expert/*.md`). |
 | `NICEOPS_MCP_RUNS` | `mcp_runs/` | Where runs, procedures and input files are written. |
 | `NICEOPS_MCP_THREADS` | 8 | Most threads a run may use. |
-| `NICEOPS_MCP_TIMEOUT` | 600 | Seconds before a run is stopped. |
+| `NICEOPS_MCP_TIMEOUT` | 600 | Seconds before a short run, made while the call waits, is stopped. |
+| `NICEOPS_MCP_JOB_TIMEOUT` | 14400 | The same for a background job. |
+| `NICEOPS_MCP_JOB_WAIT` | 45 | Seconds a call waits for its job before it answers that the job is running. |
 | `NICEOPS_MCP_BUILD` | `build/` | The NICEOPS build directory. |
 | `NICEOPS_MCP_DATA_ROOTS` | none | Extra directories runs may read (`:`-separated). |
 | `NICEOPS_MCP_KNOWLEDGE_DIR` | `mcp/knowledge` | Serve another copy of the guidance (the evaluation freezes one per batch). |
@@ -72,6 +74,10 @@ claude mcp add niceops --env NICEOPS_MCP_KNOWLEDGE=expert -- /path/to/NICEOPS/mc
 | `get_results`, `compare_runs`, `plot` | Levels and areas, contour areas, levels at named places, flight-state and provenance summaries; two runs compared on the same observers; footprint, difference and profile figures. |
 | `population_exposure` | People at or above each level in a grid run, from Census blocks (GeoJSON polygons, area-weighted) or points (CSV or GeoJSON); with a second run, people quieter or louder by 1, 3 and 5 dB. |
 | `sensitivity` | Reruns runs with each variation of their options (ground, wind, refraction, ...) and reports the change between them at places and in areas, case by case, and whether its sign holds in every case. |
+| `draft_route_search` | Turns a planner's choices (route, aircraft, places to protect, limits) into a route search and says in plain sentences what it will do. Runs nothing. Needs the scenario's `planner.json`. |
+| `plan_route` | Searches for a quieter arrival with `niceops_route`, scored on the scenario's whole community: finalists with their levels at the named places, the people quieter and louder, tracks, and what holds them; or, where no route holds the limits, what rules them out and the nearest route. |
+| `route_history` | A route search's convergence, also while it runs. |
+| `job_status`, `cancel_job` | Background work: its progress, its result, the list of jobs; stopping one. |
 | `get_run_record` | A run's request, command line and NICEOPS manifest (build, every input and output with its SHA-256). |
 | `list_knowledge`, `read_knowledge`, `search_knowledge` | The documentation and guidance by section, and text search (not at the `tools` tier). |
 
@@ -86,6 +92,10 @@ evaluation calibrated on the workspace's earlier runs of the same physics), and 
 the server sends MCP progress notifications and writes `<run>/progress.json`; the UI shows them in
 its status line.
 
+Route searches, sensitivity studies and long runs are jobs (`niceops_mcp/jobs.py`): each runs in its
+own process and outlives the call, the conversation and the server that started it, with its record in
+`<runs>/jobs/<job_id>/`. Route searches run one at a time, other jobs two at a time; the rest wait.
+
 Design rules: options pass through to NICEOPS by their long names and NICEOPS validates them; the
 server owns every output path, caps threads, and refuses input files outside the repository's
 data directories and its run workspace; refusals come back as NICEOPS wrote them. It reads
@@ -98,7 +108,9 @@ footprints and difference maps on an OpenStreetMap basemap with the scenario's p
 profiles (height, speed, path angle, load factor), and the list of runs. The planner can also act
 directly: check two runs to compare them and map their difference, or edit a run's procedure and
 fly it again (it is flown to end at the same point, with the same database, air, frame, grid,
-named places and outputs).
+named places and outputs). Background jobs show above the map with their progress, also after the page
+is reloaded; the page says when one ends, draws a route search's finalists, and lists past searches
+under "All runs & procedures".
 Those actions reach the agent as notes at the start of the planner's next message.
 
 ```sh

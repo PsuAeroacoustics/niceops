@@ -15,7 +15,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 from matplotlib.path import Path  # noqa: E402
 
-from niceops_mcp import config, results, runs  # noqa: E402
+from niceops_mcp import config, results, route_plan, runs  # noqa: E402
 from niceops_mcp.frame import same_frame  # noqa: E402
 
 FOOTPRINT_STEP_DB = 5.0
@@ -215,15 +215,29 @@ def route_search(run_id: str) -> dict:
         keep = rows[::step] + ([rows[-1]] if (len(rows) - 1) % step else [])
         return [[round(float(r["lon"]), 7), round(float(r["lat"]), 7)] for r in keep]
 
-    out = {"run_id": run_id, "metric": report.get("metric"), "finalists": [], "baseline": None}
+    result = route_plan.load(run_id)
+    by_rank = {f["rank"]: f for f in result["finalists"]}
+    out = {"run_id": run_id, "metric": report.get("metric"), "finalists": [], "baseline": None,
+           "confidence": result.get("confidence"), "setup": result.get("setup"), "name": result.get("name"),
+           "outcome": result.get("outcome")}
     if (d / "baseline.csv").exists():
         b = report.get("baseline") or {}
         out["baseline"] = {"coordinates": line("baseline.csv"), "score": b.get("score"), "time_s": b.get("time_s")}
     for f in report.get("finalists", []):
-        if not f.get("track") or not (d / f["track"]).exists():
+        # The flight plan_route's result describes: the published one where it holds its limits.
+        g = by_rank.get(f["rank"])
+        track = d / g["track"].rsplit("/", 1)[-1] if g and g.get("track") else None
+        if track is None or not track.exists():
             continue
-        out["finalists"].append({"rank": f["rank"], "coordinates": line(f["track"]), "score": f.get("score"),
-                                 "change_from_baseline": f.get("change_from_baseline"), "time_s": f.get("time_s"),
-                                 "binding": [m["name"] for m in f.get("binding", [])],
+        out["finalists"].append({"rank": f["rank"], "coordinates": line(track.name), "score": g.get("score"),
+                                 "change_from_baseline": g.get("change_from_baseline"), "time_s": g.get("time_s"),
+                                 "version": g.get("version"), "design": g.get("design"), "places": g.get("places"),
+                                 "community": g.get("community"),
+                                 "binding": g.get("binding") or [],
                                  "found_by": f.get("found_by")})
+    # Where no route holds the limits, the nearest one is drawn as what it is.
+    c = result.get("closest")
+    if c and (d / "closest.csv").exists():
+        out["closest"] = {"coordinates": line("closest.csv"), "score": c.get("score"), "time_s": c.get("time_s"),
+                          "change_from_baseline": c.get("change_from_baseline"), "places": c.get("places"), "breaks": c.get("breaks")}
     return out

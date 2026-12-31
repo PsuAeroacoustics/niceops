@@ -70,7 +70,7 @@ _SHORT = {"o": "output", "m": "metricfile", "S": "state", "D": "dnlfile", "i": "
           "d": "database", "v": "vehicle", "b": "observer", "L": "loglevel", "a": "ambient", "s": "step",
           "q": "qsam", "h": "help"}
 # Options whose values are files the run reads.
-PATH_OPTIONS = {"trajectoryfile", "operations", "database", "vehicle", "observer", "atmosphere", "terrain",
+PATH_OPTIONS = {"trajectoryfile", "operations", "database", "vehicle", "observer", "attitude", "atmosphere", "terrain",
                 "buildings", "roofs", "ground_classes", "plate_table", "propagation_table", "urban_table",
                 "facade_relief", "rotor_history", "facade_scattering_spectrum"}
 
@@ -545,18 +545,25 @@ def estimate_run_time(args: dict, threads: int, n_places: int = 0) -> dict:
     if samples:
         per = float(sorted(samples)[len(samples) // 2])
         basis = f"calibrated on {len(samples)} earlier run(s) of the same physics in this workspace"
+    elif "buildings" in kind:
+        out["seconds"] = None
+        out["note"] = ("no estimate: a run among buildings costs by the district, from seconds to hours, and this workspace has "
+                       "no earlier one to go by")
+        return out
     else:
-        per = _DEFAULT_COST[base] * (4.0 if "refraction" in kind or "buildings" in kind else 1.0)
+        per = _DEFAULT_COST[base] * (4.0 if "refraction" in kind else 1.0)
         basis = "default cost per evaluation (no earlier run of the same physics in this workspace)"
     per = max(per, 1e-9)
     seconds = _DEFAULT_STARTUP_S + per * obs * states / threads + (2.0 if n_places else 0.0)
     out.update({"seconds": round(seconds, 1), "range_s": [round(seconds / 3, 1), round(seconds * 3, 1)],
-                "timeout_s": config.TIMEOUT_S, "basis": basis,
+                "timeout_s": config.JOB_TIMEOUT_S, "basis": basis,
                 "note": "a rough guide (factor of 3 either way): the windowed peak search and the propagation options "
                         "change the cost per evaluation"})
-    if seconds > config.TIMEOUT_S:
-        out["warning"] = (f"estimated {seconds:.0f} s exceeds the server's {config.TIMEOUT_S:.0f} s timeout: use a "
-                          "coarser gridstep, a smaller grid, or fewer states")
+    if seconds > config.JOB_TIMEOUT_S:
+        out["warning"] = (f"estimated {seconds:.0f} s exceeds the server's {config.JOB_TIMEOUT_S:.0f} s timeout for a background "
+                          "run: use a coarser gridstep, a smaller grid, or fewer states")
+    elif 3.0 * seconds >= config.JOB_WAIT_S:
+        out["background"] = "long enough to run in the background: run_analysis answers with a job_id, and job_status waits for it"
     return out
 
 

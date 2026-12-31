@@ -23,17 +23,17 @@ h2 { font-size: 13px; margin: 0 0 6px; text-transform: uppercase; letter-spacing
 main { flex: 1; display: grid; grid-template-columns: 1fr minmax(320px, 30%); min-height: 0; }
 
 /* results workspace */
-#workspace { position: relative; display: grid; grid-template-rows: auto minmax(260px, 1fr) minmax(220px, 38%); min-height: 0; min-width: 0; }
+#workspace { position: relative; display: grid; grid-template-rows: auto auto minmax(260px, 1fr) minmax(220px, 38%); min-height: 0; min-width: 0; }
 #viewbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 8px 12px; background: var(--panel); border-bottom: 1px solid var(--border); }
 .seg { display: inline-flex; }
 .seg button { border-radius: 0; }
 .seg button:first-child { border-radius: 6px 0 0 6px; }
 .seg button:last-child { border-radius: 0 6px 6px 0; border-left: none; }
-#map-wrap { position: relative; min-height: 0; }
+#map-wrap { position: relative; min-height: 0; grid-row: 3; }  /* its row holds while the jobs' row above it comes and goes */
 #map { position: absolute; inset: 0; }
 #map-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 500; pointer-events: none; }
 #map-empty span { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; color: var(--muted); max-width: 70%; text-align: center; }
-#bottom { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; padding: 10px; min-height: 0; border-top: 1px solid var(--border); }
+#bottom { grid-row: 4; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; padding: 10px; min-height: 0; border-top: 1px solid var(--border); }
 .card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
 #profile { flex: 1; min-height: 180px; }
 #results-body table { border-collapse: collapse; font-size: 13px; width: 100%; margin: 4px 0 8px; }
@@ -115,3 +115,6 @@ table.kv td:last-child { text-align: right; }
 #ed-wind { font: inherit; padding: 2px 4px; color: var(--text); background: var(--panel); border: 1px solid var(--border); border-radius: 4px; }
 #ed-check { font-size: 11px; white-space: pre-wrap; background: var(--tool); padding: 6px; border-radius: 6px; max-height: 260px; overflow: auto; }
 .picking #map { cursor: crosshair; }
+#jobs { border-bottom: 1px solid var(--border); background: var(--panel); padding: 4px 12px; }
+.job { font-size: 13px; padding: 3px 0; }
+.job progress { vertical-align: middle; width: 90px; }

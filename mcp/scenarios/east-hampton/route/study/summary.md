@@ -1,5 +1,12 @@
 # KJPX brief 1: combined study
 
+> **The baseline has since been corrected; these results have not been rerun.** The baseline these searches
+> used ended 715 m short of the landing site, on a course of 103° in place of 111°, and broke the overspeed
+> and time-to-the-ground limits. So every change from it below is not a change to the same arrival, and the
+> added-time limit was counted from its shorter flight. Apart from that limit, the routes' own levels
+> and the comparisons of variants, seeds and starts with each other do not use it. `../baseline-volpe.json` is now the corrected one:
+> 383 s, ending at the site within every limit.
+
 S-76D arrival to KJPX runway 29 area (landing course 111°), from the west at 3,500 ft and 140 kt, one
 free fix, limits as brief 1 (bank 20°, 500 ft minimum height, 14° maximum path angle, 90 s added time,
 overspeed held strict). Scored as people-weighted SEL at the 1,060 Census blocks, the energy mean over

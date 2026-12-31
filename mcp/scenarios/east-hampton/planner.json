@@ -1,0 +1,56 @@
+{
+  "note": "What the guided route setup and draft_route_search offer at this site. Operations are illustrative. Sources: site.md (routes and 2018 practice), route/study/summary.md (the search ranges).",
+  "site_name": "East Hampton Town Airport (KJPX)",
+  "ground_elevation_ft": 54.9,
+  "aircraft": [
+    {"id": "s76", "label": "Sikorsky S-76", "database": "databases/S-76D_fixed_load_factor.nod", "vehicle": "databases/S-76D.json",
+     "note": "Uses S-76D data, which stands in for the S-76B and C: compare routes with it, and do not quote its levels as those aircraft's."},
+    {"id": "b407", "label": "Bell 407", "database": "databases/B407_fixed_load_factor.nod", "vehicle": "databases/B407.json", "max_speed_kt": 130},
+    {"id": "as350", "label": "Airbus AS350", "database": "databases/AS350_fixed_load_factor.nod", "vehicle": "databases/AS350.json", "max_speed_kt": 112},
+    {"id": "ec130", "label": "Airbus EC130", "database": "databases/EC130_fixed_load_factor.nod", "vehicle": "databases/EC130.json", "max_speed_kt": 115}
+  ],
+  "routes": [
+    {
+      "id": "november",
+      "label": "November arrival, from the west",
+      "today": "After what S-76 crews described in 2018 (about 2,750 ft and 120 kt near N3, then a steep 13 degree descent), eased to stay inside the modeled rotor overspeed limit: 2,500 ft and 80 kt at N3, then 12 degrees at 70 kt.",
+      "baseline": "route/baseline-volpe.json",
+      "problem": {
+        "start": {"lat": 40.956111, "lon": -72.451389, "alt_ft": 3500, "speed_kt": 140, "course_deg": 78},
+        "ground_alt_ft": 45,
+        "landing": {"lat": 40.959417, "lon": -72.251667, "alt_ft": 55, "course_deg": 111, "hover_height_ft": 50, "hover_s": 10},
+        "fixes": {"count": 1, "corridor_nm": 1.5},
+        "ranges": {"alt_ft": [1000, 3500], "speed_kt": [70, 140], "approach_speed_kt": [50, 80], "approach_angle_deg": [3, 14],
+                   "lower_approach_angle_deg": [3, 14], "final_nm": [0.6, 3], "intercept_nm": [0.8, 2.5],
+                   "deceleration_kt_per_s": [0.5, 1.5]},
+        "check_winds": ["6kt,207"]
+      }
+    },
+    {
+      "id": "echo",
+      "label": "Echo arrival, from the north",
+      "today": "Illustrative: from E2 at 3,500 ft, slowing to 80 kt, 1,800 ft at E1, then a 9 degree decelerating final.",
+      "baseline": "route/baseline-echo.json",
+      "problem": {
+        "start": {"lat": 41.046252, "lon": -72.254048, "alt_ft": 3500, "speed_kt": 120, "course_deg": 194},
+        "ground_alt_ft": 54.9,
+        "landing": {"lat": 40.956944, "lon": -72.254522, "alt_ft": 54.9, "course_deg": 148, "hover_height_ft": 50, "hover_s": 10},
+        "fixes": {"count": 1, "corridor_nm": 2},
+        "ranges": {"alt_ft": [1000, 3500], "speed_kt": [70, 120], "approach_speed_kt": [50, 80], "approach_angle_deg": [3, 14],
+                   "lower_approach_angle_deg": [3, 14], "final_nm": [0.6, 3], "intercept_nm": [0.5, 2.5],
+                   "deceleration_kt_per_s": [0.5, 1.5]},
+        "check_winds": ["6kt,207"]
+      }
+    }
+  ],
+  "limits": {"bank_deg": 20, "min_height_ft": 500, "max_path_angle_deg": 14, "max_added_time_s": 90, "late_descent": true},
+  "weather": [
+    {"id": "calm", "label": "Calm summer air", "options": {"temperature": 295.85, "humidity": 73}},
+    {"id": "summer", "label": "Three typical summer days (slower)", "options": {"temperature": 295.85, "humidity": 73},
+     "days": [
+       {"name": "calm; 22.7 C; 73 % RH", "weight": 0.15, "niceops": ["--temperature", "295.85", "--humidity", "73"]},
+       {"name": "6 kt from 207; 22.7 C; 73 % RH", "weight": 0.5, "niceops": ["--wind", "6kt,207", "--refraction", "stratified", "--temperature", "295.85", "--humidity", "73"]},
+       {"name": "afternoon sea breeze 9 kt from 215; 24.1 C; 67 % RH", "weight": 0.35, "niceops": ["--wind", "9kt,215", "--refraction", "stratified", "--temperature", "297.25", "--humidity", "67"]}
+     ]}
+  ]
+}

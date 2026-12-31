@@ -6,6 +6,8 @@ NICEOPS_MCP_RUNS       where runs and procedures are written (default REPO/mcp_r
 NICEOPS_MCP_KNOWLEDGE  tools | docs | guidance | expert (default expert): which knowledge is served
 NICEOPS_MCP_THREADS    worker threads a run may use at most (default 8)
 NICEOPS_MCP_TIMEOUT    seconds a run may take before it is stopped (default 600)
+NICEOPS_MCP_JOB_TIMEOUT the same for a background job: searches, sensitivity studies and long runs (default 4 h)
+NICEOPS_MCP_JOB_WAIT   seconds a call waits for its job before it answers that it is running (default 45)
 NICEOPS_MCP_KNOWLEDGE_DIR the guidance documents served (default REPO/mcp/knowledge)
 NICEOPS_MCP_DATA_ROOTS extra directories, separated by os.pathsep, whose files runs may read
 """
@@ -30,6 +32,9 @@ TIER = TIERS.index(KNOWLEDGE)
 
 MAX_THREADS = int(os.environ.get("NICEOPS_MCP_THREADS", "8"))
 TIMEOUT_S = float(os.environ.get("NICEOPS_MCP_TIMEOUT", "600"))
+JOB_TIMEOUT_S = float(os.environ.get("NICEOPS_MCP_JOB_TIMEOUT", str(4 * 3600)))
+# How long a tool call waits for its background job before it answers "running".
+JOB_WAIT_S = float(os.environ.get("NICEOPS_MCP_JOB_WAIT", "45"))
 
 # Directories whose files a run may read. Everything here is in the public repository; the
 # server never reaches anything else unless NICEOPS_MCP_DATA_ROOTS names it.

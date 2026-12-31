@@ -18,7 +18,8 @@ from mcp.server.mcpserver import Context, Image
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
-from . import catalog, config, knowledge, options, plots, population, results, route_plan, runs, sensitivity as sens
+from . import (catalog, config, jobs, knowledge, options, plots, population, results, route_plan, route_setup, runs,
+               sensitivity as sens)
 
 log = logging.getLogger("niceops_mcp")
 
@@ -43,9 +44,14 @@ back their outputs.
   the run's states, and the flight check of its track), and Site data (population, shaded relief and
   land-cover layers, and the procedure's fixes). The planner can edit a procedure in a form, pick fixes
   on the map, and check it in a wind before running it.
-- plan_route searches for a quieter arrival route under the operator's limits and the flight checks
-  (niceops_route), and returns finalist tracks to pass to run_analysis; route_history gives its
-  convergence.
+- For "find a quieter route": draft_route_search turns the planner's choices (route, aircraft, places to
+  protect, limits) into a search and says in plain words what it will do; show the planner that
+  summary and get a yes, then pass its plan_route arguments to plan_route, which searches under the
+  operator's limits and the flight checks (niceops_route). It scores the site's whole community and
+  holds the protected places; route_history gives its convergence.
+- Long work runs in the background: a result with status "running" and a job_id goes on by itself.
+  Say so to the planner; job_status waits for it or gives its result, cancel_job stops it. The planner's
+  page shows its progress and says when it ends.
 - Lengths in files and options are feet unless the run gives units = "m".
 - niceops refuses inputs it cannot serve and says why; those messages come back verbatim.
 """
@@ -245,7 +251,8 @@ async def run_analysis(name: Annotated[str, Field(description="a short name for 
     Run time: every run is estimated first (observers x trajectory states / threads, at a cost per
     evaluation calibrated on this workspace's earlier runs of the same physics; a factor of 3 either
     way). estimate_only = true returns that estimate without running: use it before a large grid,
-    a fine gridstep or refraction, and coarsen the run if it exceeds the server's timeout. While
+    a fine gridstep or refraction. A run that takes longer than about 45 s comes back as
+    {"status": "running", "job_id"}: it goes on in the background, and job_status gives its result. While
     niceops runs, progress goes to the client as MCP progress notifications and to
     <run>/progress.json.
 
@@ -254,8 +261,22 @@ async def run_analysis(name: Annotated[str, Field(description="a short name for 
     (or the margin, if larger) and reruns, until it closes or max_rounds or max_observers stops it.
     Superseded rounds are deleted; the result's grid_fit says whether it closed, each round's grid
     and the sides that touched. Each round costs a full run."""
-    return await _in_thread_with_progress(ctx, runs.run_analysis, name, database, tracks, operations, vehicle, observers,
-                                          options, outputs, threads, places, grid_fit, estimate_only)
+    kwargs = {"name": name, "database": database, "tracks": tracks, "operations": operations, "vehicle": vehicle,
+              "observers": observers, "options": options, "outputs": outputs, "threads": threads, "places": places,
+              "grid_fit": grid_fit}
+    if estimate_only:
+        return await _in_thread_with_progress(ctx, runs.run_analysis, **kwargs, estimate_only=True)
+    # A short run is made here; one that may outlast the wait (the estimate is good to a factor of 3, and a
+    # fitted grid takes several rounds) runs as a job. No estimate (an operations file, or a first run among
+    # buildings) counts as long.
+    fitted = grid_fit is not None
+    seconds = None
+    if not fitted:
+        estimated = await anyio.to_thread.run_sync(functools.partial(runs.run_analysis, **kwargs, estimate_only=True))
+        seconds = estimated["estimate"].get("seconds")
+    if seconds is not None and 3.0 * seconds < config.JOB_WAIT_S:
+        return await _in_thread_with_progress(ctx, runs.run_analysis, **kwargs)
+    return await _in_thread_with_progress(ctx, jobs.run, "run_analysis", name, kwargs, config.JOB_WAIT_S)
 
 
 @mcp.tool()
@@ -382,8 +403,10 @@ async def sensitivity(run_ids: Annotated[list[str], Field(description="grid runs
     original run (expected_wall_time_s_from_originals); a variation niceops refuses is reported
     with its errors and leaves that case out of the verdict. Places are read from each run's grid,
     interpolated in energy. Every rerun is a run of its own (run_ids per case), for maps and
-    get_results."""
-    return await _in_thread_with_progress(ctx, sens.sensitivity, run_ids, variations, points, levels_db, metric)
+    get_results. A study longer than about 45 s comes back as {"status": "running", "job_id"}: see
+    job_status."""
+    kwargs = {"run_ids": run_ids, "variations": variations, "points": points, "levels_db": levels_db, "metric": metric}
+    return await _in_thread_with_progress(ctx, jobs.run, "sensitivity", "sensitivity", kwargs, config.JOB_WAIT_S)
 
 
 @mcp.tool()
@@ -409,8 +432,17 @@ async def plan_route(name: Annotated[str, Field(description="a short name for th
                      vehicle: Annotated[str, Field(description="the vehicle file (the flight checks need it)")],
                      options: Annotated[dict[str, Any] | None, Field(description="other niceops options for scoring, by long name, e.g. {\"humidity\": 73, \"wind\": \"6kt,207\"}; not tracks, observers, outputs or threads, which are refused here and in the weather days' lists")] = None,
                      threads: Annotated[int | None, Field(description="threads, capped by the server")] = None,
+                     scenario: Annotated[str | None, Field(description="the site: its whole community is scored (every populated block, by people) and its named places are reported")] = None,
+                     protect: Annotated[list[str | dict[str, Any]] | None, Field(description="places the route may not make louder than a limit over the baseline: a scenario place's name (or part of it), or {name, lat?, lon?, max_increase_db? (default 1; negative asks for that much quieter), ignore_below_db?}")] = None,
+                     depth: Annotated[str | None, Field(description="quick (two searches, for a first look) or full (three, with what each limit costs); values in problem.search win")] = None,
+                     wait_s: Annotated[float | None, Field(description="seconds to wait before answering that the search is running (default 45)")] = None,
                      ctx: Context | None = None) -> dict:
-    """Search for a quieter arrival route with niceops_route. Every candidate is flown, checked against
+    """Search for a quieter arrival route with niceops_route. At a site with a guided setup, get these
+    arguments from draft_route_search rather than writing the problem yourself.
+
+    Give scenario and leave the problem's observers out: the search sees only the points it scores, so
+    scoring just the places a planner complains about finds routes that move the noise onto someone else.
+    To favor a place, protect it with a negative max_increase_db. Every candidate is flown, checked against
     the operator's limits and the flight checks (vortex ring state, power, rotor overspeed in calm air and
     in the problem's winds), and scored by a full niceops run at the problem's observer points.
 
@@ -431,7 +463,7 @@ async def plan_route(name: Annotated[str, Field(description="a short name for th
                              "max_alt_ft": 3000, "no_overflight": false}]},
        "check_winds": ["10kt,210"],
        "metric": {"kind": "energy_mean", "level": "sel"},     # or energy_sum, max, above (with threshold_db)
-       "observers": "scenarios/east-hampton/route/blocks.csv", # name,lat,lon,weight
+       "observers": "a CSV of name,lat,lon,weight",          # only where there is no scenario
        "baseline": "a procedure JSON to compare with",
        "search": {"method": "mads", "evaluations": 960, "seeds": 3, "cluster_points": 200, "finalists": 4,
                   "polish": 100, "sensitivity": 100, "pareto_added_time_s": [30, 60, 90]},
@@ -439,13 +471,59 @@ async def plan_route(name: Annotated[str, Field(description="a short name for th
                                               {"name": "SW 9 kt", "weight": 0.7,
                                                "niceops": ["--wind", "9kt,215", "--refraction", "stratified"]}]}}
 
-    Returns the finalists (score, change from the baseline, time, the limits that bind them, coordinates
-    at their range ends, the peak engine power, warnings to pass on (states outside the source database,
-    more than takeoff power), the published (rounded) version re-checked, and for the best what easing each
-    binding limit would gain), the baseline, the Pareto front of noise against added time where asked,
-    and the search's statistics. A search runs for minutes: estimate from search.evaluations (each about
-    a second at -j8, less with cluster_points); the server stops it at its timeout."""
-    return await _in_thread_with_progress(ctx, route_plan.plan_route, name, problem, database, vehicle, options, threads)
+    Returns the finalists, each one flight throughout, the published (rounded, re-checked) one where it
+    holds (see its version): design, score, change from the baseline, time, the level and change at every
+    named place, the people quieter and louder (community), its track and the limits that bind it; for the best,
+    what easing each would gain (search_around_it.relaxations); the baseline and its track; the Pareto front of
+    noise against added time where asked; and confidence, how far the independent searches agree. outcome says
+    how the search ended. Where no route holds every limit there are no finalists: candidates.rejected_by counts
+    what ruled routes out, and closest, where there is one, is the flyable route nearest to a protected place's
+    limit. A search longer than wait_s comes back as
+    {"status": "running", "job_id"} and goes on by itself, for minutes to hours (weather days multiply it)."""
+    kwargs = {"name": name, "problem": problem, "database": database, "vehicle": vehicle, "options": options,
+              "threads": threads, "scenario": scenario, "protect": protect, "depth": depth}
+    return await _in_thread_with_progress(ctx, jobs.run, "plan_route", name, kwargs,
+                                          config.JOB_WAIT_S if wait_s is None else min(max(wait_s, 0.0), 600.0))
+
+
+@mcp.tool()
+@_tool_errors
+def draft_route_search(scenario: Annotated[str, Field(description="a scenario with a guided setup, e.g. east-hampton")],
+                       route: Annotated[str | None, Field(description="a route's id; omit route and aircraft to list the site's choices")] = None,
+                       aircraft: Annotated[str | None, Field(description="an aircraft's id")] = None,
+                       protect: Annotated[list[str | dict[str, Any]] | None, Field(description="places not to make louder: names, or {name, lat?, lon?, max_increase_db?, ignore_below_db?}")] = None,
+                       max_increase_db: Annotated[float | None, Field(description="the most any protected place may gain, dB (default 1; negative asks for that much quieter)")] = None,
+                       limits: Annotated[dict[str, Any] | None, Field(description="changes to the site's limits, e.g. {\"max_added_time_s\": 60, \"max_path_angle_deg\": 9}; null drops one")] = None,
+                       weather: Annotated[str | None, Field(description="a weather's id (default the site's first)")] = None,
+                       depth: Annotated[str, Field(description="quick or full")] = "quick") -> dict:
+    """Turn a planner's choices into a route search, without running it. With only scenario: the routes,
+    aircraft, places, weather and limits the site offers. With route and aircraft: summary, plain sentences
+    to show the planner for a yes, and plan_route, the arguments to pass to plan_route unchanged."""
+    if route is None and aircraft is None:
+        return route_setup.choices(scenario)
+    if route is None or aircraft is None:
+        raise ToolError("give both route and aircraft; with neither, the site's choices are listed")
+    return route_setup.draft(scenario, route, aircraft, protect, limits, weather, depth, max_increase_db)
+
+
+@mcp.tool()
+@_async_tool_errors
+async def job_status(job_id: Annotated[str | None, Field(description="a background job; omit to list the jobs")] = None,
+                     wait_s: Annotated[float, Field(description="seconds to wait for it to end (at most 600)")] = 0,
+                     ctx: Context | None = None) -> dict:
+    """A background job's progress, or its result once it has ended (the same result the call that
+    started it would have given). Without a job_id, the recent jobs."""
+    if job_id is None:
+        return {"jobs": await anyio.to_thread.run_sync(jobs.jobs)}
+    return await _in_thread_with_progress(ctx, jobs.wait, job_id, min(max(wait_s, 0.0), 600.0))
+
+
+@mcp.tool()
+@_tool_errors
+def cancel_job(job_id: str) -> dict:
+    """Stop a background job. Its result is lost (of a route search, the convergence so far stays readable with
+    route_history), so ask the planner first unless they asked for it."""
+    return jobs.cancel(job_id)
 
 
 @mcp.tool()

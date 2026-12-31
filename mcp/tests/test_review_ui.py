@@ -207,7 +207,13 @@ ROUTE = {"run_id": "r1", "exit_status": 0, "wall_s": 3,
 @pytest.mark.parametrize("name,data,extra", [
     ("plan_route", ROUTE, {"type": "route", "run_id": "r1"}),
     ("plan_route", {**ROUTE, "finalists": []}, None),
+    ("plan_route", {**ROUTE, "finalists": [], "closest": {"time_s": 1}}, {"type": "route", "run_id": "r1"}),
     ("run_analysis", {"run_id": "r2", "status": "ok", "wall_time_s": 1}, {"type": "run", "run_id": "r2", "status": "ok"}),
+    ("job_status", {"job_id": "j", "function": "plan_route", "status": "finished", "elapsed_s": 90, "result": ROUTE},
+     {"type": "route", "run_id": "r1"}),
+    ("job_status", {"job_id": "j", "function": "run_analysis", "status": "finished", "elapsed_s": 90,
+                    "result": {"run_id": "r2", "status": "ok", "wall_time_s": 80}}, {"type": "run", "run_id": "r2", "status": "ok"}),
+    ("plan_route", {"job_id": "j", "status": "running", "elapsed_s": 45, "name": "n", "run_id": "r1"}, {"type": "job", "job_id": "j"}),
     ("list_data", {"x": 1}, None)])
 def test_both_sessions_emit_the_same_tool_events(monkeypatch, tmp_path, name, data, extra):
     text = json.dumps(data)
@@ -226,10 +232,39 @@ def test_both_sessions_emit_the_same_tool_events(monkeypatch, tmp_path, name, da
         return _drain(cli.queue)
 
     from_cli = asyncio.run(go())
-    kinds = ("tool_call", "tool_result", "run", "route")
+    kinds = ("tool_call", "tool_result", "run", "route", "job")
     assert from_cli == [e for e in from_api if e["type"] in kinds]
     assert (from_cli[2:] or [None]) == [extra]
     assert cli.runs == api.runs
+
+
+def test_a_background_result_is_summed_up_as_its_tools():
+    done = {"job_id": "j", "function": "plan_route", "status": "finished", "elapsed_s": 90, "result": ROUTE}
+    said = agent._summarize(*agent._made_by("job_status", done), ToolOutcome(""))
+    assert "1 finalists" in said and "-1.0 dB" in said and "None" not in said
+    none = agent._summarize("plan_route", {"run_id": "r", "finalists": [], "outcome": "no route holds the limits"}, ToolOutcome(""))
+    assert none == "r: no route holds the limits"
+    running = {"job_id": "j", "name": "n", "status": "running", "elapsed_s": 45, "progress": 0.12, "message": "3 candidates scored"}
+    assert "12 %" in agent._summarize("plan_route", running, ToolOutcome(""))
+
+
+def test_the_page_follows_jobs_it_did_not_start(monkeypatch, tmp_path):
+    d = config.RUNS / "jobs" / "old-search"
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "job.json").write_text(json.dumps({"job_id": "old-search", "function": "plan_route", "name": "old", "created": 1}))
+    (d / "result.json").write_text(json.dumps({"status": "finished", "ended": 2, "result": {"run_id": "r", "outcome": "found 1 route"}}))
+    s = AgentSession(SimpleNamespace(name="none"), FakeBridge(), tmp_path)
+    monkeypatch.setitem(app.STATE, "sessions", {s.id: s})
+    listed = {j["job_id"]: j for j in asyncio.run(app.list_jobs())["jobs"]}
+    assert listed["old-search"]["outcome"] == "found 1 route" and listed["old-search"]["run_id"] == "r"
+    for _ in range(2):  # told once
+        asyncio.run(app.job_ended(s.id, "old-search"))
+    assert len(s.pending_notes) == 1 and "found 1 route" in s.pending_notes[0]
+    # The assistant asks for the result itself: the note is no news any more.
+    given = {"job_id": "old-search", "function": "plan_route", "status": "finished", "elapsed_s": 1, "result": ROUTE}
+    asyncio.run(s._emit_result("c", "job_status", ToolOutcome(json.dumps(given))))
+    asyncio.run(app.job_ended(s.id, "old-search"))
+    assert s.pending_notes == []
 
 
 # ---------- the CLI of a session cut short ----------
@@ -303,7 +338,7 @@ def test_a_check_leaves_no_file():
 ARP = (40.959417, -72.251667)
 
 
-def _rerun(monkeypatch, tmp_path, start=None, **request):
+def _rerun(monkeypatch, tmp_path, start=None, background=None, **request):
     """Fly and run a procedure, then rerun it as the UI's button does; the source record and the rerun's."""
     units = request["options"].get("units", "ft")
     proc = {"start": {"lat": ARP[0], "lon": ARP[1] - 0.03, "alt_ft": 1200, "speed_kt": 80, "course_deg": 90},
@@ -320,6 +355,8 @@ def _rerun(monkeypatch, tmp_path, start=None, **request):
 
             async def call(name, arguments, on_progress=None):
                 calls.append((name, arguments))
+                if name == "run_analysis" and background:
+                    return ToolOutcome(json.dumps({"status": background, "job_id": "long-job", "elapsed_s": 45}))
                 return await real(name, arguments, on_progress)
 
             bridge.call = call
@@ -346,6 +383,17 @@ def test_a_rerun_keeps_the_places_and_the_rest_of_the_request(monkeypatch, tmp_p
     # A database and vehicle given as one-element lists still reach the procedure's checks.
     assert calls["create_procedure"]["vehicle"] == "databases/B407.json"
     assert calls["create_procedure"]["check_database"] == "databases/B407_fixed_load_factor.nod"
+
+
+def test_a_long_rerun_goes_on_in_the_background(monkeypatch, tmp_path):
+    _, new, _ = _rerun(monkeypatch, tmp_path, background="running", database="databases/B407_fixed_load_factor.nod",
+                       vehicle="databases/B407.json", options={"humidity": 70, "grid": [-6000, 6000, -6000, 6000], "gridstep": 3000})
+    s = next(iter(app.STATE["sessions"].values()))
+    assert new["job_id"] == "long-job" and s.runs == [] and "in the background" in s.pending_notes[0]
+    assert [e["type"] for e in _drain(s.queue)] == ["job"]
+    with pytest.raises(app.HTTPException, match="stopped"):  # from the page, while it waited
+        _rerun(monkeypatch, tmp_path, background="cancelled", database="databases/B407_fixed_load_factor.nod",
+               vehicle="databases/B407.json", options={"humidity": 70, "grid": [-6000, 6000, -6000, 6000], "gridstep": 3000})
 
 
 def test_a_metric_run_reruns_in_meters(monkeypatch, tmp_path):

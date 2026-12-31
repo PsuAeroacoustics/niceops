@@ -22,7 +22,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from sse_starlette.sse import EventSourceResponse
 
-from niceops_mcp import config, runs, results
+from niceops_mcp import config, jobs, runs, results
 
 from . import geo, panels
 from .agent import AgentSession
@@ -192,6 +192,29 @@ async def run_overview(rid: str):
             "source_envelope": r.get("source_envelope"), "warnings": r.get("warnings", [])[:8],
             "server_notes": r.get("server_notes", []), "physics": r.get("physics"),
             "database": r["request"].get("database"), "options": r["request"].get("options")}
+
+
+@app.get("/api/jobs")
+async def list_jobs():
+    """The background jobs, from their folders: a page opened anew finds the searches an earlier one started."""
+    return {"jobs": await asyncio.to_thread(jobs.jobs)}
+
+
+@app.post("/api/jobs/{job_id}/cancel")
+async def cancel_job(job_id: str):
+    return await asyncio.to_thread(_guard, jobs.cancel, job_id)
+
+
+@app.post("/api/sessions/{sid}/jobs/{job_id}/ended")
+async def job_ended(sid: str, job_id: str):
+    """The page saw a background job end: the agent hears of it with the next message."""
+    s = _session(sid)
+    j = await asyncio.to_thread(_guard, jobs.state, job_id)
+    if j["status"] != "running" and job_id not in s.jobs_told:
+        s.jobs_told.add(job_id)
+        s.note_ui_action(f"the background job {job_id} ({j.get('name')}) ended: {j.get('outcome') or j.get('error') or j['status']}; "
+                         "job_status gives its result")
+    return j
 
 
 @app.get("/api/compare")
@@ -387,6 +410,14 @@ async def action_rerun(sid: str, body: Rerun):
     rdata = run.data() or {}
     if run.is_error:
         raise HTTPException(422, run.text)
+    if rdata.get("status") == "running" and rdata.get("job_id"):  # a long run: the page follows its job
+        s.note_ui_action(f"edited the procedure of {body.run_id} and is running it again in the background "
+                         f"(job {rdata['job_id']})")
+        await s.emit({"type": "job", "job_id": rdata["job_id"], "by": "ui"})
+        return rdata
+    if not rdata.get("run_id"):  # its job was stopped while this waited for it
+        s.note_ui_action(f"the rerun of {body.run_id} with an edited procedure was stopped before it finished")
+        raise HTTPException(409, "The rerun was stopped.")
     s.note_ui_action(f"edited the procedure of {body.run_id} and reran it as {rdata.get('run_id')} "
                      f"({rdata.get('status')}); the procedure is in get_run_record({rdata.get('run_id')})")
     s.runs.append(rdata.get("run_id"))

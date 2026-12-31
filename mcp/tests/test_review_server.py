@@ -138,8 +138,12 @@ def fake_route(tmp_path, monkeypatch):
     return tmp_path
 
 
+def _points():
+    return runs.write_input_file("observers", "route-points", "name,lat,lon,weight\na,40.8,-77.85,1\n")["path"]
+
+
 def _plan(problem=None, **kw):
-    return route_plan.plan_route("fake/../../route", {"mode": "done", **(problem or {})}, **{**COMMON, **kw})
+    return route_plan.plan_route("fake/../../route", {"mode": "done", "observers": _points(), **(problem or {})}, **{**COMMON, **kw})
 
 
 def _route_argv(out):
@@ -158,10 +162,11 @@ BAD_ARGUMENTS = [["--contour_file", "{p}"], ["--contour_file={p}"], ["-m", "{p}"
 
 @pytest.mark.parametrize("args", BAD_ARGUMENTS, ids=lambda a: " ".join(map(str, a)))
 def test_weather_day_arguments_are_confined(fake_route, args):
-    before = set(config.RUNS.iterdir()) if config.RUNS.exists() else set()
+    _points()
+    before = set(config.RUNS.iterdir())
     p = str(fake_route / "out")
     day = [a.format(p=p) if isinstance(a, str) else a for a in args]
-    with pytest.raises(runs.RunRequestError):
+    with pytest.raises(runs.RunRequestError, match="weather day 2"):
         _plan({"weather": {"days": [{"name": "calm", "niceops": ["--humidity", "70"]}, {"name": "bad", "niceops": day}]}})
     assert set(config.RUNS.iterdir()) == before  # refused before a run folder is made
 
@@ -177,7 +182,7 @@ def test_plan_route_options_are_confined(fake_route, given):
 
 
 def test_plan_route_passes_what_it_checked(fake_route):
-    points = runs.write_input_file("observers", "route-points", "name,lat,lon,weight\na,40.8,-77.85,1\n")["path"]
+    points = _points()
     atmosphere = sorted((config.REPO / "atmospheres").glob("*.csv"))[0]
     rel = str(atmosphere.relative_to(config.REPO))
     out = _plan({"observers": points, "weather": {"days": [
@@ -211,7 +216,7 @@ def test_route_progress_and_history_of_a_search_cut_short(fake_route, monkeypatc
         seen.append((fraction, message))
         if message.startswith("10 "):
             config.TIMEOUT_S = 0.0  # stop it here, however slowly it started
-    out = route_plan.plan_route("cut", {"mode": "cut", "search": {"evaluations": 20, "polish": 0, "sensitivity": 0}}, progress=progress, **COMMON)
+    out = route_plan.plan_route("cut", {"mode": "cut", "observers": _points(), "search": {"evaluations": 20, "polish": 0, "sensitivity": 0}}, progress=progress, **COMMON)
     assert out["exit_status"] is None and "timeout" in out["error"] and out["candidates_scored"] == 10
     assert (0.5, "10 candidates scored (search)") in [(f, m.split(";")[0]) for f, m in seen]  # the cut row is not counted
     h = route_plan.route_history(out["run_id"])
@@ -223,7 +228,7 @@ def test_route_history_says_why_there_is_none(fake_route, monkeypatch):
     with pytest.raises(runs.RunRequestError, match="No route search 'nonesuch'"):
         route_plan.route_history("nonesuch")
     monkeypatch.setattr(config, "TIMEOUT_S", 0.0)
-    out = route_plan.plan_route("none", {"mode": "none"}, **COMMON)
+    out = route_plan.plan_route("none", {"mode": "none", "observers": _points()}, **COMMON)
     with pytest.raises(runs.RunRequestError, match="timed out.*scored no candidate"):
         route_plan.route_history(out["run_id"])
 
