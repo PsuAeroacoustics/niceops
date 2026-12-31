@@ -2,6 +2,8 @@
 # line is kept, and lines GAP_FROM to GAP_TO are left out.
 # cmake -DIN=<track> -DOUT=<track> -DFROM=<n> -DEVERY=<n> -DGAP_FROM=<n>
 # -DGAP_TO=<n> -P tests/thin_track.cmake
+cmake_minimum_required(VERSION 3.19)
+
 file(STRINGS "${IN}" lines)
 set(text "")
 set(number 0)

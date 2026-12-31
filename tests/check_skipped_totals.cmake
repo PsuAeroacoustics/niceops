@@ -3,6 +3,8 @@
 # stands at its name), so its other observers have been added when it fails.
 # cmake -DNICEOPS=<program> -DOUT=<folder> -P tests/check_skipped_totals.cmake,
 # from the source root.
+cmake_minimum_required(VERSION 3.19)
+
 file(REMOVE_RECURSE "${OUT}")
 file(MAKE_DIRECTORY "${OUT}/h_197405AC_i15.csv")
 set(run -d databases/B407_fixed_load_factor.nod -v databases/B407.json --humidity 20 --gridstep 2500 -j 1

@@ -524,7 +524,7 @@ int main(int argc, char* argv[])
         if (!threads_text.empty() && (bad != std::errc() || end != threads_text.data() + threads_text.size()))
             input_error("niceops's -j ", threads_text, " is not a number of threads.");
         const unsigned threads = tool_thread_count(threads_given);
-        const std::size_t workers = s.workers > 0 ? s.workers : std::max<std::size_t>(1, threads / 2);
+        const std::size_t workers = s.workers > 0 ? s.workers : route_default_workers(threads);
         const unsigned worker_threads = std::max(1U, threads / static_cast<unsigned>(workers));
         const std::vector<std::string> base_args = without_threads(niceops_args);
 

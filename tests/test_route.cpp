@@ -1461,3 +1461,12 @@ TEST_CASE("a published route's values are on the publishing grid where the range
     CHECK(std::fabs(g.latitude * 1e3 - std::round(g.latitude * 1e3)) < 1e-4);
     CHECK(std::fabs(g.longitude * 1e3 - std::round(g.longitude * 1e3)) < 1e-4);
 }
+
+TEST_CASE("a route search's default workers stop where their setups cost more than they gain", "[route]")
+{
+    CHECK(route_default_workers(1) == 1);
+    CHECK(route_default_workers(2) == 1);
+    CHECK(route_default_workers(8) == 4);
+    CHECK(route_default_workers(16) == 8);
+    CHECK(route_default_workers(192) == 8);
+}

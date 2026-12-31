@@ -6,6 +6,8 @@
 # status of a test with PASS_REGULAR_EXPRESSION, so a failing command prints a
 # line that the caller's FAIL_REGULAR_EXPRESSION matches (LOGGED_RUN_FAILED in
 # CMakeLists.txt) as well as failing.
+cmake_minimum_required(VERSION 3.19)
+
 file(REMOVE "${LOG}")
 execute_process(COMMAND ${COMMAND} RESULT_VARIABLE result)
 if(EXISTS "${LOG}")

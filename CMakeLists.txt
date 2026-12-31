@@ -2250,6 +2250,8 @@ set_tests_properties(multirotor_refuse_no_weight PROPERTIES PASS_REGULAR_EXPRESS
 set_tests_properties(multirotor_run multirotor_refuse_aam multirotor_refuse_export multirotor_refuse_no_weight PROPERTIES FIXTURES_REQUIRED multirotor_databases)
 set_tests_properties(condition_density_vehicle_is_golden condition_density_same_air_is_vehicle condition_density_cold_moves_footprint PROPERTIES FIXTURES_REQUIRED "condition_density_runs;demo_coarse_run")
 add_test(NAME docs_render_on_github COMMAND ${CMAKE_COMMAND} -P tests/check_docs.cmake WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+# The scripts the tests run with cmake -P read the same under every CMake.
+add_test(NAME cmake_scripts_set_policies COMMAND ${CMAKE_COMMAND} -P tests/check_scripts.cmake WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 # Runs whose goldens hold a value, not a comparison of the program with itself, from databases in closed
 # form (make_synthetic_database), so that no rebuild of a shipped database moves them.
 add_test(NAME synthetic_database COMMAND make_synthetic_database integrated/synthetic.nod WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})

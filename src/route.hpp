@@ -18,6 +18,7 @@
 // in the tailwind on the final course and in each wind the problem names).  The noise is niceops's
 // own, scored at weighted points (RoutePoint) by the metric the problem names.
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -95,7 +96,7 @@ struct RouteSearch
     std::size_t generations = 40;  // per restart (CMA-ES)
     std::size_t restarts = 3;      // each from its own lateral start
     std::size_t evaluations = 0;   // the budget: restarts x generations x population where 0
-    std::size_t workers = 0;       // candidates scored at once, each by its own niceops setup (0: from -j)
+    std::size_t workers = 0;       // candidates scored at once, each by its own niceops setup (0: route_default_workers)
     std::size_t cluster_points = 0; // > 0: the search scores this many weighted clusters of the points
     std::size_t polish = 100;      // evaluations polishing each distinct finalist (MADS); 0 none
     std::size_t sensitivity = 100; // evaluations re-solving the best route per binding limit relaxed; 0 none
@@ -261,6 +262,13 @@ std::vector<double> route_sequence_start(const RouteProblem& problem);
 
 // The number of coordinates of x.
 std::size_t route_dimension(const RouteProblem& problem);
+// The candidates scored at once where the problem does not say: half the threads, up to 8.  Each has a
+// niceops setup of its own, which loads the database: past 8 the setups cost more than they gain
+// (docs/internals/route.md).
+inline std::size_t route_default_workers(unsigned threads)
+{
+    return std::clamp<std::size_t>(threads / 2, 1, 8);
+}
 
 // x decoded: positions in the frame about the start (east, north, meters), altitudes on the track's
 // datum.

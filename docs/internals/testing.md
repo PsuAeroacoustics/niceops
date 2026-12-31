@@ -66,6 +66,9 @@ output with a file in `golden/` or with another run, through `golden_compare`:
   `mismatch at value` message through `PASS_REGULAR_EXPRESSION`, not on its exit status, so a
   usage error or a missing file cannot satisfy them. Refusals and warnings are tested the same
   way, on their message text.
+- **A test script run with `cmake -P` starts with `cmake_minimum_required`** (`cmake_scripts_set_policies`).
+  Without it CMake 3 runs the script under its oldest policies, where `IN_LIST` is no operator and
+  `if("name" ...)` reads a variable: the script fails or, worse, checks nothing. CMake 4 hides it.
 - **Runs matched on their log** go through `tests/run_logged.cmake` (`add_logged_run`). CTest
   ignores the exit status of a test with `PASS_REGULAR_EXPRESSION`, so `run_logged.cmake` prints
   `run_logged: the command exited with` on a nonzero exit, and every such test carries that as a
