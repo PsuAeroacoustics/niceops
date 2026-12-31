@@ -3,7 +3,6 @@ repository's own CMakeLists.txt, from the source root, but needs no build."""
 import contextlib
 import io
 from pathlib import Path
-import re
 import sys
 import tempfile
 import unittest
@@ -78,15 +77,9 @@ class JobTests(unittest.TestCase):
         self.assertEqual(self.jobs('mcp/niceops_mcp/runs.py'), {'python'})
         self.assertEqual(self.jobs('tests/test_fidelity_tools.py', 'docs/MANUAL.md'), {'python'})
         for path in ('src/gpu/kernels/wedge.h', 'src/point_paths.cpp', 'src/fdtd.hpp', 'tests/test_gpu.cpp'):
-            self.assertEqual(self.jobs(path), {'build', 'gpu'}, path)
-        self.assertEqual(self.jobs('.github/workflows/ci.yml'), {'build', 'python', 'gpu'})
-        self.assertEqual(self.jobs('ALL'), {'build', 'python', 'gpu'})
-
-    def test_the_gpu_patterns_name_files_that_exist(self):
-        for pattern in ci_select.GPU:
-            for name in re.findall(r'\(([a-z_|]+)\)', pattern):
-                for stem in name.split('|'):
-                    self.assertTrue(list((ROOT / 'src').glob(f'{stem}.[ch]pp')), stem)
+            self.assertEqual(self.jobs(path), {'build'}, path)
+        self.assertEqual(self.jobs('.github/workflows/ci.yml'), {'build', 'python'})
+        self.assertEqual(self.jobs('ALL'), {'build', 'python'})
 
 
 class SelectTests(unittest.TestCase):

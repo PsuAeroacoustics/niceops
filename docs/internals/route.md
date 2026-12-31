@@ -96,6 +96,10 @@ ranking are in [THEORY §12.2](../THEORY.md#122-margins-for-a-route-search).
   on `-j`, so a candidate's score is the same whichever worker and thread count scored it. The speed
   benchmark's routes are bit-identical from 1 to 8 workers. Candidates are handed out in order and
   told back in order.
+- **By default at most 8 workers** (`route_default_workers`), however many threads there are. The setups
+  start one after another, each loading the database (0.2-0.5 s and 60 MB for the B407's), and a round
+  asks for some twenty candidates a seed, about half of them scored. Half of a 192-thread machine's
+  threads took 49 s and 6 GB before the first candidate.
 - **No worker writes to `std::cout`.** `process_trajectory`'s "Physics:" line is printed only when
   the evaluator is asked to announce (the baseline's evaluation). Writing it from worker threads raced
   on the stream's state (ThreadSanitizer found it; it crashed one run in a few without a report), and
@@ -125,6 +129,22 @@ ranking are in [THEORY §12.2](../THEORY.md#122-margins-for-a-route-search).
 - **Finalists differ**, by `route_distance` (the mean of the tracks' horizontal and vertical
   separation at 50 equal fractions of their path lengths), so the report offers alternatives, not
   copies of one.
+
+- **Protected and reported places are points of weight 0** (`place_points`), after the scored points and
+  after the clusters, so their levels are the run's at their own positions and every metric is unchanged
+  to the bit (`score_route` counts no weight-0 point, in the maximum either). Their margins are known only
+  after scoring, and a candidate that breaks a flight limit is never scored. So `assess` ranks a route
+  that breaks only a protected place between the feasible and the rest (`route_too_loud_key`): ranked by
+  violation together with them, a route a second over its time hides its noise, and the search settles on
+  it (at East Hampton two seeds then found no route at all where one well under the limit exists). Such a
+  candidate must never reach the archive, whose every member is a possible finalist. With an empty archive
+  the nearest of them is polished, and is the report's `closest` where that finds none.
+- **Under `robust: worst` a protected place's limit is each day's** (`held_levels`): on the average, a
+  place could get louder on every day of one wind and pass.
+- **Places are told apart by name**, in the margins, the relaxations and `rejected_by`: names must differ,
+  and a relaxation matches the whole name.
+- **What is reported as published is what is drawn**: the published route has its own track and levels
+  (`route_<n>_published.csv`, `_published_points.csv`). The finalist's track is another route.
 
 ## Design
 
@@ -362,6 +382,7 @@ in `history.csv` under its `phase`, and `best_objective` follows the search stag
 | A rejected candidate (prescreen or flown checks) | milliseconds |
 | The default search (3 restarts x 40 generations x 16; about half scored) | about 4 minutes |
 | The same search, CMA-ES seed 1, 1 / 2 / 4 / 8 workers dividing 8 threads (no polish or sensitivity) | 247 / 160 / 128 / 125 s, identical routes |
+| KJPX brief 1, MADS, 480 evaluations, 200 clusters, no polish or sensitivity, 4 / 8 / 16 / 32 / 64 workers dividing 64 threads of a 192-thread machine in use by others, whole run (histories identical) | one seed: 18.5 / 17.7 / 20.6 / 30.7 / 49.5 s; three seeds: 32.4 / 26.2 / 26.9 / 35.2 / 57.3 s. One seed of 1,920 evaluations, 8 / 16 workers: 36.0 / 37.5 s |
 | One evaluation at -j1 / 2 / 4 / 8 | 0.91 / 0.46 / 0.37 / 0.31 s |
 | KJPX brief 1, MADS, 480 evaluations, 4 workers, 200 clusters, no polish or sensitivity, before / with the kept ground tables and spectra / and bounds / and tracks as text (outputs byte-identical) | 35.3 / 19.1 / 15.3 / 14.1 s; the acoustics are then about 70 % of the busy time. The ground table, rebuilt for every candidate, had been a third |
 | The allowed-fix brief with `fixes.intercept` `"allowed"`, seeds 1-3, before / after freezing the dead coordinates and capping the final (no published routes compared) | 90 s added: best route 62.67, 62.86, 63.06 / 62.63, 62.98, 62.80 dB; 180 s: 62.98, 62.58, 62.47 / 63.21, 62.49, 62.53 dB; run times alike. Repeated routes fell from 135 to 13 a run, but the answer moved by less than the seeds' spread: E1's sequences are not impossible once the final is short (they fail the deceleration by 1e-4), and the families are ranked at the clusters (0.4-0.9 dB off the points) |
@@ -402,6 +423,10 @@ saving (1.5-1.9x) is worth having only on large point sets, and unclustered scor
   routes and grid steps, with ranges off the grid and ranges of one value, on each kind of final.
 - `route_end_to_end` (`tests/check_route.cmake`): a short search, then the finalist re-flown and
   rescored, byte for byte; and the published approach angles within their range.
+- `route_protect`: a search holds a protected place to the limit the same search breaks by several decibels
+  without it, and its too-loud candidates rank under 10^6. `route_protect_none`: the closest route where
+  none holds, day by day under the worst one. Which place's limit binds is a unit test: whether one does
+  in a search depends on its path, which differs between compilers.
 - `route_front`: no searched point of the front quieter than the best route, where a relaxation is; no row
   beating a searched one, or within the limits the best route; `route_front_clustered` the same from
   clusters.

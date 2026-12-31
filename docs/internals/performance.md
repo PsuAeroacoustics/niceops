@@ -221,7 +221,10 @@ enough to balance and coarse enough that the per-chunk scratch allocation stays 
 does not depend on the split, since every observer writes only its own slot, so runs at any
 thread count are byte-for-byte identical.
 
-`niceops` takes its count from `-j` alone (0 means one per hardware thread). The
+`niceops` takes its count from `-j` alone (0 means `default_thread_count`: one per hardware thread
+the process may run on). Under Linux that is the scheduler's affinity mask, not
+`hardware_concurrency`, which in glibc counts the machine's: a 32-CPU Slurm job on a 192-thread
+machine started 192 threads. The
 `NICEOPS_THREADS` environment variable is read only by the PE tools (`tool_thread_count`), which
 refuse a value that is not a positive integer.
 

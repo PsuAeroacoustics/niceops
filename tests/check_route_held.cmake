@@ -3,6 +3,8 @@
 # wider range would take them higher.  The report names that
 # cap (held_by_route), not an end of the planner's range, and no relaxation widens the range's top.
 #   -DROUTE -DOUT
+cmake_minimum_required(VERSION 3.19)
+
 file(REMOVE_RECURSE ${OUT})
 file(READ tests/data/route_problem.json problem)
 string(JSON problem SET "${problem}" start alt_ft 1700)

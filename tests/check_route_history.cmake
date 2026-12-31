@@ -1,6 +1,8 @@
 # niceops_route's history.csv is written as the search goes: a run killed partway (its budget is far more
 # than the time it is given) leaves the header and whole rows, numbered in order.
 #   -DROUTE -DOUT
+cmake_minimum_required(VERSION 3.19)
+
 set(args -d databases/B407_fixed_load_factor.nod -v databases/B407.json --no-spectral -L warn)
 file(REMOVE_RECURSE ${OUT})
 file(READ tests/data/route_problem.json problem)

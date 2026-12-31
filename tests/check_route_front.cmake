@@ -5,6 +5,8 @@
 # time limit, the best route; the limits' own rows stay, marked where one is beaten.  With CLUSTERS the search
 # scores that many clusters of the points, whose order is not the points' own.
 #   -DROUTE -DOUT [-DCLUSTERS]
+cmake_minimum_required(VERSION 3.19)
+
 set(args -d databases/B407_fixed_load_factor.nod -v databases/B407.json --no-spectral -L warn)
 file(REMOVE_RECURSE ${OUT})
 set(problem_file tests/data/route_problem_front.json)

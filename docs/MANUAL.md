@@ -137,7 +137,7 @@ is a physical quantity, given here in meters with its value in feet.
 | `--min_load_factor` | With `two_sided`, the smallest load factor, g, the law is taken to. Default 0.5; at most 1. Refused without `two_sided`. |
 | `--speed_reference` | `ground` or `air`: which velocity sets μ, the path angle and the `velocity` nose. Default: what the database records, ground if nothing ([Speed reference](#speed-reference)). |
 | `--condition_density` | `vehicle` or `atmosphere`: which air density C<sub>T</sub> (or a multirotor database's axes) is formed with, the vehicle file's or the run's air at each state's height. Default: `vehicle` for a helicopter database, `atmosphere` for a multirotor one ([The density in C<sub>T</sub>](#the-density-in-ct)). |
-| `--rotor_azimuth`, `--rotor_history`, `--sync_group`, `--tone_coherence`, `--tone_ground`, `--tone_near_field`, `--tone_blend`, `--tone_interpolation` | A format 2 database's rotor tones: each rotor's azimuth, or its logged azimuth and speed over time, coherent groups declared for the run, coherent or energy sums, the ground per tone or per band, the spheres' near-field term, how tones blend between operating conditions, and how they are read between a sphere's grid nodes ([Pure-tone sources](#pure-tone-sources-format-2)). |
+| `--rotor_azimuth`, `--rotor_history`, `--attitude`, `--sync_group`, `--tone_coherence`, `--tone_ground`, `--tone_near_field`, `--tone_blend`, `--tone_interpolation` | A format 2 database's rotor tones: each rotor's azimuth, or its logged azimuth and speed over time, coherent groups declared for the run, coherent or energy sums, the ground per tone or per band, the spheres' near-field term, how tones blend between operating conditions, and how they are read between a sphere's grid nodes ([Pure-tone sources](#pure-tone-sources-format-2)). |
 | `--nose` | `velocity`, `ground_velocity` or `heading`. Default: what the database's `azimuth_reference` records, `velocity` if nothing ([The sphere's nose](#the-spheres-nose)). |
 | `--accept_vehicle_mismatch` | Warn, rather than refuse, when the vehicle file disagrees with the database by more than 2 percent ([Vehicle file](#vehicle-file)). |
 | `--source_radius` | The source's own size, in `--units`. Inside the database's sphere radius, spreading and absorption run on down to it, and below it the level is held. Default: the sphere radius, so an observer inside the sphere hears the sphere's level. For a source much smaller than its sphere, such as a multirotor on a 100 ft sphere passing a few meters from a microphone. Refused at or below 0, or beyond the sphere radius. |
@@ -208,7 +208,7 @@ is a physical quantity, given here in meters with its value in feet.
 | `--tilted_step_split` | With `--buildings`: across the line through a ridge or roof edge and the edge of the lower roof it steps down to, split the field's jump either side rather than take it as the rays leave it, which steps where the microphone crosses the line. It removes that seam from maps behind a step, and about doubles those microphones' cost. Not taken under `--ray_coherence energy`, which has no jump to split. Off by default: fitted on one step, and on another worse above the line ([FIDELITY](FIDELITY.md#a-point-source-among-buildings), "Across a step"). |
 | `--path_radius` | With `--buildings`: the horizontal distance from the source or the microphone within which buildings' edges and walls enter the rays between them. Default 150 m (492.13 ft); less is a fast mode, at a cost in dB that depends on the layout ([Speed and fast modes](#speed-and-fast-modes)). |
 | `--max_edge_reflections`, `--max_twice_reflections` | With `--buildings`: facade reflections on each side of a single diffraction, and of a double one. Default 2 each ([Deep streets](#deep-streets)). |
-| `--gpu`, `--no-gpu` | With `--buildings`: form and sum each state's rays on the GPU (Metal, on a Mac), the default wherever there is one and the rays add `cone`, `coherent` or `energy` without `--phase_interval`; `measured`, the interval and `--edge_source` are the CPU's. `--gpu` asks for it and is refused where it cannot run; `--no-gpu` keeps the CPU ([On the GPU](#on-the-gpu)). |
+| `--gpu`, `--no-gpu` | With `--buildings`: form and sum each state's rays on the GPU (Metal on a Mac, or HIP on an AMD GPU under Linux; CUDA on an NVIDIA one only in a build that names it), the default wherever there is one and the rays add `cone`, `coherent` or `energy` without `--phase_interval`; `measured`, the interval and `--edge_source` are the CPU's. `--gpu` asks for it and is refused where it cannot run; `--no-gpu` keeps the CPU ([On the GPU](#on-the-gpu)). |
 | `--terrain` | A bare-earth elevation grid (netCDF, for example USGS 3DEP) ([Terrain](#terrain)). Needs the run's frame: `--origin` (with `--frame_bearing` for rotated axes; the AC tracks use 210), or a geodetic track. Not with `--refraction`. The three rows below are refused without it. |
 | `--terrain_offset` | Added to every terrain height to put the grid on the trajectory's vertical datum. Default 0. |
 | `--terrain_step` | Spacing of the terrain samples each path's mean ground plane is fitted to. Default the grid's own spacing, at least 5 m. |
@@ -244,7 +244,7 @@ is a physical quantity, given here in meters with its value in feet.
 
 | Option | Meaning |
 | --- | --- |
-| `-j`, `--threads` | Worker threads for the observer loop. 0 (default) uses one per hardware thread; 1 runs serially. The output is the same at any count. |
+| `-j`, `--threads` | Worker threads for the observer loop. 0 (default) uses one per hardware thread the process may run on (under Linux, a batch job's or a container's share of the machine); 1 runs serially. The output is the same at any count. |
 | `--db_cutoff` | Skip evaluations that provably fall below this level, dB. Off by default; read [the caveat](#--db_cutoff). |
 | `--export_sphere` | Interpolate a whole noise sphere at `--sphere_condition` and write it as a one-group `.nod` database. |
 | `--export_aam` | The same sphere in AAM/RNM format, in AAM's flight-path frame (fly the AAM deck at AOA 0). Needs a database with spectra. |
@@ -658,7 +658,7 @@ one aircraft: read the added level of a steep turn as an estimate
 
 ### Pure-tone sources (format 2)
 
-A database of format 2 (`database_version = 2`) may carry pure-tone sources beside its spheres:
+A database of format 2 or 3 (`database_version`) may carry pure-tone sources beside its spheres:
 one subgroup per source (a rotor) in every condition group, named in the root attribute
 `sources`, each holding its hub position, shaft rate, sync group and shaft-order tones, with
 their amplitude and phase over the sphere grid.
@@ -689,15 +689,33 @@ data, filled from the neighboring cells: give a quiet direction a low finite lev
 in energy, each rotor on its own whatever its sync group, with the tone's own frequency, ground
 and speed scaling. A source gives it at every condition or at none.
 
+A source may store the directivity its grid was evaluated from, as panam's fitted sources do:
+`directivity_real` and `directivity_imag` (tone, coefficient), complex peak pressure in Pa at the
+sphere radius as orthonormal spherical harmonics to the variable's `degree` attribute (16 at
+most), polar angle from the down axis and azimuth from the nose toward starboard. Under
+`--tone_interpolation modes` its phased tones are then read from it as stored, exact between the
+grid's nodes whatever their degree, in place of a fit to the grid. The grid must be that
+directivity evaluated: a database whose two differ by more than 0.1 % rms over the directions the
+grid holds is refused, as is one storing a directivity where a condition's grid holds nothing. A
+source gives it at every condition or at none.
+
+A source whose group attribute `frame` is `body` is in the airframe's axes: its grid, its stored
+directivity and its hub turn with the vehicle's attitude, given by `--attitude`. The default,
+`sphere`, is the database's sphere frame, which follows the flight. Body axes need format 3
+(`database_version = 3`), which a NICEOPS that does not know them refuses. A run without
+`--attitude` reads a body-axes source in the sphere frame, as if the airframe were level along its
+nose, and warns.
+
 | Option | What it does |
 | --- | --- |
 | `--rotor_azimuth tag=deg,...` | Sets each named rotor's azimuth, in degrees in its own sense of rotation: the synchrophasing angle. Repeatable. Default: the azimuth each rotor's phases were locked to (the `azimuth` the database records for it), which reproduces the phasing it was predicted with; without one, the stored phases as they are. |
+| `--attitude FILE` | Reads the database's sources in body axes (`frame = body`) in the airframe's attitude over time: a CSV of `time` (s, the trajectory's), `heading` (compass degrees), `pitch` (degrees, nose up) and `roll` (degrees, right side down), the aerospace yaw, pitch and roll. Needs the frame's bearing (`--frame_bearing`, or a WGS84 track). Every state must lie within it. Refused for a database with no source in body axes. Between samples each angle is interpolated linearly, the heading and the roll the short way round. |
 | `--rotor_history FILE` | Replays rotors from a log: a CSV of `time` (s, the trajectory's) and, for each rotor, `<tag>_azimuth` (degrees in its own sense of rotation, wrapped or not) and `<tag>_rate` (rad/s, either sign). The named rotors add coherently with each other (in energy under `--tone_coherence energy`), each at its logged azimuth and at its logged shaft rate's frequencies at every state: free-running rotors heard with the interference they had. Every state must lie within the log; a rotor cannot be both replayed and set by `--rotor_azimuth` or grouped by `--sync_group`. Samples must be close enough that each step turns less than half a turn more or less than the rate says. Only rotors whose phases are tied to their azimuth can be replayed. |
 | `--sync_group tag,tag,...` | Adds the named rotors coherently, replacing their database groups, at their mean shaft rate (logged). Repeatable, one group each. Only rotors whose phases are tied to their azimuth can join one. |
 | `--tone_coherence coherent\|energy` | `energy` adds every rotor in energy, each keeping its own ground interference: the level with no synchrophasing. Default `coherent`. |
 | `--tone_ground frequency\|band` | `frequency` (default) reflects each tone at its own frequency where the path allows; `band` applies the band model's correction to free-field tones. |
 | `--tone_blend database\|complex\|energy\|db` | How a tone's operating conditions blend. `database` (default): a tone whose phase is locked to its rotor blends as complex amplitudes, unless the database says its conditions' phases are on independent references (`tone_phase_across_conditions = independent`); a tone without a usable phase, and the incoherent part, in mean-square pressure. `complex`, `energy` or `db` (levels in dB) forces one blend for every tone; `complex` on conditions whose phases are not on one reference interferes them falsely. |
-| `--tone_interpolation modes\|grid` | How a tone is read between the sphere's grid nodes. `modes` (default) fits each tone whose conditions blend as complex amplitudes with rotating modes (spherical harmonics about the shaft) when the database loads, and reads it from them. A tone the fit cannot reproduce to 5 % rms at the nodes (measured per-rotor tones, typically) keeps the grid. `grid` interpolates every tone's level bilinearly in dB and its phase unwound by the rotor-alone mode. The log gives each tone's degree and fit. |
+| `--tone_interpolation modes\|grid` | How a tone is read between the sphere's grid nodes. `modes` (default) reads each tone whose conditions blend as complex amplitudes from rotating modes (spherical harmonics about the shaft): the directivity the source stores, where it stores one, else modes fitted to the grid when the database loads. A tone the fit cannot reproduce to 5 % rms at the nodes (measured per-rotor tones, typically) keeps the grid. `grid` interpolates every tone's level bilinearly in dB and its phase unwound by the rotor-alone mode. The log gives each tone's degree and fit. |
 | `--tone_near_field on\|off` | `on` (default) adds each tone's first-order near-field term to its far-field sphere at each arrival's range; `off` keeps the far field alone. |
 
 **Wind.** With a wind profile (`--atmosphere` with wind columns, or `--wind`), each tone's
@@ -726,14 +744,15 @@ is slower than the same run without tones. The near field is corrected to first 
 Refused, naming why: `--no-spectral`, `--db_cutoff`, `--buildings` and `--gpu`,
 `--export_sphere` and `--export_aam` (which would leave the tones out), a sync group whose rotors
 turn at different rates, a `--sync_group`, `--rotor_azimuth` or `--rotor_history` naming a rotor
-the database does not carry, and a `--sync_group` or `--rotor_history` rotor whose phases are not
-tied to its azimuth.
+the database does not carry, a `--sync_group` or `--rotor_history` rotor whose phases are not
+tied to its azimuth, and a `--rotor_history` or `--attitude` in a run over different trajectories
+(each is one flight's log).
 
 The loader refuses a source missing from any condition, a tone that is not a whole shaft order of
 its source's shaft rate, a rotor whose sense of rotation changes between conditions, a source
 without `phase_reference` (`rotor_azimuth`, `relative` or `none`), tones beside bands with no
-`band_content`, and a format above 2. A shaft-order tone's phase turns around its rotor's shaft,
-and it is interpolated with that turn taken out, which lets a coarse grid resolve far higher
+`band_content`, a source in body axes in format 2, and a format above 3. A shaft-order tone's phase
+turns around its rotor's shaft, and it is interpolated with that turn taken out, which lets a coarse grid resolve far higher
 orders. A tone whose phase still steps more than 90° between neighboring grid cells within 20 dB
 of its peak is reported: the grid does not resolve it, and it is summed in energy.
 
@@ -1623,6 +1642,11 @@ the measured coherence, `--phase_interval` and `--edge_source` always do: `--gpu
 `--ray_coherence measured`, `--phase_interval` or `--edge_source` is refused, and with a database
 whose recorded coherence selects the measured model the run stops at that track.
 
+On an AMD GPU (HIP) the kernels are compiled on first use, about a second, and kept in
+`$XDG_CACHE_HOME/niceops/kernels` (or `~/.cache/niceops/kernels`) for the runs after it; the
+environment variable `NICEOPS_KERNEL_CACHE` names another directory, or `off` for none. This
+holds for every tool's GPU path.
+
 #### Speed and fast modes
 
 Two options trade dB for time, and neither is the default. `--path_radius` below its 150 m leaves
@@ -1731,7 +1755,7 @@ others:
 - the command line, and the options given on it or in a `--config` file (the rest are the
   build's defaults);
 - every input (the option and operations files, trajectories, databases, vehicle, observer, atmosphere, terrain,
-  table, building, roof, relief and rotor history files)
+  table, building, roof, relief and rotor history and attitude files)
   and every output, figures included, each with its size and SHA-256, which `shasum -a 256`
   reproduces; the log file is named only, since runs append to it;
 - each database's root attributes and scalar variables, which record how it was built;
@@ -2231,8 +2255,10 @@ procedure; files are found beside the problem file):
 | `landing` | `lat`, `lon`, `alt` (the site's surface), `course` (the final course), `hover_height` (default 50 ft), `hover` (default 10 s), `curved_final` (`"left"` or `"right"`) |
 | `fixes` | `count` (0 to 6, default 1), `corridor` (either side, default 3000 m), `allowed` (`name`, `lat`, `lon`), `intercept` (`"on_final"`, the default, or `"allowed"`) |
 | `ranges` | `[low, high]` each: `alt`, `speed`, `approach_speed`, `approach_angle` (a descent, under 28°), `final`, `intercept`, `deceleration`, with a curved final `final_radius` (default 800 to 2,500 m), and for a two-angle final `lower_approach_angle` |
-| `limits` | `bank` (default 20°), `min_height` (above ground, before the final approach fix), `max_path_angle`, `max_descent` (for example `max_descent_fpm`), `max_time`, `max_added_time` (over the baseline), `late_descent` (true or false), `overspeed_margin` (a reserve, 0 to under 1, default 0), `monotone` (true or false), `min_time_to_ground` (for example `min_time_to_ground_s`; default 15 s, 0 for none), `areas` |
+| `limits` | `bank` (default 20°), `min_height` (above ground, before the final approach fix), `max_path_angle`, `max_descent` (for example `max_descent_fpm`), `max_time`, `max_added_time` (over the baseline), `late_descent` (true or false), `overspeed_margin` (a reserve, 0 to under 1, default 0), `monotone` (true or false), `min_time_to_ground` (for example `min_time_to_ground_s`; default 15 s, 0 for none), `areas`, `protect` |
 | `limits.areas` | each a `polygon` of `[lat, lon]` corners and any of `min_alt` (a floor over it), `max_alt` (a ceiling over it, such as airspace above) and `"no_overflight": true`, with an optional `name` |
+| `limits.protect` | places a route may not make louder than a limit, each `lat`, `lon`, `max_increase_db` (over the baseline's level there; negative asks for that much quieter) and optionally `name` and `ignore_below_db` (a level under this is allowed whatever the change; default 0). Needs a `baseline` |
+| `places` | places to report and not limit, each `lat`, `lon` and optionally `name` |
 | `check_winds`, `check_tailwind` | the flight checks' winds, as `niceops_procedure`'s `--check_wind` and `--check_tailwind` (default 10 kt) |
 | `metric` | `kind`: `energy_mean` (the weighted energy mean, people-weighted for a population), `above` (the weight at or above `threshold_db`), `max` (the loudest point) or `energy_sum`; `level`: `sel` (default) or `lamax` |
 | `observers` | the points: a CSV with a header naming `name`, `lat`, `lon` and `weight` (or `population`). Positions are signed decimal degrees (-72.25, not 72.25W); a cell that is not wholly a number is refused, as is a row with more cells than the header (a comma inside a number) |
@@ -2253,6 +2279,21 @@ each fix, the room on each leg to change to its speed, the steady vortex ring st
 the final approach (calm and tailwind), the path angle and descent rate limits, and the braking fitting
 the final approach. The search ranks the
 infeasible ones by how far they miss, so it is drawn toward the feasible region.
+
+**Protected places.** The metric is one number for all the points, so the quietest route may be one
+that moves the noise onto someone. `limits.protect` refuses a route that raises the level at a named
+place, in the metric's `level`, by more than `max_increase` over the baseline's. With weather days the
+limit is on the level combined over them, or on each day's where `robust` is `"worst"`. A place is
+evaluated at its own position, never clustered, and counts in no metric. Under `ignore_below` any
+change is allowed, so for a place that is quiet today the limit is that level, not the increase you
+gave: leave it at its default (0 dB, inaudible) where a place must get quieter. `places` names others
+to report beside them without a limit. The report gives each place's level, change and limit for every
+finalist and its published route, by day where there are several.
+
+Where routes can be flown and none holds the places' limits, the search exits 1 and the report's
+`closest` is the route that comes nearest, polished like a finalist; `rejected_by` counts what refused
+the candidates. Score the whole community as `observers` and protect places with this, rather than
+scoring only the places of interest: a search sees no point it was not given.
 
 **The search** is a mesh adaptive direct search (MADS) by default: it polls around the best route so
 far, restarted from each side of the straight line where it converges, until `evaluations` are spent.
@@ -2294,7 +2335,8 @@ settled the answer is. The first seed's search is the one-seed search, candidate
   rather than as the search left them.
 - **What the limits cost.** For the best route, each coordinate at the end of its range has that
   range widened by a tenth, and each limit it is held against (a margin under 5 % of its scale) is
-  eased by one step: 10 s more time, 50 ft less height, 1° more path angle, 100 fpm more descent.
+  eased by one step: 10 s more time, 50 ft less height, 1° more path angle, 100 fpm more descent, 1 dB
+  more at a protected place.
   Each relaxation is polished from the best route with `sensitivity` evaluations, and the report
   gives what it gains. A route already improved by the control polish (the same budget, nothing
   eased) is taken as the best first, so each gain is the relaxation's own. A value that something else
@@ -2321,7 +2363,7 @@ niceops options added to the command line), and its levels combined by weight as
 or the worst day's objective is kept (`worst`). The report gives each finalist's score by day.
 Days with refraction cost that much more per candidate.
 
-**Speed.** `workers` candidates are scored at once (default half the threads), each in its own
+**Speed.** `workers` candidates are scored at once (default half the threads, at most 8), each in its own
 niceops setup with the threads divided among them; the results do not depend on the count. With
 `cluster_points`, the search scores at that many weighted clusters of the points, and the finalists
 are scored again at every point; the report gives how well the clusters ranked the candidates. A
@@ -2333,7 +2375,7 @@ before it is flown.
   design (fixes, speeds, path angle, arc) and margins, tightest first; the limits that bind it
   (`binding`), its coordinates at an end of the range you gave (`at_range_ends`) and those at an end
   something else sets, with what (`held_by_route`), its score by weather day, the speed
-  changes it asks for, its highest engine power (`power`), how its states sit in the source database
+  changes it asks for, its level at the protected and reported places (`places`), its highest engine power (`power`), how its states sit in the source database
   (`source_coverage`), what it is warned of (`warnings`), its published version and how it was found; for the best route the
   relaxations and what each gains; the search's statistics and the cluster check; the allowed-fix
   sequences searched; the Pareto front; and the candidates' counts with the constraint each rejected
@@ -2341,7 +2383,10 @@ before it is flown.
 - `route_<n>.json`, `route_<n>.csv`, `route_<n>_points.csv` and `route_<n>_LAE.csv` (or `_LAmax.csv`):
   each finalist's procedure, track, levels at the points and levels as niceops writes them.
 - `baseline.*`: the same for the baseline.
-- `route_<n>_published.json`: each finalist's published procedure.
+- `route_<n>_published.json`: each finalist's published procedure, and where it holds every limit its track
+  (`route_<n>_published.csv`) and its levels at the points (`route_<n>_published_points.csv`).
+- `closest.json`, `closest.csv`, `closest_points.csv`: the same for the report's `closest`, where only
+  protected places refuse every route.
 - `pareto.csv`: the Pareto front, time against the objective.
 - `history.csv`: every candidate evaluated, in order: the seconds since the search began, the restart,
   the stage (`phase`: search, sequence, polish, sensitivity, pareto), the rank key, whether it was
@@ -2562,7 +2607,7 @@ niceops_urban_table --canyons streets.csv --database databases/B407_fixed_load_f
 | `--wave_below` | Solve each canyon with walls of equal height by the wave equation and use its table for the bands centered at or below this frequency, Hz. Default 0, none. The street's floor is rigid there, so not with `--floor_absorption`. |
 | `--wave_blend` | Bands above `--wave_below` over which the wave table fades into the geometric one. Default 2. |
 | `--wave_ppw` | The wave solver's grid points per wavelength. Default 15. |
-| `--gpu`, `--no-gpu` | March the wave equation on the GPU (Metal, on a Mac), as below: the default wherever there is one and `--wave_below` is given. `--gpu` asks for it and is refused without one, or without `--wave_below`; `--no-gpu` keeps the CPU. |
+| `--gpu`, `--no-gpu` | March the wave equation on the GPU (Metal on a Mac, or HIP on an AMD GPU under Linux; CUDA on an NVIDIA one only in a build that names it), as below: the default wherever there is one and `--wave_below` is given. `--gpu` asks for it and is refused without one, or without `--wave_below`; `--no-gpu` keeps the CPU. |
 | `-j`, `--threads` | Canyons solved at once, or a receiver's directions shared out. Default the environment's `NICEOPS_THREADS`, else one per hardware thread. |
 | `--units`, `-o` | `ft` (default) or `m`; the table to write (SI). |
 
@@ -2729,7 +2774,7 @@ source, to the bit, and the run is quicker than those runs. The output is writte
 a block of sources at a time, so a run that fails partway exits with an error and leaves the blocks
 it finished.
 
-On a machine with a GPU (Metal, on a Mac) each ray's amplitude at every band is formed and the bands
+On a machine with a GPU (Metal on a Mac, or HIP on an AMD GPU under Linux; CUDA on an NVIDIA one only in a build that names it) each ray's amplitude at every band is formed and the bands
 summed there, while the CPU traces the next pairs' rays; `--no-gpu` keeps the CPU, and
 `--edge_source` and `--fade` always do. The rays are the same, and the levels agree closely with
 the CPU's ([FIDELITY](FIDELITY.md#a-point-source-among-buildings) has the comparison): in the low
@@ -2876,7 +2921,7 @@ The run lasts `--duration` (default twice the time sound takes across the domain
 whole space's under `--mirror`), and
 a microphone whose bands still move by more than 0.02 dB over the run's last tenth is named on the
 standard error: lengthen the run. Between parallel rigid walls the reflections die away slowly;
-give such walls their absorption. On a machine with a GPU (Metal, on a Mac) the march is the
+give such walls their absorption. On a machine with a GPU (Metal on a Mac, or HIP on an AMD GPU under Linux; CUDA on an NVIDIA one only in a build that names it) the march is the
 GPU's, in single precision as the CPU's march, wherever the GPU can hold the grid; a grid too large
 for it marches on the CPU, and the line on the standard error says so. `--gpu` asks for the GPU and
 is refused where there is none or it cannot hold the grid; `--no-gpu` keeps the CPU, which is for

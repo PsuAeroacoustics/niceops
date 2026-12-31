@@ -1,6 +1,8 @@
 # niceops_propagation_table's reciprocity and turbulence options, end to end:
 # both marches and a turbulent table with a height profile build, and the
 # combinations that make no sense are refused with their reason.
+cmake_minimum_required(VERSION 3.19)
+
 file(MAKE_DIRECTORY "${OUT}")
 file(WRITE "${OUT}/uniform.csv" "z_m,T_K,RH,pressure_kpa\n0,280,20,101.325\n1000,280,20,101.325\n")
 file(WRITE "${OUT}/gamma.csv" "z_m,gamma\n0,1e-5\n50,1e-6\n")

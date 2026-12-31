@@ -632,8 +632,39 @@ the rotor-alone mode $k = \sigma m$ and the interaction modes beside it all incl
 - **Where it is fitted,** the tone is resolved whatever its steps between cells, and a tone that
   blends its conditions as complex amplitudes is read from its modes: $A = \sum_c w_c A_c(\beta,
   \alpha) / \sum_c w_c$, its level and phase that sum's.
-- **The near-field term** keeps the grid's, which is 0 for a tone only the modes resolve.
+- **A stored directivity** (`directivity_real`, `directivity_imag`: panam's fit, in its own frame
+  and units) is read as the modes in place of a fit, at its own degree. Its polar angle is measured
+  from the down axis, so its coefficients enter as $c_{lk} (-1)^{l+k} / (\sqrt{2}\, p_{\mathrm{ref}})$
+  ($Y_l^k(\pi - \beta, \alpha) = (-1)^{l+k} Y_l^k(\beta, \alpha)$, and peak pressure to rms over
+  20 µPa). It must reproduce the grid to 0.1 % rms within 30 dB of the peak.
+- **The near-field term** of a tone read from its modes is theirs, exactly. $D = 1 - \mathbf{M}\cdot
+  \mathbf{n}$ is of degree 1 in the direction, so $D A$ is a series of degree $L + 1$. It is projected
+  onto the harmonics by Gauss-Legendre quadrature in $\cos\beta$ ($L + 2$ nodes) and a uniform rule
+  in $\alpha$ ($2L + 4$ points), exact for the products of degree $2L + 2$. Each degree then takes
+  its eigenvalue:
+
+  $$
+  \nabla^2_S [D A] = -\sum_{l \le L + 1} l(l + 1) \sum_{|k| \le l} b_{lk}\, Y_l^k, \qquad
+  b_{lk} = \oint D A\, \overline{Y_l^k}\, d\Omega .
+  $$
 - `--tone_interpolation grid` keeps the grid's interpolation for every tone.
+
+**Body axes.** A source whose `frame` is `body` is read in the airframe's axes. Its direction
+$\mathbf{n}$ is taken in the body's forward, starboard and up axes, in place of the sphere
+frame's, for the grid, the modes and the incoherent part alike. Its hub offset is turned the same
+way. The axes come from the aerospace angles of `--attitude`: heading $\Psi$, pitch $\Theta$ and
+roll $\Phi$ turn north-east-down into the body's forward-right-down,
+
+$$
+\hat{\mathbf{x}}_b = (\cos\Theta\cos\Psi,\ \cos\Theta\sin\Psi,\ -\sin\Theta), \quad
+\hat{\mathbf{z}}_b = (\cos\Phi\sin\Theta\cos\Psi + \sin\Phi\sin\Psi,\
+\cos\Phi\sin\Theta\sin\Psi - \sin\Phi\cos\Psi,\ \cos\Phi\cos\Theta),
+$$
+
+with $\hat{\mathbf{y}}_b = \hat{\mathbf{z}}_b \times \hat{\mathbf{x}}_b$, the north and east
+components then turned into the local frame by `--frame_bearing` (CompassToLocal). Each angle is
+interpolated linearly in time. The near-field term's $\mathbf{M}$ stays the condition's, along the
+source frame's nose. Without `--attitude` the body axes are the sphere frame.
 
 $\psi_r$ is the rotor's azimuth (`--rotor_azimuth`, in its own sense of rotation); by default the
 azimuth its phases were locked to (the source's `azimuth`, the first sphere's), which reproduces
@@ -3511,10 +3542,20 @@ the distance flown for $\ell$. A candidate's violation is
 $$v = \sum_i \max\Big(0, -\frac{m_i}{s_i}\Big),$$
 
 each margin over its scale $s_i$ (1 for the checks and the ratios, 0.03 for $m_V$, 100 m for heights,
-500 m for a no-overflight area's distance, 60 s for times); a candidate that cannot be flown for any
-other reason has $v = 10$. The search ranks a feasible candidate by its metric
+500 m for a no-overflight area's distance, 60 s for times, 3 dB for a protected place); a candidate that
+cannot be flown for any other reason has $v = 10$. The search ranks a feasible candidate by its metric
 $J$ and puts every infeasible one after all feasible ones, in order of $v$: key $J$, or $10^6 + 10^3 v$. The
 key of the weight above a threshold (below) is $100 J / \sum w_k$, its percent of all the weight.
+
+**Protected places.** A place $p$ with an allowed increase $\Delta_p$ over the baseline's level $L_p^0$, and
+a level $Q_p$ under which any change is allowed (0 dB where none is given), has the margin
+
+$$m_p = \max(L_p^0 + \Delta_p,\ Q_p) - L_p,$$
+
+on the levels combined over the weather days, or its smallest over the days where the study is of the
+worst one. It is known only once a candidate is scored, and a candidate that breaks a flight limit is
+not. One that holds them all and breaks only protected places' limits, by $v$ over those margins, ranks
+between the feasible and the rest: key $5 \times 10^5\,(1 + \tfrac{1}{2} v / (1 + v))$.
 
 **Peak power.** A route's highest engine power over the states and winds checked, $P_e$ of §12, is
 reported over the takeoff power and warned of above 1; it is not a margin.

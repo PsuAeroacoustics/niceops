@@ -2,6 +2,8 @@
 # successive halving, so the total is the search's budget, the better sequence goes on to the last
 # round and the other stops after the first; no sequence stage follows.
 #   -DROUTE -DOUT
+cmake_minimum_required(VERSION 3.19)
+
 set(args -d databases/B407_fixed_load_factor.nod -v databases/B407.json --no-spectral -L warn)
 file(REMOVE_RECURSE ${OUT})
 execute_process(COMMAND ${ROUTE} tests/data/route_problem_sequences.json -o ${OUT} -- ${args}

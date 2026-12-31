@@ -6,6 +6,7 @@
 # external symbols.
 #
 #   cmake -DNM=<nm> -DREAL=<plotting.cpp object> -DSTUB=<plotting_disabled object> -P check_plotting_stub.cmake
+cmake_minimum_required(VERSION 3.19)
 
 function(plt_symbols out file)
   execute_process(COMMAND ${NM} -C --defined-only ${file}

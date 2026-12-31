@@ -1,5 +1,7 @@
 # Exercise both acceptance and rejection, and check that the CSV contains
 # actual between-node errors rather than comparisons at the table's nodes.
+cmake_minimum_required(VERSION 3.19)
+
 execute_process(COMMAND "${TOOL}" --method ground_model --units m --bands 250
   --source_heights 10 20 --receiver_heights 1.2 --max_range 100 --step 10
   --validation_csv "${OUT}/validation.csv" --validation_max_error 100

@@ -23,7 +23,6 @@ name it. A binary that no test calls is built all the same. Documentation and Py
 
     build=true|false    the C++ build and its tests: any path not in IGNORED
     python=true|false   the Python tools' tests and the MCP server's
-    gpu=true|false      the macOS build of the GPU backend
 """
 import json
 import re
@@ -39,10 +38,6 @@ IGNORED = [
 # programs it calls (a change to those is the C++ suite's to judge).
 PYTHON = [r'^tools/[^/]*\.py$', r'^tests/[^/]*\.py$', r'^mcp/.*\.(py|toml|json|csv)$']
 
-# What the GPU backend is, and the CPU code its kernels restate and its tests hold it to
-# (tests/test_gpu.cpp). niceops.cpp and the tools only choose between the two.
-GPU = [r'^src/gpu/', r'^tests/test_gpu\.cpp$',
-       r'^src/(canyon_wave|fdtd|point_paths|urban_point|wedge|double_wedge|facade_relief|source_coherence)\.[ch]pp$']
 WORKFLOW = [r'^\.github/']
 
 
@@ -54,7 +49,7 @@ def jobs(changed):
         return every or any(re.search(p, path) for path in changed for p in patterns + WORKFLOW)
 
     return {'build': every or any(not any(re.search(p, path) for p in IGNORED) for path in changed),
-            'python': any_of(PYTHON), 'gpu': any_of(GPU)}
+            'python': any_of(PYTHON)}
 
 
 def executables(cmake_lists):

@@ -18,6 +18,7 @@
 // in the tailwind on the final course and in each wind the problem names).  The noise is niceops's
 // own, scored at weighted points (RoutePoint) by the metric the problem names.
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -52,6 +53,20 @@ struct RouteArea
     double min_altitude = std::numeric_limits<double>::quiet_NaN(); // m, the track's datum
     double max_altitude = std::numeric_limits<double>::quiet_NaN(); // m: a ceiling (airspace above)
     bool no_overflight = false;
+};
+
+// A place the route may not make louder than the baseline by more than a given change.
+struct RouteProtected
+{
+    std::string name;
+    double latitude = 0.0, longitude = 0.0;
+    double max_increase = 0.0; // dB over the baseline's level there; negative asks for that much less
+    double ignore_below = 0.0; // dB: a level under this is always allowed (0 dB is inaudible)
+    // The highest level allowed there, given the baseline's.
+    double limit(double baseline_level) const
+    {
+        return std::max(baseline_level + max_increase, ignore_below);
+    }
 };
 
 // What the search minimizes, over the points' weights.
@@ -95,7 +110,7 @@ struct RouteSearch
     std::size_t generations = 40;  // per restart (CMA-ES)
     std::size_t restarts = 3;      // each from its own lateral start
     std::size_t evaluations = 0;   // the budget: restarts x generations x population where 0
-    std::size_t workers = 0;       // candidates scored at once, each by its own niceops setup (0: from -j)
+    std::size_t workers = 0;       // candidates scored at once, each by its own niceops setup (0: route_default_workers)
     std::size_t cluster_points = 0; // > 0: the search scores this many weighted clusters of the points
     std::size_t polish = 100;      // evaluations polishing each distinct finalist (MADS); 0 none
     std::size_t sensitivity = 100; // evaluations re-solving the best route per binding limit relaxed; 0 none
@@ -198,6 +213,8 @@ struct RouteProblem
     // NaN is off, which a problem file asks for with 0.
     double min_time_to_ground = route_default_time_to_ground;
     std::vector<RouteArea> areas;
+    std::vector<RouteProtected> protect; // needs a baseline
+    std::vector<RouteProtected> places;  // reported beside them and not limited (max_increase infinite)
 
     std::vector<std::string> check_winds;  // as --check_wind takes them
     std::string check_tailwind = "10kt";  // along the final course
@@ -261,6 +278,13 @@ std::vector<double> route_sequence_start(const RouteProblem& problem);
 
 // The number of coordinates of x.
 std::size_t route_dimension(const RouteProblem& problem);
+// The candidates scored at once where the problem does not say: half the threads, up to 8.  Each has a
+// niceops setup of its own, which loads the database: past 8 the setups cost more than they gain
+// (docs/internals/route.md).
+inline std::size_t route_default_workers(unsigned threads)
+{
+    return std::clamp<std::size_t>(threads / 2, 1, 8);
+}
 
 // x decoded: positions in the frame about the start (east, north, meters), altitudes on the track's
 // datum.
@@ -390,6 +414,14 @@ struct RoutePoint
     double latitude = 0.0, longitude = 0.0;
     double weight = 1.0;
 };
+// The protected places, then the reported ones, as points of weight 0: scored with the others and counted
+// in no metric.
+std::vector<RoutePoint> place_points(const RouteProblem& problem);
+// Each protected place's margin: its limit (RouteProtected::limit) less the route's level there, dB; the
+// smallest over the rows.  A row of `levels` and `baseline_levels` is one weather day, or the days combined,
+// in place_points' order.
+std::vector<RouteMargin> protected_margins(const RouteProblem& problem, const std::vector<std::vector<double>>& levels,
+        const std::vector<std::vector<double>>& baseline_levels);
 // Reads a CSV with a header naming name, lat, lon and optionally weight (or population).
 std::vector<RoutePoint> read_route_points(const std::string& path);
 
@@ -444,6 +476,14 @@ RouteScore score_route(const RouteMetric& metric, const std::vector<double>& lev
 // that the key stays far under an infeasible route's (which starts at route_infeasible_key) and the
 // search does not depend on the weights' scale.
 inline constexpr double route_infeasible_key = 1.0e6;
+// Whether a protected place's limit holds a route: its margin is under 5 % of its scale.  By the place's whole
+// name, since one place's may be part of another's.
+bool route_place_binds(const std::vector<RouteMargin>& margins, const std::string& place);
+// The key of a route that holds every flight limit and is too loud at a protected place, by the violation of
+// those margins: after every feasible route and before every one that breaks a flight limit, whose noise is
+// never found.  Ranked together, a route a second over its time hid a noise violation of any size, and the
+// search settled there.
+double route_too_loud_key(double violation);
 double route_key(const RouteMetric& metric, double objective, const std::vector<RoutePoint>& points);
 
 // A distance between two designs, in meters: the mean of their flown tracks' horizontal separation

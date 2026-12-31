@@ -180,16 +180,27 @@ else()
   set(NICEOPS_PLOTTING_SOURCE src/plotting_disabled.cpp)
 endif()
 
-# GPU backend (src/gpu).  AUTO takes Metal on macOS with Clang and none
-# elsewhere (GCC cannot build the Objective-C++ that drives Metal).  The
-# kernels are compiled at run time from source embedded in the binary, so no
-# shader toolchain is needed.  Where there is a device the tools that have a
-# GPU path take it by default; --no-gpu keeps the CPU (docs/internals/gpu.md).
-set(NICEOPS_GPU "AUTO" CACHE STRING "GPU backend: AUTO (Metal on macOS with Clang, else none), METAL or OFF")
-set_property(CACHE NICEOPS_GPU PROPERTY STRINGS AUTO METAL OFF)
+# GPU backend (src/gpu).  AUTO takes Metal on macOS with Clang, HIP (AMD) on
+# Linux where ROCm's headers are found, and none otherwise (GCC cannot build the
+# Objective-C++ that drives Metal).  CUDA is built only when asked for by name:
+# it has not run on an NVIDIA GPU, and a backend is the default of the tools
+# that have a GPU path wherever there is a device (--no-gpu keeps the CPU).
+# The kernels are compiled at run time from source embedded in the binary, so
+# no shader toolchain is needed; the CUDA and HIP backends open their runtime
+# and run-time compiler with dlopen, so they need the headers to build and
+# nothing of CUDA or ROCm to run (without a driver the GPU paths fall back to
+# the CPU).  docs/internals/gpu.md.
+set(NICEOPS_GPU "AUTO" CACHE STRING "GPU backend: AUTO (Metal on macOS with Clang, HIP on Linux where ROCm is, else none), METAL, CUDA (not yet run on a device), HIP or OFF")
+set_property(CACHE NICEOPS_GPU PROPERTY STRINGS AUTO METAL CUDA HIP OFF)
+# ROCm's headers (hip/hip_runtime_api.h, hip/hiprtc.h) and its library
+# directory, which the HIP backend tries after the loader's path.
+set(NICEOPS_ROCM_HINTS ${ROCM_PATH} $ENV{ROCM_PATH} /opt/rocm)
+find_path(NICEOPS_HIP_INCLUDE_DIR hip/hiprtc.h HINTS ${NICEOPS_ROCM_HINTS} PATH_SUFFIXES include)
 if(NICEOPS_GPU STREQUAL "AUTO")
   if(APPLE AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
     set(NICEOPS_GPU_BACKEND METAL)
+  elseif(NICEOPS_HIP_INCLUDE_DIR AND NOT APPLE AND NOT WIN32)
+    set(NICEOPS_GPU_BACKEND HIP)
   else()
     set(NICEOPS_GPU_BACKEND OFF)
   endif()
@@ -210,16 +221,93 @@ if(NICEOPS_GPU_BACKEND STREQUAL "METAL")
   enable_language(OBJCXX)
   set(NICEOPS_GPU_SOURCE src/gpu/gpu_metal.mm)
   set_source_files_properties(src/gpu/gpu_metal.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+elseif(NICEOPS_GPU_BACKEND STREQUAL "CUDA")
+  find_package(CUDAToolkit QUIET)
+  if(NOT CUDAToolkit_FOUND OR NOT EXISTS "${CUDAToolkit_INCLUDE_DIRS}/nvrtc.h")
+    message(FATAL_ERROR "NICEOPS_GPU=CUDA needs the CUDA toolkit's headers (cuda.h, nvrtc.h); "
+                        "set CUDAToolkit_ROOT, or configure with -DNICEOPS_GPU=OFF")
+  endif()
+  if(APPLE OR WIN32)
+    message(FATAL_ERROR "NICEOPS_GPU=CUDA is built for Linux only (it opens libcuda.so with dlopen)")
+  endif()
+  set(NICEOPS_GPU_SOURCE src/gpu/gpu_cuda.cpp)
+  # The headers only: the backend links no CUDA library.
+  set_source_files_properties(src/gpu/gpu_cuda.cpp PROPERTIES INCLUDE_DIRECTORIES "${CUDAToolkit_INCLUDE_DIRS}")
+  message(STATUS "CUDA headers: ${CUDAToolkit_INCLUDE_DIRS} (CUDA ${CUDAToolkit_VERSION})")
+  # Whether this machine has a device the backend takes, which decides whether
+  # the tests that pass --gpu are registered (below; a test cannot skip a fixture
+  # its comparisons need).  Reconfigure once a driver is installed or started.
+  try_run(NICEOPS_CUDA_PROBE_RUN NICEOPS_CUDA_PROBE_COMPILED
+    SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/cmake/probe_cuda_device.cpp
+    CMAKE_FLAGS "-DINCLUDE_DIRECTORIES=${CUDAToolkit_INCLUDE_DIRS}"
+    LINK_LIBRARIES ${CMAKE_DL_LIBS}
+    RUN_OUTPUT_VARIABLE NICEOPS_CUDA_PROBE_OUTPUT)
+  if(NICEOPS_CUDA_PROBE_COMPILED AND NICEOPS_CUDA_PROBE_RUN EQUAL 0)
+    set(NICEOPS_GPU_DEVICE ON)
+  else()
+    set(NICEOPS_GPU_DEVICE OFF)
+    message(STATUS "No CUDA device here (${NICEOPS_CUDA_PROBE_OUTPUT}): the GPU runs fall back to the CPU, "
+                   "and the tests that need a device are left out")
+  endif()
+elseif(NICEOPS_GPU_BACKEND STREQUAL "HIP")
+  if(NOT NICEOPS_HIP_INCLUDE_DIR)
+    message(FATAL_ERROR "NICEOPS_GPU=HIP needs ROCm's headers (hip/hip_runtime_api.h, hip/hiprtc.h); "
+                        "set ROCM_PATH, or configure with -DNICEOPS_GPU=OFF")
+  endif()
+  if(APPLE OR WIN32)
+    message(FATAL_ERROR "NICEOPS_GPU=HIP is built for Linux only (it opens libamdhip64.so with dlopen)")
+  endif()
+  get_filename_component(NICEOPS_ROCM_LIB_DIR "${NICEOPS_HIP_INCLUDE_DIR}/../lib" REALPATH)
+  set(NICEOPS_GPU_SOURCE src/gpu/gpu_hip.cpp)
+  # The headers only: the backend links no ROCm library.  The host compiler
+  # reads HIP's headers as the AMD platform's.
+  set(NICEOPS_HIP_DEFINITIONS __HIP_PLATFORM_AMD__ "NICEOPS_ROCM_LIB_DIR=\"${NICEOPS_ROCM_LIB_DIR}\"")
+  set_source_files_properties(src/gpu/gpu_hip.cpp PROPERTIES
+    INCLUDE_DIRECTORIES "${NICEOPS_HIP_INCLUDE_DIR}"
+    COMPILE_DEFINITIONS "${NICEOPS_HIP_DEFINITIONS}")
+  message(STATUS "HIP headers: ${NICEOPS_HIP_INCLUDE_DIR} (libraries tried in ${NICEOPS_ROCM_LIB_DIR} after the loader's path)")
+  # As for CUDA: whether a device answers here, which
+  # decides whether the tests that pass --gpu are registered.
+  try_run(NICEOPS_HIP_PROBE_RUN NICEOPS_HIP_PROBE_COMPILED
+    SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/cmake/probe_hip_device.cpp
+    CMAKE_FLAGS "-DINCLUDE_DIRECTORIES=${NICEOPS_HIP_INCLUDE_DIR}"
+    COMPILE_DEFINITIONS -D__HIP_PLATFORM_AMD__ "-DNICEOPS_ROCM_LIB_DIR=\"${NICEOPS_ROCM_LIB_DIR}\""
+    LINK_LIBRARIES ${CMAKE_DL_LIBS}
+    COMPILE_OUTPUT_VARIABLE NICEOPS_HIP_PROBE_COMPILE_OUTPUT
+    RUN_OUTPUT_VARIABLE NICEOPS_HIP_PROBE_OUTPUT)
+  if(NICEOPS_HIP_PROBE_COMPILED AND NICEOPS_HIP_PROBE_RUN EQUAL 0)
+    set(NICEOPS_GPU_DEVICE ON)
+    message(STATUS "HIP device: ${NICEOPS_HIP_PROBE_OUTPUT}")
+  else()
+    set(NICEOPS_GPU_DEVICE OFF)
+    if(NOT NICEOPS_HIP_PROBE_COMPILED)
+      set(NICEOPS_HIP_PROBE_OUTPUT "the probe did not compile: ${NICEOPS_HIP_PROBE_COMPILE_OUTPUT}")
+    endif()
+    message(STATUS "No HIP device here (${NICEOPS_HIP_PROBE_OUTPUT}): the GPU runs fall back to the CPU, "
+                   "and the tests that need a device are left out")
+  endif()
 elseif(NICEOPS_GPU_BACKEND STREQUAL "OFF")
   set(NICEOPS_GPU_SOURCE src/gpu/gpu_disabled.cpp)
 else()
-  message(FATAL_ERROR "NICEOPS_GPU must be AUTO, METAL or OFF, not ${NICEOPS_GPU}")
+  message(FATAL_ERROR "NICEOPS_GPU must be AUTO, METAL, CUDA, HIP or OFF, not ${NICEOPS_GPU}")
 endif()
 message(STATUS "GPU backend: ${NICEOPS_GPU_BACKEND}")
+# The tests that pass --gpu run the GPU where this machine has a device, and
+# otherwise check that --gpu is refused, with the refusal's text.  Metal is
+# taken to have one: every Mac it builds on does.
+if(NICEOPS_GPU_BACKEND STREQUAL "OFF")
+  set(NICEOPS_GPU_DEVICE OFF)
+  set(NICEOPS_GPU_REFUSAL "this build has no GPU backend")
+elseif(NICEOPS_GPU_BACKEND STREQUAL "METAL")
+  set(NICEOPS_GPU_DEVICE ON)
+else()
+  set(NICEOPS_GPU_REFUSAL "no GPU device")
+endif()
 # The kernel sources, embedded as strings (cmake/embed_kernels.cmake).  A new
 # kernel file goes in this list.
 set(NICEOPS_KERNEL_SOURCES
   ${CMAKE_CURRENT_SOURCE_DIR}/src/gpu/kernels/prelude_metal.h
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/gpu/kernels/prelude_cuda.h
   ${CMAKE_CURRENT_SOURCE_DIR}/src/gpu/kernels/common.h
   ${CMAKE_CURRENT_SOURCE_DIR}/src/gpu/kernels/band_energy_types.h
   ${CMAKE_CURRENT_SOURCE_DIR}/src/gpu/kernels/band_energy.kern
@@ -357,6 +445,8 @@ target_link_libraries(niceops_core PUBLIC
 )
 if(NICEOPS_GPU_BACKEND STREQUAL "METAL")
   target_link_libraries(niceops_core PUBLIC "-framework Metal" "-framework Foundation")
+elseif(NICEOPS_GPU_BACKEND STREQUAL "CUDA" OR NICEOPS_GPU_BACKEND STREQUAL "HIP")
+  target_link_libraries(niceops_core PUBLIC ${CMAKE_DL_LIBS})
 endif()
 if(NICEOPS_PLOTTING)
   target_link_libraries(niceops_core PUBLIC pybind11::embed)
@@ -593,6 +683,14 @@ add_test(NAME manifest_victim COMMAND ${CMAKE_COMMAND} -E copy databases/S-76D.j
 set_tests_properties(manifest_victim PROPERTIES FIXTURES_SETUP manifest_victim)
 add_test(NAME manifest_refuses_overwriting_an_input COMMAND niceops -v integrated/manifest_victim.json --manifest integrated/manifest_victim.json WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(manifest_refuses_overwriting_an_input PROPERTIES FIXTURES_REQUIRED manifest_victim PASS_REGULAR_EXPRESSION "--manifest would overwrite the vehicle")
+# The tones' logs are inputs too, so they are hashed and never overwritten; and each is one flight's,
+# so a run over different trajectories refuses one.  (The victim's contents are never read.)
+foreach(log rotor_history attitude)
+  add_test(NAME manifest_refuses_overwriting_${log} COMMAND niceops --${log} integrated/manifest_victim.json --manifest integrated/manifest_victim.json WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+  set_tests_properties(manifest_refuses_overwriting_${log} PROPERTIES FIXTURES_REQUIRED manifest_victim PASS_REGULAR_EXPRESSION "--manifest would overwrite the ${log} ")
+  add_test(NAME ${log}_refuses_different_trajectories COMMAND niceops -t tracks/S-76D/197421AC.csv -t tracks/S-76D/197420AC.csv --${log} tests/data/attitude_level.csv -o integrated/never.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+  set_tests_properties(${log}_refuses_different_trajectories PROPERTIES PASS_REGULAR_EXPRESSION "--${log} is one flight's log")
+endforeach()
 # --config: a file of options is the command line it spells.
 add_test(NAME config_demo COMMAND niceops --config tests/data/demo_options.toml -L warn -o integrated/config_demo.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(config_demo PROPERTIES FIXTURES_SETUP config_demo_run)
@@ -1470,9 +1568,9 @@ add_test(NAME urban_table_gpu_without_wave_refused COMMAND niceops_urban_table -
 set_tests_properties(urban_table_gpu_without_wave_refused PROPERTIES PASS_REGULAR_EXPRESSION "there is none to march")
 # The wave band marched on the GPU (--gpu, in float): the same SEL as the CPU's
 # table within 0.001 dB.  A build without a GPU backend refuses the flag.
-if(NICEOPS_GPU_BACKEND STREQUAL "OFF")
+if(NOT NICEOPS_GPU_DEVICE)
   add_test(NAME urban_table_wave_gpu_refused COMMAND niceops_urban_table --canyons tests/data/urban_canyons.csv --bands 50 63 80 --frame_bearing 210 --wave_below 63 --wave_ppw 8 --gpu -o integrated/never.nc WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
-  set_tests_properties(urban_table_wave_gpu_refused PROPERTIES PASS_REGULAR_EXPRESSION "this build has no GPU backend")
+  set_tests_properties(urban_table_wave_gpu_refused PROPERTIES PASS_REGULAR_EXPRESSION "${NICEOPS_GPU_REFUSAL}")
 else()
   add_test(NAME urban_table_wave_gpu_build COMMAND niceops_urban_table --canyons tests/data/urban_canyons.csv --database databases/B407_fixed_load_factor.nod --frame_bearing 210 --wave_below 80 --wave_ppw 10 -j 2 --gpu -o tables/urban_wave_gpu_test.nc WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
   set_tests_properties(urban_table_wave_gpu_build PROPERTIES FIXTURES_SETUP urban_table_wave_gpu_file)
@@ -1899,11 +1997,11 @@ set_tests_properties(point_field_refuses_radius PROPERTIES PASS_REGULAR_EXPRESSI
 # (the GPU integrates the low bands over every pair,
 # where the CPU's pair sum drops the pairs its sinc damps below 1/30; FIDELITY
 # has the difference).  A build without a GPU backend refuses the flag.
-if(NICEOPS_GPU_BACKEND STREQUAL "OFF")
+if(NOT NICEOPS_GPU_DEVICE)
   add_test(NAME point_field_gpu_refused COMMAND niceops_point_field --buildings tests/data/urban_buildings.csv --sources tests/data/point_sources.csv --microphones tests/data/urban_observers.csv --bands 125 --gpu --no_air_absorption -o integrated/never.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
-  set_tests_properties(point_field_gpu_refused PROPERTIES PASS_REGULAR_EXPRESSION "this build has no GPU backend")
+  set_tests_properties(point_field_gpu_refused PROPERTIES PASS_REGULAR_EXPRESSION "${NICEOPS_GPU_REFUSAL}")
   add_test(NAME buildings_gpu_refused COMMAND ${URBAN_DISTRICT} --buildings tests/data/urban_buildings.csv --gpu -o integrated/never.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
-  set_tests_properties(buildings_gpu_refused PROPERTIES PASS_REGULAR_EXPRESSION "this build has no GPU backend")
+  set_tests_properties(buildings_gpu_refused PROPERTIES PASS_REGULAR_EXPRESSION "${NICEOPS_GPU_REFUSAL}")
 else()
   add_test(NAME point_field_gpu_runs COMMAND niceops_point_field --buildings tests/data/urban_buildings.csv --sources tests/data/point_sources.csv --microphones tests/data/urban_observers.csv --bands 125 250 500 1000 --rays integrated/point_field_sources_gpu_rays.csv -j 2 --gpu --humidity 70 -o integrated/point_field_sources_gpu.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
   set_tests_properties(point_field_gpu_runs PROPERTIES FIXTURES_SETUP point_field_gpu)
@@ -2128,7 +2226,13 @@ add_test(NAME tones_refuse_unknown_group COMMAND niceops -d integrated/tones_b40
 set_tests_properties(tones_refuse_unknown_group PROPERTIES PASS_REGULAR_EXPRESSION "--sync_group names source tail, which the database does not carry")
 add_test(NAME tones_refuse_bad_azimuth COMMAND niceops -d integrated/tones_b407.nod ${TONE_RUN} --rotor_azimuth left0 -o integrated/never.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 set_tests_properties(tones_refuse_bad_azimuth PROPERTIES PASS_REGULAR_EXPRESSION "give each source as tag=degrees")
-set_tests_properties(tones_total_runs_on_bands tones_refuse_no_spectral tones_refuse_db_cutoff tones_refuse_buildings tones_refuse_export tones_refuse_unknown_group tones_refuse_bad_azimuth PROPERTIES FIXTURES_REQUIRED tone_databases)
+# --attitude turns sources in body axes only: refused for a database whose sources are in its sphere frame, and for
+# one whose run evaluates no tones.
+add_test(NAME tones_refuse_attitude_sphere_frame COMMAND niceops -d integrated/tones_b407.nod ${TONE_RUN} --attitude tests/data/attitude_level.csv --frame_bearing 210 -o integrated/tones_refuse_attitude.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(tones_refuse_attitude_sphere_frame PROPERTIES PASS_REGULAR_EXPRESSION "are in its sphere frame, which follows the flight. Refused")
+add_test(NAME tones_refuse_attitude_no_tones COMMAND niceops -d databases/B407_fixed_load_factor.nod ${TONE_RUN} --attitude tests/data/attitude_level.csv --frame_bearing 210 -o integrated/tones_refuse_attitude_no_tones.csv WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+set_tests_properties(tones_refuse_attitude_no_tones PROPERTIES PASS_REGULAR_EXPRESSION "the run evaluates no tones")
+set_tests_properties(tones_total_runs_on_bands tones_refuse_no_spectral tones_refuse_db_cutoff tones_refuse_buildings tones_refuse_export tones_refuse_unknown_group tones_refuse_bad_azimuth tones_refuse_attitude_sphere_frame PROPERTIES FIXTURES_REQUIRED tone_databases)
 # A multirotor database (condition_axes multirotor): the tone fixture restated in momentum similarity's axes,
 # run with a hexacopter's vehicle file; its axes take the run's air by default, and what cannot place a state is
 # refused.
@@ -2146,6 +2250,8 @@ set_tests_properties(multirotor_refuse_no_weight PROPERTIES PASS_REGULAR_EXPRESS
 set_tests_properties(multirotor_run multirotor_refuse_aam multirotor_refuse_export multirotor_refuse_no_weight PROPERTIES FIXTURES_REQUIRED multirotor_databases)
 set_tests_properties(condition_density_vehicle_is_golden condition_density_same_air_is_vehicle condition_density_cold_moves_footprint PROPERTIES FIXTURES_REQUIRED "condition_density_runs;demo_coarse_run")
 add_test(NAME docs_render_on_github COMMAND ${CMAKE_COMMAND} -P tests/check_docs.cmake WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
+# The scripts the tests run with cmake -P read the same under every CMake.
+add_test(NAME cmake_scripts_set_policies COMMAND ${CMAKE_COMMAND} -P tests/check_scripts.cmake WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
 # Runs whose goldens hold a value, not a comparison of the program with itself, from databases in closed
 # form (make_synthetic_database), so that no rebuild of a shipped database moves them.
 add_test(NAME synthetic_database COMMAND make_synthetic_database integrated/synthetic.nod WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR})
@@ -3018,6 +3124,16 @@ add_test(NAME route_end_to_end COMMAND ${CMAKE_COMMAND}
 add_test(NAME route_seeds COMMAND ${CMAKE_COMMAND}
   -DROUTE=$<TARGET_FILE:niceops_route> -DOUT=${CMAKE_CURRENT_BINARY_DIR}/route_seeds
   -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_route_seeds.cmake
+  WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+# limits.protect: a place kept within its limit over the baseline, which the search otherwise breaks.
+add_test(NAME route_protect COMMAND ${CMAKE_COMMAND}
+  -DROUTE=$<TARGET_FILE:niceops_route> -DOUT=${CMAKE_CURRENT_BINARY_DIR}/route_protect
+  -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_route_protect.cmake
+  WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+# A limit no route holds: the closest route; and one that binds: its relaxation.
+add_test(NAME route_protect_none COMMAND ${CMAKE_COMMAND}
+  -DROUTE=$<TARGET_FILE:niceops_route> -DOUT=${CMAKE_CURRENT_BINARY_DIR}/route_protect_none
+  -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_route_protect_none.cmake
   WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 # search.by_sequence: each allowed-fix sequence searched, the budget shared by successive halving.
 add_test(NAME route_by_sequence COMMAND ${CMAKE_COMMAND}
