@@ -47,11 +47,10 @@ Commands and options are in `README.md`; rationale is in
   error far from its cause.
 - Plotting needs `python3-venv`. Without it the build's environment step only warns and falls
   back to the system interpreter's packages, so CI checks the environment explicitly.
-- **CI builds the Metal backend only in its macOS job**, which runs when `src/gpu`, the CPU code its
-  kernels restate, `tests/test_gpu.cpp` or `.github` changes, and which skips every `[gpu]` case where
-  the runner has no Metal device. Its other jobs run on Linux without ROCm, where `NICEOPS_GPU=AUTO` is
-  `OFF`, so **nothing in CI builds the HIP or CUDA backend**. Build and test a GPU change on a Mac and on
-  a Linux machine with an AMD GPU (`HIP`); the GCC check above covers the disabled backend.
+- **CI builds no GPU backend**: its jobs run on Linux without ROCm, where `NICEOPS_GPU=AUTO` is `OFF`.
+  **Run the whole suite on a Mac (Metal) before merging a change** to `src/gpu`, to the CPU code its
+  kernels restate or to `tests/test_gpu.cpp`, and on a Linux machine with an AMD GPU (`HIP`); nothing
+  else catches a break there. The GCC check above covers the disabled backend.
   - `AUTO` never takes `CUDA`: it has not run on an NVIDIA GPU. Keep it asked for by name until it passes there.
   - A CUDA or HIP build whose device does not answer registers the `--gpu` tests as refusals: that is not a
     test of the GPU.
