@@ -3,9 +3,11 @@ mapped, and long work in the background."""
 
 import asyncio
 import csv
+import fcntl
 import json
 import math
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -224,10 +226,11 @@ def test_a_job_outlives_its_caller_and_can_be_stopped():
     assert out["status"] == "running" and "background" in out["note"]
     jobs._PROCESSES.pop(out["job_id"])  # as another server would find it
     until = time.time() + 180
-    while time.time() < until and "candidates" not in jobs.state(out["job_id"]).get("message", ""):
+    scored = re.compile("[1-9][0-9]* candidates")  # not the 0 it counts while the baseline is scored
+    while time.time() < until and not scored.match(jobs.state(out["job_id"]).get("message", "")):
         time.sleep(0.2)
     s = jobs.state(out["job_id"])
-    assert s["status"] == "running" and "candidates" in s["message"], s
+    assert s["status"] == "running" and scored.match(s["message"]), s
     run_id = s["run_id"]  # while it runs, for its convergence
     assert route_plan.route_history(run_id)["status"] == "running"
     # A second search waits its turn rather than taking the machine too.
@@ -245,11 +248,30 @@ def test_a_job_outlives_its_caller_and_can_be_stopped():
 
 
 def test_a_refusal_in_a_job_is_the_callers_refusal():
+    # At once, though another search has the turn: here this process holds its lock.
+    folder = config.RUNS / "jobs"
+    folder.mkdir(parents=True, exist_ok=True)
+    held = (folder / "exclusive.lock").open("w")
+    fcntl.flock(held, fcntl.LOCK_EX)
     with pytest.raises(runs.RunRequestError, match="whole community"):
         jobs.run("plan_route", "bad", {"name": "bad", "problem": {}, "database": "databases/B407_fixed_load_factor.nod",
                                        "vehicle": "databases/B407.json"}, wait_s=180)
+    held.close()
     with pytest.raises(runs.RunRequestError, match="No job"):
         jobs.state("../jobs")
+
+
+@pytest.fixture(autouse=True)
+def _no_job_left_running():
+    """A test that fails while its search runs would keep every later one waiting for its turn."""
+    before = set((config.RUNS / "jobs").glob("*/"))
+    yield
+    for d in set((config.RUNS / "jobs").glob("*/")) - before:
+        if not (d / "result.json").exists() and (d / "job.json").exists() and jobs._read(d / "job.json").get("pid") != os.getpid():
+            try:
+                jobs.cancel(d.name)
+            except runs.RunRequestError:
+                pass  # just starting: it has no process on record
 
 
 def _job(tmp_name, **job):

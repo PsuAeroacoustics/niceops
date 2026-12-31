@@ -365,11 +365,11 @@ def _outcome(result: dict, code: int | None) -> str:
     return "refused, or failed"
 
 
-def plan_route(name: str, problem: dict, database: str, vehicle: str, options: dict | None = None,
-               threads: int | None = None, progress=None, scenario: str | None = None, protect: list | None = None,
-               depth: str | None = None, on_run=None) -> dict:
-    """Run niceops_route on a problem: see server.plan_route for the problem's form. on_run is told the run's id
-    as soon as there is one."""
+def prepare(problem: dict, database: str, vehicle: str, options: dict | None = None, threads: int | None = None,
+            scenario: str | None = None, protect: list | None = None, depth: str | None = None) -> tuple:
+    """Every check of a request that needs no search, writing nothing: a job makes them before it waits for its
+    turn, so that a mistake is refused at once and not when the search before it ends. What plan_route runs on:
+    (the problem, the same with its files found, about, the community's rows, niceops's arguments, the program)."""
     if not isinstance(problem, dict):
         raise RunRequestError("problem must be a JSON object: the route problem niceops_route reads")
     for what, value in (("database", database), ("vehicle", vehicle)):
@@ -384,7 +384,16 @@ def plan_route(name: str, problem: dict, database: str, vehicle: str, options: d
     search = resolved.get("search")
     if isinstance(search, dict) and isinstance(search.get("workers"), int) and search["workers"] > threads:
         search["workers"] = threads  # each works on its own thread at least: more would pass the server's cap
-    tool = config.niceops_binary("niceops_route")
+    return problem, resolved, about, community, scoring, config.niceops_binary("niceops_route")
+
+
+def plan_route(name: str, problem: dict, database: str, vehicle: str, options: dict | None = None,
+               threads: int | None = None, progress=None, scenario: str | None = None, protect: list | None = None,
+               depth: str | None = None, on_run=None) -> dict:
+    """Run niceops_route on a problem: see server.plan_route for the problem's form. on_run is told the run's id
+    as soon as there is one."""
+    problem, resolved, about, community, scoring, tool = prepare(problem, database, vehicle, options, threads, scenario,
+                                                                 protect, depth)
     run_id, run_dir = _new_run_dir(name)  # once nothing is left to refuse
     if on_run is not None:
         on_run(run_id)

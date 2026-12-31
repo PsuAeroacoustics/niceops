@@ -248,6 +248,9 @@ def _run(d: Path) -> None:
     if job["function"] == "plan_route":  # its id while it runs, for route_history
         kwargs["on_run"] = lambda run_id: _write(d / "run.json", {"run_id": run_id})
     try:
+        if job["function"] == "plan_route":  # refused now, not when the search before it ends
+            from .route_plan import prepare
+            prepare(**{k: v for k, v in job["kwargs"].items() if k != "name"})
         lock = _turn(d, job["function"], progress)  # noqa: F841 - held until the process ends
         result = {"status": "finished", "result": _functions()[job["function"]](**kwargs, progress=progress)}
     except (RunRequestError, KeyError, FileNotFoundError, ValueError) as e:

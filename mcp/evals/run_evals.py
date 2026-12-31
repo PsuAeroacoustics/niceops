@@ -58,7 +58,8 @@ def stop_jobs(runs: Path) -> int:
             continue
         try:
             pid = json.loads(path.read_text())["pid"]
-            running = subprocess.run(["ps", "-o", "command=", "-p", str(pid)], capture_output=True, text=True).stdout
+            # -ww: Linux's ps cuts a line at 80 columns, before the job's folder.
+            running = subprocess.run(["ps", "-ww", "-o", "command=", "-p", str(pid)], capture_output=True, text=True).stdout
             if str(path.parent) in running:  # still that job, not another program with its number
                 os.killpg(pid, signal.SIGTERM)
                 stopped += 1
