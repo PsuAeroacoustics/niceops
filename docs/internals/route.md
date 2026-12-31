@@ -130,12 +130,19 @@ ranking are in [THEORY §12.2](../THEORY.md#122-margins-for-a-route-search).
   separation at 50 equal fractions of their path lengths), so the report offers alternatives, not
   copies of one.
 
-- **Protected places are points of weight 0** (`protected_points`), after the scored points and after
-  the clusters, so their levels are the run's at their own positions and every metric is unchanged to
-  the bit (`score_route` counts no weight-0 point, in the maximum either). Their margins are known only
-  after scoring: `assess` ranks a candidate that breaks one with the infeasible, so it must never reach
-  the archive, whose every member is a possible finalist. `route_protect` holds a search to the limit
-  that the same search breaks by 13 dB without it.
+- **Protected and reported places are points of weight 0** (`place_points`), after the scored points and
+  after the clusters, so their levels are the run's at their own positions and every metric is unchanged
+  to the bit (`score_route` counts no weight-0 point, in the maximum either). Their margins are known only
+  after scoring, and a candidate that breaks a flight limit is never scored. So `assess` ranks a route
+  that breaks only a protected place between the feasible and the rest (`route_too_loud_key`): ranked by
+  violation together with them, a route a second over its time hides its noise, and the search settles on
+  it (at East Hampton two seeds then found no route at all where one well under the limit exists). Such a
+  candidate must never reach the archive, whose every member is a possible finalist. With an empty archive
+  the nearest of them is polished, and is the report's `closest` where that finds none.
+- **Under `robust: worst` a protected place's limit is each day's** (`held_levels`): on the average, a
+  place could get louder on every day of one wind and pass.
+- **Places are told apart by name**, in the margins, the relaxations and `rejected_by`: names must differ,
+  and a relaxation matches the whole name.
 - **What is reported as published is what is drawn**: the published route has its own track and levels
   (`route_<n>_published.csv`, `_published_points.csv`). The finalist's track is another route.
 
@@ -416,6 +423,10 @@ saving (1.5-1.9x) is worth having only on large point sets, and unclustered scor
   routes and grid steps, with ranges off the grid and ranges of one value, on each kind of final.
 - `route_end_to_end` (`tests/check_route.cmake`): a short search, then the finalist re-flown and
   rescored, byte for byte; and the published approach angles within their range.
+- `route_protect`: a search holds a protected place to the limit the same search breaks by several decibels
+  without it, and its too-loud candidates rank under 10^6. `route_protect_none`: the closest route where
+  none holds, day by day under the worst one. Which place's limit binds is a unit test: whether one does
+  in a search depends on its path, which differs between compilers.
 - `route_front`: no searched point of the front quieter than the best route, where a relaxation is; no row
   beating a searched one, or within the limits the best route; `route_front_clustered` the same from
   clusters.

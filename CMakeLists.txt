@@ -3130,6 +3130,11 @@ add_test(NAME route_protect COMMAND ${CMAKE_COMMAND}
   -DROUTE=$<TARGET_FILE:niceops_route> -DOUT=${CMAKE_CURRENT_BINARY_DIR}/route_protect
   -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_route_protect.cmake
   WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+# A limit no route holds: the closest route; and one that binds: its relaxation.
+add_test(NAME route_protect_none COMMAND ${CMAKE_COMMAND}
+  -DROUTE=$<TARGET_FILE:niceops_route> -DOUT=${CMAKE_CURRENT_BINARY_DIR}/route_protect_none
+  -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_route_protect_none.cmake
+  WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 # search.by_sequence: each allowed-fix sequence searched, the budget shared by successive halving.
 add_test(NAME route_by_sequence COMMAND ${CMAKE_COMMAND}
   -DROUTE=$<TARGET_FILE:niceops_route> -DOUT=${CMAKE_CURRENT_BINARY_DIR}/route_by_sequence
