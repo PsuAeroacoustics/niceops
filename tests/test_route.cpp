@@ -697,6 +697,89 @@ TEST_CASE("an area's ceiling is a margin below it while over the area", "[route]
     CHECK(found);
 }
 
+TEST_CASE("a protected place's margin is its limit over the baseline's level", "[route]")
+{
+    nlohmann::json doc = nlohmann::json::parse(std::ifstream(problem_file));
+    doc["limits"]["protect"] = {{{"name", "school"}, {"lat", 40.0}, {"lon", -75.02}, {"max_increase_db", 1.0}},
+            {{"name", "park"}, {"lat", 40.01}, {"lon", -75.02}, {"max_increase_db", -2.0}, {"ignore_below_db", 50.0}}};
+    // A change from the baseline needs one.
+    CHECK_THROWS_WITH(read_route_problem(write_problem("route_protect_alone.json", doc.dump())),
+            Catch::Matchers::ContainsSubstring("limits.protect is a change from the baseline"));
+    doc["baseline"] = "baseline.json";
+    doc["places"] = {{{"name", "library"}, {"lat", 40.02}, {"lon", -75.02}}};
+    const auto p = read_route_problem(write_problem("route_protect.json", doc.dump()));
+    REQUIRE(p.protect.size() == 2);
+    const auto pts = place_points(p);
+    REQUIRE(pts.size() == 3); // the protected, then the reported
+    CHECK(pts[0].name == "school");
+    CHECK(pts[1].latitude == 40.01);
+    CHECK(pts[0].weight == 0.0); // counted in no metric
+    // The school: 60 + 1 dB allowed. The park must be 2 dB quieter, unless under 50 dB.
+    auto m = protected_margins(p, {{60.5, 58.5, 90.0}}, {{60.0, 60.0, 60.0}});
+    REQUIRE(m.size() == 2); // the reported place has no limit
+    CHECK(m[0].value == Catch::Approx(0.5));
+    CHECK(m[1].value == Catch::Approx(-0.5));
+    CHECK_FALSE(feasible(m));
+    m = protected_margins(p, {{61.0, 49.5, 0.0}}, {{60.0, 48.0, 0.0}});
+    CHECK(m[1].value == Catch::Approx(0.5));
+    CHECK(feasible(m));
+    // Over several days the limit is each one's: the second is 1.5 dB over it, though the first is 5 under.
+    m = protected_margins(p, {{56.0, 0.0, 0.0}, {62.5, 0.0, 0.0}}, {{60.0, 60.0, 0.0}, {60.0, 60.0, 0.0}});
+    CHECK(m[0].value == Catch::Approx(-1.5));
+    // An inaudible change is no change (0 dB unless ignore_below says otherwise), and a place no state
+    // reaches is within any limit.
+    const double none = -std::numeric_limits<double>::infinity();
+    CHECK(feasible(protected_margins(p, {{-20.0, 0.0, 0.0}}, {{-54.9, 0.0, 0.0}})));
+    CHECK(feasible(protected_margins(p, {{none, none, none}}, {{none, none, none}})));
+    CHECK_FALSE(feasible(protected_margins(p, {{40.0, 0.0, 0.0}}, {{none, 0.0, 0.0}})));
+    // Weight 0 leaves every metric as it was, the loudest point too.
+    std::vector<RoutePoint> scored {{"a", 40.0, -75.0, 3.0}, {"b", 40.1, -75.0, 1.0}};
+    for (const auto kind : {RouteMetric::Kind::energy_mean, RouteMetric::Kind::max, RouteMetric::Kind::above})
+    {
+        RouteMetric metric;
+        metric.kind = kind;
+        metric.threshold = 55.0;
+        const auto alone = score_route(metric, {60.0, 50.0}, scored);
+        auto with = scored;
+        with.push_back(pts[0]);
+        const auto both = score_route(metric, {60.0, 50.0, 90.0}, with);
+        CHECK(both.objective == alone.objective);
+        CHECK(both.max == alone.max);
+    }
+    doc["limits"]["protect"][0]["name"] = "a, b";
+    CHECK_THROWS_WITH(read_route_problem(write_problem("route_protect_name.json", doc.dump())),
+            Catch::Matchers::ContainsSubstring("must not hold a comma"));
+    doc["limits"]["protect"][0]["name"] = "library"; // the reported place's
+    CHECK_THROWS_WITH(read_route_problem(write_problem("route_protect_twice.json", doc.dump())),
+            Catch::Matchers::ContainsSubstring("two places are named \"library\""));
+    doc["places"][0]["max_increase_db"] = 1.0;
+    CHECK_THROWS(read_route_problem(write_problem("route_place_limited.json", doc.dump())));
+}
+
+TEST_CASE("a route too loud at a protected place ranks between the feasible and the rest", "[route]")
+{
+    // However loud, before any that breaks a flight limit (violation 0 is the least of those), and after
+    // every feasible route; the louder the later.
+    double last = 1.0e5;
+    for (const double violation : {0.0, 1e-6, 0.5, 3.0, 50.0, 1e4})
+    {
+        const double key = route_too_loud_key(violation);
+        CHECK(key > last);
+        CHECK(key < route_infeasible_key);
+        last = key;
+    }
+}
+
+TEST_CASE("a protected place binds by its whole name, within 5 % of the margin's scale", "[route]")
+{
+    const std::vector<RouteMargin> margins = {{"flown path angle", 0.01, 1.0}, {"noise at school annex", 0.14, 3.0},
+            {"noise at school", 0.16, 3.0}, {"noise at park", -1.0, 3.0}};
+    CHECK(route_place_binds(margins, "school annex"));
+    CHECK_FALSE(route_place_binds(margins, "school")); // part of the annex's name
+    CHECK(route_place_binds(margins, "park"));
+    CHECK_FALSE(route_place_binds(margins, "library"));
+}
+
 TEST_CASE("clusters of points keep the points' weight, at their weighted centers", "[route]")
 {
     std::vector<RoutePoint> pts;

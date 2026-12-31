@@ -2255,8 +2255,10 @@ procedure; files are found beside the problem file):
 | `landing` | `lat`, `lon`, `alt` (the site's surface), `course` (the final course), `hover_height` (default 50 ft), `hover` (default 10 s), `curved_final` (`"left"` or `"right"`) |
 | `fixes` | `count` (0 to 6, default 1), `corridor` (either side, default 3000 m), `allowed` (`name`, `lat`, `lon`), `intercept` (`"on_final"`, the default, or `"allowed"`) |
 | `ranges` | `[low, high]` each: `alt`, `speed`, `approach_speed`, `approach_angle` (a descent, under 28°), `final`, `intercept`, `deceleration`, with a curved final `final_radius` (default 800 to 2,500 m), and for a two-angle final `lower_approach_angle` |
-| `limits` | `bank` (default 20°), `min_height` (above ground, before the final approach fix), `max_path_angle`, `max_descent` (for example `max_descent_fpm`), `max_time`, `max_added_time` (over the baseline), `late_descent` (true or false), `overspeed_margin` (a reserve, 0 to under 1, default 0), `monotone` (true or false), `min_time_to_ground` (for example `min_time_to_ground_s`; default 15 s, 0 for none), `areas` |
+| `limits` | `bank` (default 20°), `min_height` (above ground, before the final approach fix), `max_path_angle`, `max_descent` (for example `max_descent_fpm`), `max_time`, `max_added_time` (over the baseline), `late_descent` (true or false), `overspeed_margin` (a reserve, 0 to under 1, default 0), `monotone` (true or false), `min_time_to_ground` (for example `min_time_to_ground_s`; default 15 s, 0 for none), `areas`, `protect` |
 | `limits.areas` | each a `polygon` of `[lat, lon]` corners and any of `min_alt` (a floor over it), `max_alt` (a ceiling over it, such as airspace above) and `"no_overflight": true`, with an optional `name` |
+| `limits.protect` | places a route may not make louder than a limit, each `lat`, `lon`, `max_increase_db` (over the baseline's level there; negative asks for that much quieter) and optionally `name` and `ignore_below_db` (a level under this is allowed whatever the change; default 0). Needs a `baseline` |
+| `places` | places to report and not limit, each `lat`, `lon` and optionally `name` |
 | `check_winds`, `check_tailwind` | the flight checks' winds, as `niceops_procedure`'s `--check_wind` and `--check_tailwind` (default 10 kt) |
 | `metric` | `kind`: `energy_mean` (the weighted energy mean, people-weighted for a population), `above` (the weight at or above `threshold_db`), `max` (the loudest point) or `energy_sum`; `level`: `sel` (default) or `lamax` |
 | `observers` | the points: a CSV with a header naming `name`, `lat`, `lon` and `weight` (or `population`). Positions are signed decimal degrees (-72.25, not 72.25W); a cell that is not wholly a number is refused, as is a row with more cells than the header (a comma inside a number) |
@@ -2277,6 +2279,21 @@ each fix, the room on each leg to change to its speed, the steady vortex ring st
 the final approach (calm and tailwind), the path angle and descent rate limits, and the braking fitting
 the final approach. The search ranks the
 infeasible ones by how far they miss, so it is drawn toward the feasible region.
+
+**Protected places.** The metric is one number for all the points, so the quietest route may be one
+that moves the noise onto someone. `limits.protect` refuses a route that raises the level at a named
+place, in the metric's `level`, by more than `max_increase` over the baseline's. With weather days the
+limit is on the level combined over them, or on each day's where `robust` is `"worst"`. A place is
+evaluated at its own position, never clustered, and counts in no metric. Under `ignore_below` any
+change is allowed, so for a place that is quiet today the limit is that level, not the increase you
+gave: leave it at its default (0 dB, inaudible) where a place must get quieter. `places` names others
+to report beside them without a limit. The report gives each place's level, change and limit for every
+finalist and its published route, by day where there are several.
+
+Where routes can be flown and none holds the places' limits, the search exits 1 and the report's
+`closest` is the route that comes nearest, polished like a finalist; `rejected_by` counts what refused
+the candidates. Score the whole community as `observers` and protect places with this, rather than
+scoring only the places of interest: a search sees no point it was not given.
 
 **The search** is a mesh adaptive direct search (MADS) by default: it polls around the best route so
 far, restarted from each side of the straight line where it converges, until `evaluations` are spent.
@@ -2318,7 +2335,8 @@ settled the answer is. The first seed's search is the one-seed search, candidate
   rather than as the search left them.
 - **What the limits cost.** For the best route, each coordinate at the end of its range has that
   range widened by a tenth, and each limit it is held against (a margin under 5 % of its scale) is
-  eased by one step: 10 s more time, 50 ft less height, 1° more path angle, 100 fpm more descent.
+  eased by one step: 10 s more time, 50 ft less height, 1° more path angle, 100 fpm more descent, 1 dB
+  more at a protected place.
   Each relaxation is polished from the best route with `sensitivity` evaluations, and the report
   gives what it gains. A route already improved by the control polish (the same budget, nothing
   eased) is taken as the best first, so each gain is the relaxation's own. A value that something else
@@ -2357,7 +2375,7 @@ before it is flown.
   design (fixes, speeds, path angle, arc) and margins, tightest first; the limits that bind it
   (`binding`), its coordinates at an end of the range you gave (`at_range_ends`) and those at an end
   something else sets, with what (`held_by_route`), its score by weather day, the speed
-  changes it asks for, its highest engine power (`power`), how its states sit in the source database
+  changes it asks for, its level at the protected and reported places (`places`), its highest engine power (`power`), how its states sit in the source database
   (`source_coverage`), what it is warned of (`warnings`), its published version and how it was found; for the best route the
   relaxations and what each gains; the search's statistics and the cluster check; the allowed-fix
   sequences searched; the Pareto front; and the candidates' counts with the constraint each rejected
@@ -2365,7 +2383,10 @@ before it is flown.
 - `route_<n>.json`, `route_<n>.csv`, `route_<n>_points.csv` and `route_<n>_LAE.csv` (or `_LAmax.csv`):
   each finalist's procedure, track, levels at the points and levels as niceops writes them.
 - `baseline.*`: the same for the baseline.
-- `route_<n>_published.json`: each finalist's published procedure.
+- `route_<n>_published.json`: each finalist's published procedure, and where it holds every limit its track
+  (`route_<n>_published.csv`) and its levels at the points (`route_<n>_published_points.csv`).
+- `closest.json`, `closest.csv`, `closest_points.csv`: the same for the report's `closest`, where only
+  protected places refuse every route.
 - `pareto.csv`: the Pareto front, time against the objective.
 - `history.csv`: every candidate evaluated, in order: the seconds since the search began, the restart,
   the stage (`phase`: search, sequence, polish, sensitivity, pareto), the rank key, whether it was

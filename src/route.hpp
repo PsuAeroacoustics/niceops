@@ -55,6 +55,20 @@ struct RouteArea
     bool no_overflight = false;
 };
 
+// A place the route may not make louder than the baseline by more than a given change.
+struct RouteProtected
+{
+    std::string name;
+    double latitude = 0.0, longitude = 0.0;
+    double max_increase = 0.0; // dB over the baseline's level there; negative asks for that much less
+    double ignore_below = 0.0; // dB: a level under this is always allowed (0 dB is inaudible)
+    // The highest level allowed there, given the baseline's.
+    double limit(double baseline_level) const
+    {
+        return std::max(baseline_level + max_increase, ignore_below);
+    }
+};
+
 // What the search minimizes, over the points' weights.
 struct RouteMetric
 {
@@ -199,6 +213,8 @@ struct RouteProblem
     // NaN is off, which a problem file asks for with 0.
     double min_time_to_ground = route_default_time_to_ground;
     std::vector<RouteArea> areas;
+    std::vector<RouteProtected> protect; // needs a baseline
+    std::vector<RouteProtected> places;  // reported beside them and not limited (max_increase infinite)
 
     std::vector<std::string> check_winds;  // as --check_wind takes them
     std::string check_tailwind = "10kt";  // along the final course
@@ -398,6 +414,14 @@ struct RoutePoint
     double latitude = 0.0, longitude = 0.0;
     double weight = 1.0;
 };
+// The protected places, then the reported ones, as points of weight 0: scored with the others and counted
+// in no metric.
+std::vector<RoutePoint> place_points(const RouteProblem& problem);
+// Each protected place's margin: its limit (RouteProtected::limit) less the route's level there, dB; the
+// smallest over the rows.  A row of `levels` and `baseline_levels` is one weather day, or the days combined,
+// in place_points' order.
+std::vector<RouteMargin> protected_margins(const RouteProblem& problem, const std::vector<std::vector<double>>& levels,
+        const std::vector<std::vector<double>>& baseline_levels);
 // Reads a CSV with a header naming name, lat, lon and optionally weight (or population).
 std::vector<RoutePoint> read_route_points(const std::string& path);
 
@@ -452,6 +476,14 @@ RouteScore score_route(const RouteMetric& metric, const std::vector<double>& lev
 // that the key stays far under an infeasible route's (which starts at route_infeasible_key) and the
 // search does not depend on the weights' scale.
 inline constexpr double route_infeasible_key = 1.0e6;
+// Whether a protected place's limit holds a route: its margin is under 5 % of its scale.  By the place's whole
+// name, since one place's may be part of another's.
+bool route_place_binds(const std::vector<RouteMargin>& margins, const std::string& place);
+// The key of a route that holds every flight limit and is too loud at a protected place, by the violation of
+// those margins: after every feasible route and before every one that breaks a flight limit, whose noise is
+// never found.  Ranked together, a route a second over its time hid a noise violation of any size, and the
+// search settled there.
+double route_too_loud_key(double violation);
 double route_key(const RouteMetric& metric, double objective, const std::vector<RoutePoint>& points);
 
 // A distance between two designs, in meters: the mean of their flown tracks' horizontal separation
