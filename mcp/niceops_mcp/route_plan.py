@@ -284,6 +284,59 @@ _FLIGHT = ("score", "change_from_baseline", "time_s", "distance_nm", "speed_chan
            "warnings", "design")
 
 
+# Heights above the landing site at which a flight is told as a pilot would brief it, ft.
+_GATES_FT = (2000, 1500, 1000, 500, 300, 200)
+# Below this an airspeed indicator is no guide to a helicopter's speed, kt.
+_LEAST_KIAS = 40.0
+
+
+def sink_fpm(speed_kt: float, angle_deg: float) -> float:
+    """The sink rate of a descent at an airspeed along its path: 12 degrees at 80 kt is about 1,700 ft/min."""
+    return speed_kt * 6076.115 / 60.0 * math.sin(math.radians(angle_deg))
+
+
+def pilot_view(track: Path, run_dir: Path) -> dict | None:
+    """A flight as sink rates and indicated airspeeds, which operators brief, in place of path angles: its fastest
+    descent and its state at set heights above the landing site. In calm air, where niceops_route flies."""
+    try:
+        with track.open(newline="") as f:
+            rows = [{k: float(v) for k, v in r.items()} for r in csv.DictReader(f)]
+    except (OSError, ValueError, TypeError):
+        return None
+    if not rows:
+        return None
+    def read(path: Path) -> dict:
+        try:
+            return json.loads(path.read_text())
+        except (OSError, ValueError):
+            return {}
+    feet = 1.0 if "alt_ft" in rows[0] else 1.0 / 0.3048
+    alt = "alt_ft" if "alt_ft" in rows[0] else "alt_m"
+    problem = read(run_dir.parent / "problem.json")
+    landing = problem.get("landing") or {}
+    site = landing["alt_ft"] if "alt_ft" in landing else landing["alt_m"] / 0.3048 if "alt_m" in landing else rows[-1][alt] * feet
+    kelvin = ((read(run_dir.parent / "route_run.json").get("request") or {}).get("options") or {}).get("temperature")
+    if kelvin is None:  # each weather day has its own: the first's
+        argv = next(iter((problem.get("weather") or {}).get("days") or []), {}).get("niceops") or []
+        kelvin = argv[argv.index("--temperature") + 1] if "--temperature" in argv[:-1] else 288.15
+
+    def state(r: dict) -> dict:
+        h, up = r[alt] * feet, r["vUp"] * feet * 60.0
+        knots = math.hypot(r["vE"], r["vN"], r["vUp"]) * feet * 3600.0 / 6076.115
+        # Indicated from true airspeed: the air's density against the standard sea level's.
+        density = (1.0 - 6.8756e-6 * h) ** 5.25588 * 288.15 / float(kelvin)
+        kias = knots * math.sqrt(density)
+        return {"height_ft": round(h - site), "kias": round(kias) if kias >= _LEAST_KIAS else None,
+                "ground_speed_kt": round(math.hypot(r["vE"], r["vN"]) * feet * 3600.0 / 6076.115), "sink_fpm": round(-up, -1) + 0.0}
+    gates = []
+    for gate in _GATES_FT:
+        last = next((r for r in reversed(rows) if r[alt] * feet - site >= gate - 0.5), None)
+        if last is not None:
+            gates.append({**state(last), "height_ft": gate})
+    return {"fastest_descent": state(min(rows, key=lambda r: r["vUp"])), "at_heights": gates,
+            "note": f"calm air; heights above the landing site; no indicated airspeed is given below {_LEAST_KIAS:.0f} kt"}
+
+
 def _flight(f: dict, run_dir: Path, points: str) -> dict:
     """One flight of the report: its numbers, files, places and the people it makes quieter or louder."""
     item = {k: f[k] for k in _FLIGHT if k in f}
@@ -291,6 +344,8 @@ def _flight(f: dict, run_dir: Path, points: str) -> dict:
     for k in ("track", "procedure"):
         if f.get(k):
             item[k] = catalog.rel(run_dir / f[k])
+    if f.get("track") and (pilot := pilot_view(run_dir / f["track"], run_dir)):
+        item["pilot"] = pilot
     if f.get("places"):
         item["places"] = _places_table(f["places"])
     effect = community_effect(run_dir / "baseline_points.csv", run_dir / points)
@@ -336,6 +391,8 @@ def _summarize(report: dict, run_dir: Path) -> dict:
         if baseline.get(k):
             path = run_dir / baseline[k]  # the baseline's procedure is the caller's file, by its whole path
             out["baseline"][k] = catalog.rel(path)
+            if k == "track" and (pilot := pilot_view(path, run_dir)):
+                out["baseline"]["pilot"] = pilot
     if report.get("pareto"):
         out["pareto"] = report["pareto"]
     if report.get("fix_sequences"):

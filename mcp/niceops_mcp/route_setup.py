@@ -13,12 +13,15 @@ import math
 from pathlib import Path
 
 from . import catalog, config
-from .route_plan import DEFAULT_MAX_INCREASE_DB, DEPTHS, _listed, _number, _plain, _protected, scenario_places
+from .route_plan import DEFAULT_MAX_INCREASE_DB, DEPTHS, _listed, _number, _plain, _protected, scenario_places, sink_fpm
 from .runs import RunRequestError
 
 # A sound exposure level under which a protected place is let be, however much louder it gets. A starting value,
 # not a finding. It does not apply to a place asked to be quieter, or to one that gives its own.
 IGNORE_BELOW_DB = 50.0
+# The steepest descent searched unasked; up to _OPERATORS_DEG, which S-76 crews report flying, only where the
+# operator accepts it (knowledge/route-planning.md).
+_UNASKED_DEG, _OPERATORS_DEG = 12, 14
 # The limits a planner may set, each with what it may be (niceops_route's own spans). None drops the site's limit.
 _STEEPEST_DEG = 28
 _LIMITS = {"max_added_time_s": (0, math.inf), "max_path_angle_deg": (1, _STEEPEST_DEG), "min_height_ft": (0, math.inf), "bank_deg": (1, 59),
@@ -67,8 +70,13 @@ def choices(scenario: str) -> dict:
         "places": [p["name"] for p in scenario_places(scenario)],
         "limits": s["limits"], "depths": list(DEPTHS),
         "defaults": {"max_increase_db": DEFAULT_MAX_INCREASE_DB, "ignore_below_db": IGNORE_BELOW_DB, "depth": "quick",
-                     "weather": s["weather"][0]["id"]},
+                     "weather": {d: _weather(s, d) for d in DEPTHS}},
     }
+
+
+def _weather(s: dict, depth: str) -> str:
+    """The weather searched where the planner names none: a quick look in calm air, a full study in the site's days."""
+    return s.get("weather_by_depth", {}).get(depth, s["weather"][0]["id"])
 
 
 def _pick(items: list[dict], wanted: str, what: str) -> dict:
@@ -100,9 +108,9 @@ def draft(scenario: str, route: str, aircraft: str, protect: list | None = None,
           weather: str | None = None, depth: str = "quick", max_increase_db: float | None = None) -> dict:
     s = site(scenario)
     r, a = _pick(s["routes"], route, "route"), _pick(s["aircraft"], aircraft, "aircraft")
-    w = _pick(s["weather"], weather or s["weather"][0]["id"], "weather")
     if depth not in DEPTHS:
         raise RunRequestError(f"depth is one of {', '.join(DEPTHS)}")
+    w = _pick(s["weather"], weather or _weather(s, depth), "weather")
     limits = _limits(s["limits"], limits)
 
     problem = copy.deepcopy(r["problem"])
@@ -136,6 +144,7 @@ def draft(scenario: str, route: str, aircraft: str, protect: list | None = None,
     if "days" in w:
         problem["weather"] = {"robust": "mean", "days": w["days"]}
 
+    fast = problem["ranges"]["approach_speed_kt"][1]  # the sink rates said are at the fastest final searched
     lines = [
         f"{r['label']} at {s['site_name']}, flown by {_a(a['label'])}.",
         f"Compared with today's flight. {r['today']}{slowed}",
@@ -143,8 +152,8 @@ def draft(scenario: str, route: str, aircraft: str, protect: list | None = None,
         ("Holds these places to a limit against today: " + "; ".join(f"{q['name']} ({_allowed(q)})" for q in held)
          + ". The site's other named places are reported, not held.") if held else
         "No place is protected, so noise may move onto any of them.",
-        _limits_line(limits),
-        *_unusual(limits),
+        _limits_line(limits, fast),
+        *_unusual(limits, fast),
         f"Weather: {w['label'].lower()}.",
         "A quick look: two independent searches, for a first idea." if depth == "quick" else
         "A full study: three independent searches and what each limit costs. Allow an hour or more with several weather days.",
@@ -168,13 +177,17 @@ def _allowed(q: dict) -> str:
     return held + (f", or any change that leaves the whole flyover under {floor:g} dB SEL" if floor is not None else "")
 
 
-def _limits_line(limits: dict) -> str:
+def _sink(angle: float, kt: float) -> str:
+    return f"{angle:g} degrees (about {50 * round(sink_fpm(kt, angle) / 50):,} ft/min at {kt:g} kt)"
+
+
+def _limits_line(limits: dict, fast: float) -> str:
     says = {"max_added_time_s": "at most {:g} s longer than today",
-            "max_path_angle_deg": "no descent steeper than {:g} degrees",
+            "max_path_angle_deg": "no descent steeper than {}",
             "min_height_ft": "at least {:g} ft above the ground until the final approach",
             "max_descent_fpm": "no faster descent than {:g} ft/min",
             "bank_deg": "turns banked no more than {:g} degrees"}
-    parts = [text.format(limits[k]) for k, text in says.items() if k in limits]
+    parts = [text.format(_sink(limits[k], fast) if k == "max_path_angle_deg" else limits[k]) for k, text in says.items() if k in limits]
     for area in limits.get("areas") or []:
         name = area.get("name", "an area") if isinstance(area, dict) else "an area"
         parts.append(f"the area rules for {name}")
@@ -182,9 +195,14 @@ def _limits_line(limits: dict) -> str:
             + ".")
 
 
-def _unusual(limits: dict) -> list[str]:
+def _unusual(limits: dict, fast: float) -> list[str]:
     """The settings that change how a route may be flown, each in a sentence."""
     out = []
+    top = limits.get("max_path_angle_deg", _STEEPEST_DEG)
+    if top > _UNASKED_DEG:
+        out.append(f"That allows descents steeper than {_UNASKED_DEG} degrees, which the operator must accept first.")
+    elif top == _UNASKED_DEG:
+        out.append(f"Steeper descents, up to {_sink(_OPERATORS_DEG, fast)}, can be searched if the operator accepts them.")
     if limits.get("late_descent"):
         out.append("The route may stay high and descend late, after its last turn point.")
     if limits.get("monotone"):

@@ -109,6 +109,55 @@ def test_a_draft_names_every_limit_and_drops_the_floor_for_a_place_to_be_quieter
             route_setup.draft(EH, "november", "s76", limits=bad)
 
 
+def test_a_draft_searches_steep_only_with_the_operator_and_the_weather_its_depth_needs():
+    assert route_setup.choices(EH)["defaults"]["weather"] == {"quick": "calm", "full": "summer"}
+    quick, full = (route_setup.draft(EH, "november", "s76", depth=d) for d in ("quick", "full"))
+    assert "weather" not in quick["plan_route"]["problem"] and len(full["plan_route"]["problem"]["weather"]["days"]) == 3
+    assert "weather" not in route_setup.draft(EH, "november", "s76", depth="full", weather="calm")["plan_route"]["problem"]
+    # niceops refuses an option given twice: what a day sets, the search's own options leave out.
+    for day in full["plan_route"]["problem"]["weather"]["days"]:
+        assert {"--temperature", "--humidity"} <= set(day["niceops"])
+        assert not {f"--{k}" for k in full["plan_route"]["options"]} & set(day["niceops"])
+    p = quick["plan_route"]["problem"]
+    assert p["limits"]["max_path_angle_deg"] == 12 and p["ranges"]["lower_approach_angle_deg"] == [3, 12]
+    assert "can be searched if the operator accepts them" in " ".join(quick["summary"])
+    steep = " ".join(route_setup.draft(EH, "november", "s76", limits={"max_path_angle_deg": 14})["summary"])
+    assert "the operator must accept first" in steep and "can be searched if" not in steep
+    assert "operator" not in " ".join(route_setup.draft(EH, "november", "s76", limits={"max_path_angle_deg": 9})["summary"])
+
+
+def test_a_flight_is_told_in_sink_rate_and_indicated_airspeed(tmp_path):
+    """12 degrees at 80 kt along the path, then slowing: the numbers a pilot briefs, not the angle."""
+    d = tmp_path / "route"
+    d.mkdir()
+    (tmp_path / "problem.json").write_text(json.dumps({"landing": {"alt_ft": 50}}))
+    (tmp_path / "route_run.json").write_text(json.dumps({"request": {"options": {"temperature": 288.15}}}))
+    def row(t, height, kt):
+        v = kt * 6076.115 / 3600
+        return [t, 41, -72, 50 + height, v * math.cos(math.radians(12)), 0, -v * math.sin(math.radians(12)), 90]
+    for name, unit, k in (("ft.csv", "alt_ft", 1.0), ("m.csv", "alt_m", 0.3048)):
+        rows = [row(0, 2500, 80), row(1, 1000, 80), row(2, 500, 60), row(3, 200, 30), row(4, 100, 20)]
+        with (d / name).open("w", newline="") as f:
+            w = csv.writer(f)
+            w.writerow(["time", "lat", "lon", unit, "vE", "vN", "vUp", "heading"])
+            w.writerows([*r[:3], r[3] * k, r[4] * k, 0, r[6] * k, r[7]] for r in rows)
+        p = route_plan.pilot_view(d / name, d)
+        assert p["fastest_descent"]["sink_fpm"] == 1680
+        at = {g["height_ft"]: g for g in p["at_heights"]}
+        # The last moment at or above each height; in air of one temperature, as a run has it, true 80 kt reads
+        # 78.5 at 1,050 ft and 76.4 at 2,550.
+        assert at[1000]["kias"] == 78 and at[2000]["kias"] == 76 and at[500]["sink_fpm"] == 1260
+        assert at[200]["kias"] is None and at[200]["ground_speed_kt"] == 29
+    assert route_plan.pilot_view(d / "none.csv", d) is None
+    # Over weather days the air is the first day's: 30 K warmer is thinner, and the same flight reads slower.
+    (tmp_path / "route_run.json").write_text(json.dumps({"request": {"options": {}}}))
+    (tmp_path / "problem.json").write_text(json.dumps({"landing": {"alt_ft": 50}, "weather": {"days": [
+        {"niceops": ["--temperature", "318.15"]}]}}))
+    assert route_plan.pilot_view(d / "ft.csv", d)["at_heights"][2]["kias"] == 75
+    text = " ".join(route_setup.draft(EH, "november", "s76")["summary"])
+    assert "12 degrees (about 1,700 ft/min at 80 kt)" in text and "14 degrees (about 1,950 ft/min at 80 kt)" in text
+
+
 @pytest.mark.parametrize("route,aircraft", [(r, a) for r in ("november", "echo") for a in ("s76", "b407", "as350", "ec130")])
 def test_todays_flight_ends_at_the_landing_site_within_the_limits(route, aircraft, tmp_path):
     """What every route is compared with is itself a flight to the site, for every aircraft offered."""
@@ -218,6 +267,8 @@ def test_a_drafted_search_describes_and_maps_one_flight(route):
     drawn = geo.route_search(out["run_id"])["finalists"][0]
     assert drawn["time_s"] == f["time_s"] and drawn["places"] == f["places"] and drawn["binding"] == f["binding"]
     assert runs.resolve_input(out["baseline"]["track"]).exists()
+    assert out["baseline"]["pilot"]["at_heights"] and drawn["pilot"] == f["pilot"]
+    assert f["pilot"]["fastest_descent"]["sink_fpm"] > 500
 
 
 def test_a_job_outlives_its_caller_and_can_be_stopped():

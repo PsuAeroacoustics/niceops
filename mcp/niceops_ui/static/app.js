@@ -352,11 +352,13 @@ async function drawRoutes(id) {
       const ch = f.change_from_baseline ? `${f.change_from_baseline[key] >= 0 ? "+" : ""}${fmt(f.change_from_baseline[key], 1)} dB, ` +
         `${f.change_from_baseline.time_s >= 0 ? "+" : ""}${fmt(f.change_from_baseline.time_s, 0)} s against the baseline` : "";
       const draft = (f.version || "").startsWith("as searched");
+      const d = (f.pilot || {}).fastest_descent;
+      const sink = d ? `<br>fastest descent ${fmt(d.sink_fpm, 0)} ft/min${d.kias === null ? "" : ` at ${d.kias} KIAS`}` : "";
       const binding = f.binding.length ? `<br>held by: ${esc(f.binding.join("; "))}` : "";
       L.polyline(f.coordinates.map(([lon, lat]) => [lat, lon]),
         { color: ROUTE_COLORS[(f.rank - 1) % ROUTE_COLORS.length], weight: f.rank === 1 ? 4 : 2.5, opacity: f.rank === 1 ? 0.95 : 0.7,
           dashArray: draft ? "10 6" : null })
-        .bindTooltip(`Route ${f.rank}: ${fmt(f.score[key], 1)} dB, ${fmt(f.time_s, 0)} s${ch ? "<br>" + ch : ""}${binding}${draft ? "<br>Breaks a limit once rounded: not ready to publish" : ""}`)
+        .bindTooltip(`Route ${f.rank}: ${fmt(f.score[key], 1)} dB, ${fmt(f.time_s, 0)} s${ch ? "<br>" + ch : ""}${sink}${binding}${draft ? "<br>Breaks a limit once rounded: not ready to publish" : ""}`)
         .addTo(OVER.routes);
     }
     if (r.closest) {

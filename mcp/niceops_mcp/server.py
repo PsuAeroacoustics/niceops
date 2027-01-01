@@ -494,7 +494,7 @@ def draft_route_search(scenario: Annotated[str, Field(description="a scenario wi
                        protect: Annotated[list[str | dict[str, Any]] | None, Field(description="places not to make louder: names, or {name, lat?, lon?, max_increase_db?, ignore_below_db?}")] = None,
                        max_increase_db: Annotated[float | None, Field(description="the most any protected place may gain, dB (default 1; negative asks for that much quieter)")] = None,
                        limits: Annotated[dict[str, Any] | None, Field(description="changes to the site's limits, e.g. {\"max_added_time_s\": 60, \"max_path_angle_deg\": 9}; null drops one")] = None,
-                       weather: Annotated[str | None, Field(description="a weather's id (default the site's first)")] = None,
+                       weather: Annotated[str | None, Field(description="a weather's id (default by depth: the choices list it)")] = None,
                        depth: Annotated[str, Field(description="quick or full")] = "quick") -> dict:
     """Turn a planner's choices into a route search, without running it. With only scenario: the routes,
     aircraft, places, weather and limits the site offers. With route and aircraft: summary, plain sentences

@@ -13,7 +13,7 @@
     {
       "id": "november",
       "label": "November arrival, from the west",
-      "today": "After what S-76 crews described in 2018 (about 2,750 ft and 120 kt near N3, then a steep 13 degree descent), eased to stay inside the modeled rotor overspeed limit: 2,500 ft and 80 kt at N3, then 12 degrees at 70 kt.",
+      "today": "After what S-76 crews described in 2018 (about 2,750 ft and 120 kt near N3, then a steep 13 degree descent), eased to stay inside the modeled rotor overspeed limit: 2,500 ft and 80 kt at N3, then about 1,600 ft/min at 68 kt (about 13 degrees).",
       "baseline": "route/baseline-volpe.json",
       "problem": {
         "start": {"lat": 40.956111, "lon": -72.451389, "alt_ft": 3500, "speed_kt": 140, "course_deg": 78},
@@ -29,7 +29,7 @@
     {
       "id": "echo",
       "label": "Echo arrival, from the north",
-      "today": "Illustrative: from E2 at 3,500 ft, slowing to 80 kt, 1,800 ft at E1, then a 9 degree decelerating final.",
+      "today": "Illustrative: from E2 at 3,500 ft, slowing to 80 kt, 1,800 ft at E1, then a decelerating final at 9 degrees, from about 1,250 ft/min at 80 kt.",
       "baseline": "route/baseline-echo.json",
       "problem": {
         "start": {"lat": 41.046252, "lon": -72.254048, "alt_ft": 3500, "speed_kt": 120, "course_deg": 194},
@@ -43,10 +43,11 @@
       }
     }
   ],
-  "limits": {"bank_deg": 20, "min_height_ft": 500, "max_path_angle_deg": 14, "max_added_time_s": 90, "late_descent": true},
+  "limits": {"bank_deg": 20, "min_height_ft": 500, "max_path_angle_deg": 12, "max_added_time_s": 90, "late_descent": true},
+  "weather_by_depth": {"quick": "calm", "full": "summer"},
   "weather": [
     {"id": "calm", "label": "Calm summer air", "options": {"temperature": 295.85, "humidity": 73}},
-    {"id": "summer", "label": "Three typical summer days (slower)", "options": {"temperature": 295.85, "humidity": 73},
+    {"id": "summer", "label": "Three typical summer days (slower)", "options": {},
      "days": [
        {"name": "calm; 22.7 C; 73 % RH", "weight": 0.15, "niceops": ["--temperature", "295.85", "--humidity", "73"]},
        {"name": "6 kt from 207; 22.7 C; 73 % RH", "weight": 0.5, "niceops": ["--wind", "6kt,207", "--refraction", "stratified", "--temperature", "295.85", "--humidity", "73"]},

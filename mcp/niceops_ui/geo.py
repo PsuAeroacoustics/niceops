@@ -231,7 +231,7 @@ def route_search(run_id: str) -> dict:
             continue
         out["finalists"].append({"rank": f["rank"], "coordinates": line(track.name), "score": g.get("score"),
                                  "change_from_baseline": g.get("change_from_baseline"), "time_s": g.get("time_s"),
-                                 "version": g.get("version"), "design": g.get("design"), "places": g.get("places"),
+                                 "version": g.get("version"), "design": g.get("design"), "places": g.get("places"), "pilot": g.get("pilot"),
                                  "community": g.get("community"),
                                  "binding": g.get("binding") or [],
                                  "found_by": f.get("found_by")})

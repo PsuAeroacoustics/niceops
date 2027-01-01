@@ -156,7 +156,7 @@ mcp/.venv/bin/python -m niceops_ui.app --provider claude-code   # the local Clau
 ## Contents
 
 - `niceops_mcp/`: the server.
-- `knowledge/`: provisional analyst guidance drafted from the documentation (tier `guidance`);
+- `knowledge/`: analyst guidance drafted from the documentation, provisional except where a file says it was reviewed (tier `guidance`);
   `knowledge/expert/`: guidance elicited from a NICEOPS developer (tier `expert`), with the
   interview records in `knowledge/expert/interviews/`. The developer's open questions are in
   `evals/open-questions.md`, outside the served documents.
