@@ -1,11 +1,8 @@
 # KJPX brief 1: combined study
 
-> **The baseline has since been corrected; these results have not been rerun.** The baseline these searches
-> used ended 715 m short of the landing site, on a course of 103° in place of 111°, and broke the overspeed
-> and time-to-the-ground limits. So every change from it below is not a change to the same arrival, and the
-> added-time limit was counted from its shorter flight. Apart from that limit, the routes' own levels
-> and the comparisons of variants, seeds and starts with each other do not use it. `../baseline-volpe.json` is now the corrected one:
-> 383 s, ending at the site within every limit.
+> **Read "Against the corrected baseline" first.** The sections after it used a baseline that ended 715 m short of
+> the landing site and broke two limits, and the S-76D database before its December 2026 rebuild. Their changes
+> from the baseline, and the routes they found, do not hold with the current ones.
 
 S-76D arrival to KJPX runway 29 area (landing course 111°), from the west at 3,500 ft and 140 kt, one
 free fix, limits as brief 1 (bank 20°, 500 ft minimum height, 14° maximum path angle, 90 s added time,
@@ -17,6 +14,51 @@ clusters, polish and sensitivity 100, the noise-time front at 30/60/90/120 s. Fi
 Since December 2026 every brief 1 problem also has a two-angle final (`lower_approach_angle_deg`
 3-14°) and runs under the default 15 s time to the ground; the runs before that are in
 `runs/one-angle-unlimited/`, and their summary follows below. `run.sh` now runs at 6 threads.
+
+## Against the corrected baseline
+
+The same problems, seeds and settings (`corrected-baseline/`, runs in `runs/corrected-baseline/`), against
+`../baseline-volpe.json` as it is now (383 s, ending at the site within every limit) and with the current database.
+"Published" routes are rounded to publishable values, flown and checked again.
+
+| Route (published) | Mean | Change | Loudest block | Time added | Steepest | Fastest descent |
+| --- | --- | --- | --- | --- | --- | --- |
+| Baseline | 65.09 dB | | 81.06 dB | | 12.9° | 1,640 ft/min at 69 KIAS |
+| A: straight final (finalist 3) | 63.58 | -1.51 | 80.9 | +69 s | 12.2° | 1,630 ft/min at 72 KIAS |
+| B: straight, late descent | **63.11** | **-1.98** | 80.4 | +76 s | 13.5° | 1,610 ft/min at 81 KIAS |
+| C: curved final right, late descent | 63.19 | -1.90 | 81.9 | +89 s | 11.3° | 1,610 ft/min at 82 KIAS |
+| C, finalist 2 | 63.19 | -1.91 | 81.5 | +75 s | 11.0° | 1,600 ft/min at 81 KIAS |
+| C, finalist 3 | 63.45 | -1.64 | 81.3 | +40 s | 12.3° | 1,450 ft/min at 83 KIAS |
+
+- **B and C are level**: 0.1 dB apart, inside the seeds' spread (0.94, 0.70 and 0.11 dB at the clusters for A, B
+  and C). A's best route (62.70 dB unrounded) has no publishable version: every rounding broke a limit.
+- **C's first two routes stay under 12°**, so they need no agreement to steeper descents. All the routes fly the
+  final at 65 kt; the earlier studies' flew it at 80.
+- **Who gains and who loses** (people where either flight is at or above 55 dB SEL): C makes 13,122 quieter by
+  1 dB or more and 828 louder (73 by 5 dB or more); B makes 8,398 quieter and 2,116 louder. At the nearest block,
+  C gives Noyack -3.8 dB, Wainscott -2.5, Sag Harbor Village -1.1 and Sagg Rd at the power line +1.1; B gives
+  Noyack +1.5 and Sag Harbor Village +0.5.
+- **Ground**: with soft and hard ground (flow resistance 75 and 650) B's change is -2.00 and -1.95 dB, and C
+  finalist 2's -1.92 and -1.87.
+
+**The gain depends on the source data.** The published routes, scored again with the database as it is and as it
+was before December 2026 (`runs/corrected-baseline/rescored/`; energy means, and changes from the baseline scored
+with the same database):
+
+| Route | Current database | Before |
+| --- | --- | --- |
+| Baseline | 65.09 dB | 64.32 dB |
+| B, this study | 63.11 (-1.98) | 63.53 (-0.79) |
+| C, this study | 63.19 (-1.90) | 63.89 (-0.43) |
+| C finalist 2, this study | 63.19 (-1.91) | 64.06 (-0.26) |
+| A, `braking-start` seeds 1-3 | 64.78 (-0.31) | 62.05 (-2.27) |
+| C, `braking-start` seeds 1-3 | 64.07 (-1.02) | 61.49 (-2.82) |
+
+A search fits its route to the database it is given. The rebuild files each sphere at its effective path angle
+and replaces part of the data, and a 13° final at 80 kt lost most of its advantage by it. The current database
+is the one to use, but a route's gain of 2 dB is no surer than these columns' difference, before asking how far an
+S-76D stands for the S-76B and C that fly here. 13-17 % of each route's source is extended or synthesized, not
+measured.
 
 ## Two-angle final, 15 s to the ground
 

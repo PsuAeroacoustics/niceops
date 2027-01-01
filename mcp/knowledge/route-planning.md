@@ -51,8 +51,9 @@ apart: the complaint says which place needs relief; the search must still count 
 - If they accept the steeper descent, draft again with `limits: {"max_path_angle_deg": 14}`. If they answer with
   the most they will sink at, hold that too: `"max_descent_fpm": 1500`. An angle alone does not cap the sink
   rate: 12 degrees at 110 kt is over 2,300 ft/min.
-- Ask early where the gain matters. **[fact]** The quietest November routes flew about 12-13 degrees at 80 kt
-  and then a shallower 7-11, and S-76 crews report 12-14 there already; the FAA calls 13-15 steep.
+- Ask early where the gain matters. **[fact]** In the full November study a curved final under 12 degrees
+  came within 0.1 dB of a straight one at 13.5, so steeper is not always quieter. S-76 crews report 12-14
+  there already; the FAA calls 13-15 steep.
 - Climbs, a two-angle final and an approach without guidance are acceptable **[expert]**.
 
 ## When no route holds the limits
@@ -75,7 +76,10 @@ Ease nothing for them, and never offer rotor overspeed or vortex ring state.
 2. **Ground and wind** **[expert]**: run `sensitivity` on the two grid runs, today's route first, with
    `flow_resistance` 75 and 650 and the prevailing wind with `refraction` `stratified`. If today's route comes
    out the quieter in any case, the gain is not established: say that, and not a smaller number.
-3. **The published version**: a finalist whose `version` says *as searched* breaks a limit once rounded. Say
+3. **The aircraft's data.** **[fact]** When the S-76D database was rebuilt, November routes found with the old
+   one kept 0.3-1.0 dB of their 2.3-2.8, and routes found with the new one show only 0.3-0.8 dB of their 1.9-2.0
+   with the old. Call a gain of 2 dB or less promising, not proven, and say which aircraft's data it rests on.
+4. **The published version**: a finalist whose `version` says *as searched* breaks a limit once rounded. Say
    it is not ready to publish, and prefer one that is.
 
 ## Reporting a route
